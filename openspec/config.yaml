@@ -1,0 +1,94 @@
+---
+strict_tdd: true
+context: |
+  Remata v2 is a pnpm workspace for Bolivia's first online-auction
+  platform with guaranteed delivery. Its initial market is Santa Cruz
+  de la Sierra, Bolivia.
+  The web app uses Next.js 15 App Router, React 19, strict TypeScript,
+  Supabase, Tailwind CSS v4, Zustand, TanStack React Query, Zod, and
+  React Hook Form.
+  Server Components are the default. Client Components are reserved for
+  interactivity. Domain names are Spanish; infrastructure names are English.
+  Auction bids rely on the atomic Supabase RPC procesar_puja. Profile and
+  store creation relies on crear_perfil_usuario.
+  Product source of truth: CLAUDE.md and PRD.md.
+  Package manager: pnpm 10.6.2. Workspaces: apps/* and packages/*.
+  Primary configured test command: pnpm run vitest. It is not currently a
+  root script. Available commands are pnpm test:web and, from apps/web,
+  npm test (vitest run).
+  Quality commands are cd apps\web && npm run lint and
+  cd apps\web && npm run typecheck.
+  No E2E runner is currently configured.
+sdd:
+  execution_mode: auto
+  artifact_store: both
+  chained_pr_strategy: auto-forecast
+  review_budget_changed_lines: 400
+business_rules:
+  - "Auction price is binding and cannot be renegotiated after close."
+  - "Payment occurs only after delivery coordination, never before."
+  - "Yango starts only after both parties confirm the schedule."
+  - "A final-minute bid extends the auction timer by two minutes."
+  - "Products with no activity for seven days are archived."
+  - "Each order has a unique payment QR, never a seller-generic QR."
+  - "A seller cannot bid on their own auction."
+  - "A delivery photo is mandatory before funds are released."
+rules:
+  proposal:
+    require_problem_statement: true
+  spec:
+    require_acceptance_criteria: true
+  design:
+    require_tradeoffs: true
+  tasks:
+    protect_review_workload: true
+  apply:
+    test_command: "pnpm run vitest"
+  verify:
+    test_command: "pnpm run vitest"
+testing:
+  detected: "2026-07-18"
+  runner:
+    command: "pnpm run vitest"
+    framework: "Vitest"
+    configured_at_root: false
+    available_root_command: "pnpm test:web"
+  layers:
+    unit: "Vitest"
+    integration: "Testing Library"
+    e2e: ""
+  commands:
+    unit:
+      - scope: "."
+        command: "pnpm run vitest"
+        framework: "Vitest"
+        available: false
+      - scope: "."
+        command: "pnpm test:web"
+        framework: "Vitest"
+        available: true
+      - scope: "apps\\web"
+        command: "cd apps\\web && npm test"
+        framework: "Vitest"
+        available: true
+    integration:
+      - scope: "apps\\web"
+        command: "cd apps\\web && npm test"
+        framework: "Testing Library"
+    e2e: []
+  coverage:
+    command: ""
+    commands: []
+quality:
+  lint: "cd apps\\web && npm run lint"
+  lint_commands:
+    - scope: "apps\\web"
+      command: "cd apps\\web && npm run lint"
+      framework: "ESLint"
+  typecheck: "cd apps\\web && npm run typecheck"
+  typecheck_commands:
+    - scope: "apps\\web"
+      command: "cd apps\\web && npm run typecheck"
+      framework: "TypeScript"
+  format: ""
+  format_commands: []

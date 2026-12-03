@@ -1,0 +1,12 @@
+{
+  "name": "remata",
+  "private": true,
+  "packageManager": "pnpm@10.6.2",
+  "scripts": {
+    "dev:web": "pnpm --filter @remata/web dev",
+    "lint:web": "pnpm --filter @remata/web lint",
+    "typecheck:web": "pnpm --filter @remata/web typecheck",
+    "vitest": "pnpm test:web",
+    "test:web": "pnpm --filter @remata/web test"
+  }
+}

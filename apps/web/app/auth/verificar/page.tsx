@@ -1,0 +1,52 @@
+import { redirect } from 'next/navigation';
+import { VerifyOtpForm } from './verify-otp-form';
+import { formatBoliviaPhone } from '@/lib/validations/auth/phone';
+
+type VerificarPageProps = {
+  searchParams: Promise<{ phone?: string; redirect?: string }>;
+};
+
+export default async function AuthVerificarPage({ searchParams }: VerificarPageProps) {
+  const params = await searchParams;
+
+  // Si no hay phone en los params, volver al paso 1
+  if (!params.phone) {
+    redirect('/auth');
+  }
+
+  const phoneFormatted = formatBoliviaPhone(params.phone);
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        {/* Header */}
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
+            Verificá tu código
+          </h1>
+          <p className="mt-2 text-sm text-remata-stone">
+            Enviamos un SMS al{' '}
+            <span className="font-semibold text-remata-ink">+591 {phoneFormatted}</span>.
+            Ingresá el código de 6 dígitos.
+          </p>
+        </div>
+
+        {/* Formulario */}
+        <div className="auth-surface p-6">
+          <VerifyOtpForm
+            phone={params.phone}
+            redirect={params.redirect}
+          />
+        </div>
+
+        {/* Volver */}
+        <p className="mt-4 text-center text-xs text-remata-stone">
+          ¿Número incorrecto?{' '}
+          <a href="/auth" className="font-semibold text-remata-orange hover:underline">
+            Cambiarlo
+          </a>
+        </p>
+      </div>
+    </main>
+  );
+}

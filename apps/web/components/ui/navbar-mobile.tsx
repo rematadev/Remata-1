@@ -1,0 +1,99 @@
+'use client';
+
+import Link from 'next/link';
+import type { Route } from 'next';
+import { usePathname } from 'next/navigation';
+import { Home, Search, PlusCircle, ShoppingBag, User } from 'lucide-react';
+
+type NavbarMobileProps = {
+  isAuth: boolean;
+  isSeller: boolean;
+};
+
+type MobileTab = {
+  href: string;
+  label: string;
+  icon: typeof Home;
+  match: (pathname: string) => boolean;
+};
+
+export function NavbarMobile({ isAuth, isSeller }: NavbarMobileProps) {
+  const pathname = usePathname();
+
+  const tabs: MobileTab[] = [
+    {
+      href: '/',
+      label: 'Inicio',
+      icon: Home,
+      match: (p) => p === '/',
+    },
+    {
+      href: '/subastas',
+      label: 'Subastas',
+      icon: Search,
+      match: (p) => p.startsWith('/subastas'),
+    },
+    ...(isSeller
+      ? [{
+          href: '/publicar',
+          label: 'Publicar',
+          icon: PlusCircle,
+          match: (p: string) => p === '/publicar',
+        }]
+      : []),
+    {
+      href: isAuth ? '/mis-ordenes' : '/auth',
+      label: isAuth ? 'Órdenes' : 'Ingresar',
+      icon: ShoppingBag,
+      match: (p) => p.startsWith('/mis-ordenes'),
+    },
+    {
+      href: isAuth ? '/perfil' : '/auth',
+      label: isAuth ? 'Perfil' : 'Cuenta',
+      icon: User,
+      match: (p) => p === '/perfil' || p.startsWith('/mis-subastas'),
+    },
+  ];
+
+  return (
+    <nav
+      data-bottomnav
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-remata-stone/10 bg-remata-canvas/95 backdrop-blur-md sm:hidden"
+    >
+      <div className="flex items-center justify-around px-2 py-2">
+        {tabs.map((tab) => {
+          const isActive = tab.match(pathname);
+          const Icon = tab.icon;
+
+          return (
+            <Link
+              key={tab.href + tab.label}
+              href={tab.href as Route}
+              className={`
+                flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-medium transition-all
+                ${isActive
+                  ? 'text-remata-orange'
+                  : 'text-remata-stone hover:text-remata-ink'
+                }
+              `}
+            >
+              {/* Active indicator dot */}
+              {isActive && (
+                <span
+                  className="absolute -top-px h-0.5 w-6 rounded-full bg-remata-orange"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon
+                size={21}
+                strokeWidth={isActive ? 2.5 : 1.75}
+              />
+              {tab.label}
+            </Link>
+          );
+        })}
+      </div>
+      <div className="h-[env(safe-area-inset-bottom)]" />
+    </nav>
+  );
+}

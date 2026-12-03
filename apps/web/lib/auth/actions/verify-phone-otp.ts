@@ -1,0 +1,132 @@
+"use server";
+
+import { buildAuthPath } from "@/lib/auth/build-auth-path";
+import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { VerifyOtpActionState } from "@/lib/types/auth";
+import { verifyOtpSchema } from "@/lib/validations/auth/verification";
+import {
+	fromBoliviaE164,
+	normalizeBoliviaPhone,
+	toBoliviaE164,
+} from "@/lib/validations/auth/phone";
+
+export async function verifyPhoneOtp(
+	_previousState: VerifyOtpActionState,
+	formData: FormData,
+): Promise<VerifyOtpActionState> {
+	const redirect = formData.get("redirect");
+	const safeRedirectTarget = resolveAuthRedirect(
+		typeof redirect === "string" ? redirect : null,
+	);
+	const parsedInput = verifyOtpSchema.safeParse({
+		phone:
+			typeof formData.get("phone") === "string"
+				? normalizeBoliviaPhone(String(formData.get("phone")))
+				: "",
+		code:
+			typeof formData.get("code") === "string"
+				? String(formData.get("code")).trim()
+				: "",
+	});
+
+	if (!parsedInput.success) {
+		return {
+			status: "error",
+			message: "Revisa el código y vuelve a intentarlo.",
+			fieldErrors: parsedInput.error.flatten().fieldErrors,
+			redirectTo: null,
+			requiresProfileCompletion: false,
+		};
+	}
+
+	const supabase = await createServerSupabaseClient();
+
+	if (!supabase) {
+		return {
+			status: "error",
+			message:
+				"La verificación OTP ya está diseñada, pero este entorno todavía no tiene Supabase conectado.",
+			fieldErrors: {},
+			redirectTo: null,
+			requiresProfileCompletion: false,
+		};
+	}
+
+	const { error: otpError } = await supabase.auth.verifyOtp({
+		phone: toBoliviaE164(parsedInput.data.phone),
+		token: parsedInput.data.code,
+		type: "sms",
+	});
+
+	if (otpError) {
+		return {
+			status: "error",
+			message:
+				"Ese código no coincide. Revísalo o pide uno nuevo cuando se habilite el reenvío.",
+			fieldErrors: {},
+			redirectTo: null,
+			requiresProfileCompletion: false,
+		};
+	}
+
+	const {
+		data: { user },
+		error: userError,
+	} = await supabase.auth.getUser();
+
+	if (userError || !user) {
+		return {
+			status: "error",
+			message:
+				"Validamos el código, pero no pudimos abrir tu sesión. Inténtalo otra vez.",
+			fieldErrors: {},
+			redirectTo: null,
+			requiresProfileCompletion: false,
+		};
+	}
+
+	const { data: profile, error: profileError } = await supabase
+		.from("usuarios")
+		.select("id")
+		.eq("id", user.id)
+		.maybeSingle();
+
+	if (profileError) {
+		return {
+			status: "error",
+			message:
+				"Ingresaste bien, pero no pudimos revisar si tu perfil ya existe. Inténtalo otra vez en un rato.",
+			fieldErrors: {},
+			redirectTo: null,
+			requiresProfileCompletion: false,
+		};
+	}
+
+	if (!profile) {
+		return {
+			status: "success",
+			message:
+				"Código confirmado. Falta un paso breve para dejar tu cuenta lista.",
+			fieldErrors: {},
+			redirectTo: buildAuthPath(
+				"/auth/completar-perfil",
+				typeof redirect === "string" ? redirect : undefined,
+			),
+			requiresProfileCompletion: true,
+		};
+	}
+
+	const verifiedPhone = fromBoliviaE164(user.phone);
+	const successMessage = verifiedPhone
+		? `Listo, ingresaste con el ${verifiedPhone}.`
+		: "Listo, tu ingreso quedó confirmado.";
+
+	return {
+		status: "success",
+		message: successMessage,
+		fieldErrors: {},
+		redirectTo: safeRedirectTarget,
+		requiresProfileCompletion: false,
+	};
+}

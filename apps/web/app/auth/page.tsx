@@ -1,0 +1,55 @@
+import { PhoneForm } from './phone-form';
+
+type AuthPageProps = {
+  searchParams: Promise<{ redirect?: string }>;
+};
+
+export default async function AuthPage({ searchParams }: AuthPageProps) {
+  const { redirect } = await searchParams;
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-4 py-12">
+
+      {/* Decorative bg ring */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div
+          className="absolute -top-1/4 left-1/2 -translate-x-1/2 rounded-full"
+          style={{
+            width: '60vw', height: '60vw',
+            border: '60px solid rgba(212,104,10,0.06)',
+          }}
+        />
+      </div>
+
+      <div className="relative w-full max-w-sm">
+
+        {/* Branding */}
+        <div className="mb-8 text-center">
+          <h1
+            className="text-3xl font-black text-remata-ink"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Entrá a <span className="italic text-remata-orange">Remata</span>
+          </h1>
+          <p className="mt-2 text-sm text-remata-stone">
+            Ingresá tu celular boliviano y te mandamos un código SMS.
+          </p>
+        </div>
+
+        {/* Formulario */}
+        <div className="auth-surface p-6">
+          <PhoneForm redirect={redirect} />
+        </div>
+
+        {/* Nota legal */}
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-remata-stone/55">
+          Al continuar, aceptás nuestros Términos de Servicio y Política de Privacidad.
+          No compartimos tu número con terceros.
+        </p>
+      </div>
+    </main>
+  );
+}

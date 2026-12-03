@@ -1,0 +1,87 @@
+import type { CurrentUserLookup } from '@/lib/types/auth';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { fromBoliviaE164 } from '@/lib/validations/auth/phone';
+import { MOCK_CURRENT_USER } from '@/lib/mocks/data';
+
+export async function getCurrentUser(): Promise<CurrentUserLookup> {
+  const supabase = await createServerSupabaseClient();
+
+  if (!supabase) {
+    return MOCK_CURRENT_USER;
+  }
+
+  const {
+    data: { user },
+    error: userError
+  } = await supabase.auth.getUser();
+
+  if (userError) {
+    return {
+      status: 'unavailable',
+      user: null,
+      message: 'No pudimos revisar tu sesión en este momento.'
+    };
+  }
+
+  if (!user) {
+    return {
+      status: 'anonymous',
+      user: null,
+      message: null
+    };
+  }
+
+  const db = supabase.schema('public');
+
+  const { data: profile, error: profileError } = await db
+    .from('usuarios')
+    .select('id, telefono, nombre_completo, es_vendedor')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    return {
+      status: 'unavailable',
+      user: null,
+      message: 'No pudimos consultar el perfil de onboarding.'
+    };
+  }
+
+  let storeSlug: string | null = null;
+
+  if (profile?.es_vendedor) {
+    const { data: store, error: storeError } = await db
+      .from('tiendas')
+      .select('slug')
+      .eq('usuario_id', user.id)
+      .maybeSingle();
+
+    if (storeError) {
+      return {
+        status: 'unavailable',
+        user: null,
+        message: 'No pudimos consultar la tienda asociada a tu cuenta.'
+      };
+    }
+
+    storeSlug = store?.slug ?? null;
+  }
+
+  return {
+    status: 'authenticated',
+    message: null,
+    user: {
+      id: user.id,
+      phone: fromBoliviaE164(user.phone),
+      profile: profile
+        ? {
+            id: profile.id,
+            phone: profile.telefono,
+            fullName: profile.nombre_completo,
+            isSeller: profile.es_vendedor,
+            storeSlug
+          }
+        : null
+    }
+  };
+}

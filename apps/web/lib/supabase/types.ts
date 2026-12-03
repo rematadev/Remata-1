@@ -1,0 +1,276 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+// Enums que mapean a los tipos de PostgreSQL
+export type CondicionProducto =
+  | 'nuevo_con_etiqueta'
+  | 'nuevo_sin_etiqueta'
+  | 'como_nuevo'
+  | 'buen_estado'
+  | 'aceptable'
+  | 'para_reparar';
+
+export type EstadoProducto =
+  | 'borrador'
+  | 'activo_precio_fijo'
+  | 'en_subasta'
+  | 'reservado'
+  | 'vendido'
+  | 'vendido_externamente'
+  | 'archivado'
+  | 'pausado';
+
+export type EstadoSubasta =
+  | 'programada'
+  | 'activa'
+  | 'finalizada'
+  | 'cancelada';
+
+export type Database = {
+  public: {
+    Tables: {
+      calificaciones: {
+        Row: {
+          id: string;
+          orden_id: string;
+          autor_id: string;
+          destinatario_id: string;
+          puntaje: number;
+          comentario: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          orden_id: string;
+          autor_id: string;
+          destinatario_id: string;
+          puntaje: number;
+          comentario?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          puntaje?: number;
+          comentario?: string | null;
+        };
+        Relationships: [];
+      };
+      categorias: {
+        Row: {
+          id: string;
+          nombre: string;
+          icono: string;
+          orden: number;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          nombre: string;
+          icono?: string;
+          orden?: number;
+          created_at?: string;
+        };
+        Update: {
+          nombre?: string;
+          icono?: string;
+          orden?: number;
+        };
+        Relationships: [];
+      };
+      productos: {
+        Row: {
+          id: string;
+          tienda_id: string;
+          vendedor_id: string;
+          categoria_id: string;
+          titulo: string;
+          descripcion: string;
+          condicion: CondicionProducto;
+          estado: EstadoProducto;
+          precio_base: number;
+          moneda: string;
+          fotos: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tienda_id: string;
+          vendedor_id: string;
+          categoria_id: string;
+          titulo: string;
+          descripcion?: string;
+          condicion: CondicionProducto;
+          estado?: EstadoProducto;
+          precio_base: number;
+          moneda?: string;
+          fotos?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          tienda_id?: string;
+          categoria_id?: string;
+          titulo?: string;
+          descripcion?: string;
+          condicion?: CondicionProducto;
+          estado?: EstadoProducto;
+          precio_base?: number;
+          fotos?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      pujas: {
+        Row: {
+          id: string;
+          subasta_id: string;
+          comprador_id: string;
+          monto: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          subasta_id: string;
+          comprador_id: string;
+          monto: number;
+          created_at?: string;
+        };
+        Update: {
+          monto?: number;
+        };
+        Relationships: [];
+      };
+      subastas: {
+        Row: {
+          id: string;
+          producto_id: string;
+          vendedor_id: string;
+          estado: EstadoSubasta;
+          precio_actual: number;
+          precio_reserva: number | null;
+          incremento_minimo: number;
+          moneda: string;
+          total_pujas: number;
+          ganador_id: string | null;
+          inicia_en: string;
+          finaliza_en: string;
+          finalizada_real_en: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          producto_id: string;
+          vendedor_id: string;
+          estado?: EstadoSubasta;
+          precio_actual: number;
+          precio_reserva?: number | null;
+          incremento_minimo?: number;
+          moneda?: string;
+          total_pujas?: number;
+          ganador_id?: string | null;
+          inicia_en: string;
+          finaliza_en: string;
+          finalizada_real_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          estado?: EstadoSubasta;
+          precio_actual?: number;
+          incremento_minimo?: number;
+          total_pujas?: number;
+          ganador_id?: string | null;
+          finaliza_en?: string;
+          finalizada_real_en?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      tiendas: {
+        Row: {
+          id: string;
+          usuario_id: string;
+          slug: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          usuario_id: string;
+          slug: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          usuario_id?: string;
+          slug?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      usuarios: {
+        Row: {
+          id: string;
+          telefono: string | null;
+          nombre_completo: string;
+          es_vendedor: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          telefono?: string | null;
+          nombre_completo: string;
+          es_vendedor?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          telefono?: string | null;
+          nombre_completo?: string;
+          es_vendedor?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      complete_vendedor_onboarding: {
+        Args: {
+          p_nombre_completo: string;
+          p_telefono: string;
+          p_store_slug: string;
+        };
+        Returns: {
+          usuario_id: string;
+          telefono: string;
+          nombre_completo: string;
+          es_vendedor: boolean;
+          tienda_id: string;
+          store_slug: string;
+        }[];
+      };
+      obtener_reputacion: {
+        Args: {
+          p_usuario_id: string;
+        };
+        Returns: Json;
+      };
+      procesar_puja: {
+        Args: {
+          p_subasta_id: string;
+          p_comprador_id: string;
+          p_monto: number;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      condicion_producto: CondicionProducto;
+      estado_producto: EstadoProducto;
+      estado_subasta: EstadoSubasta;
+    };
+    CompositeTypes: Record<string, never>;
+  };
+};

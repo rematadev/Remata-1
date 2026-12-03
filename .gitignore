@@ -1,0 +1,19 @@
+node_modules/
+.next/
+.turbo/
+.atl/
+.env
+.env.local
+.env.*.local
+coverage/
+dist/
+
+# Logs
+*.log
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Local agent tooling state
+.pi/
+.pi-subagents/

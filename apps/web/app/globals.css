@@ -1,0 +1,384 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+
+@theme {
+  /* ──────────────────────────────────────────────────────────────
+     NUEVA PALETA ÁMBAR/CREAM — Bolivian warm editorial
+     Los tokens mantienen los MISMOS NOMBRES que antes para que
+     todo el código existente herede el nuevo diseño sin cambios.
+     ────────────────────────────────────────────────────────────── */
+  --color-remata-orange: #D4680A;
+  --color-remata-ink:    #1A1209;
+  --color-remata-canvas: #FDF7EE;
+  --color-remata-stone:  #6B5B44;
+  --color-remata-white:  #FFFFFF;
+  --color-remata-sand:   #F5E5C8;
+  --color-remata-peach:  #FBEEDC;
+
+  /* Nuevos tokens para casos específicos del nuevo diseño */
+  --color-remata-amber-dark: #7A3500;
+  --color-remata-red-live:   #C13A1A;
+  --color-remata-amber-soft: #FEF9F2;
+
+  /* ── Sombras ── */
+  --shadow-soft:   0 18px 60px rgba(26, 18, 9, 0.08);
+  --shadow-card:   0 8px 32px rgba(26, 18, 9, 0.09);
+  --shadow-amber:  0 4px 20px rgba(212, 104, 10, 0.28);
+
+  /* ── Layout ── */
+  --radius-4xl: 2rem;
+
+  /* ── Easings ── */
+  --ease-fluid:  cubic-bezier(0.3, 0, 0, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Fuentes ── */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Animations ── */
+@keyframes floatCard {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-12px); }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.35; }
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top, rgba(212, 104, 10, 0.10), transparent 30%),
+    radial-gradient(circle at bottom right, rgba(26, 18, 9, 0.04), transparent 24%),
+    #FDF7EE;
+  color: #1A1209;
+}
+
+::selection {
+  background: rgba(212, 104, 10, 0.20);
+}
+
+@layer base {
+  * {
+    border-color: rgba(107, 91, 68, 0.12);
+  }
+
+  body {
+    font-family: var(--font-body);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.6;
+  }
+
+  a {
+    transition: color 0.2s;
+  }
+
+  /* ── Headings con Playfair Display ──
+     Esto hace que TODO h1, h2, h3, h4 del proyecto adopte la
+     tipografía editorial automáticamente, sin tocar los componentes. */
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+  }
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  /* Precios y números destacados — Playfair también */
+  .price-display, .stat-number {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+}
+
+@layer components {
+
+  /* ── Layout ── */
+  .container-shell {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 72rem;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 640px)  { .container-shell { padding-inline: 1.5rem; } }
+  @media (min-width: 1024px) { .container-shell { padding-inline: 2rem; } }
+
+  /* ── Surfaces ── */
+  .glass-panel {
+    border-radius: 2rem;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(12px);
+  }
+
+  .auth-surface {
+    border-radius: 1.6rem;
+    border: 1px solid rgba(26, 18, 9, 0.08);
+    background-color: white;
+    padding: 1rem;
+    box-shadow: 0 12px 32px rgba(26, 18, 9, 0.05);
+  }
+
+  /* ── Buttons ── */
+  .button-primary {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--color-remata-orange);
+    padding: 0.75rem 1.5rem;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-remata-white);
+    box-shadow: var(--shadow-amber);
+    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  }
+  .button-primary:hover {
+    background-color: var(--color-remata-amber-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(212, 104, 10, 0.38);
+  }
+  .button-primary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(212, 104, 10, 0.4);
+  }
+  .button-primary:active { transform: translateY(1px); }
+
+  .button-secondary {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1.5px solid var(--color-remata-ink);
+    background-color: transparent;
+    padding: 0.75rem 1.5rem;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-remata-ink);
+    transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.15s;
+  }
+  .button-secondary:hover {
+    border-color: var(--color-remata-orange);
+    color: var(--color-remata-orange);
+    background: rgba(212, 104, 10, 0.04);
+  }
+  .button-secondary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(212, 104, 10, 0.2);
+  }
+  .button-secondary:active { transform: translateY(1px); }
+
+  /* ── Eyebrow (mantiene compatibilidad con el uso existente) ── */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(212, 104, 10, 0.20);
+    background-color: var(--color-remata-sand);
+    padding: 0.25rem 0.85rem;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-remata-orange);
+  }
+
+  /* ── Section tag (nuevo — con guión ámbar) ── */
+  .section-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-remata-orange);
+  }
+  .section-tag::before {
+    content: '';
+    display: inline-block;
+    width: 22px;
+    height: 2px;
+    background: var(--color-remata-orange);
+    border-radius: 1px;
+  }
+
+  /* ── Auction card (nuevo estilo compartido) ── */
+  .auction-card {
+    background: white;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(107, 91, 68, 0.10);
+    overflow: hidden;
+    transition: transform 0.25s var(--ease-fluid),
+                border-color 0.2s,
+                box-shadow 0.2s;
+  }
+  .auction-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(212, 104, 10, 0.25);
+    box-shadow: 0 18px 42px rgba(26, 18, 9, 0.12);
+  }
+
+  /* ── Live badge ── */
+  .badge-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--color-remata-red-live);
+    color: white;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-family: var(--font-body);
+  }
+  .badge-live::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    background: white;
+    border-radius: 50%;
+    animation: pulseDot 1.2s ease-in-out infinite;
+  }
+
+  /* ── Form fields ── */
+  .field-shell {
+    width: 100%;
+    border-radius: 1.5rem;
+    border: 1px solid rgba(26, 18, 9, 0.10);
+    background-color: white;
+    padding: 0.875rem 1rem;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    color: var(--color-remata-ink);
+    outline: none;
+    transition: all 0.2s;
+  }
+  .field-shell::placeholder {
+    color: rgba(107, 91, 68, 0.6);
+  }
+  .field-shell:focus {
+    border-color: rgba(212, 104, 10, 0.5);
+    box-shadow: 0 0 0 4px rgba(212, 104, 10, 0.10);
+  }
+
+  /* ── Feedback states ── */
+  .feedback-success {
+    border-radius: 1.35rem;
+    border: 1px solid rgb(167, 243, 208);
+    background-color: rgba(236, 253, 245, 0.95);
+    padding: 1rem;
+    font-size: 0.875rem;
+    color: rgb(6, 78, 59);
+  }
+  .feedback-error {
+    border-radius: 1.35rem;
+    border: 1px solid rgb(254, 202, 202);
+    background-color: rgba(254, 242, 242, 0.95);
+    padding: 1rem;
+    font-size: 0.875rem;
+    color: rgb(153, 27, 27);
+  }
+  .feedback-warning {
+    border-radius: 1.35rem;
+    border: 1px solid rgb(253, 230, 138);
+    background-color: rgba(255, 251, 235, 0.95);
+    padding: 1rem;
+    font-size: 0.875rem;
+    color: rgb(120, 53, 15);
+  }
+
+  /* ── Auth fullscreen ── */
+  body:has([data-auth-layout]) [data-navbar],
+  body:has([data-auth-layout]) [data-bottomnav] {
+    display: none !important;
+  }
+  body:has([data-auth-layout]) .pb-16 {
+    padding-bottom: 0 !important;
+  }
+
+  /* ── Hero decorative shape ── */
+  .hero-diagonal {
+    position: absolute;
+    right: -6rem;
+    top: -4rem;
+    width: 55%;
+    height: 110%;
+    background: linear-gradient(135deg, #F5E5C8 0%, #EDCA8A 45%, #D4A350 100%);
+    transform: skewX(-8deg);
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* ── Animate on load ── */
+  .fade-up          { animation: fadeUp 0.7s var(--ease-fluid) both; }
+  .fade-up-1        { animation-delay: 0.10s; }
+  .fade-up-2        { animation-delay: 0.22s; }
+  .fade-up-3        { animation-delay: 0.34s; }
+  .fade-up-4        { animation-delay: 0.46s; }
+
+  .float-card       { animation: floatCard 4s ease-in-out infinite; }
+  .float-card-delay { animation: floatCard 4s ease-in-out 0.6s infinite; }
+
+  /* ── Surface card (tarjetas genéricas de perfil/tienda/orden) ── */
+  .surface-card {
+    background: white;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(107, 91, 68, 0.10);
+    padding: 1.25rem;
+  }
+
+  /* ── Avatar ámbar (unifica los círculos iniciales del perfil, nav, tienda) ── */
+  .avatar-amber {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: var(--color-remata-sand);
+    color: var(--color-remata-amber-dark);
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+}

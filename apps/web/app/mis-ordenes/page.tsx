@@ -1,0 +1,179 @@
+import { redirect } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { getSubastasGanadas, getSubastasDondePuje } from '@/lib/subastas/queries';
+import { SubastaCard } from '@/components/subastas/subasta-card';
+import { formatPrecio } from '@/lib/subastas/format';
+import type { Route } from 'next';
+
+export const dynamic = 'force-dynamic';
+
+const TABS = [
+  { key: 'pujando', label: 'Pujando' },
+  { key: 'ganadas', label: 'Ganadas' },
+] as const;
+
+type TabKey = typeof TABS[number]['key'];
+
+type MisOrdenesPageProps = {
+  searchParams: Promise<{ tab?: string }>;
+};
+
+export default async function MisOrdenesPage({ searchParams }: MisOrdenesPageProps) {
+  const params = await searchParams;
+  const currentUser = await getCurrentUser();
+
+  if (currentUser.status !== 'authenticated') {
+    redirect('/auth?redirect=/mis-ordenes');
+  }
+
+  const userId = currentUser.user.id;
+
+  const [pujando, ganadas] = await Promise.all([
+    getSubastasDondePuje(userId),
+    getSubastasGanadas(userId),
+  ]);
+
+  // Tab activo
+  const tabActivo: TabKey = TABS.some((t) => t.key === params.tab)
+    ? (params.tab as TabKey)
+    : 'pujando';
+
+  const subastasMostradas = tabActivo === 'pujando' ? pujando : ganadas;
+
+  const contadores = {
+    pujando: pujando.length,
+    ganadas: ganadas.length,
+  };
+
+  return (
+    <main className="container-shell py-6 sm:py-8">
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
+            Mis órdenes
+          </h1>
+          <p className="mt-1 text-sm text-remata-stone">
+            Subastas donde participaste o ganaste.
+          </p>
+        </div>
+
+        {/* Tabs */}
+        <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
+          {TABS.map((tab) => (
+            <Link
+              key={tab.key}
+              href={`/mis-ordenes?tab=${tab.key}` as Route}
+              className={`
+                flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
+                ${tabActivo === tab.key
+                  ? 'bg-white text-remata-ink shadow-sm'
+                  : 'text-remata-stone hover:text-remata-ink'
+                }
+              `}
+            >
+              {tab.label}
+              <span
+                className={`
+                  rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums
+                  ${tabActivo === tab.key
+                    ? 'bg-remata-orange text-white'
+                    : 'bg-remata-sand text-remata-stone'
+                  }
+                `}
+              >
+                {contadores[tab.key]}
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        {/* Contenido */}
+        {tabActivo === 'pujando' && subastasMostradas.length > 0 && (
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-4">
+            {subastasMostradas.map((subasta) => (
+              <SubastaCard key={subasta.id} subasta={subasta} />
+            ))}
+          </div>
+        )}
+
+        {tabActivo === 'ganadas' && subastasMostradas.length > 0 && (
+          <div className="mt-6 flex flex-col gap-3">
+            {subastasMostradas.map((subasta) => (
+              <div
+                key={subasta.id}
+                className="flex items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 transition-all hover:border-remata-orange/20 hover:shadow-sm"
+              >
+                {/* Thumbnail */}
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-remata-sand">
+                  {subasta.producto.fotos[0] ? (
+                    <Image
+                      src={subasta.producto.fotos[0]}
+                      alt={subasta.producto.titulo}
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-2xl text-remata-stone/30">
+                      📦
+                    </div>
+                  )}
+                </div>
+
+                {/* Info */}
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/mis-ordenes/${subasta.id}` as Route}
+                    className="truncate text-sm font-semibold text-remata-ink hover:text-remata-orange"
+                  >
+                    {subasta.producto.titulo}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-remata-stone">
+                    Vendedor: @{subasta.vendedor.tiendaSlug}
+                  </p>
+                </div>
+
+                {/* Precio final */}
+                <div className="shrink-0 text-right">
+                  <p className="text-xs font-medium text-remata-stone">Precio final</p>
+                  <p className="text-lg font-extrabold text-remata-ink">
+                    {formatPrecio(subasta.precioActual)}
+                  </p>
+                </div>
+
+                {/* Badge */}
+                <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+                  Ganada
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Estado vacío */}
+        {subastasMostradas.length === 0 && (
+          <div className="mt-12 text-center">
+            <p className="text-4xl">
+              {tabActivo === 'pujando' ? '🔨' : '🏆'}
+            </p>
+            <p className="mt-3 text-sm font-semibold text-remata-ink">
+              {tabActivo === 'pujando'
+                ? 'No estás pujando en ninguna subasta'
+                : 'Todavía no ganaste ninguna subasta'
+              }
+            </p>
+            <p className="mt-1 text-xs text-remata-stone">
+              Explorá subastas y hacé tu primera oferta.
+            </p>
+            <Link href="/subastas" className="button-primary mt-5 inline-flex text-xs">
+              Explorar subastas
+            </Link>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

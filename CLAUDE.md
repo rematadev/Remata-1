@@ -1,0 +1,265 @@
+# REMATA — Contexto permanente del proyecto
+
+> Leer este archivo completo antes de hacer cualquier cosa.
+> El PRD completo está en `PRD.md` en la raíz del proyecto.
+
+---
+
+## Qué es Remata
+
+Primera plataforma de subastas online con entrega garantizada de Bolivia.
+Foco inicial: Santa Cruz de la Sierra.
+
+Resuelve la desconfianza en el comercio informal (Facebook Marketplace, TikTok)
+agregando pagos en escrow, coordinación de entrega, logística con Yango y
+sistema de reputación verificada.
+
+---
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+|---|---|
+| Web | Next.js 15 + App Router (TypeScript estricto) |
+| Mobile (V2) | React Native + Expo SDK 52 (TypeScript) |
+| Base de datos | Supabase (PostgreSQL + Realtime + Auth + Storage) |
+| Styling | Tailwind CSS v4 — componentes propios |
+| UI compleja | shadcn/ui solo para: Dialog, DatePicker, Combobox |
+| Estado cliente | Zustand |
+| Estado servidor | TanStack React Query |
+| Auth | Supabase Auth + Twilio Verify (OTP SMS) |
+| Delivery | Yango API (integrar en V1.1) |
+| SMS | Twilio Verify |
+| Deploy web | Vercel |
+| Deploy mobile | Expo EAS |
+
+---
+
+## Estructura del proyecto
+
+```
+remata/
+├── CLAUDE.md              ← este archivo
+├── PRD.md                 ← requerimientos completos
+├── AGENTS.md              ← instrucciones para agentes
+├── apps/
+│   ├── web/               ← Next.js 15 (construir primero)
+│   │   ├── app/           ← App Router
+│   │   ├── components/    ← componentes reutilizables
+│   │   ├── lib/           ← supabase, utils, hooks
+│   │   └── stores/        ← Zustand stores
+│   └── mobile/            ← React Native + Expo (V2)
+├── packages/
+│   └── shared/            ← tipos TypeScript compartidos
+└── supabase/
+    └── migrations/        ← schema ya corrido en Supabase
+```
+
+---
+
+## Variables de entorno (apps/web/.env.local)
+
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_PHONE_NUMBER=
+TWILIO_VERIFY_SERVICE_SID=
+```
+
+---
+
+## Reglas de negocio CRÍTICAS — nunca violarlas
+
+1. El precio de subasta es **VINCULANTE** — no se renegocia después
+2. El pago va **DESPUÉS** de coordinar entrega, **NUNCA** antes
+3. Yango se dispatch **SOLO** cuando ambas partes confirmaron horario
+4. Timer se extiende **2 minutos** si hay puja en el último minuto
+5. Producto sin actividad **7 días** se archiva automáticamente
+6. El QR de pago es **ÚNICO por orden** — no el QR genérico del vendedor
+7. El vendedor **NO puede pujar** en su propia subasta
+8. La foto de entrega es **OBLIGATORIA** para liberar fondos
+
+---
+
+## Pantallas del proyecto
+
+### Públicas (sin login)
+| Ruta | Descripción | Estado |
+|---|---|---|
+| `/` | Landing con hero, subastas showcase, categorías, CTA | ✅ Construida |
+| `/subastas` | Feed con sidebar filtros, SearchBar, grid + SEO | ✅ Construida |
+| `/subastas/[id]` | Detalle con Realtime, countdown, puja form, historial + SEO | ✅ Construida |
+| `/tiendas/[slug]` | Tienda pública con tabs activas/finalizadas + SEO | ✅ Construida |
+| `/auth` | Ingreso de número de celular | ✅ Construida |
+| `/auth/verificar` | Verificación OTP | ✅ Construida |
+
+### Privadas (requieren login)
+| Ruta | Descripción | Estado |
+|---|---|---|
+| `/auth/completar-perfil` | Completar perfil + toggle vendedor + slug | ✅ Construida |
+| `/publicar` | Formulario Zod + server action atómica producto + subasta | ✅ Construida |
+| `/mis-subastas` | Tabs por estado + contadores + grid | ✅ Construida |
+| `/mis-ordenes` | Tabs pujando/ganadas | ✅ Construida |
+| `/mis-ordenes/[id]` | Timeline orden, producto, vendedor, resumen pago | ✅ Construida |
+| `/ordenes/[id]` | Coordinación dual vendedor/comprador, 5 pasos, reglas | ✅ Construida |
+| `/perfil` | Avatar, editar nombre, links, sign out | ✅ Construida |
+| `/vender` | Dashboard stats, acciones rápidas, subastas recientes | ✅ Construida |
+| `/tienda/editar` | Editar nombre + slug con check disponibilidad | ✅ Construida |
+
+---
+
+## Componentes compartidos existentes
+
+```
+components/
+├── ui/
+│   ├── navbar.tsx             ← Desktop sticky navbar con links contextuales
+│   ├── navbar-mobile.tsx      ← Bottom nav mobile con tabs según rol
+│   └── skeleton.tsx           ← Primitivos de loading (Skeleton, SkeletonCardGrid, etc.)
+├── subastas/
+│   ├── subasta-card.tsx       ← Card de subasta para grids (next/image + countdown)
+│   ├── subastas-grid.tsx      ← Grid responsivo de SubastaCards
+│   ├── subasta-detail-view.tsx ← Vista detalle con Realtime + pujas en vivo
+│   ├── countdown-timer.tsx    ← Timer con zona caliente (Client Component)
+│   ├── puja-form.tsx          ← Formulario de puja con Server Action
+│   ├── pujas-historial.tsx    ← Lista de pujas con Realtime
+│   ├── categorias-filter.tsx  ← Filtro por categorías horizontal
+│   ├── search-bar.tsx         ← Barra de búsqueda del feed
+│   ├── subastas-sidebar.tsx   ← Sidebar de filtros (categorías, condición, precio, tiempo)
+│   └── feed-header.tsx        ← Header del feed con contador
+└── landing/
+    ├── hero.tsx               ← Hero section con gradiente
+    ├── hero-search.tsx        ← Búsqueda en hero
+    ├── subastas-showcase.tsx  ← Grid de subastas para landing
+    ├── categorias-landing.tsx ← Grid de categorías
+    ├── como-funciona.tsx      ← Sección "Cómo funciona"
+    ├── por-que-remata.tsx     ← Diferenciadores
+    └── cta-final.tsx          ← CTA final
+```
+
+---
+
+## Supabase — tablas principales
+
+```
+usuarios          → perfiles (id = auth.users.id)
+tiendas           → catálogo público (@slug)
+productos         → artículos en cualquier modo
+subastas          → subastas activas con timer
+pujas             → historial de pujas
+ofertas           → negociación en precio fijo
+ordenes           → transacción generada al cerrarse una venta
+coordinacion_entrega → disponibilidad de ambas partes
+mensajes          → chat acotado por orden
+calificaciones    → reputación 1-5
+notificaciones    → alertas en tiempo real
+bumps             → destacados pagados
+visitas_producto  → tracking (V2)
+categorias        → 10 categorías bolivianas (ya insertadas)
+```
+
+## Supabase — función crítica para pujas
+
+```typescript
+// SIEMPRE usar esta función para procesar pujas
+// Maneja concurrencia atómica, extensión de timer y validaciones
+const { data } = await supabase.rpc('procesar_puja', {
+  p_subasta_id: subastaId,
+  p_comprador_id: compradorId,
+  p_monto: monto
+})
+// data.ok === false → mostrar data.error al usuario
+```
+
+## Supabase — función crítica para crear perfil
+
+```typescript
+// SIEMPRE usar esta función — crea usuario + tienda atómicamente
+const { data } = await supabase.rpc('crear_perfil_usuario', {
+  p_user_id: userId,
+  p_nombre: nombre,
+  p_telefono: telefono,
+  p_es_vendedor: esVendedor,
+  p_slug: slug ?? null,
+  p_nombre_tienda: nombre ?? null
+})
+// data.ok === false → mostrar data.error al usuario
+```
+
+---
+
+## Estado global — Zustand stores
+
+```
+stores/
+├── auth.store.ts      → sesión, usuario, teléfono temporal para OTP
+├── ui.store.ts        → loading global, modales, toasts
+└── subasta.store.ts   → subasta activa, pujas en tiempo real
+```
+
+---
+
+## Convenciones de código
+
+- **TypeScript estricto** — sin `any`, sin `as unknown`
+- **Server Components por defecto** — Client solo cuando hay interactividad
+- **Supabase server:** `createServerClient` con cookies
+- **Supabase client:** `createBrowserClient`
+- **Formularios:** react-hook-form + zod
+- **Errores:** siempre manejar, nunca catch vacío
+- **Nombres en español** para variables de dominio (subasta, puja, vendedor)
+- **Nombres en inglés** para infraestructura (handler, middleware, config)
+- **Comentarios** solo en lógica no obvia — no comentar cada línea
+
+---
+
+## Paleta de colores Remata
+
+```css
+--color-primary:    #FF5C1A  /* naranja — botones, acentos */
+--color-bg-dark:    #0D0D0D  /* fondo oscuro — landing */
+--color-bg-light:   #FAF8F5  /* fondo claro — pantallas internas */
+--color-grey-text:  #6B6560  /* texto secundario */
+--color-grey-light: #F0EDE8  /* fondos de cards */
+--color-white:      #FFFFFF  /* texto sobre fondo oscuro */
+```
+
+---
+
+## Features del MVP (construir ahora)
+
+- [x] Auth por número de celular boliviano + OTP SMS
+- [ ] Feed de subastas activas en tiempo real
+- [ ] Publicar producto con fotos y condición obligatoria
+- [ ] Subastas con timer en tiempo real (Supabase Realtime)
+- [ ] Tiendas de vendedor con URL pública (@slug)
+- [ ] Coordinación de entrega post-subasta
+- [ ] Pago QR único por orden
+- [ ] Chat acotado por orden
+- [ ] Oferta/contraoferta en precio fijo
+- [ ] Bump para destacar productos
+- [ ] Sistema de reputación y calificaciones
+
+## Features fuera del MVP — NO construir ahora
+
+- Remata Flash (TikTok Live) → V2
+- Live streaming → V3
+- Dispatch automático de Yango → siempre hay coordinación previa
+- Escrow automático con API bancaria → flujo manual al inicio
+- Precio sugerido por IA → V2
+- Oferta privada a visitantes → V2
+
+---
+
+## Documentación — usar context7 para
+
+- Next.js 15 App Router
+- Supabase JS v2
+- TanStack React Query v5
+- Zustand v5
+- Tailwind CSS v4
+- Expo SDK 52
+- React Native 0.76
