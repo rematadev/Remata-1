@@ -26,7 +26,7 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 
 - [x] T7 S9 — RLS policies for `usuarios`/`tiendas` + public view `perfiles_publicos` (no telefono); app reads other users through the view; pgTAP + vitest — worker — commit: 46a185f (native review approved review-bad0f57373a279c4)
 
-- [ ] T8 S10 — Minimum increment >= Bs 10 and multiple of 10 (form, server action, DB check + default 10); bid amount input steps by 10 — worker — commit: _
+- [x] T8 S10 — Minimum increment >= Bs 10 and multiple of 10 (form, server action, DB check + default 10); bid amount input steps by 10 — worker — commit: d31432e
 
 ## Log
 - L1 User: "quiero saber todas las funcionalidades que tiene le proyecto hace mucho que lo deje y no me acuerdo en que quede, tiene alguna configuracion para incluir la api de yango?" → then "si" → chose "Las dos en orden".
