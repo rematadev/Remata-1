@@ -561,7 +561,8 @@ export async function getReputacion(usuarioId: string): Promise<ReputacionResume
   }
 
   // Llamar a la función obtener_reputacion() que calcula todo en el servidor
-  const rpcCall = supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+  // bind: rpc is a class method that reads this.rest.
+  const rpcCall = supabase.rpc.bind(supabase) as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 
   const { data, error } = await rpcCall('obtener_reputacion', {
     p_usuario_id: usuarioId,

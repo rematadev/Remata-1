@@ -50,7 +50,8 @@ export async function pujarEnSubasta(
 
 	// procesar_puja retorna Json — los tipos manuales no infieren Args correctamente.
 	// Cast seguro vía unknown porque supabase-js infiere never sin tipos generados.
-	const rpcCall = supabase.rpc as unknown as (
+	// bind: rpc is a class method that reads this.rest.
+	const rpcCall = supabase.rpc.bind(supabase) as unknown as (
 		fn: string,
 		args: Record<string, unknown>,
 	) => Promise<{ data: unknown; error: { message: string } | null }>;
