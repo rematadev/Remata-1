@@ -186,9 +186,9 @@ describe('confirmarEntrega', () => {
     cliente.respuesta = { data: { ok: true, confirmado: true }, error: null };
     createClientMock.mockResolvedValue(cliente);
 
-    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1' }));
+    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1', revision: '3' }));
 
-    expect(cliente.llamadas).toEqual([['confirmar_entrega', { p_orden_id: ORDEN_ID }]]);
+    expect(cliente.llamadas).toEqual([['confirmar_entrega', { p_orden_id: ORDEN_ID, p_revision: 3 }]]);
     expect(estado).toEqual({ status: 'success', message: 'Horario confirmado por ambas partes.' });
     expect(revalidatePathMock).toHaveBeenCalledWith('/ordenes/sub-1');
     expect(revalidatePathMock).toHaveBeenCalledWith('/mis-ordenes/sub-1');
@@ -199,7 +199,7 @@ describe('confirmarEntrega', () => {
     cliente.respuesta = { data: { ok: false, error: 'Ya confirmaste esta propuesta. Falta la otra parte.' }, error: null };
     createClientMock.mockResolvedValue(cliente);
 
-    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1' }));
+    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1', revision: '3' }));
 
     expect(estado).toEqual({ status: 'error', message: 'Ya confirmaste esta propuesta. Falta la otra parte.' });
     expect(revalidatePathMock).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe('confirmarEntrega', () => {
     cliente.respuesta = { data: null, error: { message: 'boom' } };
     createClientMock.mockResolvedValue(cliente);
 
-    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1' }));
+    const estado = await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1', revision: '3' }));
 
     expect(estado).toEqual({ status: 'error', message: 'No pudimos confirmar el horario. Intentá de nuevo.' });
   });

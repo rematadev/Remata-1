@@ -58,6 +58,7 @@ describe('getCoordinacionEntrega', () => {
       propuesto_por: 'comp-1',
       confirmado_comprador_en: '2026-12-05T12:00:00+00:00',
       confirmado_vendedor_en: null,
+      revision: 2,
       created_at: '',
       updated_at: '',
     });
@@ -71,6 +72,7 @@ describe('getCoordinacionEntrega', () => {
       propuestoPor: 'comp-1',
       confirmadoCompradorEn: '2026-12-05T12:00:00+00:00',
       confirmadoVendedorEn: null,
+      revision: 2,
     });
     expect(tablas).toEqual(['coordinacion_entrega']);
     expect(filtros).toEqual([['orden_id', 'ord-1']]);

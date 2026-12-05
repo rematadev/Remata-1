@@ -97,6 +97,7 @@ export type Database = {
           propuesto_por: string;
           confirmado_comprador_en: string | null;
           confirmado_vendedor_en: string | null;
+          revision: number;
           created_at: string;
           updated_at: string;
         };
@@ -110,6 +111,7 @@ export type Database = {
           propuesto_por: string;
           confirmado_comprador_en?: string | null;
           confirmado_vendedor_en?: string | null;
+          revision?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -120,6 +122,7 @@ export type Database = {
           propuesto_por?: string;
           confirmado_comprador_en?: string | null;
           confirmado_vendedor_en?: string | null;
+          revision?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -336,6 +339,7 @@ export type Database = {
       confirmar_entrega: {
         Args: {
           p_orden_id: string;
+          p_revision: number;
         };
         Returns: Json;
       };

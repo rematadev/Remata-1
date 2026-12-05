@@ -4,7 +4,7 @@
 -- party's confirmation, and the order moves to pago_pendiente only after both
 -- confirmed (CLAUDE.md rules 2 and 3).
 begin;
-select plan(77);
+select plan(84);
 
 -- Fixtures: seller a1, buyer b1, third party b2; four orders.
 insert into auth.users (id, email) values
@@ -46,14 +46,14 @@ insert into public.ordenes (id, subasta_id, producto_id, vendedor_id, comprador_
 select has_table('public', 'coordinacion_entrega', 'coordinacion_entrega table exists');
 select enum_has_labels('public', 'modalidad_entrega', array['delivery', 'pickup'], 'modalidad_entrega has delivery and pickup');
 select has_function('public', 'proponer_entrega', array['uuid', 'modalidad_entrega', 'text', 'timestamp with time zone'], 'proponer_entrega exists');
-select has_function('public', 'confirmar_entrega', array['uuid'], 'confirmar_entrega exists');
+select has_function('public', 'confirmar_entrega', array['uuid', 'integer'], 'confirmar_entrega exists');
 select col_is_unique('public', 'coordinacion_entrega', 'orden_id', 'one coordination per order');
 select is(
   (select prosecdef from pg_proc where oid = 'public.proponer_entrega(uuid, public.modalidad_entrega, text, timestamptz)'::regprocedure),
   true, 'proponer_entrega is SECURITY DEFINER'
 );
 select is(
-  (select prosecdef from pg_proc where oid = 'public.confirmar_entrega(uuid)'::regprocedure),
+  (select prosecdef from pg_proc where oid = 'public.confirmar_entrega(uuid, integer)'::regprocedure),
   true, 'confirmar_entrega is SECURITY DEFINER'
 );
 select throws_ok(
@@ -69,7 +69,7 @@ select throws_ok(
   '42501', null, 'anon cannot execute proponer_entrega'
 );
 select throws_ok(
-  $$select public.confirmar_entrega('00000000-0000-0000-0000-000000000301')$$,
+  $$select public.confirmar_entrega('00000000-0000-0000-0000-000000000301', 1)$$,
   '42501', null, 'anon cannot execute confirmar_entrega'
 );
 reset role;
@@ -132,7 +132,7 @@ select is(
   'the buyer must choose a modalidad'
 );
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "Todavía no hay una propuesta de entrega."}'::jsonb,
   'cannot confirm without a proposal'
 );
@@ -193,7 +193,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 
 -- The proposer cannot confirm their own proposal.
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "Ya confirmaste esta propuesta. Falta la otra parte."}'::jsonb,
   'the proposer cannot confirm their own proposal'
 );
@@ -205,7 +205,7 @@ select is(
 -- Third party cannot confirm or read.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "Orden no encontrada."}'::jsonb,
   'a third party cannot confirm'
 );
@@ -257,7 +257,7 @@ select is(
   'coordinando', 'order stays coordinando after a counter-proposal'
 );
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "Ya confirmaste esta propuesta. Falta la otra parte."}'::jsonb,
   'the seller cannot confirm their own counter-proposal'
 );
@@ -265,7 +265,7 @@ select is(
 -- ── O1: buyer confirms → pago_pendiente ─────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": true, "confirmado": true}'::jsonb,
   'the buyer confirms the seller horario'
 );
@@ -281,7 +281,7 @@ select is(
 
 -- Confirming twice and proposing after both confirmed are rejected.
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "El horario ya fue confirmado por ambas partes."}'::jsonb,
   'confirming twice is rejected'
 );
@@ -292,7 +292,7 @@ select is(
 );
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000301', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000301')),
   '{"ok": false, "error": "El horario ya fue confirmado por ambas partes."}'::jsonb,
   'the seller cannot confirm again after both confirmed'
 );
@@ -332,6 +332,7 @@ select results_eq(
   $$values ('pickup'::text, null::text, '00000000-0000-0000-0000-0000000000b1'::uuid, now(), null::timestamptz)$$,
   'pickup stores no direccion'
 );
+select is((select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000303'), 1, 'first proposal has revision 1');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select is(
   public.proponer_entrega('00000000-0000-0000-0000-000000000303', null, null, now() + interval '3 hours'),
@@ -343,6 +344,7 @@ select results_eq(
   $$values ('pickup'::text, null::text, now() + interval '3 hours', '00000000-0000-0000-0000-0000000000a1'::uuid, null::timestamptz, now())$$,
   'seller counter-proposal on pickup keeps pickup'
 );
+select is((select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000303'), 2, 'counter-proposal increments revision');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select is(
   public.proponer_entrega('00000000-0000-0000-0000-000000000303', 'delivery', 'Calle Sucre 45', now() + interval '5 hours'),
@@ -354,15 +356,35 @@ select results_eq(
   $$values ('delivery'::text, 'Calle Sucre 45'::text, now() + interval '5 hours', '00000000-0000-0000-0000-0000000000b1'::uuid, now(), null::timestamptz)$$,
   'buyer counter-proposal changes modalidad/direccion, clears the seller and confirms the buyer'
 );
+select is((select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000303'), 3, 'every proposal increments revision');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+
+-- The seller still has an older proposal open: confirming it is rejected.
+select set_config('test.coordinacion_md5', (select md5(to_jsonb(c)::text) from public.coordinacion_entrega c where orden_id = '00000000-0000-0000-0000-000000000303'), true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000303'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000303', 1),
+  '{"ok": false, "error": "La propuesta cambió. Revisá el nuevo horario antes de confirmar."}'::jsonb,
+  'confirming a stale revision after a buyer re-proposal is rejected'
+);
+select is(
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000303', null),
+  '{"ok": false, "error": "La propuesta cambió. Revisá el nuevo horario antes de confirmar."}'::jsonb,
+  'confirming without a revision is rejected'
+);
+select is(
+  (select md5(to_jsonb(c)::text) from public.coordinacion_entrega c where orden_id = '00000000-0000-0000-0000-000000000303'),
+  current_setting('test.coordinacion_md5'),
+  'rejected stale confirmations leave the coordination byte-identical'
+);
+select is((select estado::text from public.ordenes where id = '00000000-0000-0000-0000-000000000303'), 'coordinando', 'rejected stale confirmations leave the order coordinando');
+select is(
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000303', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000303')),
   '{"ok": true, "confirmado": true}'::jsonb,
   'the seller confirms the buyer proposal'
 );
 select is((select estado::text from public.ordenes where id = '00000000-0000-0000-0000-000000000303'), 'pago_pendiente', 'O3 moves to pago_pendiente');
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000303'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000303', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000303')),
   '{"ok": false, "error": "El horario ya fue confirmado por ambas partes."}'::jsonb,
   'the seller confirming twice is rejected'
 );
@@ -384,7 +406,7 @@ update public.coordinacion_entrega set horario = now() - interval '1 minute' whe
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000304'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000304', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000304')),
   '{"ok": false, "error": "El horario propuesto ya pasó. Proponé uno nuevo."}'::jsonb,
   'a past horario cannot be confirmed'
 );
@@ -403,7 +425,7 @@ select is(
 );
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000304'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000304', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000304')),
   '{"ok": true, "confirmado": true}'::jsonb,
   'the buyer confirms the new horario'
 );
@@ -419,7 +441,7 @@ select is(
   'proponer_entrega requires an authenticated user'
 );
 select is(
-  public.confirmar_entrega('00000000-0000-0000-0000-000000000302'),
+  public.confirmar_entrega('00000000-0000-0000-0000-000000000302', (select revision from public.coordinacion_entrega where orden_id = '00000000-0000-0000-0000-000000000302')),
   '{"ok": false, "error": "Necesitás iniciar sesión."}'::jsonb,
   'confirmar_entrega requires an authenticated user'
 );

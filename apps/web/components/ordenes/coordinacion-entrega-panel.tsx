@@ -42,7 +42,9 @@ export function CoordinacionEntregaPanel({
         <PropuestaActual coordinacion={coordinacion} usuarioId={usuarioId} esComprador={esComprador} />
       )}
 
-      {accion === 'confirmar' && <ConfirmarHorarioForm ordenId={ordenId} subastaId={subastaId} />}
+      {accion === 'confirmar' && coordinacion && (
+        <ConfirmarHorarioForm ordenId={ordenId} subastaId={subastaId} revision={coordinacion.revision} />
+      )}
 
       {(accion === 'proponer' || accion === 'confirmar' || accion === 'esperar_confirmacion') && (
         <PropuestaForm
@@ -138,13 +140,23 @@ function MensajeEstado({ state }: { state: EntregaActionState }) {
   );
 }
 
-function ConfirmarHorarioForm({ ordenId, subastaId }: { ordenId: string | null; subastaId: string }) {
+function ConfirmarHorarioForm({
+  ordenId,
+  subastaId,
+  revision,
+}: {
+  ordenId: string | null;
+  subastaId: string;
+  revision: number;
+}) {
   const [state, formAction, isPending] = useActionState(confirmarEntrega, initialEntregaActionState);
 
   return (
     <form action={formAction} className="mt-3">
       <input type="hidden" name="ordenId" value={ordenId ?? ''} />
       <input type="hidden" name="subastaId" value={subastaId} />
+      {/* La propuesta mostrada: si cambió, la RPC rechaza la confirmación. */}
+      <input type="hidden" name="revision" value={revision} />
       <button type="submit" disabled={isPending} className="button-primary w-full text-xs disabled:cursor-not-allowed disabled:opacity-60">
         {isPending ? 'Confirmando...' : 'Confirmar horario'}
       </button>

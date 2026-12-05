@@ -13,6 +13,8 @@ export type CoordinacionEntrega = {
   propuestoPor: string;
   confirmadoCompradorEn: string | null;
   confirmadoVendedorEn: string | null;
+  /** Se envía al confirmar para no aceptar una propuesta que cambió. */
+  revision: number;
 };
 
 export const MODALIDAD_ENTREGA_LABELS: Record<ModalidadEntrega, string> = {
@@ -40,5 +42,6 @@ export function mapearCoordinacionEntrega(row: CoordinacionEntregaRow): Coordina
     propuestoPor: row.propuesto_por,
     confirmadoCompradorEn: row.confirmado_comprador_en,
     confirmadoVendedorEn: row.confirmado_vendedor_en,
+    revision: row.revision,
   };
 }

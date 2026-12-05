@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { crearFormularioEntregaSchema, horarioLocalAIso, proponerEntregaSchema } from './schemas';
+import { confirmarEntregaSchema, crearFormularioEntregaSchema, horarioLocalAIso, proponerEntregaSchema } from './schemas';
 
 const ORDEN_ID = '00000000-0000-0000-0000-000000000301';
 const AHORA = new Date('2026-12-05T12:00:00.000Z');
@@ -141,5 +141,14 @@ describe('horarioLocalAIso', () => {
     expect(horarioLocalAIso('2027-02-30T10:00')).toBeNull();
     expect(horarioLocalAIso('2027-01-15T25:00')).toBeNull();
     expect(horarioLocalAIso('2027-01-15T10:30:00.000Z')).toBeNull();
+  });
+});
+
+describe('confirmarEntregaSchema', () => {
+  it('exige la revisión de la propuesta vista como entero positivo', () => {
+    expect(confirmarEntregaSchema.safeParse({ ordenId: ORDEN_ID, subastaId: 'sub-1', revision: '3' }).data?.revision).toBe(3);
+    for (const revision of [undefined, '0', '1.5', 'x']) {
+      expect(confirmarEntregaSchema.safeParse({ ordenId: ORDEN_ID, subastaId: 'sub-1', revision }).success).toBe(false);
+    }
   });
 });

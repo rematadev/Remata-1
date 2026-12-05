@@ -14,6 +14,7 @@ function coordinacion(parcial: Partial<CoordinacionEntrega> = {}): CoordinacionE
     propuestoPor: COMPRADOR,
     confirmadoCompradorEn: '2026-12-05T12:00:00.000Z',
     confirmadoVendedorEn: null,
+    revision: 1,
     ...parcial,
   };
 }

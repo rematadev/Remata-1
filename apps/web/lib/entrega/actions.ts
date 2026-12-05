@@ -80,6 +80,7 @@ export async function confirmarEntrega(
   const parsed = confirmarEntregaSchema.safeParse({
     ordenId: campo(formData, 'ordenId') ?? '',
     subastaId: campo(formData, 'subastaId') ?? '',
+    revision: campo(formData, 'revision'),
   });
 
   if (!parsed.success) {
@@ -94,7 +95,10 @@ export async function confirmarEntrega(
   if (userError || !user) return { status: 'error', message: 'Necesitás iniciar sesión.' };
 
   const rpcCall = supabase.rpc.bind(supabase) as unknown as RpcCall;
-  const { data, error } = await rpcCall('confirmar_entrega', { p_orden_id: parsed.data.ordenId });
+  const { data, error } = await rpcCall('confirmar_entrega', {
+    p_orden_id: parsed.data.ordenId,
+    p_revision: parsed.data.revision,
+  });
 
   const resultado = interpretarRespuestaEntrega(data, error, 'No pudimos confirmar el horario. Intentá de nuevo.');
   if (!resultado.ok) return { status: 'error', message: resultado.message };

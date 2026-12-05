@@ -40,6 +40,7 @@ export type ProponerEntregaInput = z.infer<typeof proponerEntregaSchema>;
 export const confirmarEntregaSchema = z.object({
   ordenId: z.string().uuid('Orden inválida.'),
   subastaId: z.string().min(1, 'Orden inválida.'),
+  revision: z.coerce.number().int().positive('Propuesta inválida.'),
 });
 
 /** Valores del formulario: horario viene de un input datetime-local, siempre en hora de Bolivia. */

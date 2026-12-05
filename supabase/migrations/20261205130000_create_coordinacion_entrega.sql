@@ -24,6 +24,8 @@ create table if not exists public.coordinacion_entrega (
   propuesto_por uuid not null references public.usuarios (id) on delete restrict,
   confirmado_comprador_en timestamptz,
   confirmado_vendedor_en timestamptz,
+  -- Bumped by every proposal; confirmar_entrega must name the revision it confirms.
+  revision integer not null default 1,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
@@ -144,7 +146,8 @@ begin
          horario = excluded.horario,
          propuesto_por = excluded.propuesto_por,
          confirmado_comprador_en = excluded.confirmado_comprador_en,
-         confirmado_vendedor_en = excluded.confirmado_vendedor_en;
+         confirmado_vendedor_en = excluded.confirmado_vendedor_en,
+         revision = public.coordinacion_entrega.revision + 1;
 
   if v_orden.estado = 'pendiente_coordinacion' then
     update public.ordenes set estado = 'coordinando' where id = p_orden_id;
@@ -154,7 +157,7 @@ begin
 end;
 $$;
 
-create or replace function public.confirmar_entrega(p_orden_id uuid)
+create or replace function public.confirmar_entrega(p_orden_id uuid, p_revision integer)
 returns jsonb
 language plpgsql
 security definer
@@ -193,6 +196,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Esta orden ya no se puede coordinar.');
   end if;
 
+  -- Reject confirming terms the caller never saw (the proposal was replaced).
+  if p_revision is null or v_coordinacion.revision <> p_revision then
+    return jsonb_build_object('ok', false, 'error', 'La propuesta cambió. Revisá el nuevo horario antes de confirmar.');
+  end if;
+
   if v_coordinacion.propuesto_por = v_usuario_id then
     return jsonb_build_object('ok', false, 'error', 'Ya confirmaste esta propuesta. Falta la otra parte.');
   end if;
@@ -219,10 +227,10 @@ $$;
 
 revoke all on function public.proponer_entrega(uuid, public.modalidad_entrega, text, timestamptz) from public, anon;
 grant execute on function public.proponer_entrega(uuid, public.modalidad_entrega, text, timestamptz) to authenticated;
-revoke all on function public.confirmar_entrega(uuid) from public, anon;
-grant execute on function public.confirmar_entrega(uuid) to authenticated;
+revoke all on function public.confirmar_entrega(uuid, integer) from public, anon;
+grant execute on function public.confirmar_entrega(uuid, integer) to authenticated;
 
 comment on function public.proponer_entrega(uuid, public.modalidad_entrega, text, timestamptz) is
 'Propone (o contrapropone) la entrega de una orden como el usuario autenticado. La primera propuesta es del comprador; solo él define modalidad y dirección. Reinicia confirmaciones y confirma al proponente.';
-comment on function public.confirmar_entrega(uuid) is
-'La parte que no propuso confirma el horario. Con ambas confirmaciones la orden pasa a pago_pendiente.';
+comment on function public.confirmar_entrega(uuid, integer) is
+'La parte que no propuso confirma el horario de la revisión que vio. Con ambas confirmaciones la orden pasa a pago_pendiente.';
