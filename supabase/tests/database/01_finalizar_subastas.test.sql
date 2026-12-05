@@ -1,6 +1,6 @@
 -- Tests for auction closing and order creation (finalizar_subastas_vencidas).
 begin;
-select plan(30);
+select plan(46);
 
 -- Isolate from demo seed data (rolled back at the end).
 update public.subastas set estado = 'cancelada' where estado = 'activa';
@@ -75,6 +75,59 @@ select is((select count(*)::int from public.ordenes where vendedor_id = '0000000
 update public.subastas set finaliza_en = now() - interval '1 second' where id = '00000000-0000-0000-0000-000000000204';
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000000202'), 0, 'targeting an already closed auction closes nothing');
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000000204'), 1, 'targeting an expired auction closes it');
+select is((select estado::text from public.subastas where id = '00000000-0000-0000-0000-000000000204'), 'finalizada', 'targeted auction is finalizada');
+select results_eq(
+  $$select comprador_id, monto, comision from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000204'$$,
+  $$values ('00000000-0000-0000-0000-0000000000b2'::uuid, 120.00::numeric(12,2), 8.40::numeric(12,2))$$,
+  'targeted auction creates the order for its winner at the binding price'
+);
+select is((select estado::text from public.productos where id = '00000000-0000-0000-0000-000000000104'), 'reservado', 'targeted auction product becomes reservado');
+
+-- Hardening fixtures: a poison row, a healthy row, an auction that already has
+-- an order, and a price exactly at the reserve, all expired in the same run.
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
+  ('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto envenenado', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000106', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto sano', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto con orden previa', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000108', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto en la reserva', 'buen_estado', 'en_subasta', 100);
+
+insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, precio_reserva, total_pujas, ganador_id, inicia_en, finaliza_en) values
+  -- Winner equals seller: the order insert violates ordenes_partes_chk.
+  ('00000000-0000-0000-0000-000000000205', '00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-0000000000a1', 'activa', 300, null, 1, '00000000-0000-0000-0000-0000000000a1', now() - interval '2 days', now() - interval '3 minutes'),
+  ('00000000-0000-0000-0000-000000000206', '00000000-0000-0000-0000-000000000106', '00000000-0000-0000-0000-0000000000a1', 'activa', 300, null, 1, '00000000-0000-0000-0000-0000000000b1', now() - interval '2 days', now() - interval '2 minutes'),
+  ('00000000-0000-0000-0000-000000000207', '00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-0000000000a1', 'activa', 400, null, 2, '00000000-0000-0000-0000-0000000000b2', now() - interval '2 days', now() - interval '2 minutes'),
+  ('00000000-0000-0000-0000-000000000208', '00000000-0000-0000-0000-000000000108', '00000000-0000-0000-0000-0000000000a1', 'activa', 500, 500, 4, '00000000-0000-0000-0000-0000000000b1', now() - interval '2 days', now() - interval '2 minutes');
+
+insert into public.ordenes (subasta_id, producto_id, vendedor_id, comprador_id, monto, comision) values
+  ('00000000-0000-0000-0000-000000000207', '00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b2', 99, 5);
+
+select is(public.finalizar_subastas_vencidas(), 3, 'a failing auction is skipped and the other 3 still close');
+
+-- Poison row stays untouched.
+select is((select estado::text from public.subastas where id = '00000000-0000-0000-0000-000000000205'), 'activa', 'auction whose order cannot be created stays activa');
+select is((select count(*)::int from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000205'), 0, 'no order for the failing auction');
+select is((select estado::text from public.productos where id = '00000000-0000-0000-0000-000000000105'), 'en_subasta', 'failing auction product is unchanged');
+
+-- Healthy row in the same run still closes.
+select is((select estado::text from public.subastas where id = '00000000-0000-0000-0000-000000000206'), 'finalizada', 'healthy auction in the same run is finalizada');
+select is((select count(*)::int from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000206'), 1, 'healthy auction in the same run gets its order');
+select is((select estado::text from public.productos where id = '00000000-0000-0000-0000-000000000106'), 'reservado', 'healthy auction product becomes reservado');
+
+-- Existing order: the auction closes, the order is neither duplicated nor overwritten.
+select is((select estado::text from public.subastas where id = '00000000-0000-0000-0000-000000000207'), 'finalizada', 'auction with an existing order is finalizada');
+select is((select count(*)::int from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000207'), 1, 'existing order is not duplicated');
+select is((select monto from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000207'), 99.00::numeric(12,2), 'existing order is not overwritten');
+
+-- Price exactly at the reserve sells.
+select is((select estado::text from public.subastas where id = '00000000-0000-0000-0000-000000000208'), 'finalizada', 'auction at the reserve is finalizada');
+select results_eq(
+  $$select comprador_id, monto, comision from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000208'$$,
+  $$values ('00000000-0000-0000-0000-0000000000b1'::uuid, 500.00::numeric(12,2), 35.00::numeric(12,2))$$,
+  'price equal to the reserve creates the order'
+);
+
+-- The failing auction keeps being skipped and is never counted.
+select is(public.finalizar_subastas_vencidas(), 0, 'the failing auction is not counted on later runs');
 
 -- RLS: only the buyer and the seller can read the order.
 set local role authenticated;
