@@ -49,10 +49,7 @@ export default async function PerfilPage() {
 						</p>
 						{profile.isSeller && profile.storeSlug && (
 							<Link
-								href={{
-									pathname: "/tiendas/[slug]",
-									query: { slug: profile.storeSlug },
-								}}
+								href={`/tiendas/${encodeURIComponent(profile.storeSlug)}`}
 								className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-remata-sand px-3 py-1 text-xs font-medium text-remata-orange hover:bg-remata-peach transition-colors"
 							>
 								🏪 @{profile.storeSlug}
