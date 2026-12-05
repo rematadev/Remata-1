@@ -1,7 +1,7 @@
 -- Tests for procesar_puja: bids by authenticated buyers must update the auction,
 -- and nobody can bid on behalf of another user.
 begin;
-select plan(16);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'vendedor@test.local'),
@@ -89,6 +89,57 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 update public.subastas set precio_actual = 1 where id = '00000000-0000-0000-0000-000000000201';
 reset role;
 select is((select precio_actual from public.subastas where id = '00000000-0000-0000-0000-000000000201'), 120.00::numeric(12,2), 'buyer cannot update the auction directly');
+
+-- Bids can only be created through procesar_puja: direct inserts are denied.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select throws_ok(
+  $$insert into public.pujas (subasta_id, comprador_id, monto) values ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000a1', 1)$$,
+  '42501', null, 'direct insert into pujas is denied'
+);
+reset role;
+select is((select count(*)::int from public.pujas where subasta_id = '00000000-0000-0000-0000-000000000201'), 2, 'denied direct insert stores no bid');
+
+select ok(
+  (select prosecdef from pg_proc where oid = 'public.procesar_puja(uuid,uuid,numeric)'::regprocedure),
+  'procesar_puja is SECURITY DEFINER'
+);
+select is(
+  (select proconfig from pg_proc where oid = 'public.procesar_puja(uuid,uuid,numeric)'::regprocedure),
+  array['search_path=""']::text[],
+  'procesar_puja has an empty search_path'
+);
+
+create function pg_temp.bid_state_hash()
+returns text language sql as $$
+  select md5(jsonb_build_array(
+    (select jsonb_agg(to_jsonb(s) order by id) from public.subastas s),
+    (select jsonb_agg(to_jsonb(p) order by id) from public.pujas p)
+  )::text)
+$$;
+
+update public.subastas set estado = 'cancelada' where id = '00000000-0000-0000-0000-000000000201';
+create temp table rejected_state as select pg_temp.bid_state_hash() as hash;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+select is(
+  public.procesar_puja('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000b1', 125),
+  '{"ok": false, "error": "Esta subasta no está activa."}'::jsonb,
+  'inactive auction is rejected'
+);
+reset role;
+select is(pg_temp.bid_state_hash(), (select hash from rejected_state), 'inactive rejection changes no auction or bid data');
+
+update public.subastas set estado = 'activa', finaliza_en = now() - interval '1 second' where id = '00000000-0000-0000-0000-000000000201';
+update rejected_state set hash = pg_temp.bid_state_hash();
+set local role authenticated;
+select is(
+  public.procesar_puja('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-0000000000b1', 125),
+  '{"ok": false, "error": "Esta subasta ya terminó."}'::jsonb,
+  'expired auction is rejected'
+);
+reset role;
+select is(pg_temp.bid_state_hash(), (select hash from rejected_state), 'expired rejection changes no auction or bid data');
 
 select * from finish();
 rollback;
