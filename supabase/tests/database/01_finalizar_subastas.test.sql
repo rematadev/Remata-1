@@ -1,6 +1,6 @@
 -- Tests for auction closing and order creation (finalizar_subastas_vencidas).
 begin;
-select plan(25);
+select plan(30);
 
 -- Isolate from demo seed data (rolled back at the end).
 update public.subastas set estado = 'cancelada' where estado = 'activa';
@@ -90,6 +90,27 @@ reset role;
 
 select is(public.calcular_comision(50), 5.00::numeric(12,2), 'commission has a Bs 5 minimum');
 select is((select count(*)::int from cron.job where jobname = 'finalizar-subastas-vencidas' and schedule = '* * * * *'), 1, 'pg_cron runs the closing every minute');
+
+-- Seller can read but not change or delete the order.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select is((select count(*)::int from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000201'), 1, 'the seller can read the order');
+with changed as (
+  update public.ordenes set monto = 1 where subasta_id = '00000000-0000-0000-0000-000000000201' returning *
+)
+select is(count(*)::int, 0, 'the seller cannot update the order') from changed;
+with changed as (
+  delete from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000201' returning *
+)
+select is(count(*)::int, 0, 'the seller cannot delete the order') from changed;
+reset role;
+
+-- Anonymous visitors can trigger the closing fallback but cannot read orders.
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select is(public.finalizar_subastas_vencidas('ffffffff-ffff-ffff-ffff-ffffffffffff'), 0, 'anonymous call with an unknown auction is a no-op');
+select is((select count(*)::int from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000201'), 0, 'anonymous visitors cannot read orders');
+reset role;
 
 select * from finish();
 rollback;
