@@ -11,6 +11,7 @@ import type {
   ReputacionCompacta,
 } from '@/lib/subastas/types';
 import { calcularInsignia } from '@/lib/subastas/types';
+import { calcularComision } from '@/lib/subastas/ordenes';
 import type { CondicionProducto, EstadoSubasta } from '@/lib/supabase/types';
 import type { CurrentUserLookup } from '@/lib/types/auth';
 
@@ -524,6 +525,7 @@ export function getMockOrdenDetalle(subastaId: string, compradorId: string): Ord
     subastaId: raw.id,
     estado: 'pendiente_coordinacion',
     precioFinal: raw.precioActual,
+    comision: calcularComision(raw.precioActual),
     moneda: raw.moneda,
     finalizadaEn: raw.finalizaEn,
     producto: {

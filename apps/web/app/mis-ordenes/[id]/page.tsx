@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getOrdenDetalle } from '@/lib/subastas/queries';
+import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EstadoOrden } from '@/lib/subastas/types';
@@ -21,6 +22,9 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
   if (currentUser.status !== 'authenticated') {
     redirect(`/auth?redirect=/mis-ordenes/${id}`);
   }
+
+  // Respaldo del cron: si la subasta venció, se crea la orden antes de leerla.
+  await finalizarSubastaSiVencio(id);
 
   const orden = await getOrdenDetalle(id, currentUser.user.id);
 

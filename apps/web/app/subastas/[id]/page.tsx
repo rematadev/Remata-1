@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSubastaById } from '@/lib/subastas/queries';
+import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { getPujasBySubasta } from '@/lib/subastas/queries-pujas';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { SubastaDetailView } from '@/components/subastas/subasta-detail-view';
@@ -45,6 +46,9 @@ export async function generateMetadata({ params }: SubastaDetailPageProps): Prom
 
 export default async function SubastaDetailPage({ params }: SubastaDetailPageProps) {
   const { id } = await params;
+
+  // Respaldo del cron: cerrar la subasta si ya venció antes de leerla.
+  await finalizarSubastaSiVencio(id);
 
   const [subasta, pujas, userLookup] = await Promise.all([
     getSubastaById(id),

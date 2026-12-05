@@ -25,6 +25,16 @@ export type EstadoSubasta =
   | 'finalizada'
   | 'cancelada';
 
+export type EstadoOrden =
+  | 'pendiente_coordinacion'
+  | 'coordinando'
+  | 'pago_pendiente'
+  | 'pago_confirmado'
+  | 'en_camino'
+  | 'entregado'
+  | 'completada'
+  | 'cancelada';
+
 export type Database = {
   public: {
     Tables: {
@@ -72,6 +82,39 @@ export type Database = {
           nombre?: string;
           icono?: string;
           orden?: number;
+        };
+        Relationships: [];
+      };
+      ordenes: {
+        Row: {
+          id: string;
+          subasta_id: string;
+          producto_id: string;
+          vendedor_id: string;
+          comprador_id: string;
+          monto: number;
+          comision: number;
+          moneda: string;
+          estado: EstadoOrden;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          subasta_id: string;
+          producto_id: string;
+          vendedor_id: string;
+          comprador_id: string;
+          monto: number;
+          comision: number;
+          moneda?: string;
+          estado?: EstadoOrden;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          estado?: EstadoOrden;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -251,6 +294,12 @@ export type Database = {
           store_slug: string;
         }[];
       };
+      finalizar_subastas_vencidas: {
+        Args: {
+          p_subasta_id?: string | null;
+        };
+        Returns: number;
+      };
       obtener_reputacion: {
         Args: {
           p_usuario_id: string;
@@ -270,6 +319,7 @@ export type Database = {
       condicion_producto: CondicionProducto;
       estado_producto: EstadoProducto;
       estado_subasta: EstadoSubasta;
+      estado_orden: EstadoOrden;
     };
     CompositeTypes: Record<string, never>;
   };

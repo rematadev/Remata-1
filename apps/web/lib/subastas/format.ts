@@ -10,6 +10,18 @@ export function formatPrecio(monto: number, moneda = 'BOB'): string {
 }
 
 /**
+ * Como formatPrecio pero conserva centavos cuando el monto los tiene
+ * (comisión guardada en ordenes.comision): Bs 52,50 — enteros quedan Bs 147.
+ */
+export function formatPrecioCentavos(monto: number, moneda = 'BOB'): string {
+  if (moneda === 'BOB' && !Number.isInteger(monto)) {
+    return `Bs ${monto.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  return formatPrecio(monto, moneda);
+}
+
+/**
  * Calcula tiempo restante legible: "2h 15m", "45m", "3m 20s", "Terminó"
  */
 export function tiempoRestante(finalizaEn: string): string {

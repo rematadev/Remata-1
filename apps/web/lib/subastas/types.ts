@@ -1,4 +1,6 @@
-import type { CondicionProducto, EstadoSubasta } from '@/lib/supabase/types';
+import type { CondicionProducto, EstadoOrden, EstadoSubasta } from '@/lib/supabase/types';
+
+export type { EstadoOrden };
 
 /** Info mínima de reputación para badges en cards y feed */
 export type ReputacionCompacta = {
@@ -89,22 +91,25 @@ export type VendedorStats = {
   subastasCanceladas: number;
 };
 
-/** Estado del flujo post-subasta para /mis-ordenes/[id] */
-export type EstadoOrden =
-  | 'pendiente_coordinacion'
-  | 'coordinando'
-  | 'pago_pendiente'
-  | 'pago_confirmado'
-  | 'en_camino'
-  | 'entregado'
-  | 'completada'
-  | 'cancelada';
+/**
+ * Datos guardados de la orden de una subasta (tabla ordenes).
+ * `id` es null en mock mode, donde la orden se deriva de la subasta.
+ */
+export type OrdenResumen = {
+  id: string | null;
+  subastaId: string;
+  estado: EstadoOrden;
+  monto: number;
+  comision: number;
+  moneda: string;
+};
 
-/** Orden (derivada de subasta finalizada hasta que exista tabla ordenes) */
+/** Orden con producto y partes para /mis-ordenes/[id] (se busca por subasta_id) */
 export type OrdenDetalle = {
   subastaId: string;
   estado: EstadoOrden;
   precioFinal: number;
+  comision: number;
   moneda: string;
   finalizadaEn: string;
   producto: {

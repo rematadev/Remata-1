@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
-import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, TiendaPublica, VendedorStats, OrdenDetalle, ReputacionResumen } from './types';
+import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, TiendaPublica, VendedorStats, OrdenDetalle, OrdenResumen, ReputacionResumen } from './types';
+import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
   MOCK_SUBASTAS,
   MOCK_CATEGORIAS,
@@ -18,6 +19,7 @@ type ProductoRow = Database['public']['Tables']['productos']['Row'];
 type UsuarioRow = Database['public']['Tables']['usuarios']['Row'];
 type TiendaRow = Database['public']['Tables']['tiendas']['Row'];
 type CategoriaRow = Database['public']['Tables']['categorias']['Row'];
+type OrdenRow = Database['public']['Tables']['ordenes']['Row'];
 
 type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>;
 
@@ -454,8 +456,40 @@ export async function getVendedorStats(vendedorId: string): Promise<VendedorStat
 }
 
 /**
- * Trae el detalle de una "orden" (subasta finalizada) para /mis-ordenes/[id].
- * Hasta que exista tabla ordenes, derivamos la orden de la subasta finalizada.
+ * Lee la orden de una subasta (a lo sumo una por subasta_id).
+ * RLS solo deja leerla al comprador y al vendedor.
+ */
+async function leerOrdenPorSubasta(supabase: SupabaseClient, subastaId: string): Promise<OrdenRow | null> {
+  const { data, error } = await supabase
+    .from('ordenes')
+    .select('*')
+    .eq('subasta_id', subastaId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data as OrdenRow;
+}
+
+/**
+ * Orden de una subasta para /ordenes/[id] (vendedor o comprador).
+ * En mock mode se deriva de la subasta finalizada.
+ */
+export async function getOrdenPorSubasta(subastaId: string): Promise<OrdenResumen | null> {
+  const supabase = await createServerSupabaseClient();
+
+  if (!supabase) {
+    const subasta = getMockSubastaDetalle(subastaId);
+    if (!subasta || subasta.estado !== 'finalizada') return null;
+    return crearOrdenResumenMock(subasta);
+  }
+
+  const orden = await leerOrdenPorSubasta(supabase, subastaId);
+  return orden ? mapearOrdenResumen(orden) : null;
+}
+
+/**
+ * Trae el detalle de la orden de una subasta para /mis-ordenes/[id] (comprador).
+ * La URL usa el id de la subasta; la orden se busca por subasta_id.
  */
 export async function getOrdenDetalle(subastaId: string, compradorId: string): Promise<OrdenDetalle | null> {
   const supabase = await createServerSupabaseClient();
@@ -463,6 +497,9 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
   if (!supabase) {
     return getMockOrdenDetalle(subastaId, compradorId);
   }
+
+  const orden = await leerOrdenPorSubasta(supabase, subastaId);
+  if (!orden || orden.comprador_id !== compradorId) return null;
 
   const { data: subastaRaw, error: subastaError } = await supabase
     .from('subastas')
@@ -472,9 +509,6 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
 
   if (subastaError || !subastaRaw) return null;
   const subasta = subastaRaw as SubastaRow;
-
-  // Verificar que el comprador es el ganador
-  if (subasta.ganador_id !== compradorId) return null;
 
   const { data: productoRaw } = await supabase
     .from('productos')
@@ -497,7 +531,7 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
   const { data: compradorRaw } = await supabase
     .from('usuarios')
     .select('*')
-    .eq('id', compradorId)
+    .eq('id', orden.comprador_id)
     .single();
 
   if (!compradorRaw) return null;
@@ -510,31 +544,8 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
     .single();
 
   const tienda = tiendaRaw as TiendaRow | null;
-  const fotos = Array.isArray(producto.fotos) ? (producto.fotos as string[]) : [];
 
-  return {
-    subastaId: subasta.id,
-    estado: 'pendiente_coordinacion', // Estado inicial hasta que exista tabla ordenes
-    precioFinal: subasta.precio_actual,
-    moneda: subasta.moneda,
-    finalizadaEn: subasta.finalizada_real_en ?? subasta.finaliza_en,
-    producto: {
-      id: producto.id,
-      titulo: producto.titulo,
-      descripcion: producto.descripcion,
-      condicion: producto.condicion,
-      fotos,
-    },
-    vendedor: {
-      id: vendedor.id,
-      nombreCompleto: vendedor.nombre_completo,
-      tiendaSlug: tienda?.slug ?? '',
-    },
-    comprador: {
-      id: comprador.id,
-      nombreCompleto: comprador.nombre_completo,
-    },
-  };
+  return mapearOrdenDetalle({ orden, subasta, producto, vendedor, comprador, tienda });
 }
 
 /**

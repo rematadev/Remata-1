@@ -2,8 +2,9 @@ import { redirect, notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
-import { getSubastaById, getReputacion, yaCalificoOrden } from '@/lib/subastas/queries';
-import { formatPrecio } from '@/lib/subastas/format';
+import { getSubastaById, getOrdenPorSubasta, getReputacion, yaCalificoOrden } from '@/lib/subastas/queries';
+import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
+import { formatPrecioCentavos } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EstadoOrden } from '@/lib/subastas/types';
 import { CalificarForm } from '@/components/reputacion/calificar-form';
@@ -23,6 +24,9 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
   if (currentUser.status !== 'authenticated') {
     redirect(`/auth?redirect=/ordenes/${id}`);
   }
+
+  // Respaldo del cron: si la subasta venció, se cierra y se crea la orden antes de leer.
+  await finalizarSubastaSiVencio(id);
 
   const subasta = await getSubastaById(id);
   if (!subasta) notFound();
@@ -65,7 +69,26 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
     );
   }
 
-  const estadoOrden: EstadoOrden = 'pendiente_coordinacion';
+  const orden = await getOrdenPorSubasta(id);
+
+  if (!orden) {
+    return (
+      <main className="container-shell py-12">
+        <div className="mx-auto max-w-md text-center">
+          <p className="text-5xl">📭</p>
+          <h1 className="mt-5 text-3xl font-bold text-remata-ink">Sin orden</h1>
+          <p className="mt-2 text-sm text-remata-stone">
+            Esta subasta terminó sin ganador, así que no se generó una orden.
+          </p>
+          <Link href={`/subastas/${id}` as Route} className="button-secondary mt-6 inline-flex text-sm">
+            Ver subasta
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const estadoOrden: EstadoOrden = orden.estado;
 
   const [reputacionVendedor, yaCalificado] = await Promise.all([
     !esVendedor ? getReputacion(subasta.vendedor.id) : Promise.resolve(null),
@@ -97,7 +120,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               {subasta.producto.titulo}
             </h1>
             <span className="mt-2 inline-flex rounded-full bg-remata-peach px-3 py-1 text-xs font-medium text-remata-orange border border-remata-orange/20">
-              Pendiente de coordinación
+              {ESTADO_ORDEN_LABELS[estadoOrden]}
             </span>
           </div>
           <div className="shrink-0 text-right">
@@ -106,7 +129,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               className="text-3xl font-bold text-remata-orange"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {formatPrecio(subasta.precioActual)}
+              {formatPrecioCentavos(orden.monto)}
             </p>
           </div>
         </div>
@@ -233,12 +256,12 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               <dl className="mt-3 flex flex-col divide-y divide-remata-stone/8">
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-xs text-remata-stone">Precio final</dt>
-                  <dd className="text-sm font-bold text-remata-ink">{formatPrecio(subasta.precioActual)}</dd>
+                  <dd className="text-sm font-bold text-remata-ink">{formatPrecioCentavos(orden.monto)}</dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-xs text-remata-stone">Comisión Remata (7%)</dt>
                   <dd className="text-sm font-medium text-remata-stone">
-                    {esVendedor ? `- ${formatPrecio(Math.max(Math.round(subasta.precioActual * 0.07), 5))}` : '—'}
+                    {esVendedor ? `- ${formatPrecioCentavos(orden.comision)}` : '—'}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
@@ -252,7 +275,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                       className="text-xl font-bold text-emerald-600"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      {formatPrecio(subasta.precioActual - Math.max(Math.round(subasta.precioActual * 0.07), 5))}
+                      {formatPrecioCentavos(orden.monto - orden.comision)}
                     </dd>
                   </div>
                 )}
@@ -269,6 +292,17 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
     </main>
   );
 }
+
+const ESTADO_ORDEN_LABELS: Record<EstadoOrden, string> = {
+  pendiente_coordinacion: 'Pendiente de coordinación',
+  coordinando: 'Coordinando',
+  pago_pendiente: 'Pago pendiente',
+  pago_confirmado: 'Pago confirmado',
+  en_camino: 'En camino',
+  entregado: 'Entregado',
+  completada: 'Completada',
+  cancelada: 'Cancelada',
+};
 
 // ── Componente interno ────────────────────────────────────────────────────────
 
