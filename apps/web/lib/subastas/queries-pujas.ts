@@ -4,7 +4,7 @@ import type { PujaItem } from './types';
 import { getMockPujas } from '@/lib/mocks/data';
 
 type PujaRow = Database['public']['Tables']['pujas']['Row'];
-type UsuarioRow = Database['public']['Tables']['usuarios']['Row'];
+type PerfilPublico = Pick<Database['public']['Views']['perfiles_publicos']['Row'], 'id' | 'nombre_completo'>;
 
 /**
  * Trae las últimas pujas de una subasta, ordenadas por más reciente.
@@ -32,11 +32,11 @@ export async function getPujasBySubasta(subastaId: string, limit = 20): Promise<
   // Traer nombres de compradores
   const compradorIds = [...new Set(pujas.map((p) => p.comprador_id))];
   const { data: compradoresRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select('id, nombre_completo')
     .in('id', compradorIds);
 
-  const compradores = (compradoresRaw ?? []) as UsuarioRow[];
+  const compradores = (compradoresRaw ?? []) as PerfilPublico[];
   const nombreMap = new Map(compradores.map((c) => [c.id, c.nombre_completo]));
 
   return pujas.map((row) => ({

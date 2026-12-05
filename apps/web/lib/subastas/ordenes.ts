@@ -5,7 +5,7 @@ type Tables = Database['public']['Tables'];
 type OrdenRow = Tables['ordenes']['Row'];
 type SubastaRow = Tables['subastas']['Row'];
 type ProductoRow = Tables['productos']['Row'];
-type UsuarioRow = Tables['usuarios']['Row'];
+type PerfilPublico = Pick<Database['public']['Views']['perfiles_publicos']['Row'], 'id' | 'nombre_completo'>;
 type TiendaRow = Tables['tiendas']['Row'];
 
 /**
@@ -44,8 +44,8 @@ export function mapearOrdenDetalle(filas: {
   orden: OrdenRow;
   subasta: SubastaRow;
   producto: ProductoRow;
-  vendedor: UsuarioRow;
-  comprador: UsuarioRow;
+  vendedor: PerfilPublico;
+  comprador: PerfilPublico;
   tienda: TiendaRow | null;
 }): OrdenDetalle {
   const { orden, subasta, producto, vendedor, comprador, tienda } = filas;

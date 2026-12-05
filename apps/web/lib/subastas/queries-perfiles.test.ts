@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }));
+
+vi.mock('@/lib/supabase/server', () => ({
+  createServerSupabaseClient: createClientMock,
+}));
+
+import { getOrdenDetalle, getSubastaById, getSubastasActivas, getTiendaPorSlug } from './queries';
+import { getPujasBySubasta } from './queries-pujas';
+import { MOCK_SUBASTAS } from '@/lib/mocks/data';
+
+type Fila = Record<string, unknown>;
+type Filtro = { col: string; valores: unknown[] };
+type Consulta = { tabla: string; columnas: string | null; filtros: Filtro[] };
+type Respuesta = { data: unknown; error: null };
+
+/**
+ * Cliente falso: registra tabla, columnas pedidas y filtros (eq/in).
+ * Await directo devuelve todas las filas que cumplen; single/maybeSingle la primera.
+ */
+function crearClienteFalso(tablas: Record<string, Fila[]>) {
+  const consultas: Consulta[] = [];
+  const from = vi.fn((tabla: string) => {
+    const consulta: Consulta = { tabla, columnas: null, filtros: [] };
+    consultas.push(consulta);
+    const filas = () =>
+      (tablas[tabla] ?? []).filter((f) => consulta.filtros.every(({ col, valores }) => valores.includes(f[col])));
+    const uno = (): Promise<Respuesta> => Promise.resolve({ data: filas()[0] ?? null, error: null });
+    const builder = {
+      select: (columnas?: string) => {
+        consulta.columnas = columnas ?? '*';
+        return builder;
+      },
+      eq: (col: string, val: unknown) => {
+        consulta.filtros.push({ col, valores: [val] });
+        return builder;
+      },
+      in: (col: string, vals: unknown[]) => {
+        consulta.filtros.push({ col, valores: vals });
+        return builder;
+      },
+      order: () => builder,
+      limit: () => builder,
+      gt: () => builder,
+      single: uno,
+      maybeSingle: uno,
+      then: (resolve: (r: Respuesta) => unknown, reject?: (e: unknown) => unknown) =>
+        Promise.resolve({ data: filas(), error: null }).then(resolve, reject),
+    };
+    return builder;
+  });
+  return { cliente: { from }, consultas };
+}
+
+const perfiles: Fila[] = [
+  { id: 'vend-1', nombre_completo: 'Carlos', es_vendedor: true },
+  { id: 'comp-1', nombre_completo: 'María', es_vendedor: false },
+];
+
+const subasta: Fila = {
+  id: 'sub-1', producto_id: 'prod-1', vendedor_id: 'vend-1', estado: 'activa', precio_actual: 100,
+  incremento_minimo: 5, moneda: 'BOB', total_pujas: 1, inicia_en: '', finaliza_en: '2026-12-06T00:00:00Z',
+  ganador_id: 'comp-1', precio_reserva: null, finalizada_real_en: null,
+};
+
+const tablas: Record<string, Fila[]> = {
+  subastas: [subasta],
+  productos: [{ id: 'prod-1', titulo: 'Sofá', descripcion: 'd', condicion: 'buen_estado', fotos: [], categoria_id: 'hogar', precio_base: 100 }],
+  perfiles_publicos: perfiles,
+  tiendas: [{ usuario_id: 'vend-1', slug: 'carlos', created_at: '2026-01-01T00:00:00Z' }],
+  pujas: [{ id: 'puja-1', subasta_id: 'sub-1', comprador_id: 'comp-1', monto: 100, created_at: '' }],
+  ordenes: [{
+    id: 'ord-1', subasta_id: 'sub-1', producto_id: 'prod-1', vendedor_id: 'vend-1', comprador_id: 'comp-1',
+    monto: 100, comision: 7, moneda: 'BOB', estado: 'coordinando', created_at: '', updated_at: '',
+  }],
+};
+
+/** Las lecturas de otros usuarios van a perfiles_publicos, con columnas explícitas y sin telefono. */
+function esperarSoloPerfilesPublicos(consultas: Consulta[]) {
+  expect(consultas.some((c) => c.tabla === 'perfiles_publicos')).toBe(true);
+  expect(consultas.filter((c) => c.tabla === 'usuarios')).toEqual([]);
+  for (const c of consultas.filter((x) => x.tabla === 'perfiles_publicos')) {
+    expect(c.columnas).not.toBe('*');
+    expect(c.columnas).not.toContain('telefono');
+  }
+}
+
+afterEach(() => {
+  createClientMock.mockReset();
+});
+
+describe('lecturas de perfiles de otros usuarios', () => {
+  it('el feed hidrata vendedores desde perfiles_publicos', async () => {
+    const { cliente, consultas } = crearClienteFalso(tablas);
+    createClientMock.mockResolvedValue(cliente);
+
+    const feed = await getSubastasActivas();
+
+    esperarSoloPerfilesPublicos(consultas);
+    expect(consultas.find((c) => c.tabla === 'perfiles_publicos')?.filtros).toEqual([{ col: 'id', valores: ['vend-1'] }]);
+    expect(feed.map((s) => s.vendedor)).toEqual([{ id: 'vend-1', nombreCompleto: 'Carlos', tiendaSlug: 'carlos' }]);
+  });
+
+  it('el historial de pujas lee nombres de postores desde perfiles_publicos', async () => {
+    const { cliente, consultas } = crearClienteFalso(tablas);
+    createClientMock.mockResolvedValue(cliente);
+
+    const pujas = await getPujasBySubasta('sub-1');
+
+    esperarSoloPerfilesPublicos(consultas);
+    expect(pujas.map((p) => p.compradorNombre)).toEqual(['María']);
+  });
+
+  it('el detalle de subasta lee el vendedor desde perfiles_publicos', async () => {
+    const { cliente, consultas } = crearClienteFalso(tablas);
+    createClientMock.mockResolvedValue(cliente);
+
+    const detalle = await getSubastaById('sub-1');
+
+    esperarSoloPerfilesPublicos(consultas);
+    expect(detalle?.vendedor).toEqual({ id: 'vend-1', nombreCompleto: 'Carlos', tiendaSlug: 'carlos' });
+  });
+
+  it('la tienda pública lee el vendedor desde perfiles_publicos', async () => {
+    const { cliente, consultas } = crearClienteFalso(tablas);
+    createClientMock.mockResolvedValue(cliente);
+
+    const tienda = await getTiendaPorSlug('carlos');
+
+    esperarSoloPerfilesPublicos(consultas);
+    expect(tienda?.vendedor).toEqual({ id: 'vend-1', nombreCompleto: 'Carlos' });
+  });
+
+  it('el detalle de orden lee vendedor y comprador desde perfiles_publicos', async () => {
+    const { cliente, consultas } = crearClienteFalso(tablas);
+    createClientMock.mockResolvedValue(cliente);
+
+    const detalle = await getOrdenDetalle('sub-1', 'comp-1');
+
+    esperarSoloPerfilesPublicos(consultas);
+    expect(detalle?.vendedor).toEqual({ id: 'vend-1', nombreCompleto: 'Carlos', tiendaSlug: 'carlos' });
+    expect(detalle?.comprador).toEqual({ id: 'comp-1', nombreCompleto: 'María' });
+  });
+
+  it('en mock mode el feed no consulta la base', async () => {
+    createClientMock.mockResolvedValue(null);
+
+    const feed = await getSubastasActivas();
+
+    expect(feed.length).toBe(MOCK_SUBASTAS.filter((s) => s.estado === 'activa').length);
+  });
+});

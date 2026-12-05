@@ -319,7 +319,17 @@ export type Database = {
         Relationships: [];
       };
     };
-    Views: Record<string, never>;
+    Views: {
+      /** Perfil público de cualquier usuario, sin telefono (lee aunque el RLS de usuarios sea solo fila propia). */
+      perfiles_publicos: {
+        Row: {
+          id: string;
+          nombre_completo: string;
+          es_vendedor: boolean;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
       complete_vendedor_onboarding: {
         Args: {

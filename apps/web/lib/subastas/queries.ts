@@ -16,7 +16,9 @@ import {
 // Row types shorthand
 type SubastaRow = Database['public']['Tables']['subastas']['Row'];
 type ProductoRow = Database['public']['Tables']['productos']['Row'];
-type UsuarioRow = Database['public']['Tables']['usuarios']['Row'];
+// Otros usuarios se leen de perfiles_publicos: RLS de usuarios solo deja leer la fila propia.
+type PerfilPublico = Pick<Database['public']['Views']['perfiles_publicos']['Row'], 'id' | 'nombre_completo'>;
+const COLUMNAS_PERFIL = 'id, nombre_completo';
 type TiendaRow = Database['public']['Tables']['tiendas']['Row'];
 type CategoriaRow = Database['public']['Tables']['categorias']['Row'];
 type OrdenRow = Database['public']['Tables']['ordenes']['Row'];
@@ -46,11 +48,11 @@ async function hidratarSubastas(
   // Traer vendedores
   const vendedorIds = [...new Set(rows.map((s) => s.vendedor_id))];
   const { data: vendedoresRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select(COLUMNAS_PERFIL)
     .in('id', vendedorIds);
 
-  const vendedores = (vendedoresRaw ?? []) as UsuarioRow[];
+  const vendedores = (vendedoresRaw ?? []) as PerfilPublico[];
   const vendedorMap = new Map(vendedores.map((v) => [v.id, v]));
 
   // Traer slugs de tiendas
@@ -237,13 +239,13 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
   const producto = productoRaw as ProductoRow;
 
   const { data: vendedorRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select(COLUMNAS_PERFIL)
     .eq('id', subasta.vendedor_id)
     .single();
 
   if (!vendedorRaw) return null;
-  const vendedor = vendedorRaw as UsuarioRow;
+  const vendedor = vendedorRaw as PerfilPublico;
 
   const { data: tiendaRaw } = await supabase
     .from('tiendas')
@@ -306,13 +308,13 @@ export async function getTiendaPorSlug(slug: string): Promise<TiendaPublica | nu
   const t = tienda as TiendaRow;
 
   const { data: vendedorRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select(COLUMNAS_PERFIL)
     .eq('id', t.usuario_id)
     .single();
 
   if (!vendedorRaw) return null;
-  const vendedor = vendedorRaw as UsuarioRow;
+  const vendedor = vendedorRaw as PerfilPublico;
 
   return {
     slug: t.slug,
@@ -520,22 +522,22 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
   const producto = productoRaw as ProductoRow;
 
   const { data: vendedorRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select(COLUMNAS_PERFIL)
     .eq('id', subasta.vendedor_id)
     .single();
 
   if (!vendedorRaw) return null;
-  const vendedor = vendedorRaw as UsuarioRow;
+  const vendedor = vendedorRaw as PerfilPublico;
 
   const { data: compradorRaw } = await supabase
-    .from('usuarios')
-    .select('*')
+    .from('perfiles_publicos')
+    .select(COLUMNAS_PERFIL)
     .eq('id', orden.comprador_id)
     .single();
 
   if (!compradorRaw) return null;
-  const comprador = compradorRaw as UsuarioRow;
+  const comprador = compradorRaw as PerfilPublico;
 
   const { data: tiendaRaw } = await supabase
     .from('tiendas')

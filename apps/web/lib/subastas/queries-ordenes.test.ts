@@ -57,7 +57,7 @@ const tablasCompletas: Record<string, Fila[]> = {
     moneda: 'BOB', ganador_id: 'comp-1', finaliza_en: '2026-12-05T09:00:00Z', finalizada_real_en: null,
   }],
   productos: [{ id: 'prod-1', titulo: 'Switch', descripcion: 'd', condicion: 'como_nuevo', fotos: [] }],
-  usuarios: [
+  perfiles_publicos: [
     { id: 'vend-1', nombre_completo: 'Carlos' },
     { id: 'comp-1', nombre_completo: 'María' },
   ],
