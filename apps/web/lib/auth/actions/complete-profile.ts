@@ -73,8 +73,10 @@ async function completeSellerOnboarding(
 		storeSlug: string;
 	},
 ): Promise<CompleteProfileActionState | null> {
-	const completeVendedorOnboarding =
-		supabase.rpc as unknown as CompleteVendedorOnboardingRpc;
+	// bind: rpc is a class method that reads this.rest.
+	const completeVendedorOnboarding = supabase.rpc.bind(
+		supabase,
+	) as unknown as CompleteVendedorOnboardingRpc;
 
 	const { error } = await completeVendedorOnboarding(
 		"complete_vendedor_onboarding",
