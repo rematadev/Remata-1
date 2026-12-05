@@ -37,6 +37,16 @@ declare
   v_sub4 uuid;
   v_sub5 uuid;
 begin
+  -- usuarios.id references auth.users, so a fresh database (supabase db reset)
+  -- needs the demo auth rows first. No-op where they already exist.
+  insert into auth.users (id, email)
+  values
+    (v_vendedor_id, 'demo-vendedor@remata.local'),
+    (v_comprador1_id, 'demo-comprador1@remata.local'),
+    (v_comprador2_id, 'demo-comprador2@remata.local'),
+    (v_comprador3_id, 'demo-comprador3@remata.local')
+  on conflict (id) do nothing;
+
   -- Insertar usuarios (vendedor + 3 compradores)
   insert into public.usuarios (id, telefono, nombre_completo, es_vendedor)
   values
@@ -86,8 +96,7 @@ begin
      'PS5 Digital + 2 mandos + 5 juegos',
      'PlayStation 5 edición digital con 2 controles DualSense y 5 juegos digitales (FIFA 25, GTA V, Spider-Man 2, God of War Ragnarök, Horizon). Actualizada.',
      'nuevo_sin_etiqueta', 'en_subasta', 2500,
-     '[]'::jsonb)
-  returning id into strict v_prod1;
+     '[]'::jsonb);
 
   -- Necesitamos los 5 IDs, traerlos por orden de creación
   select id into v_prod1 from public.productos where vendedor_id = v_vendedor_id and titulo like 'iPhone%' limit 1;
