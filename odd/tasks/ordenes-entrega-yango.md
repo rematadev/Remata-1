@@ -19,8 +19,8 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - [x] T2b S2 — Harden closing: per-auction error isolation (one bad row must not block the rest), FOR UPDATE SKIP LOCKED, guarded realtime publication; tests for on-conflict path, single-auction side effects, reserve equality — worker — commit: 8064afb (native review approved review-02d1737c4f4afaa8)
 - [x] T3 S2,S5 — App: lazy finalize on subasta/orden load, order queries from `ordenes` with mock fallback, pages show real order state — inline — commit: 03bec25, a792147
 - [x] T4 S6 — Migration `coordinacion_entrega` + confirmation RPC + SQL tests + "Indicar disponibilidad" UI — inline — commit: 7889755, a211cd6, f112a9b (native review approved after 1 correction, review-e073d4dfbd840370)
-- [ ] T5 S7 — `DeliveryProvider` interface, mock provider, Yango stub behind env config, dispatch only after dual confirmation, vitest tests — inline — commit: _
-- [ ] T6 S1 — Docs: BACKLOG, CLAUDE.md env vars, Supabase local + pg_cron setup — inline — commit: _
+- [x] T5 S7 — `DeliveryProvider` interface, mock provider, Yango stub behind env config, dispatch only after dual confirmation, vitest tests — inline — commit: d008110
+- [x] T6 S1 — Docs: BACKLOG, CLAUDE.md env vars, Supabase local + pg_cron setup — inline — commit: 0e39508
 
 ## Log
 - L1 User: "quiero saber todas las funcionalidades que tiene le proyecto hace mucho que lo deje y no me acuerdo en que quede, tiene alguna configuracion para incluir la api de yango?" → then "si" → chose "Las dos en orden".
