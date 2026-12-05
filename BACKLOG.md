@@ -8,7 +8,7 @@
 ## Estado actual
 
 **Fase:** MVP — UI Completa, pendiente lógica backend  
-**Última actualización:** 2026-04-15
+**Última actualización:** 2026-12-05
 
 ---
 
@@ -71,16 +71,25 @@
 - [ ] Modo: precio fijo o subasta (UI existe pero sin precio fijo aún)
 
 ### Módulo: Órdenes
-- [ ] Creación automática de orden al terminar subasta (trigger o Edge Function)
+- [x] Creación automática de orden al terminar subasta (`finalizar_subastas_vencidas()` + pg_cron cada minuto + respaldo al abrir la página)
+- [x] Coordinación de horario de entrega con confirmación dual (`coordinacion_entrega`)
 - [ ] Generación de QR único por orden
 - [ ] Confirmación de pago
 - [ ] Lógica de 12 horas para responder o penalización
 
 ### Módulo: Entrega
-- [ ] Integración básica con Yango API
+- [x] Adaptador `DeliveryProvider` (`apps/web/lib/entrega/delivery/`) con proveedor mock y guard de despacho (delivery + ambas confirmaciones + `pago_confirmado`)
+- [ ] Integración real con Yango API (hoy es stub sin llamadas de red; depende de #002)
 - [ ] Upload de foto de entrega obligatoria
 - [ ] Liberación de fondos post-foto
-- [ ] Dispatch a Yango post-confirmación
+- [ ] Dispatch a Yango post-confirmación (conectar `despacharEnvio` cuando exista la confirmación de pago, y guardar el envío en una tabla)
+
+### Deuda técnica (de la revisión de órdenes/entrega, 2026-12-05)
+- [ ] Subastas que fallan al cerrar se reintentan cada minuto sin marca de fallo; sin LIMIT por lote
+- [ ] Panel de coordinación dice "El siguiente paso es el pago" también después del pago o si la orden se cancela
+- [ ] Error al leer `coordinacion_entrega` se muestra como "sin propuesta"
+- [ ] `/mis-ordenes/[id]` no muestra la coordinación; `coordinacion_entrega` no está en Realtime
+- [ ] Comisión: la DB guarda centavos; revisar el resto de pantallas que calculen comisión por su cuenta
 
 ---
 

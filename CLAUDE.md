@@ -67,7 +67,23 @@ TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 TWILIO_PHONE_NUMBER=
 TWILIO_VERIFY_SERVICE_SID=
+NEXT_PUBLIC_MOCK_MODE=        # 'true' = datos mock, sin Supabase
+DELIVERY_PROVIDER=            # 'mock' (default) | 'yango'
+YANGO_API_URL=                # solo con DELIVERY_PROVIDER=yango
+YANGO_API_KEY=                # solo con DELIVERY_PROVIDER=yango
 ```
+
+## Desarrollo local de la base (Supabase CLI + Docker)
+
+```
+pnpm db:start     # levanta Supabase local (requiere Docker Desktop corriendo)
+pnpm db:reset     # recrea la base local aplicando todas las migraciones
+pnpm test:db      # tests pgTAP en supabase/tests/database/
+```
+
+Nunca correr migraciones contra el remoto sin decidirlo explícitamente.
+En Supabase hosted, `pg_cron` tiene que estar habilitado (Database → Extensions)
+para que `finalizar_subastas_vencidas()` corra cada minuto.
 
 ---
 
@@ -151,8 +167,8 @@ productos         → artículos en cualquier modo
 subastas          → subastas activas con timer
 pujas             → historial de pujas
 ofertas           → negociación en precio fijo
-ordenes           → transacción generada al cerrarse una venta
-coordinacion_entrega → disponibilidad de ambas partes
+ordenes           → una por subasta con ganador (subasta_id único); la crea finalizar_subastas_vencidas()
+coordinacion_entrega → propuesta de entrega + confirmación dual (proponer_entrega / confirmar_entrega con revision)
 mensajes          → chat acotado por orden
 calificaciones    → reputación 1-5
 notificaciones    → alertas en tiempo real
@@ -164,8 +180,9 @@ categorias        → 10 categorías bolivianas (ya insertadas)
 ## Supabase — función crítica para pujas
 
 ```typescript
-// SIEMPRE usar esta función para procesar pujas
+// SIEMPRE usar esta función para procesar pujas (es la única forma de insertar pujas)
 // Maneja concurrencia atómica, extensión de timer y validaciones
+// p_comprador_id tiene que ser el usuario autenticado (auth.uid()), si no se rechaza
 const { data } = await supabase.rpc('procesar_puja', {
   p_subasta_id: subastaId,
   p_comprador_id: compradorId,
@@ -236,7 +253,9 @@ stores/
 - [ ] Publicar producto con fotos y condición obligatoria
 - [ ] Subastas con timer en tiempo real (Supabase Realtime)
 - [ ] Tiendas de vendedor con URL pública (@slug)
-- [ ] Coordinación de entrega post-subasta
+- [x] Cierre automático de subastas + creación de orden (pg_cron + respaldo al abrir la página)
+- [x] Coordinación de entrega post-subasta (propuesta del comprador + confirmación dual)
+- [ ] Despacho real con Yango (adaptador `lib/entrega/delivery/` listo con mock; Yango es stub hasta confirmar API, ver BACKLOG #002)
 - [ ] Pago QR único por orden
 - [ ] Chat acotado por orden
 - [ ] Oferta/contraoferta en precio fijo
