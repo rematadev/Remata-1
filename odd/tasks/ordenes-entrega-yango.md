@@ -13,9 +13,10 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - S7 Yango adapter: "Yango con un adaptador. Lo pensaría como una interfaz `DeliveryProvider` con una versión falsa (mock), porque todavía no sabés si Yango Bolivia ofrece API empresarial (tema #002). Si al final no la hay, cambiás de courier sin rehacer el flujo."
 
 ## Tasks
-- [ ] T1 S4 — Supabase local tooling (CLI devDependency, `supabase/config.toml`, pgTAP test harness) — inline — commit: _
-- [ ] T0 S8 — Fix `procesar_puja`: SECURITY DEFINER with fixed search_path, reject `p_comprador_id <> auth.uid()`, revoke anon execute, SQL tests; seed migration made reset-safe — inline — commit: _
-- [ ] T2 S1,S2,S3,S5 — Migration `ordenes` + idempotent `finalizar_subastas_vencidas()` + pg_cron schedule + RLS + types + SQL tests — inline — commit: _
+- [x] T1 S4 — Supabase local tooling (CLI devDependency, `supabase/config.toml`, pgTAP test harness) — inline — commit: 9115f84
+- [x] T0 S8 — Fix `procesar_puja`: SECURITY DEFINER with fixed search_path, reject `p_comprador_id <> auth.uid()`, revoke anon execute, SQL tests; seed migration made reset-safe — inline — commit: df0c142, c3db0df (also drops direct `pujas` insert policy; native review approved review-1a8f092adad58bf4)
+- [x] T2 S1,S2,S3,S5 — Migration `ordenes` + idempotent `finalizar_subastas_vencidas()` + pg_cron schedule + RLS + types + SQL tests — inline — commit: 76b397e, f2445d9 (native review approved review-033a742cbc277cfd)
+- [x] T2b S2 — Harden closing: per-auction error isolation (one bad row must not block the rest), FOR UPDATE SKIP LOCKED, guarded realtime publication; tests for on-conflict path, single-auction side effects, reserve equality — worker — commit: 8064afb (native review approved review-02d1737c4f4afaa8)
 - [ ] T3 S2,S5 — App: lazy finalize on subasta/orden load, order queries from `ordenes` with mock fallback, pages show real order state — inline — commit: _
 - [ ] T4 S6 — Migration `coordinacion_entrega` + confirmation RPC + SQL tests + "Indicar disponibilidad" UI — inline — commit: _
 - [ ] T5 S7 — `DeliveryProvider` interface, mock provider, Yango stub behind env config, dispatch only after dual confirmation, vitest tests — inline — commit: _
@@ -27,3 +28,6 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - L3 Evidence: Docker Desktop installed but daemon not running; Supabase CLI not installed. No finalization logic exists today; `procesar_puja` is not SECURITY DEFINER and trusts `p_comprador_id`; `types.ts` is hand-written; `calificaciones.orden_id` is text holding the subasta id.
 - L4 User on the `procesar_puja` finding: "arreglalo".
 - L5 Evidence: fresh `supabase start` failed on `20260410180000_seed_demo_subastas.sql` (usuarios FK to auth.users, demo ids missing); seed now inserts demo auth.users rows `on conflict do nothing`.
+- L6 T0 verify: S8 met; found pre-existing direct `pujas` insert bypass (seller Bs 1 bid) → fixed in c3db0df. Native review approved; advisory: service_role/server callers without JWT now rejected (none exist today), min-increment rejection test checks only `ok`.
+- L7 T2 verify: S1-S3,S5 met. Commission: SQL stores 7% rounded to cents (min Bs 5); `ordenes/[id]/page.tsx:241,255` rounds to whole Bs. Decision: stored `ordenes.comision` is the source of truth; T3 page reads it. pg_cron observed running locally (2 succeeded runs). Native review approved with advisories R4-001 (poison-pill batch), R4-002 (lock waits, use SKIP LOCKED), R3-005 (publication add not idempotent), R3-002/3/4 test gaps → T2b.
+- L8 T2b: 70/70 pgTAP after local db reset. Review advisories (follow-up, not done): poison auctions retried every run with no failure marker; no batch LIMIT (subxact cache >64); SKIP LOCKED path untested with two sessions; targeted call returns 0 when row is locked.
