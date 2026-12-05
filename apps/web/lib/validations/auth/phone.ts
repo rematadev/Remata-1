@@ -13,7 +13,10 @@ export const boliviaPhoneSchema = z.object({
 export type BoliviaPhoneInput = z.infer<typeof boliviaPhoneSchema>;
 
 export function normalizeBoliviaPhone(rawPhone: string) {
-  return rawPhone.replace(/\D/g, '').slice(0, 8);
+  const digits = rawPhone.replace(/\D/g, '');
+  // Supabase Auth stores phones as E.164 without the plus sign (59171111111).
+  const local = digits.length === 11 && digits.startsWith('591') ? digits.slice(3) : digits;
+  return local.slice(0, 8);
 }
 
 export function toBoliviaE164(phone: string) {
@@ -25,7 +28,7 @@ export function fromBoliviaE164(phone: string | null | undefined) {
     return '';
   }
 
-  return normalizeBoliviaPhone(phone.replace(/^\+591/, ''));
+  return normalizeBoliviaPhone(phone);
 }
 
 export function formatBoliviaPhone(phone: string | null | undefined) {
