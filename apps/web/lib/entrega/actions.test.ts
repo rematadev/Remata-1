@@ -91,6 +91,32 @@ describe('proponerEntrega', () => {
     ]);
   });
 
+  it('envía null en modalidad y dirección cuando el formulario del vendedor no los incluye', async () => {
+    const cliente = new ClienteFalso();
+    cliente.usuario = { id: 'vend-1' };
+    createClientMock.mockResolvedValue(cliente);
+
+    // Igual que PropuestaForm para el vendedor: solo ordenId, subastaId y horario.
+    const estado = await proponerEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1', horario: '2026-12-06T14:30:00.000Z' }));
+
+    expect(cliente.llamadas).toEqual([
+      ['proponer_entrega', { p_orden_id: ORDEN_ID, p_modalidad: null, p_direccion: null, p_horario: '2026-12-06T14:30:00.000Z' }],
+    ]);
+    expect(estado).toEqual({ status: 'success', message: 'Propuesta enviada. Falta que la otra parte confirme.' });
+  });
+
+  it('envía null en dirección si solo llega texto en blanco', async () => {
+    const cliente = new ClienteFalso();
+    cliente.usuario = { id: 'vend-1' };
+    createClientMock.mockResolvedValue(cliente);
+
+    await proponerEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, subastaId: 'sub-1', direccion: '   ', horario: '2026-12-06T14:30:00.000Z' }));
+
+    expect(cliente.llamadas).toEqual([
+      ['proponer_entrega', { p_orden_id: ORDEN_ID, p_modalidad: null, p_direccion: null, p_horario: '2026-12-06T14:30:00.000Z' }],
+    ]);
+  });
+
   it('devuelve el error de negocio de la RPC sin cambios y no revalida', async () => {
     const cliente = new ClienteFalso();
     cliente.respuesta = { data: { ok: false, error: 'El comprador tiene que hacer la primera propuesta de entrega.' }, error: null };

@@ -89,16 +89,57 @@ describe('crearFormularioEntregaSchema (formulario)', () => {
   });
 });
 
-describe('horarioLocalAIso', () => {
-  it('convierte datetime-local a ISO con el mismo instante', () => {
-    const iso = horarioLocalAIso('2026-12-07T10:30');
-    expect(iso).not.toBeNull();
-    expect(new Date(iso ?? '').getTime()).toBe(new Date('2026-12-07T10:30').getTime());
-    expect(iso).toMatch(/Z$/);
+describe('crearFormularioEntregaSchema (hora de Bolivia)', () => {
+  // AHORA = 2026-12-05T12:00Z = 08:00 en Bolivia (UTC-4).
+  const zonaOriginal = process.env.TZ;
+
+  afterEach(() => {
+    if (zonaOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = zonaOriginal;
   });
 
-  it('devuelve null para valores inválidos', () => {
+  it('interpreta el horario como hora de Bolivia aunque el entorno esté en otra zona', () => {
+    process.env.TZ = 'Asia/Tokyo';
+    const schema = crearFormularioEntregaSchema(false);
+    expect(schema.safeParse({ modalidad: '', direccion: '', horario: '2026-12-05T08:01' }).success).toBe(true);
+    expect(primerMensaje(schema.safeParse({ modalidad: '', direccion: '', horario: '2026-12-05T08:00' }))).toBe('El horario tiene que ser en el futuro.');
+  });
+
+  it('rechaza un horario que ya pasó en Bolivia aunque en la zona del entorno sea futuro', () => {
+    // 07:30 en Honolulu (UTC-10) sería 17:30Z; en Bolivia es 11:30Z, antes de AHORA.
+    process.env.TZ = 'Pacific/Honolulu';
+    const schema = crearFormularioEntregaSchema(false);
+    expect(primerMensaje(schema.safeParse({ modalidad: '', direccion: '', horario: '2026-12-05T07:30' }))).toBe('El horario tiene que ser en el futuro.');
+  });
+});
+
+describe('horarioLocalAIso', () => {
+  const zonaOriginal = process.env.TZ;
+
+  afterEach(() => {
+    if (zonaOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = zonaOriginal;
+  });
+
+  it('interpreta datetime-local como hora de Bolivia (UTC-4)', () => {
+    expect(horarioLocalAIso('2027-01-15T10:30')).toBe('2027-01-15T14:30:00.000Z');
+    expect(horarioLocalAIso('2026-12-31T22:15')).toBe('2027-01-01T02:15:00.000Z');
+    expect(horarioLocalAIso('2027-01-15T10:30:45')).toBe('2027-01-15T14:30:45.000Z');
+  });
+
+  it('da el mismo instante sin importar la zona horaria del entorno', () => {
+    for (const zona of ['UTC', 'Asia/Tokyo', 'America/New_York', 'Europe/Madrid']) {
+      process.env.TZ = zona;
+      expect(horarioLocalAIso('2027-01-15T10:30')).toBe('2027-01-15T14:30:00.000Z');
+      expect(horarioLocalAIso('2027-07-15T10:30')).toBe('2027-07-15T14:30:00.000Z');
+    }
+  });
+
+  it('devuelve null para valores vacíos o inválidos', () => {
     expect(horarioLocalAIso('')).toBeNull();
     expect(horarioLocalAIso('no-es-fecha')).toBeNull();
+    expect(horarioLocalAIso('2027-02-30T10:00')).toBeNull();
+    expect(horarioLocalAIso('2027-01-15T25:00')).toBeNull();
+    expect(horarioLocalAIso('2027-01-15T10:30:00.000Z')).toBeNull();
   });
 });

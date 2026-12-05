@@ -104,6 +104,10 @@ begin
     return jsonb_build_object('ok', false, 'error', 'El horario tiene que ser en el futuro.');
   end if;
 
+  if not v_es_comprador and (p_modalidad is not null or nullif(btrim(p_direccion), '') is not null) then
+    return jsonb_build_object('ok', false, 'error', 'Solo el comprador puede elegir la modalidad y la dirección.');
+  end if;
+
   if v_es_comprador then
     if p_modalidad is null then
       return jsonb_build_object('ok', false, 'error', 'Elegí delivery o pickup.');

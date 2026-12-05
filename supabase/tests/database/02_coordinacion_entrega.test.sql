@@ -4,7 +4,7 @@
 -- party's confirmation, and the order moves to pago_pendiente only after both
 -- confirmed (CLAUDE.md rules 2 and 3).
 begin;
-select plan(72);
+select plan(77);
 
 -- Fixtures: seller a1, buyer b1, third party b2; four orders.
 insert into auth.users (id, email) values
@@ -158,6 +158,39 @@ select is(
   'coordinando', 'first proposal moves the order to coordinando'
 );
 
+-- The seller cannot choose modalidad or dirección: rejected, nothing changes.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config(
+  'test.coordinacion_md5',
+  (select md5(to_jsonb(c)::text) from public.coordinacion_entrega c where orden_id = '00000000-0000-0000-0000-000000000301'),
+  true
+);
+select is(
+  public.proponer_entrega('00000000-0000-0000-0000-000000000301', 'pickup', 'Otra calle 9', now() + interval '2 days'),
+  '{"ok": false, "error": "Solo el comprador puede elegir la modalidad y la dirección."}'::jsonb,
+  'the seller cannot send modalidad and direccion'
+);
+select is(
+  public.proponer_entrega('00000000-0000-0000-0000-000000000301', 'pickup', null, now() + interval '2 days'),
+  '{"ok": false, "error": "Solo el comprador puede elegir la modalidad y la dirección."}'::jsonb,
+  'the seller cannot send only a modalidad'
+);
+select is(
+  public.proponer_entrega('00000000-0000-0000-0000-000000000301', null, 'Otra calle 9', now() + interval '2 days'),
+  '{"ok": false, "error": "Solo el comprador puede elegir la modalidad y la dirección."}'::jsonb,
+  'the seller cannot send only a direccion'
+);
+select is(
+  (select md5(to_jsonb(c)::text) from public.coordinacion_entrega c where orden_id = '00000000-0000-0000-0000-000000000301'),
+  current_setting('test.coordinacion_md5'),
+  'rejected seller modalidad/direccion calls leave the coordination byte-identical'
+);
+select is(
+  (select estado::text from public.ordenes where id = '00000000-0000-0000-0000-000000000301'),
+  'coordinando', 'rejected seller modalidad/direccion calls leave the order coordinando'
+);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+
 -- The proposer cannot confirm their own proposal.
 select is(
   public.confirmar_entrega('00000000-0000-0000-0000-000000000301'),
@@ -210,7 +243,7 @@ select results_eq(
   'rejected counter-proposal leaves the coordination unchanged'
 );
 select is(
-  public.proponer_entrega('00000000-0000-0000-0000-000000000301', 'pickup', 'Otra calle 9', now() + interval '2 days'),
+  public.proponer_entrega('00000000-0000-0000-0000-000000000301', null, null, now() + interval '2 days'),
   '{"ok": true}'::jsonb,
   'the seller counter-proposes a new horario'
 );

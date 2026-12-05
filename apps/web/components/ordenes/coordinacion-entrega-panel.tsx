@@ -207,7 +207,7 @@ function PropuestaForm({
     const datos = new FormData();
     datos.set('ordenId', ordenId ?? '');
     datos.set('subastaId', subastaId);
-    // El vendedor no define modalidad ni dirección: la RPC conserva las del comprador.
+    // El vendedor no envía modalidad ni dirección: la RPC conserva las del comprador y rechaza si las recibe.
     if (esComprador) {
       datos.set('modalidad', valores.modalidad);
       if (valores.modalidad === 'delivery') datos.set('direccion', valores.direccion);
@@ -257,7 +257,7 @@ function PropuestaForm({
       )}
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="horario-entrega" className="text-xs font-medium text-remata-stone">Fecha y hora</label>
+        <label htmlFor="horario-entrega" className="text-xs font-medium text-remata-stone">Fecha y hora (hora de Bolivia)</label>
         <input
           id="horario-entrega"
           type="datetime-local"

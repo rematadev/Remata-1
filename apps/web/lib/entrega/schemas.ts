@@ -42,7 +42,7 @@ export const confirmarEntregaSchema = z.object({
   subastaId: z.string().min(1, 'Orden inválida.'),
 });
 
-/** Valores del formulario: horario viene de un input datetime-local (hora local del navegador). */
+/** Valores del formulario: horario viene de un input datetime-local, siempre en hora de Bolivia. */
 export type FormularioEntregaValores = {
   modalidad: '' | (typeof MODALIDADES_ENTREGA)[number];
   direccion: string;
@@ -66,7 +66,8 @@ export function crearFormularioEntregaSchema(esComprador: boolean) {
         }
       }
 
-      const instante = valor.horario ? new Date(valor.horario).getTime() : Number.NaN;
+      const iso = horarioLocalAIso(valor.horario);
+      const instante = iso ? Date.parse(iso) : Number.NaN;
       if (Number.isNaN(instante)) {
         contexto.addIssue({ code: z.ZodIssueCode.custom, path: ['horario'], message: MENSAJE_FECHA });
       } else if (instante <= Date.now()) {
@@ -75,9 +76,25 @@ export function crearFormularioEntregaSchema(esComprador: boolean) {
     });
 }
 
-/** datetime-local ("2026-12-07T10:30", hora local) → ISO UTC; null si no es una fecha. */
+// Bolivia (America/La_Paz) es UTC-4 todo el año, sin horario de verano.
+const OFFSET_BOLIVIA_HORAS = 4;
+const DATETIME_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * datetime-local ("2027-01-15T10:30") interpretado como hora de Bolivia → ISO UTC
+ * ("2027-01-15T14:30:00.000Z"), sin depender de la zona del navegador o servidor.
+ * null si está vacío o no es una fecha y hora válidas.
+ */
 export function horarioLocalAIso(valor: string): string | null {
-  if (!valor) return null;
-  const instante = new Date(valor);
-  return Number.isNaN(instante.getTime()) ? null : instante.toISOString();
+  const partes = DATETIME_LOCAL.exec(valor);
+  if (!partes) return null;
+
+  const [anio, mes, dia, hora, minuto, segundo] = partes.slice(1).map((parte) => Number(parte ?? 0));
+  if (hora > 23 || minuto > 59 || segundo > 59) return null;
+
+  // Rechaza fechas que Date.UTC normalizaría en silencio (p. ej. 30 de febrero).
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  if (fecha.getUTCFullYear() !== anio || fecha.getUTCMonth() !== mes - 1 || fecha.getUTCDate() !== dia) return null;
+
+  return new Date(Date.UTC(anio, mes - 1, dia, hora + OFFSET_BOLIVIA_HORAS, minuto, segundo)).toISOString();
 }
