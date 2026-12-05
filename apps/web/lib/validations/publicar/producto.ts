@@ -72,8 +72,13 @@ export const publicarProductoSchema = z.object({
     .max(999999, 'El precio no puede superar Bs 999.999.'),
   incrementoMinimo: z
     .number({ coerce: true, invalid_type_error: 'Ingresá un incremento válido.' })
-    .min(1, 'El incremento mínimo es Bs 1.')
-    .max(10000, 'El incremento no puede superar Bs 10.000.'),
+    .min(10, 'El incremento mínimo es Bs 10.')
+    .max(10000, 'El incremento no puede superar Bs 10.000.')
+    // Debajo de Bs 10 ya aplica el mensaje de mínimo; no sumar un segundo error.
+    .refine(
+      (valor) => valor < 10 || valor % 10 === 0,
+      'El incremento tiene que ser múltiplo de Bs 10.',
+    ),
   duracion: z.enum(DURACIONES_SUBASTA as unknown as [string, ...string[]], {
     errorMap: () => ({ message: 'Elegí la duración de la subasta.' }),
   }),

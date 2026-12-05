@@ -11,6 +11,7 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - S6 Delivery coordination: table `coordinacion_entrega` with dual buyer/seller schedule confirmation (CLAUDE.md rule 3: "Yango se dispatch **SOLO** cuando ambas partes confirmaron horario").
 - S8 Bid fix: "arreglalo" — `procesar_puja` runs with the caller's permissions and RLS only lets the seller update `subastas`, so a buyer's bid is stored but the auction's price, winner and timer are not updated; it also trusts `p_comprador_id` instead of the authenticated user.
 - S9 Local browser test: "podemos hacer todas las pruebas en local primero". Blocker found: repo migrations enable RLS on `usuarios` and `tiendas` with no policies, so the feed is empty and profiles cannot be created.
+- S10 Increment rule: "el minimo de incremento tiene que ser de 10 bolivianos obligatorio, cuando le doy a la fechas para subir tiene q ser de 10 en 10" — clarified: arrows step 10 on the bid amount field ("Monto de la puja"); increment must be a multiple of 10 ("Múltiplo de 10 — Se aceptan 10, 20, 50 o 100, pero se rechaza 15. Lo valida el formulario y también la base.").
 - S7 Yango adapter: "Yango con un adaptador. Lo pensaría como una interfaz `DeliveryProvider` con una versión falsa (mock), porque todavía no sabés si Yango Bolivia ofrece API empresarial (tema #002). Si al final no la hay, cambiás de courier sin rehacer el flujo."
 
 ## Tasks
@@ -24,6 +25,8 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - [x] T6 S1 — Docs: BACKLOG, CLAUDE.md env vars, Supabase local + pg_cron setup — inline — commit: 0e39508
 
 - [x] T7 S9 — RLS policies for `usuarios`/`tiendas` + public view `perfiles_publicos` (no telefono); app reads other users through the view; pgTAP + vitest — worker — commit: 46a185f (native review approved review-bad0f57373a279c4)
+
+- [ ] T8 S10 — Minimum increment >= Bs 10 and multiple of 10 (form, server action, DB check + default 10); bid amount input steps by 10 — worker — commit: _
 
 ## Log
 - L1 User: "quiero saber todas las funcionalidades que tiene le proyecto hace mucho que lo deje y no me acuerdo en que quede, tiene alguna configuracion para incluir la api de yango?" → then "si" → chose "Las dos en orden".
@@ -41,3 +44,4 @@ Business rules in CLAUDE.md ("Reglas de negocio CRÍTICAS") stay binding, especi
 - L13 T5 design (agent decision under S7 + rule 3 + PRD flow "pago → Yango recoge"): DeliveryProvider adapter in apps/web/lib/entrega/delivery/; providers `mock` (default) and `yango` (stub, no network calls until #002 is answered) chosen by env `DELIVERY_PROVIDER`; Yango config env `YANGO_API_URL`, `YANGO_API_KEY`. Dispatch guard: only modalidad delivery, both confirmations present, and order estado `pago_confirmado`. No DB table or UI wiring yet (payment is not built, so dispatch is not reachable from the app).
 - L14 User: "podemos hacer todas las pruebas en local primero" (do not touch remote; write the policies locally). Design (agent): usuarios select/insert/update only own row; public view `perfiles_publicos(id, nombre_completo, es_vendedor)` granted to anon+authenticated, no telefono; tiendas public select, insert/update only owner. Remote may differ (policies likely created by hand there) — reconcile before applying remotely. Local env: supabase/config.toml enables SMS signup, test OTP 123456 for 71111111/72222222/73333333, placeholder Twilio provider (local only).
 - L15 T7: 180 pgTAP + 113 vitest green; feed shows seed auctions again. Also fixed pre-existing `complete_vendedor_onboarding` failure ("column reference usuario_id is ambiguous"). Review advisories: never `supabase config push` while config.toml holds test OTP + placeholder Twilio (local only); onboarding depends on constraint names usuarios_pkey / tiendas_usuario_id_key — check on remote before applying.
+- L16 User: "el minimo de incremento tiene que ser de 10 bolivianos obligatorio, cuando le doy a la fechas para subir tiene q ser de 10 en 10". Answers: field = "Monto de la puja"; rule = "Múltiplo de 10". Also fixed during the local browser test: phone normalizer (Supabase stores 591XXXXXXXX without +), unbound rpc in seller onboarding, dynamic `/tiendas/[slug]` Link in /perfil.

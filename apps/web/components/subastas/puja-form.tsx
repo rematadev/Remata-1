@@ -35,7 +35,7 @@ export function PujaForm({
 					name="monto"
 					defaultValue={montoSugerido}
 					min={montoSugerido}
-					step={1}
+					step={10}
 					required
 					className="field-shell pl-10 text-right text-lg font-bold tabular-nums"
 					placeholder={montoSugerido.toString()}

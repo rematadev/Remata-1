@@ -21,7 +21,7 @@ insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, 
 
 -- Ends in 1 minute: a valid bid must extend it by 2 minutes.
 insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, incremento_minimo, total_pujas, inicia_en, finaliza_en) values
-  ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000a1', 'activa', 100, 5, 0, now() - interval '1 day', now() + interval '1 minute');
+  ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000a1', 'activa', 100, 10, 0, now() - interval '1 day', now() + interval '1 minute');
 
 -- Anonymous callers cannot bid.
 set local role anon;

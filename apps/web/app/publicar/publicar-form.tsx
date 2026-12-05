@@ -242,8 +242,8 @@ export function PublicarForm() {
 							id="pub-incr"
 							name="incrementoMinimo"
 							type="number"
-							min={1}
-							step={1}
+							min={10}
+							step={10}
 							placeholder="10"
 							defaultValue="10"
 							aria-invalid={!!errors.incrementoMinimo}
