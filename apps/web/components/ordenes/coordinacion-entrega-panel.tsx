@@ -1,0 +1,277 @@
+'use client';
+
+import { startTransition, useActionState, useMemo } from 'react';
+import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
+import { confirmarEntrega, proponerEntrega } from '@/lib/entrega/actions';
+import { initialEntregaActionState, type EntregaActionState } from '@/lib/entrega/action-state';
+import { derivarAccionCoordinacion } from '@/lib/entrega/pasos';
+import {
+  crearFormularioEntregaSchema,
+  horarioLocalAIso,
+  type FormularioEntregaValores,
+} from '@/lib/entrega/schemas';
+import { formatHorarioEntrega, MODALIDAD_ENTREGA_LABELS, type CoordinacionEntrega } from '@/lib/entrega/types';
+import type { EstadoOrden } from '@/lib/supabase/types';
+
+type CoordinacionEntregaPanelProps = {
+  /** null en mock mode: las acciones devuelven un error claro. */
+  ordenId: string | null;
+  subastaId: string;
+  usuarioId: string;
+  esComprador: boolean;
+  estado: EstadoOrden;
+  coordinacion: CoordinacionEntrega | null;
+};
+
+export function CoordinacionEntregaPanel({
+  ordenId,
+  subastaId,
+  usuarioId,
+  esComprador,
+  estado,
+  coordinacion,
+}: CoordinacionEntregaPanelProps) {
+  const accion = derivarAccionCoordinacion({ estado, coordinacion, usuarioId, esComprador });
+
+  return (
+    <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
+      <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
+      <p className="mt-2 text-xs leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador)}</p>
+
+      {coordinacion && (
+        <PropuestaActual coordinacion={coordinacion} usuarioId={usuarioId} esComprador={esComprador} />
+      )}
+
+      {accion === 'confirmar' && <ConfirmarHorarioForm ordenId={ordenId} subastaId={subastaId} />}
+
+      {(accion === 'proponer' || accion === 'confirmar' || accion === 'esperar_confirmacion') && (
+        <PropuestaForm
+          ordenId={ordenId}
+          subastaId={subastaId}
+          esComprador={esComprador}
+          coordinacion={coordinacion}
+          titulo={accion === 'proponer' ? 'Proponer entrega' : 'Proponer otro horario'}
+        />
+      )}
+    </section>
+  );
+}
+
+function textoSiguientePaso(accion: ReturnType<typeof derivarAccionCoordinacion>, esComprador: boolean): string {
+  switch (accion) {
+    case 'proponer':
+      return 'Elegí si querés delivery o pickup y proponé una fecha y hora de entrega.';
+    case 'esperar_propuesta':
+      return 'El comprador va a proponer cómo y cuándo recibir el producto. Te vamos a avisar.';
+    case 'confirmar':
+      return esComprador
+        ? 'El vendedor propuso otro horario. Confirmalo o proponé uno nuevo.'
+        : 'El comprador propuso un horario. Confirmalo o proponé otro.';
+    case 'esperar_confirmacion':
+      return 'Tu propuesta está enviada. Falta que la otra parte la confirme.';
+    case 'confirmada':
+      return 'Ambas partes confirmaron el horario. El siguiente paso es el pago.';
+    case 'cerrada':
+      return 'Esta orden ya no está en coordinación.';
+  }
+}
+
+function PropuestaActual({
+  coordinacion,
+  usuarioId,
+  esComprador,
+}: {
+  coordinacion: CoordinacionEntrega;
+  usuarioId: string;
+  esComprador: boolean;
+}) {
+  const propuestoPorMi = coordinacion.propuestoPor === usuarioId;
+  const propuestoPor = propuestoPorMi ? 'Vos' : esComprador ? 'El vendedor' : 'El comprador';
+
+  return (
+    <dl className="mt-3 flex flex-col gap-1.5 rounded-xl bg-white p-3 text-xs">
+      <div className="flex justify-between gap-2">
+        <dt className="text-remata-stone">Modalidad</dt>
+        <dd className="text-right font-medium text-remata-ink">{MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad]}</dd>
+      </div>
+      {coordinacion.direccion && (
+        <div className="flex justify-between gap-2">
+          <dt className="text-remata-stone">Dirección</dt>
+          <dd className="text-right font-medium text-remata-ink">{coordinacion.direccion}</dd>
+        </div>
+      )}
+      <div className="flex justify-between gap-2">
+        <dt className="text-remata-stone">Horario</dt>
+        <dd className="text-right font-medium text-remata-ink">{formatHorarioEntrega(coordinacion.horario)}</dd>
+      </div>
+      <div className="flex justify-between gap-2">
+        <dt className="text-remata-stone">Propuesto por</dt>
+        <dd className="text-right font-medium text-remata-ink">{propuestoPor}</dd>
+      </div>
+      <div className="flex justify-between gap-2">
+        <dt className="text-remata-stone">Comprador</dt>
+        <dd className={coordinacion.confirmadoCompradorEn ? 'font-medium text-emerald-600' : 'text-remata-stone'}>
+          {coordinacion.confirmadoCompradorEn ? '✓ Confirmó' : 'Pendiente'}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-2">
+        <dt className="text-remata-stone">Vendedor</dt>
+        <dd className={coordinacion.confirmadoVendedorEn ? 'font-medium text-emerald-600' : 'text-remata-stone'}>
+          {coordinacion.confirmadoVendedorEn ? '✓ Confirmó' : 'Pendiente'}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function MensajeEstado({ state }: { state: EntregaActionState }) {
+  if (state.status === 'idle' || !state.message) return null;
+  return (
+    <p
+      role={state.status === 'error' ? 'alert' : 'status'}
+      className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${
+        state.status === 'error' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
+      }`}
+    >
+      {state.message}
+    </p>
+  );
+}
+
+function ConfirmarHorarioForm({ ordenId, subastaId }: { ordenId: string | null; subastaId: string }) {
+  const [state, formAction, isPending] = useActionState(confirmarEntrega, initialEntregaActionState);
+
+  return (
+    <form action={formAction} className="mt-3">
+      <input type="hidden" name="ordenId" value={ordenId ?? ''} />
+      <input type="hidden" name="subastaId" value={subastaId} />
+      <button type="submit" disabled={isPending} className="button-primary w-full text-xs disabled:cursor-not-allowed disabled:opacity-60">
+        {isPending ? 'Confirmando...' : 'Confirmar horario'}
+      </button>
+      <MensajeEstado state={state} />
+    </form>
+  );
+}
+
+function crearResolver(esComprador: boolean): Resolver<FormularioEntregaValores> {
+  const schema = crearFormularioEntregaSchema(esComprador);
+
+  return async (valores) => {
+    const resultado = schema.safeParse(valores);
+    if (resultado.success) return { values: resultado.data, errors: {} };
+
+    const errors: FieldErrors<FormularioEntregaValores> = {};
+    for (const issue of resultado.error.issues) {
+      const campo = issue.path[0];
+      const error = { type: 'validate', message: issue.message };
+      if (campo === 'modalidad' && !errors.modalidad) errors.modalidad = error;
+      if (campo === 'direccion' && !errors.direccion) errors.direccion = error;
+      if (campo === 'horario' && !errors.horario) errors.horario = error;
+    }
+    return { values: {}, errors };
+  };
+}
+
+function PropuestaForm({
+  ordenId,
+  subastaId,
+  esComprador,
+  coordinacion,
+  titulo,
+}: {
+  ordenId: string | null;
+  subastaId: string;
+  esComprador: boolean;
+  coordinacion: CoordinacionEntrega | null;
+  titulo: string;
+}) {
+  const [state, formAction, isPending] = useActionState(proponerEntrega, initialEntregaActionState);
+  const resolver = useMemo(() => crearResolver(esComprador), [esComprador]);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<FormularioEntregaValores>({
+    resolver,
+    defaultValues: {
+      modalidad: coordinacion?.modalidad ?? '',
+      direccion: coordinacion?.direccion ?? '',
+      horario: '',
+    },
+  });
+
+  const modalidad = watch('modalidad');
+
+  const enviar = handleSubmit((valores) => {
+    const datos = new FormData();
+    datos.set('ordenId', ordenId ?? '');
+    datos.set('subastaId', subastaId);
+    // El vendedor no define modalidad ni dirección: la RPC conserva las del comprador.
+    if (esComprador) {
+      datos.set('modalidad', valores.modalidad);
+      if (valores.modalidad === 'delivery') datos.set('direccion', valores.direccion);
+    }
+    datos.set('horario', horarioLocalAIso(valores.horario) ?? '');
+    startTransition(() => formAction(datos));
+  });
+
+  return (
+    <form onSubmit={enviar} noValidate className="mt-4 flex flex-col gap-3 border-t border-remata-orange/15 pt-4">
+      <p className="text-xs font-bold text-remata-ink">{titulo}</p>
+
+      {esComprador && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-xs font-medium text-remata-stone">¿Cómo querés recibirlo?</legend>
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {(['delivery', 'pickup'] as const).map((opcion) => (
+              <label
+                key={opcion}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-xs ${
+                  modalidad === opcion ? 'border-remata-orange text-remata-ink' : 'border-black/[0.08] text-remata-stone'
+                }`}
+              >
+                <input type="radio" value={opcion} {...register('modalidad')} disabled={isPending} />
+                {opcion === 'delivery' ? 'Delivery' : 'Pickup'}
+              </label>
+            ))}
+          </div>
+          {errors.modalidad && <p className="text-[11px] text-red-600">{errors.modalidad.message}</p>}
+        </fieldset>
+      )}
+
+      {esComprador && modalidad === 'delivery' && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="direccion-entrega" className="text-xs font-medium text-remata-stone">Dirección de entrega</label>
+          <input
+            id="direccion-entrega"
+            type="text"
+            maxLength={300}
+            placeholder="Barrio, calle, número y referencia"
+            {...register('direccion')}
+            disabled={isPending}
+            className="rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-orange/40 focus:outline-none"
+          />
+          {errors.direccion && <p className="text-[11px] text-red-600">{errors.direccion.message}</p>}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="horario-entrega" className="text-xs font-medium text-remata-stone">Fecha y hora</label>
+        <input
+          id="horario-entrega"
+          type="datetime-local"
+          {...register('horario')}
+          disabled={isPending}
+          className="rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-orange/40 focus:outline-none"
+        />
+        {errors.horario && <p className="text-[11px] text-red-600">{errors.horario.message}</p>}
+      </div>
+
+      <button type="submit" disabled={isPending} className="button-secondary w-full text-xs disabled:cursor-not-allowed disabled:opacity-60">
+        {isPending ? 'Enviando...' : 'Enviar propuesta'}
+      </button>
+      <MensajeEstado state={state} />
+    </form>
+  );
+}

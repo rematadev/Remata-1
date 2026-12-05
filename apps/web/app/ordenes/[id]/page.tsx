@@ -9,6 +9,10 @@ import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EstadoOrden } from '@/lib/subastas/types';
 import { CalificarForm } from '@/components/reputacion/calificar-form';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
+import { CoordinacionEntregaPanel } from '@/components/ordenes/coordinacion-entrega-panel';
+import { getCoordinacionEntrega } from '@/lib/entrega/queries';
+import { derivarEstadosPasos } from '@/lib/entrega/pasos';
+import { MODALIDAD_ENTREGA_LABELS } from '@/lib/entrega/types';
 import type { Route } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -90,12 +94,14 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
 
   const estadoOrden: EstadoOrden = orden.estado;
 
-  const [reputacionVendedor, yaCalificado] = await Promise.all([
+  const [reputacionVendedor, yaCalificado, coordinacion] = await Promise.all([
     !esVendedor ? getReputacion(subasta.vendedor.id) : Promise.resolve(null),
     esGanador ? yaCalificoOrden(id, userId) : Promise.resolve(false),
+    getCoordinacionEntrega(orden.id),
   ]);
 
   const puedeCalificar = esGanador && !yaCalificado;
+  const pasos = derivarEstadosPasos(estadoOrden, coordinacion, yaCalificado);
 
   return (
     <main className="container-shell py-8 sm:py-10">
@@ -164,12 +170,12 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
             <section className="rounded-2xl border border-remata-stone/10 bg-white p-5">
               <h2 className="text-base font-bold text-remata-ink">Pasos de la coordinación</h2>
               <div className="mt-4 flex flex-col gap-0">
-                <CoordinacionPaso numero={1} titulo={esVendedor ? 'Indicá cuándo podés tener el producto listo' : 'Esperá que el vendedor indique disponibilidad'} descripcion={esVendedor ? 'Seleccioná los horarios en los que estás disponible para que retiren el producto.' : 'El vendedor te va a indicar cuándo tiene el producto listo para enviar.'} estado={estadoOrden === 'pendiente_coordinacion' ? 'activo' : 'completado'} />
-                <CoordinacionPaso numero={2} titulo={esGanador ? 'Elegí delivery o pickup' : 'El comprador elige cómo recibir'} descripcion={esGanador ? 'Podés elegir delivery a domicilio con Yango o pasar a buscar al vendedor.' : 'El comprador decide si quiere delivery o pickup.'} estado="futuro" />
-                <CoordinacionPaso numero={3} titulo="Confirmar horario" descripcion="Ambas partes confirman el horario coordinado." estado="futuro" />
-                <CoordinacionPaso numero={4} titulo={esGanador ? 'Pagá con QR' : 'El comprador paga'} descripcion={esGanador ? 'Escaneá el QR único de esta orden. También podés elegir pago contra entrega.' : 'El comprador paga por QR o elige pago contra entrega.'} estado="futuro" />
-                <CoordinacionPaso numero={5} titulo="Entrega con Yango" descripcion="Yango recoge el producto y lo entrega con foto obligatoria." estado="futuro" />
-                <CoordinacionPaso numero={6} titulo={esGanador ? 'Calificá al vendedor' : 'El comprador te califica'} descripcion={esGanador ? 'Contá tu experiencia para ayudar a otros compradores.' : 'El comprador califica tu atención y el producto.'} estado={yaCalificado ? 'completado' : 'futuro'} esUltimo />
+                <CoordinacionPaso numero={1} titulo={esGanador ? 'Proponé cuándo recibirlo' : 'El comprador propone la entrega'} descripcion={esGanador ? 'Elegí una fecha y hora para la entrega.' : 'El comprador propone fecha y hora; vos podés confirmarla o proponer otra.'} estado={pasos.propuesta} />
+                <CoordinacionPaso numero={2} titulo={esGanador ? 'Elegí delivery o pickup' : 'El comprador elige cómo recibir'} descripcion={coordinacion ? `${MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad]}${coordinacion.direccion ? ` — ${coordinacion.direccion}` : ''}` : esGanador ? 'Podés elegir delivery a domicilio o pasar a buscar al vendedor.' : 'El comprador decide si quiere delivery o pickup.'} estado={pasos.modalidad} />
+                <CoordinacionPaso numero={3} titulo="Confirmar horario" descripcion="Ambas partes confirman el horario coordinado." estado={pasos.confirmacion} />
+                <CoordinacionPaso numero={4} titulo={esGanador ? 'Pagá con QR' : 'El comprador paga'} descripcion={esGanador ? 'Escaneá el QR único de esta orden. También podés elegir pago contra entrega.' : 'El comprador paga por QR o elige pago contra entrega.'} estado={pasos.pago} />
+                <CoordinacionPaso numero={5} titulo="Entrega con Yango" descripcion="Yango recoge el producto y lo entrega con foto obligatoria." estado={pasos.entrega} />
+                <CoordinacionPaso numero={6} titulo={esGanador ? 'Calificá al vendedor' : 'El comprador te califica'} descripcion={esGanador ? 'Contá tu experiencia para ayudar a otros compradores.' : 'El comprador califica tu atención y el producto.'} estado={pasos.calificacion} esUltimo />
               </div>
             </section>
 
@@ -238,17 +244,15 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               </div>
             </section>
 
-            {/* Siguiente paso */}
-            <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
-              <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
-              <p className="mt-2 text-xs leading-relaxed text-remata-stone">
-                {esVendedor ? 'Indicá tus horarios disponibles para que retiren o envíen el producto.' : 'Esperá a que el vendedor indique su disponibilidad. Te vamos a notificar.'}
-              </p>
-              <button disabled className="button-primary mt-3 w-full cursor-not-allowed text-xs opacity-60" title="Disponible próximamente">
-                {esVendedor ? 'Indicar disponibilidad' : 'Esperando al vendedor...'}
-              </button>
-              <p className="mt-1 text-center text-[10px] text-remata-stone">Próximamente</p>
-            </section>
+            {/* Siguiente paso: coordinación de entrega */}
+            <CoordinacionEntregaPanel
+              ordenId={orden.id}
+              subastaId={id}
+              usuarioId={userId}
+              esComprador={esGanador}
+              estado={estadoOrden}
+              coordinacion={coordinacion}
+            />
 
             {/* Resumen */}
             <section className="rounded-2xl border border-remata-stone/10 bg-white p-5">
@@ -265,8 +269,10 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <dt className="text-xs text-remata-stone">Delivery (Yango)</dt>
-                  <dd className="text-sm font-medium text-remata-stone">Por coordinar</dd>
+                  <dt className="text-xs text-remata-stone">Entrega</dt>
+                  <dd className="text-sm font-medium text-remata-stone">
+                    {coordinacion ? MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad] : 'Por coordinar'}
+                  </dd>
                 </div>
                 {esVendedor && (
                   <div className="flex items-center justify-between pt-3">

@@ -35,6 +35,8 @@ export type EstadoOrden =
   | 'completada'
   | 'cancelada';
 
+export type ModalidadEntrega = 'delivery' | 'pickup';
+
 export type Database = {
   public: {
     Tables: {
@@ -82,6 +84,43 @@ export type Database = {
           nombre?: string;
           icono?: string;
           orden?: number;
+        };
+        Relationships: [];
+      };
+      coordinacion_entrega: {
+        Row: {
+          id: string;
+          orden_id: string;
+          modalidad: ModalidadEntrega;
+          direccion: string | null;
+          horario: string;
+          propuesto_por: string;
+          confirmado_comprador_en: string | null;
+          confirmado_vendedor_en: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        // Writes only through proponer_entrega / confirmar_entrega (RLS has no write policies).
+        Insert: {
+          id?: string;
+          orden_id: string;
+          modalidad: ModalidadEntrega;
+          direccion?: string | null;
+          horario: string;
+          propuesto_por: string;
+          confirmado_comprador_en?: string | null;
+          confirmado_vendedor_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          modalidad?: ModalidadEntrega;
+          direccion?: string | null;
+          horario?: string;
+          propuesto_por?: string;
+          confirmado_comprador_en?: string | null;
+          confirmado_vendedor_en?: string | null;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -294,6 +333,12 @@ export type Database = {
           store_slug: string;
         }[];
       };
+      confirmar_entrega: {
+        Args: {
+          p_orden_id: string;
+        };
+        Returns: Json;
+      };
       finalizar_subastas_vencidas: {
         Args: {
           p_subasta_id?: string | null;
@@ -303,6 +348,15 @@ export type Database = {
       obtener_reputacion: {
         Args: {
           p_usuario_id: string;
+        };
+        Returns: Json;
+      };
+      proponer_entrega: {
+        Args: {
+          p_orden_id: string;
+          p_modalidad: ModalidadEntrega | null;
+          p_direccion: string | null;
+          p_horario: string;
         };
         Returns: Json;
       };
@@ -320,6 +374,7 @@ export type Database = {
       estado_producto: EstadoProducto;
       estado_subasta: EstadoSubasta;
       estado_orden: EstadoOrden;
+      modalidad_entrega: ModalidadEntrega;
     };
     CompositeTypes: Record<string, never>;
   };
