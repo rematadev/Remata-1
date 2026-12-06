@@ -9,7 +9,7 @@ High risk (auth, item 2): every unit gets verify + native review.
 - S4 Current login: "Reemplazarlo — Solo usuario y contraseña. Las cuentas que ya existen eligen usuario y contraseña la próxima vez que entren con su código."
 
 ## Tasks
-- [ ] T1 S2 — DB: `usuarios.nombre_usuario` (format, case-insensitive unique), availability RPC, server-only phone lookup (service_role), profile functions accept username; pgTAP — worker — commit: _
+- [x] T1 S2 — DB: `usuarios.nombre_usuario` (format, case-insensitive unique), availability RPC, server-only phone lookup (service_role), profile functions accept username; pgTAP — worker — commit: 52090f5 (native review approved review-fe1bf8095b66a231)
 - [ ] T2 S1,S2 — Signup: /auth/registro (usuario, celular, contraseña) → SMS code → completar perfil; local config SMS confirmations; tests — worker — commit: _
 - [ ] T3 S1,S2 — Login: /auth with usuario + contraseña (server-side phone lookup with service-role client, generic errors, unconfirmed phone → re-send code); tests — worker — commit: _
 - [ ] T4 S3 — Recovery: /auth/recuperar (usuario → SMS code → nueva contraseña), generic responses; tests — worker — commit: _
@@ -20,3 +20,4 @@ High risk (auth, item 2): every unit gets verify + native review.
 - L1 User: "Perfecto, ahora quiero hacer cambios en el login. Quiero que el login sea con nombre de usuario y contraseña y tengan que validar su cuenta mediante un sms"
 - L2 Answers: username "Uno propio para todos"; recovery "Código por SMS"; current login "Reemplazarlo".
 - L3 Design (agent): Supabase Auth phone+password (`signUp({ phone, password })` with SMS confirmations) — username is stored in `usuarios.nombre_usuario` and in signup user_metadata until the profile exists. Login resolves username→phone only on the server with the service-role key, then `signInWithPassword({ phone, password })`. Same message for unknown user and wrong password: "Usuario o contraseña incorrectos." Username: 3-20 chars, `^[a-z0-9_]+$`, stored lowercase, unique. Password: min 8 chars. Recovery and the legacy path never reveal whether a username exists.
+- L4 T1 review advisories folded into T2: make nombre_usuario immutable once set (trigger; direct own-row UPDATE/upsert must not change or clear it), revoke complete_vendedor_onboarding from public/anon and pin search_path; username-conflict vs slug-conflict should be distinguishable by the app.
