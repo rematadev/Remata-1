@@ -1,0 +1,18 @@
+# Feature: todos venden y compran; tienda opcional
+Branch `feat/login-usuario-password` (continues it). Removes the buyer/seller role: every user can buy and publish auctions; a store is optional and created from a "Mi tienda" tab.
+Risk: item 1 (productos.tienda_id constraint/FK change) for T1; T2-T3 are UI/flow.
+
+## Specs
+- S1 User: "ahora necesito cambiar a que todos los usuarios puedan crear su tienda, todos tienen que tener la opción y en esa pestaña eligen si crean una tienda o no. Todos los usuarios pueden ser vendedor y comprador."
+- S2 Tab: "Pestaña \"Mi tienda\" para todos — Saco el interruptor \"soy vendedor\" de completar perfil. En el menú todos ven \"Mi tienda\": si no tienen tienda, ven \"Crear mi tienda\" para elegir el nombre corto, o \"Ahora no\". Si ya tienen, ven su panel de vendedor."
+- S3 Publish without store: "No es necesario que todos los usuarios tengan tiendan alguno usuarios puede iniciar subastas si necesidad de una tienda"
+
+## Tasks
+- [ ] T1 S3 — DB: productos.tienda_id nullable, FK on delete set null, trigger: a product's store must belong to its vendedor; pgTAP — worker — commit: _
+- [ ] T2 S1,S3 — App: remove isSeller gates (navbar, publicar, mis-subastas, vender, perfil), completar-perfil without seller toggle/slug, publicar without store (attach own store if it exists), seller display without store (name, link only when slug) — worker — commit: _
+- [ ] T3 S2 — "Mi tienda" tab for everyone → /tienda/editar: no store → "Crear mi tienda" (slug + availability) or "Ahora no"; with store → slug edit + links to public store and /vender — worker — commit: _
+
+## Log
+- L1 User: "ahora necesito cambiar a que todos los usuarios puedan crear su tienda, todos tienen que tener la opción y en esa pestaña eligen si crean una tienda o no. Todos los usuarios pueden ser vendedor y comprador."
+- L2 Answers: tab "Pestaña \"Mi tienda\" para todos"; publish: "No es necesario que todos los usuarios tengan tiendan alguno usuarios puede iniciar subastas si necesidad de una tienda".
+- L3 Design (agent): keep `usuarios.es_vendedor` in the DB but stop reading/writing it in the app (no drop: avoids touching views/RPC signatures/tests for no benefit). `complete_vendedor_onboarding` stays in the DB, unused by the app. Store creation = direct insert into `tiendas` under the existing own-row RLS. Deleting a store keeps its products (tienda_id → null). "Seller cannot bid on own auction" keeps working via `subastas.vendedor_id`. Exploration map: es_vendedor/isSeller uses in navbar, navbar-mobile, /vender, /publicar, /mis-subastas, /tienda/editar, /perfil, completar-perfil (form, schema, action), get-current-user, mocks; tiendaSlug assumed in subasta-card, subasta-detail-view, ordenes/[id], mis-ordenes/[id], mis-ordenes, subastas/[id] metadata, queries.ts/ordenes.ts mapping; publicar/actions.ts:88-107 requires a store.
