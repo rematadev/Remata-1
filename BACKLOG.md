@@ -86,7 +86,6 @@
 
 ### Deuda técnica (datos de la cuenta, 2026-12-06)
 - [ ] El email no se verifica: alguien podría registrar el email de otra persona antes que ella (decisión: "Solo se guarda")
-- [ ] En /perfil, al cancelar y volver a editar se muestran los errores del intento anterior
 - [ ] Faltan tests del envío de los formularios de datos (navegación y errores en pantalla)
 
 ### Deuda técnica (login con usuario y contraseña, 2026-12-06)

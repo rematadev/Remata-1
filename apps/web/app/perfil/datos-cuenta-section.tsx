@@ -23,16 +23,26 @@ const botonSecundario =
 /** /perfil "Mis datos" (S2, S6): summary of the account data and its edit form. */
 export function DatosCuentaSection({ datos }: DatosCuentaSectionProps) {
 	const [editando, setEditando] = useState(false);
-	const [state, formAction, isPending] = useActionState(
+	const [ultimoEstado, formAction, isPending] = useActionState(
 		actualizarDatosCuenta,
 		initialActualizarDatosCuentaActionState,
 	);
+	// useActionState keeps the last result forever: remember which result was
+	// current when the editor was opened and only show newer ones.
+	const [estadoAlAbrir, setEstadoAlAbrir] = useState(ultimoEstado);
+	const state =
+		ultimoEstado === estadoAlAbrir ? initialActualizarDatosCuentaActionState : ultimoEstado;
 
 	useEffect(() => {
-		if (state.status === "success") {
+		if (ultimoEstado.status === "success") {
 			setEditando(false);
 		}
-	}, [state]);
+	}, [ultimoEstado]);
+
+	function abrirEditor() {
+		setEstadoAlAbrir(ultimoEstado);
+		setEditando(true);
+	}
 
 	const filas: Array<[string, string]> = [
 		["Nombre", datos.nombre ?? "—"],
@@ -58,7 +68,7 @@ export function DatosCuentaSection({ datos }: DatosCuentaSectionProps) {
 					</p>
 				</div>
 				{!editando && (
-					<button type="button" onClick={() => setEditando(true)} className={botonSecundario}>
+					<button type="button" onClick={abrirEditor} className={botonSecundario}>
 						<Pencil size={12} />
 						Editar
 					</button>
