@@ -7,14 +7,23 @@ import {
 } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import type { CompletarPerfilActionState } from "@/lib/auth/actions/complete-profile-state";
+import {
+	mapearErrorDatosCuenta,
+	REVISAR_DATOS_MENSAJE,
+} from "@/lib/auth/datos-cuenta-errores";
 import { nombreUsuarioSchema } from "@/lib/validations/auth/nombre-usuario";
-import { profileCompletionSchema } from "@/lib/validations/auth/profile";
+import {
+	datosCuentaDesdeFormData,
+	type DatosCuentaInput,
+	profileCompletionSchema,
+} from "@/lib/validations/auth/profile";
 import {
 	fromBoliviaE164,
 	normalizeBoliviaPhone,
 } from "@/lib/validations/auth/phone";
 
 type SupabaseServerClient = SupabasePublicClient;
+type DatosCuenta = DatosCuentaInput;
 type CompleteVendedorOnboardingArgs =
 	Database["public"]["Functions"]["complete_vendedor_onboarding"]["Args"];
 
@@ -48,6 +57,20 @@ function isNombreUsuarioConflict(message: string | undefined) {
 	);
 }
 
+function datosCuentaError(message: string | undefined): CompletarPerfilActionState | null {
+	const fieldErrors = mapearErrorDatosCuenta(message);
+
+	return fieldErrors
+		? { status: "error", message: REVISAR_DATOS_MENSAJE, fieldErrors, redirectTo: null }
+		: null;
+}
+
+// nombre_completo is NOT NULL; the usuarios trigger recomputes it from
+// nombre + apellido, this only satisfies the insert.
+function nombreCompletoDe(datos: DatosCuenta) {
+	return `${datos.nombre} ${datos.apellido}`.slice(0, 80).trim();
+}
+
 function isStoreSlugConflict(message: string | undefined) {
 	if (!message) {
 		return false;
@@ -60,7 +83,7 @@ async function upsertBuyerProfile(
 	supabase: SupabaseServerClient,
 	input: {
 		userId: string;
-		fullName: string;
+		datos: DatosCuenta;
 		phone: string;
 		keepSellerEnabled: boolean;
 		nombreUsuario: string | null;
@@ -70,8 +93,14 @@ async function upsertBuyerProfile(
 		{
 			id: input.userId,
 			telefono: input.phone,
-			nombre_completo: input.fullName,
+			nombre_completo: nombreCompletoDe(input.datos),
 			es_vendedor: input.keepSellerEnabled,
+			nombre: input.datos.nombre,
+			apellido: input.datos.apellido,
+			email: input.datos.email,
+			ciudad: input.datos.ciudad,
+			zona: input.datos.zona,
+			mostrar_telefono: input.datos.mostrarTelefono,
 			...(input.nombreUsuario ? { nombre_usuario: input.nombreUsuario } : {}),
 		},
 		{ onConflict: "id" },
@@ -85,6 +114,12 @@ async function upsertBuyerProfile(
 		return USUARIO_OCUPADO;
 	}
 
+	const datosState = datosCuentaError(error.message);
+
+	if (datosState) {
+		return datosState;
+	}
+
 	return {
 		status: "error",
 		message: "No pudimos guardar tu perfil inicial. Inténtalo nuevamente.",
@@ -96,7 +131,7 @@ async function upsertBuyerProfile(
 async function completeSellerOnboarding(
 	supabase: SupabaseServerClient,
 	input: {
-		fullName: string;
+		datos: DatosCuenta;
 		phone: string;
 		storeSlug: string;
 		nombreUsuario: string | null;
@@ -110,9 +145,15 @@ async function completeSellerOnboarding(
 	const { error } = await completeVendedorOnboarding(
 		"complete_vendedor_onboarding",
 		{
-			p_nombre_completo: input.fullName,
+			p_nombre_completo: nombreCompletoDe(input.datos),
 			p_telefono: input.phone,
 			p_store_slug: input.storeSlug,
+			p_nombre: input.datos.nombre,
+			p_apellido: input.datos.apellido,
+			p_email: input.datos.email,
+			p_ciudad: input.datos.ciudad,
+			p_zona: input.datos.zona,
+			p_mostrar_telefono: input.datos.mostrarTelefono,
 			...(input.nombreUsuario ? { p_nombre_usuario: input.nombreUsuario } : {}),
 		},
 	);
@@ -123,6 +164,13 @@ async function completeSellerOnboarding(
 
 	if (isNombreUsuarioConflict(error.message)) {
 		return USUARIO_OCUPADO;
+	}
+
+	// Before the slug check: a raw usuarios_email_key error also says "duplicate key".
+	const datosState = datosCuentaError(error.message);
+
+	if (datosState) {
+		return datosState;
 	}
 
 	if (isStoreSlugConflict(error.message)) {
@@ -159,10 +207,7 @@ export async function completeProfile(
 		typeof redirect === "string" ? redirect : null,
 	);
 	const parsedInput = profileCompletionSchema.safeParse({
-		fullName:
-			typeof formData.get("fullName") === "string"
-				? String(formData.get("fullName"))
-				: "",
+		...datosCuentaDesdeFormData(formData),
 		phone:
 			typeof formData.get("phone") === "string"
 				? normalizeBoliviaPhone(String(formData.get("phone")))
@@ -275,9 +320,18 @@ export async function completeProfile(
 		}
 	}
 
+	const datos: DatosCuenta = {
+		nombre: parsedInput.data.nombre,
+		apellido: parsedInput.data.apellido,
+		email: parsedInput.data.email,
+		ciudad: parsedInput.data.ciudad,
+		zona: parsedInput.data.zona,
+		mostrarTelefono: parsedInput.data.mostrarTelefono,
+	};
+
 	if (parsedInput.data.isSeller && parsedInput.data.storeSlug) {
 		const sellerProvisioningState = await completeSellerOnboarding(supabase, {
-			fullName: parsedInput.data.fullName,
+			datos,
 			phone: parsedInput.data.phone,
 			storeSlug: parsedInput.data.storeSlug,
 			nombreUsuario,
@@ -298,7 +352,7 @@ export async function completeProfile(
 
 	const buyerProfileState = await upsertBuyerProfile(supabase, {
 		userId: user.id,
-		fullName: parsedInput.data.fullName,
+		datos,
 		phone: parsedInput.data.phone,
 		keepSellerEnabled: existingProfile?.es_vendedor ?? false,
 		nombreUsuario,

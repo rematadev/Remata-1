@@ -1,20 +1,15 @@
 "use client";
 
-import {
-	useActionState,
-	useEffect,
-	useRef,
-	useState,
-	useTransition,
-} from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AtSign, Store, User } from "lucide-react";
+import { AtSign, Store } from "lucide-react";
 import { completeProfile } from "@/lib/auth/actions/complete-profile";
 import { initialCompleteProfileActionState } from "@/lib/auth/actions/complete-profile-state";
 import { checkStoreSlugAvailability } from "@/lib/auth/actions/check-store-slug";
 import { normalizeStoreSlug } from "@/lib/validations/auth/profile";
 import type { StoreSlugAvailabilityState } from "@/lib/types/auth";
 import type { Route } from "next";
+import { DatosCuentaFields } from "@/app/auth/datos-cuenta-fields";
 import { NombreUsuarioField } from "@/app/auth/nombre-usuario-field";
 
 type CompleteProfileFormProps = {
@@ -32,7 +27,6 @@ export function CompleteProfileForm({
 	nombreUsuarioDisponible = true,
 }: CompleteProfileFormProps) {
 	const router = useRouter();
-	const nameRef = useRef<HTMLInputElement>(null);
 
 	const [state, formAction, isPending] = useActionState(
 		completeProfile,
@@ -54,11 +48,6 @@ export function CompleteProfileForm({
 			router.push(state.redirectTo as Route);
 		}
 	}, [state?.status, state?.redirectTo, router]);
-
-	// Focus on mount
-	useEffect(() => {
-		nameRef.current?.focus();
-	}, []);
 
 	// Debounced slug check
 	useEffect(() => {
@@ -86,7 +75,16 @@ export function CompleteProfileForm({
 		return () => clearTimeout(timeout);
 	}, [slugInput, isSeller]);
 
-	const nameErrors = state?.fieldErrors?.fullName;
+	const fieldErrors = state?.fieldErrors ?? {};
+	const datosErrors = {
+		nombre: fieldErrors.nombre,
+		apellido: fieldErrors.apellido,
+		email: fieldErrors.email,
+		ciudad: fieldErrors.ciudad,
+		zona: fieldErrors.zona,
+		mostrarTelefono: fieldErrors.mostrarTelefono,
+	};
+	const hayErrorDeDatos = Object.values(datosErrors).some((errores) => !!errores?.[0]);
 	const slugErrors = state?.fieldErrors?.storeSlug;
 	const nombreUsuarioErrors = state?.fieldErrors?.nombreUsuario;
 	// Ask for another username only when the signup one was taken meanwhile.
@@ -121,37 +119,8 @@ export function CompleteProfileForm({
 				)
 			)}
 
-			{/* Nombre completo */}
-			<div>
-				<label
-					htmlFor="profile-name"
-					className="mb-1.5 block text-xs font-semibold text-remata-ink"
-				>
-					Nombre completo
-				</label>
-				<div className="relative">
-					<User
-						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
-						size={18}
-					/>
-					<input
-						ref={nameRef}
-						id="profile-name"
-						name="fullName"
-						type="text"
-						autoComplete="name"
-						placeholder="Juan Pérez"
-						aria-invalid={!!nameErrors}
-						aria-describedby={nameErrors ? "name-error" : undefined}
-						className="field-shell pl-10"
-					/>
-				</div>
-				{nameErrors && (
-					<p id="name-error" className="mt-1.5 text-xs text-red-600">
-						{nameErrors[0]}
-					</p>
-				)}
-			</div>
+			{/* Datos de la cuenta (S2) */}
+			<DatosCuentaFields fieldErrors={datosErrors} autoFocus={!pedirNombreUsuario} />
 
 			{/* Toggle vendedor */}
 			<div className="flex items-center gap-3 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-3">
@@ -237,7 +206,7 @@ export function CompleteProfileForm({
 
 			{/* Feedback general */}
 			{state?.status === "error" &&
-				!nameErrors &&
+				!hayErrorDeDatos &&
 				!slugErrors &&
 				!nombreUsuarioErrors &&
 				state.message && <div className="feedback-error">{state.message}</div>}

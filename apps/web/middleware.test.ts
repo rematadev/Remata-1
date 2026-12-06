@@ -13,10 +13,26 @@ vi.mock("@/lib/supabase/shared", () => ({
 
 import { middleware } from "./middleware";
 
+type Perfil = {
+	nombre_usuario: string | null;
+	nombre: string | null;
+	apellido: string | null;
+	email: string | null;
+};
+
+const COMPLETO: Perfil = {
+	nombre_usuario: "diego_scz",
+	nombre: "Diego",
+	apellido: "Suárez",
+	email: "diego@example.com",
+};
+
+const COLUMNAS = "nombre_usuario, nombre, apellido, email";
+
 class ClienteFalso {
 	consultas: unknown[] = [];
 	usuario: { id: string } | null = { id: "user-1" };
-	perfil: { nombre_usuario: string | null } | null = { nombre_usuario: null };
+	perfil: Perfil | null = { ...COMPLETO, nombre_usuario: null };
 
 	auth = {
 		getUser: () => Promise.resolve({ data: { user: this.usuario }, error: null }),
@@ -64,12 +80,12 @@ describe("middleware gate for accounts without a username", () => {
 		expect(respuesta.headers.get("location")).toBe(
 			"http://localhost:3000/auth/crear-acceso?redirect=%2Fmis-ordenes%2Fabc%3Ftab%3Dganadas",
 		);
-		expect(cliente.consultas).toEqual([["usuarios", "nombre_usuario", "id", "user-1"]]);
+		expect(cliente.consultas).toEqual([["usuarios", COLUMNAS, "id", "user-1"]]);
 	});
 
 	it("lets a user with a username through the protected route", async () => {
 		const cliente = preparar();
-		cliente.perfil = { nombre_usuario: "diego_scz" };
+		cliente.perfil = { ...COMPLETO };
 
 		const respuesta = await pedir("/perfil");
 
@@ -86,7 +102,7 @@ describe("middleware gate for accounts without a username", () => {
 		expect(respuesta.headers.get("location")).toBeNull();
 	});
 
-	it.each(["/auth", "/auth/crear-acceso", "/auth/celular", "/auth/completar-perfil", "/", "/subastas", "/subastas/abc", "/tiendas/mi-tienda"])(
+	it.each(["/auth", "/auth/crear-acceso", "/auth/celular", "/auth/completar-perfil", "/auth/completar-datos", "/", "/subastas", "/subastas/abc", "/tiendas/mi-tienda"])(
 		"never gates or queries the profile on %s",
 		async (ruta) => {
 			const cliente = preparar();
@@ -105,6 +121,56 @@ describe("middleware gate for accounts without a username", () => {
 		const respuesta = await pedir("/perfil");
 
 		expect(respuesta.headers.get("location")).toBe("http://localhost:3000/auth?redirect=%2Fperfil");
+		expect(cliente.consultas).toEqual([]);
+	});
+
+	it("sends a user with a username but missing account data to completar-datos", async () => {
+		const cliente = preparar();
+		cliente.perfil = { ...COMPLETO, apellido: null };
+
+		const respuesta = await pedir("/publicar?modo=subasta");
+
+		expect(respuesta.status).toBe(307);
+		expect(respuesta.headers.get("location")).toBe(
+			"http://localhost:3000/auth/completar-datos?redirect=%2Fpublicar%3Fmodo%3Dsubasta",
+		);
+		expect(cliente.consultas).toEqual([["usuarios", COLUMNAS, "id", "user-1"]]);
+	});
+
+	it.each([
+		["nombre", { ...COMPLETO, nombre: null }],
+		["email", { ...COMPLETO, email: null }],
+		["all three", { ...COMPLETO, nombre: null, apellido: null, email: null }],
+	])("gates a profile missing %s", async (_caso, perfil) => {
+		const cliente = preparar();
+		cliente.perfil = perfil;
+
+		const respuesta = await pedir("/vender");
+
+		expect(respuesta.headers.get("location")).toBe(
+			"http://localhost:3000/auth/completar-datos?redirect=%2Fvender",
+		);
+	});
+
+	it("sends a user missing both the username and the data to crear-acceso first", async () => {
+		const cliente = preparar();
+		cliente.perfil = { nombre_usuario: null, nombre: null, apellido: null, email: null };
+
+		const respuesta = await pedir("/perfil");
+
+		expect(respuesta.headers.get("location")).toBe(
+			"http://localhost:3000/auth/crear-acceso?redirect=%2Fperfil",
+		);
+		expect(cliente.consultas).toHaveLength(1);
+	});
+
+	it("does not gate public routes for a profile missing data", async () => {
+		const cliente = preparar();
+		cliente.perfil = { ...COMPLETO, email: null };
+
+		const respuesta = await pedir("/subastas/abc");
+
+		expect(respuesta.headers.get("location")).toBeNull();
 		expect(cliente.consultas).toEqual([]);
 	});
 });

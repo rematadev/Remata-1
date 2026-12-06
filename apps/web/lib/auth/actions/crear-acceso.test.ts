@@ -21,11 +21,21 @@ function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 
 const ahora = () => Math.floor(Date.now() / 1000);
 
+type PerfilFalso = {
+	nombre_usuario: string | null;
+	nombre: string | null;
+	apellido: string | null;
+	email: string | null;
+};
+
+const DATOS = { nombre: "Diego", apellido: "Suárez", email: "diego@example.com" };
+const COLUMNAS = "nombre_usuario, nombre, apellido, email";
+
 class ServidorFalso {
 	pasos: unknown[] = [];
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "otp", timestamp: ahora() - 10 }]);
-	perfil: { nombre_usuario: string | null } | null = { nombre_usuario: null };
+	perfil: PerfilFalso | null = { ...DATOS, nombre_usuario: null };
 	errorPerfil: { message: string } | null = null;
 	respuestaRpc: RespuestaRpc | null = null;
 	errorUpdate: ErrorAuth | null = null;
@@ -78,7 +88,7 @@ class ServidorFalso {
 		}
 
 		if (this.perfil) {
-			this.perfil = { nombre_usuario: args.p_nombre_usuario };
+			this.perfil = { ...this.perfil, nombre_usuario: args.p_nombre_usuario };
 		}
 		return Promise.resolve({
 			data: { ok: true, nombre_usuario: args.p_nombre_usuario },
@@ -121,7 +131,7 @@ describe("crearAcceso", () => {
 		);
 
 		expect(servidor.pasos).toEqual([
-			["select", "usuarios", "nombre_usuario", "id", "user-1"],
+			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "clave-segura-1" }],
 		]);
@@ -218,7 +228,7 @@ describe("crearAcceso", () => {
 		);
 
 		expect(servidor.pasos).toEqual([
-			["select", "usuarios", "nombre_usuario", "id", "user-1"],
+			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "clave-segura-2" }],
 		]);
 		expect(reintento.status).toBe("success");
@@ -292,7 +302,7 @@ describe("crearAcceso", () => {
 
 		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 
-		expect(servidor.pasos).toEqual([["select", "usuarios", "nombre_usuario", "id", "user-1"]]);
+		expect(servidor.pasos).toEqual([["select", "usuarios", COLUMNAS, "id", "user-1"]]);
 		expect(estado).toEqual({
 			status: "error",
 			message: "Primero completá tu perfil.",
@@ -315,5 +325,41 @@ describe("crearAcceso", () => {
 			nextStepHref: null,
 			nombreUsuarioFijado: null,
 		});
+	});
+
+	it("goes to completar-datos after success when the account lacks nombre, apellido or email", async () => {
+		const servidor = preparar();
+		servidor.perfil = { nombre_usuario: null, nombre: null, apellido: null, email: null };
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ ...VALIDO, redirect: "/publicar" }),
+		);
+
+		expect(servidor.pasos).toEqual([
+			["select", "usuarios", COLUMNAS, "id", "user-1"],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
+			["updateUser", { password: "clave-segura-1" }],
+		]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Listo, ya podés entrar con tu usuario y contraseña.",
+			fieldErrors: {},
+			nextStepHref: "/auth/completar-datos?redirect=%2Fpublicar",
+			nombreUsuarioFijado: "diego_scz",
+		});
+	});
+
+	it("goes to completar-datos without a redirect when only the email is missing", async () => {
+		const servidor = preparar();
+		servidor.perfil = { ...DATOS, email: null, nombre_usuario: "diego_scz" };
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ password: "clave-segura-1", confirmarPassword: "clave-segura-1" }),
+		);
+
+		expect(estado.status).toBe("success");
+		expect(estado.nextStepHref).toBe("/auth/completar-datos");
 	});
 });

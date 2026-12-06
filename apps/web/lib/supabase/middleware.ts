@@ -7,11 +7,13 @@ type MiddlewareAuthResult = {
   hasSession: boolean;
   /** Signed-in account whose usuarios row has no nombre_usuario yet (S4). */
   nombreUsuarioPendiente: boolean;
+  /** Signed-in account whose usuarios row lacks nombre, apellido or email (S7). */
+  datosCuentaPendientes: boolean;
   response: NextResponse;
 };
 
 type RefreshAuthSessionOptions = {
-  /** Look up usuarios.nombre_usuario (one query); only for protected routes. */
+  /** Look up nombre_usuario, nombre, apellido and email (one query); only for protected routes. */
   revisarNombreUsuario?: boolean;
 };
 
@@ -26,6 +28,7 @@ export async function refreshAuthSession(
     return {
       hasSession: true,
       nombreUsuarioPendiente: false,
+      datosCuentaPendientes: false,
       response
     };
   }
@@ -54,6 +57,7 @@ export async function refreshAuthSession(
     return {
       hasSession: Boolean(user),
       nombreUsuarioPendiente: false,
+      datosCuentaPendientes: false,
       response
     };
   }
@@ -63,13 +67,15 @@ export async function refreshAuthSession(
   const { data: perfil, error } = await supabase
     .schema('public')
     .from('usuarios')
-    .select('nombre_usuario')
+    .select('nombre_usuario, nombre, apellido, email')
     .eq('id', user.id)
     .maybeSingle();
+  const conPerfil = !error && perfil !== null;
 
   return {
     hasSession: true,
-    nombreUsuarioPendiente: !error && perfil !== null && perfil.nombre_usuario === null,
+    nombreUsuarioPendiente: conPerfil && perfil.nombre_usuario === null,
+    datosCuentaPendientes: conPerfil && (!perfil.nombre || !perfil.apellido || !perfil.email),
     response
   };
 }

@@ -63,7 +63,12 @@ class ClienteFalso {
 
 function formularioVendedor(): FormData {
 	const datos = new FormData();
-	datos.set("fullName", "Carla Vendedora");
+	datos.set("nombre", " Carla ");
+	datos.set("apellido", "Vendedora");
+	datos.set("email", " Carla@Example.com ");
+	datos.set("ciudad", "Santa Cruz de la Sierra");
+	datos.set("zona", "Equipetrol");
+	datos.set("mostrarTelefono", "on");
 	datos.set("phone", "59171111111");
 	datos.set("isSeller", "on");
 	datos.set("storeSlug", "carla-tienda");
@@ -72,7 +77,11 @@ function formularioVendedor(): FormData {
 
 function formularioComprador(): FormData {
 	const datos = new FormData();
-	datos.set("fullName", "Carla Compradora");
+	datos.set("nombre", "Carla");
+	datos.set("apellido", "Compradora");
+	datos.set("email", "carla.c@example.com");
+	datos.set("ciudad", "");
+	datos.set("zona", "");
 	datos.set("phone", "71111111");
 	return datos;
 }
@@ -102,6 +111,12 @@ describe("completeProfile (seller)", () => {
 					p_nombre_completo: "Carla Vendedora",
 					p_telefono: "71111111",
 					p_store_slug: "carla-tienda",
+					p_nombre: "Carla",
+					p_apellido: "Vendedora",
+					p_email: "carla@example.com",
+					p_ciudad: "Santa Cruz de la Sierra",
+					p_zona: "Equipetrol",
+					p_mostrar_telefono: true,
 				},
 			],
 		]);
@@ -124,6 +139,12 @@ describe("completeProfile (seller)", () => {
 					p_nombre_completo: "Carla Vendedora",
 					p_telefono: "71111111",
 					p_store_slug: "carla-tienda",
+					p_nombre: "Carla",
+					p_apellido: "Vendedora",
+					p_email: "carla@example.com",
+					p_ciudad: "Santa Cruz de la Sierra",
+					p_zona: "Equipetrol",
+					p_mostrar_telefono: true,
 					p_nombre_usuario: "carla_v",
 				},
 			],
@@ -176,6 +197,12 @@ describe("completeProfile (buyer)", () => {
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
 					es_vendedor: false,
+					nombre: "Carla",
+					apellido: "Compradora",
+					email: "carla.c@example.com",
+					ciudad: null,
+					zona: null,
+					mostrar_telefono: false,
 					nombre_usuario: "carla_c",
 				},
 				{ onConflict: "id" },
@@ -245,6 +272,12 @@ describe("completeProfile (buyer)", () => {
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
 					es_vendedor: false,
+					nombre: "Carla",
+					apellido: "Compradora",
+					email: "carla.c@example.com",
+					ciudad: null,
+					zona: null,
+					mostrar_telefono: false,
 				},
 				{ onConflict: "id" },
 			],
@@ -264,10 +297,140 @@ describe("completeProfile (buyer)", () => {
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
 					es_vendedor: false,
+					nombre: "Carla",
+					apellido: "Compradora",
+					email: "carla.c@example.com",
+					ciudad: null,
+					zona: null,
+					mostrar_telefono: false,
 				},
 				{ onConflict: "id" },
 			],
 		]);
 		expect(estado.status).toBe("success");
+	});
+});
+
+describe("completeProfile account data errors", () => {
+	const revisar = (fieldErrors: Record<string, string[]>) => ({
+		status: "error",
+		message: "Revisá los datos marcados.",
+		fieldErrors,
+		redirectTo: null,
+	});
+
+	it("returns the schema messages for missing data without saving", async () => {
+		const cliente = new ClienteFalso();
+		createClientMock.mockResolvedValue(cliente);
+
+		const datos = formularioComprador();
+		datos.set("nombre", "");
+		datos.set("apellido", " ");
+		datos.set("email", "carla");
+		datos.set("ciudad", "Santa Cruz");
+		const estado = await completeProfile(estadoInicial, datos);
+
+		expect(cliente.llamadasUpsert).toEqual([]);
+		expect(cliente.llamadasRpc).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Hay datos que necesitan revisión antes de crear tu cuenta.",
+			fieldErrors: {
+				nombre: ["Ingresá tu nombre."],
+				apellido: ["Ingresá tu apellido."],
+				email: ["Ingresá un email válido."],
+				ciudad: ["Elegí una ciudad de la lista."],
+			},
+			redirectTo: null,
+		});
+	});
+
+	it("maps the seller RPC 'Ese email ya está en uso.' to the email field", async () => {
+		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
+		cliente.errorRpc = { message: "Ese email ya está en uso.", code: "23505" };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await completeProfile(estadoInicial, formularioVendedor());
+
+		expect(estado).toEqual(revisar({ email: ["Ese email ya está en uso."] }));
+	});
+
+	it("maps a raw usuarios_email_key violation from the buyer upsert to the email field", async () => {
+		const cliente = new ClienteFalso({ nombre_usuario: "carla_c" });
+		cliente.errorUpsert = {
+			message: 'duplicate key value violates unique constraint "usuarios_email_key"',
+			code: "23505",
+		};
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await completeProfile(estadoInicial, formularioComprador());
+
+		expect(estado).toEqual(revisar({ email: ["Ese email ya está en uso."] }));
+	});
+
+	it("maps the seller RPC invalid-city message to the ciudad field", async () => {
+		const cliente = new ClienteFalso();
+		cliente.errorRpc = { message: "Elegí una ciudad de la lista.", code: "23514" };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await completeProfile(estadoInicial, formularioVendedor());
+
+		expect(estado).toEqual(revisar({ ciudad: ["Elegí una ciudad de la lista."] }));
+	});
+
+	it("maps a raw usuarios_ciudad_chk violation from the buyer upsert to the ciudad field", async () => {
+		const cliente = new ClienteFalso();
+		cliente.errorUpsert = {
+			message: 'new row for relation "usuarios" violates check constraint "usuarios_ciudad_chk"',
+			code: "23514",
+		};
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await completeProfile(estadoInicial, formularioComprador());
+
+		expect(estado).toEqual(revisar({ ciudad: ["Elegí una ciudad de la lista."] }));
+	});
+
+	it.each([
+		["Revisá tu nombre.", { nombre: ["Tu nombre tiene que tener entre 2 y 40 letras (podés usar espacios, apóstrofo o guion)."] }],
+		["Revisá tu apellido.", { apellido: ["Tu apellido tiene que tener entre 2 y 40 letras (podés usar espacios, apóstrofo o guion)."] }],
+		["Ingresá un email válido.", { email: ["Ingresá un email válido."] }],
+		["La zona puede tener hasta 60 caracteres.", { zona: ["La zona puede tener hasta 60 caracteres."] }],
+	])("maps the seller RPC message %j to its field", async (mensaje, fieldErrors) => {
+		const cliente = new ClienteFalso();
+		cliente.errorRpc = { message: mensaje, code: "23514" };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await completeProfile(estadoInicial, formularioVendedor());
+
+		expect(estado).toEqual(revisar(fieldErrors));
+	});
+
+	it("sends no p_nombre_usuario and keeps null optional data for a seller without them", async () => {
+		const cliente = new ClienteFalso();
+		createClientMock.mockResolvedValue(cliente);
+
+		const datos = formularioVendedor();
+		datos.set("ciudad", "");
+		datos.set("zona", "");
+		datos.delete("mostrarTelefono");
+		await completeProfile(estadoInicial, datos);
+
+		expect(cliente.llamadasRpc).toEqual([
+			[
+				"complete_vendedor_onboarding",
+				{
+					p_nombre_completo: "Carla Vendedora",
+					p_telefono: "71111111",
+					p_store_slug: "carla-tienda",
+					p_nombre: "Carla",
+					p_apellido: "Vendedora",
+					p_email: "carla@example.com",
+					p_ciudad: null,
+					p_zona: null,
+					p_mostrar_telefono: false,
+				},
+			],
+		]);
 	});
 });

@@ -39,10 +39,11 @@ export async function middleware(request: NextRequest) {
   const {
     hasSession,
     nombreUsuarioPendiente,
+    datosCuentaPendientes,
     response: authResponse
   } = await refreshAuthSession(request, response, { revisarNombreUsuario: isProtected });
 
-  // /auth/* is never gated, so the crear-acceso gate below cannot loop.
+  // /auth/* is never gated, so the gates below cannot loop.
   if (isPublicRoute(pathname) || pathname.startsWith('/auth')) {
     return authResponse;
   }
@@ -54,6 +55,11 @@ export async function middleware(request: NextRequest) {
   // Accounts from before usernames choose usuario + contraseña first (S4).
   if (isProtected && nombreUsuarioPendiente) {
     return redirectWithAuthCookies(request, '/auth/crear-acceso', authResponse);
+  }
+
+  // Then accounts missing nombre, apellido or email fill them in (S7).
+  if (isProtected && datosCuentaPendientes) {
+    return redirectWithAuthCookies(request, '/auth/completar-datos', authResponse);
   }
 
   return authResponse;

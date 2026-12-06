@@ -51,7 +51,7 @@ async function leerNombreUsuario(supabase: SupabasePublicClient, userId: string)
 	const { data, error: lecturaError } = await supabase
 		.schema("public")
 		.from("usuarios")
-		.select("nombre_usuario")
+		.select("nombre_usuario, nombre, apellido, email")
 		.eq("id", userId)
 		.maybeSingle();
 
@@ -63,7 +63,12 @@ async function leerNombreUsuario(supabase: SupabasePublicClient, userId: string)
 		return { estado: "sin-perfil" as const };
 	}
 
-	return { estado: "ok" as const, nombreUsuario: data.nombre_usuario };
+	return {
+		estado: "ok" as const,
+		nombreUsuario: data.nombre_usuario,
+		// S7: nombre, apellido and email still to fill in after this step.
+		datosPendientes: !data.nombre || !data.apellido || !data.email,
+	};
 }
 
 function respuestaRpc(data: unknown): { ok: boolean; error: string | null } {
@@ -215,7 +220,9 @@ export async function crearAcceso(
 		status: "success",
 		message: "Listo, ya podés entrar con tu usuario y contraseña.",
 		fieldErrors: {},
-		nextStepHref: resolveAuthRedirect(redirect),
+		nextStepHref: perfil.datosPendientes
+			? buildAuthPath("/auth/completar-datos", redirect || undefined)
+			: resolveAuthRedirect(redirect),
 		nombreUsuarioFijado,
 	};
 }
