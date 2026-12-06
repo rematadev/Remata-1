@@ -299,6 +299,8 @@ export type Database = {
           telefono: string | null;
           nombre_completo: string;
           es_vendedor: boolean;
+          /** 3-20 caracteres [a-z0-9_], único. null en cuentas que todavía no lo eligieron. */
+          nombre_usuario: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -307,6 +309,7 @@ export type Database = {
           telefono?: string | null;
           nombre_completo: string;
           es_vendedor?: boolean;
+          nombre_usuario?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -314,6 +317,7 @@ export type Database = {
           telefono?: string | null;
           nombre_completo?: string;
           es_vendedor?: boolean;
+          nombre_usuario?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -336,6 +340,7 @@ export type Database = {
           p_nombre_completo: string;
           p_telefono: string;
           p_store_slug: string;
+          p_nombre_usuario?: string | null;
         };
         Returns: {
           usuario_id: string;
@@ -353,11 +358,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      establecer_nombre_usuario: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: Json;
+      };
       finalizar_subastas_vencidas: {
         Args: {
           p_subasta_id?: string | null;
         };
         Returns: number;
+      };
+      nombre_usuario_disponible: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: boolean;
       };
       obtener_reputacion: {
         Args: {
@@ -381,6 +398,13 @@ export type Database = {
           p_monto: number;
         };
         Returns: Json;
+      };
+      /** Solo service_role: teléfono de auth (E.164 sin +) del nombre de usuario, o null. */
+      telefono_de_usuario: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: string | null;
       };
     };
     Enums: {

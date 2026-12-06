@@ -57,6 +57,7 @@ const usuario = (id: string, nombre: string): Tables['usuarios']['Row'] => ({
   id,
   telefono: null,
   nombre_completo: nombre,
+  nombre_usuario: null,
   es_vendedor: false,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
