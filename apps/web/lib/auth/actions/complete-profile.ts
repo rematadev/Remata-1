@@ -5,7 +5,6 @@ import {
 	createServerSupabaseClient,
 	type SupabasePublicClient,
 } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/types";
 import type { CompletarPerfilActionState } from "@/lib/auth/actions/complete-profile-state";
 import {
 	mapearErrorDatosCuenta,
@@ -24,17 +23,6 @@ import {
 
 type SupabaseServerClient = SupabasePublicClient;
 type DatosCuenta = DatosCuentaInput;
-type CompleteVendedorOnboardingArgs =
-	Database["public"]["Functions"]["complete_vendedor_onboarding"]["Args"];
-
-type CompleteVendedorOnboardingRpc = (
-	fn: "complete_vendedor_onboarding",
-	args: CompleteVendedorOnboardingArgs,
-) => Promise<{
-	error: {
-		message?: string;
-	} | null;
-}>;
 
 const USUARIO_OCUPADO: CompletarPerfilActionState = {
 	status: "error",
@@ -43,9 +31,8 @@ const USUARIO_OCUPADO: CompletarPerfilActionState = {
 	redirectTo: null,
 };
 
-// complete_vendedor_onboarding raises 'Ese usuario ya está en uso.' (23505) for
-// a taken username; a raw unique violation names usuarios_nombre_usuario_key.
-// Checked before the slug conflict, whose pattern also matches "duplicate key".
+// 'Ese usuario ya está en uso.' (23505) for a taken username; a raw unique
+// violation names usuarios_nombre_usuario_key.
 function isNombreUsuarioConflict(message: string | undefined) {
 	if (!message) {
 		return false;
@@ -71,21 +58,12 @@ function nombreCompletoDe(datos: DatosCuenta) {
 	return `${datos.nombre} ${datos.apellido}`.slice(0, 80).trim();
 }
 
-function isStoreSlugConflict(message: string | undefined) {
-	if (!message) {
-		return false;
-	}
-
-	return /tiendas_slug_key|duplicate key value|already exists/i.test(message);
-}
-
-async function upsertBuyerProfile(
+async function upsertOwnProfile(
 	supabase: SupabaseServerClient,
 	input: {
 		userId: string;
 		datos: DatosCuenta;
 		phone: string;
-		keepSellerEnabled: boolean;
 		nombreUsuario: string | null;
 	},
 ): Promise<CompletarPerfilActionState | null> {
@@ -94,7 +72,6 @@ async function upsertBuyerProfile(
 			id: input.userId,
 			telefono: input.phone,
 			nombre_completo: nombreCompletoDe(input.datos),
-			es_vendedor: input.keepSellerEnabled,
 			nombre: input.datos.nombre,
 			apellido: input.datos.apellido,
 			email: input.datos.email,
@@ -128,76 +105,6 @@ async function upsertBuyerProfile(
 	};
 }
 
-async function completeSellerOnboarding(
-	supabase: SupabaseServerClient,
-	input: {
-		datos: DatosCuenta;
-		phone: string;
-		storeSlug: string;
-		nombreUsuario: string | null;
-	},
-): Promise<CompletarPerfilActionState | null> {
-	// bind: rpc is a class method that reads this.rest.
-	const completeVendedorOnboarding = supabase.rpc.bind(
-		supabase,
-	) as unknown as CompleteVendedorOnboardingRpc;
-
-	const { error } = await completeVendedorOnboarding(
-		"complete_vendedor_onboarding",
-		{
-			p_nombre_completo: nombreCompletoDe(input.datos),
-			p_telefono: input.phone,
-			p_store_slug: input.storeSlug,
-			p_nombre: input.datos.nombre,
-			p_apellido: input.datos.apellido,
-			p_email: input.datos.email,
-			p_ciudad: input.datos.ciudad,
-			p_zona: input.datos.zona,
-			p_mostrar_telefono: input.datos.mostrarTelefono,
-			...(input.nombreUsuario ? { p_nombre_usuario: input.nombreUsuario } : {}),
-		},
-	);
-
-	if (!error) {
-		return null;
-	}
-
-	if (isNombreUsuarioConflict(error.message)) {
-		return USUARIO_OCUPADO;
-	}
-
-	// Before the slug check: a raw usuarios_email_key error also says "duplicate key".
-	const datosState = datosCuentaError(error.message);
-
-	if (datosState) {
-		return datosState;
-	}
-
-	if (isStoreSlugConflict(error.message)) {
-		return {
-			status: "error",
-			message:
-				"Ese nombre de tienda se ocupó antes de confirmar el alta completa. Elige otro para seguir.",
-			fieldErrors: {
-				storeSlug: [
-					"Ese nombre ya no está disponible. Elige otro para seguir.",
-				],
-			},
-			redirectTo: null,
-		};
-	}
-
-	return {
-		status: "error",
-		message:
-			"No pudimos completar tu alta de vendedor en una sola operación. Inténtalo nuevamente.",
-		fieldErrors: {
-			storeSlug: ["No llegamos a confirmar tu tienda todavía."],
-		},
-		redirectTo: null,
-	};
-}
-
 export async function completeProfile(
 	_previousState: CompletarPerfilActionState,
 	formData: FormData,
@@ -212,11 +119,6 @@ export async function completeProfile(
 			typeof formData.get("phone") === "string"
 				? normalizeBoliviaPhone(String(formData.get("phone")))
 				: "",
-		isSeller: formData.get("isSeller") === "on",
-		storeSlug:
-			typeof formData.get("storeSlug") === "string"
-				? String(formData.get("storeSlug"))
-				: undefined,
 	});
 
 	if (!parsedInput.success) {
@@ -271,7 +173,7 @@ export async function completeProfile(
 	const { data: existingProfile, error: existingProfileError } = await supabase
 		.schema("public")
 		.from("usuarios")
-		.select("id, es_vendedor, nombre_usuario")
+		.select("id, nombre_usuario")
 		.eq("id", user.id)
 		.maybeSingle();
 
@@ -329,37 +231,15 @@ export async function completeProfile(
 		mostrarTelefono: parsedInput.data.mostrarTelefono,
 	};
 
-	if (parsedInput.data.isSeller && parsedInput.data.storeSlug) {
-		const sellerProvisioningState = await completeSellerOnboarding(supabase, {
-			datos,
-			phone: parsedInput.data.phone,
-			storeSlug: parsedInput.data.storeSlug,
-			nombreUsuario,
-		});
-
-		if (sellerProvisioningState) {
-			return sellerProvisioningState;
-		}
-
-		return {
-			status: "success",
-			message:
-				"Tu perfil vendedor y tu tienda quedaron listos en una sola operación.",
-			fieldErrors: {},
-			redirectTo: safeRedirectTarget,
-		};
-	}
-
-	const buyerProfileState = await upsertBuyerProfile(supabase, {
+	const profileState = await upsertOwnProfile(supabase, {
 		userId: user.id,
 		datos,
 		phone: parsedInput.data.phone,
-		keepSellerEnabled: existingProfile?.es_vendedor ?? false,
 		nombreUsuario,
 	});
 
-	if (buyerProfileState) {
-		return buyerProfileState;
+	if (profileState) {
+		return profileState;
 	}
 
 	return {

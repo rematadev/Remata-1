@@ -230,9 +230,11 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                   ) : (
                     <>
                       <p className="truncate text-sm font-medium text-remata-ink">{subasta.vendedor.nombreCompleto}</p>
-                      <Link href={`/tiendas/${subasta.vendedor.tiendaSlug}` as Route} className="text-xs font-medium text-remata-orange hover:underline">
-                        @{subasta.vendedor.tiendaSlug}
-                      </Link>
+                      {subasta.vendedor.tiendaSlug && (
+                        <Link href={`/tiendas/${subasta.vendedor.tiendaSlug}` as Route} className="text-xs font-medium text-remata-orange hover:underline">
+                          @{subasta.vendedor.tiendaSlug}
+                        </Link>
+                      )}
                       {reputacionVendedor && (
                         <div className="mt-2">
                           <ReputacionBadge insignia={reputacionVendedor.insignia} esVerificado={reputacionVendedor.esVerificado} promedioCalificacion={reputacionVendedor.promedioCalificacion} totalCalificaciones={reputacionVendedor.totalCalificaciones} variante="compacta" />

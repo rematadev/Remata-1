@@ -106,7 +106,7 @@ describe("datosCuentaSchema", () => {
 });
 
 describe("profileCompletionSchema", () => {
-	it("combines the account data with phone, seller toggle and slug", () => {
+	it("combines the account data with the phone and drops any seller toggle or slug", () => {
 		expect(
 			profileCompletionSchema.parse({ ...DATOS_VALIDOS, phone: "71111111", isSeller: true, storeSlug: " Mi Tienda " }),
 		).toEqual({
@@ -117,19 +117,15 @@ describe("profileCompletionSchema", () => {
 			zona: "Cala Cala",
 			mostrarTelefono: true,
 			phone: "71111111",
-			isSeller: true,
-			storeSlug: "mi-tienda",
 		});
 	});
 
-	it("keeps requiring a slug for sellers", () => {
-		const resultado = profileCompletionSchema.safeParse({ ...DATOS_VALIDOS, phone: "71111111", isSeller: true });
-
-		expect(erroresDe(resultado)).toEqual({ storeSlug: ["Elige el nombre corto de tu tienda."] });
+	it("does not need isSeller or storeSlug", () => {
+		expect(profileCompletionSchema.safeParse({ ...DATOS_VALIDOS, phone: "71111111" }).success).toBe(true);
 	});
 
 	it("requires nombre, apellido and email", () => {
-		const resultado = profileCompletionSchema.safeParse({ phone: "71111111", isSeller: false, nombre: "", apellido: "", email: "" });
+		const resultado = profileCompletionSchema.safeParse({ phone: "71111111", nombre: "", apellido: "", email: "" });
 
 		expect(erroresDe(resultado)).toEqual({
 			nombre: ["Ingresá tu nombre."],

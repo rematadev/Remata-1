@@ -147,12 +147,14 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
                   <p className="truncate text-sm font-semibold text-remata-ink">
                     {orden.vendedor.nombreCompleto}
                   </p>
-                  <Link
-                    href={`/tiendas/${orden.vendedor.tiendaSlug}` as Route}
-                    className="text-xs font-medium text-remata-orange hover:underline"
-                  >
-                    @{orden.vendedor.tiendaSlug}
-                  </Link>
+                  {orden.vendedor.tiendaSlug && (
+                    <Link
+                      href={`/tiendas/${orden.vendedor.tiendaSlug}` as Route}
+                      className="text-xs font-medium text-remata-orange hover:underline"
+                    >
+                      @{orden.vendedor.tiendaSlug}
+                    </Link>
+                  )}
                 </div>
               </div>
             </section>

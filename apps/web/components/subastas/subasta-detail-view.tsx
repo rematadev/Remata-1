@@ -99,19 +99,31 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
           )}
 
           {/* Vendedor */}
-          <Link
-            href={`/tiendas/${vendedor.tiendaSlug}`}
-            className="mt-2 flex items-center gap-3 rounded-2xl bg-remata-sand/50 px-4 py-3 transition-colors hover:bg-remata-sand border border-remata-stone/10"
-          >
-            <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
-              {vendedor.nombreCompleto.charAt(0).toUpperCase()}
+          {vendedor.tiendaSlug ? (
+            <Link
+              href={`/tiendas/${vendedor.tiendaSlug}`}
+              className="mt-2 flex items-center gap-3 rounded-2xl bg-remata-sand/50 px-4 py-3 transition-colors hover:bg-remata-sand border border-remata-stone/10"
+            >
+              <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
+                {vendedor.nombreCompleto.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-remata-ink">{vendedor.nombreCompleto}</p>
+                <p className="text-xs text-remata-stone">@{vendedor.tiendaSlug}</p>
+              </div>
+              <span className="text-xs text-remata-orange">Ver tienda →</span>
+            </Link>
+          ) : (
+            <div className="mt-2 flex items-center gap-3 rounded-2xl bg-remata-sand/50 px-4 py-3 border border-remata-stone/10">
+              <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
+                {vendedor.nombreCompleto.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-remata-ink">{vendedor.nombreCompleto}</p>
+                <p className="text-xs text-remata-stone">Vendedor</p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-remata-ink">{vendedor.nombreCompleto}</p>
-              <p className="text-xs text-remata-stone">@{vendedor.tiendaSlug}</p>
-            </div>
-            <span className="text-xs text-remata-orange">Ver tienda →</span>
-          </Link>
+          )}
         </div>
       </div>
 

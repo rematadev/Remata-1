@@ -15,22 +15,6 @@ export default async function PublicarPage() {
     redirect('/auth/completar-perfil?redirect=/publicar');
   }
 
-  if (!currentUser.user.profile.isSeller) {
-    return (
-      <main className="container-shell py-12">
-        <div className="mx-auto max-w-md text-center">
-          <h1 className="text-3xl font-bold text-remata-ink">Necesitás una tienda</h1>
-          <p className="mt-2 text-sm text-remata-stone">
-            Para publicar productos necesitás registrarte como vendedor y crear tu tienda.
-          </p>
-          <a href="/auth/completar-perfil?redirect=/publicar" className="button-primary mt-6 inline-flex">
-            Crear mi tienda
-          </a>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="container-shell py-8 sm:py-10">
       <div className="mx-auto max-w-2xl">

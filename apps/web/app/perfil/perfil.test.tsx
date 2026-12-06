@@ -29,7 +29,6 @@ const PERFIL: UserProfile = {
 	ciudad: "La Paz",
 	zona: "Sopocachi",
 	mostrarTelefono: true,
-	isSeller: false,
 	storeSlug: null,
 };
 

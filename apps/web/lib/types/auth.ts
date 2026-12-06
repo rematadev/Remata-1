@@ -13,7 +13,7 @@ export type UserProfile = {
   zona: string | null;
   /** Whether perfiles_publicos exposes the phone (S6). */
   mostrarTelefono: boolean;
-  isSeller: boolean;
+  /** Slug of the user's own store; null when they have none (a store is optional). */
   storeSlug: string | null;
 };
 
@@ -80,7 +80,6 @@ export type CompleteProfileActionState = {
   fieldErrors: {
     fullName?: string[];
     phone?: string[];
-    storeSlug?: string[];
   };
   redirectTo: string | null;
 };

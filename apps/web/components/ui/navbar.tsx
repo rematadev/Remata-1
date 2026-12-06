@@ -8,7 +8,6 @@ export async function Navbar() {
 
   const isAuth = currentUser.status === 'authenticated';
   const profile = isAuth ? currentUser.user.profile : null;
-  const isSeller = profile?.isSeller ?? false;
 
   return (
     <>
@@ -31,13 +30,13 @@ export async function Navbar() {
           {/* Links centrales — hidden en mobile */}
           <nav className="hidden items-center gap-1 sm:flex">
             <NavLink href="/subastas">Subastas</NavLink>
-            {isSeller && <NavLink href="/mis-subastas">Mis subastas</NavLink>}
+            {isAuth && <NavLink href="/mis-subastas">Mis subastas</NavLink>}
             {isAuth && <NavLink href="/mis-ordenes">Mis órdenes</NavLink>}
           </nav>
 
           {/* Acciones derecha */}
           <div className="flex items-center gap-2.5">
-            {isSeller && (
+            {isAuth && (
               <Link
                 href="/publicar"
                 className="hidden items-center gap-1.5 rounded-full bg-remata-orange px-4 py-2 text-xs font-medium text-white shadow-[var(--shadow-amber)] transition-all hover:bg-remata-amber-dark hover:-translate-y-0.5 sm:inline-flex"
@@ -67,7 +66,7 @@ export async function Navbar() {
       </header>
 
       {/* ── Mobile bottom nav ──────────────────────────────────── */}
-      <NavbarMobile isAuth={isAuth} isSeller={isSeller} />
+      <NavbarMobile isAuth={isAuth} />
     </>
   );
 }

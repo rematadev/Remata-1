@@ -126,7 +126,7 @@ describe('mapearOrdenDetalle', () => {
     expect(detalle.precioFinal).toBe(120.5);
     expect(detalle.comision).toBe(8.44);
     expect(detalle.finalizadaEn).toBe('2026-12-05T09:00:00Z');
-    expect(detalle.vendedor.tiendaSlug).toBe('');
+    expect(detalle.vendedor.tiendaSlug).toBeNull();
     expect(detalle.producto.fotos).toEqual([]);
   });
 });

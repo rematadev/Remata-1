@@ -35,7 +35,7 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
 
   const { data: profile, error: profileError } = await db
     .from('usuarios')
-    .select('id, telefono, nombre_completo, es_vendedor, nombre, apellido, email, ciudad, zona, mostrar_telefono')
+    .select('id, telefono, nombre_completo, nombre, apellido, email, ciudad, zona, mostrar_telefono')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -47,9 +47,10 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
     };
   }
 
+  // Any user may have a store (optional); es_vendedor is no longer read.
   let storeSlug: string | null = null;
 
-  if (profile?.es_vendedor) {
+  if (profile) {
     const { data: store, error: storeError } = await db
       .from('tiendas')
       .select('slug')
@@ -84,7 +85,6 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
             ciudad: profile.ciudad,
             zona: profile.zona,
             mostrarTelefono: profile.mostrar_telefono,
-            isSeller: profile.es_vendedor,
             storeSlug
           }
         : null

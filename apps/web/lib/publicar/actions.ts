@@ -85,18 +85,17 @@ export async function publicarProducto(
 
 	const db = supabase.schema("public");
 
-	// Verificar que el usuario es vendedor con tienda
+	// La tienda es opcional: si el usuario tiene una, el producto queda en ella.
 	const { data: tienda, error: tiendaError } = await db
 		.from("tiendas")
 		.select("id")
 		.eq("usuario_id", user.id)
 		.maybeSingle();
 
-	if (tiendaError || !tienda) {
+	if (tiendaError) {
 		return {
 			status: "error",
-			message:
-				"Necesitás una tienda para publicar. Completá tu perfil como vendedor primero.",
+			message: "No pudimos crear el producto. Intentá de nuevo.",
 			fieldErrors: {},
 			subastaId: null,
 		};
@@ -104,7 +103,7 @@ export async function publicarProducto(
 
 	// Crear producto
 	const productoPayload: ProductoInsert = {
-		tienda_id: tienda.id,
+		tienda_id: tienda?.id ?? null,
 		vendedor_id: user.id,
 		categoria_id: parsed.data.categoriaId,
 		titulo: parsed.data.titulo,

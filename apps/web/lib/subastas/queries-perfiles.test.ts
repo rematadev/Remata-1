@@ -178,6 +178,20 @@ describe('lecturas de perfiles de otros usuarios', () => {
     expect(detalle?.comprador).toEqual({ id: 'comp-1', nombreCompleto: 'María' });
   });
 
+  it('un vendedor sin tienda queda con tiendaSlug null en feed, detalle y orden', async () => {
+    const { cliente } = crearClienteFalso({ ...tablas, tiendas: [] });
+    createClientMock.mockResolvedValue(cliente);
+
+    const feed = await getSubastasActivas();
+    const detalle = await getSubastaById('sub-1');
+    const orden = await getOrdenDetalle('sub-1', 'comp-1');
+
+    const sinTienda = { id: 'vend-1', nombreCompleto: 'Carlos', tiendaSlug: null };
+    expect(feed.map((s) => s.vendedor)).toEqual([sinTienda]);
+    expect(detalle?.vendedor).toEqual(sinTienda);
+    expect(orden?.vendedor).toEqual(sinTienda);
+  });
+
   it('en mock mode el feed no consulta la base', async () => {
     createClientMock.mockResolvedValue(null);
 

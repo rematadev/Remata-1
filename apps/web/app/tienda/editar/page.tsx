@@ -15,7 +15,7 @@ export default async function EditarTiendaPage() {
     redirect('/auth?redirect=/tienda/editar');
   }
 
-  if (!currentUser.user.profile?.isSeller || !currentUser.user.profile.storeSlug) {
+  if (!currentUser.user.profile?.storeSlug) {
     return (
       <main className="container-shell py-8">
         <div className="mx-auto max-w-md text-center">

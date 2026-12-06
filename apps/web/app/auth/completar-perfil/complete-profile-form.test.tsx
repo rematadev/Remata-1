@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("CompleteProfileForm", () => {
-	it("asks for every account field next to the username and the seller toggle", () => {
+	it("asks for every account field next to the username, without seller toggle or store slug", () => {
 		const { container } = render(
 			<CompleteProfileForm phone="71111111" redirect="/publicar" nombreUsuarioRegistro="carla_c" />,
 		);
@@ -26,7 +26,10 @@ describe("CompleteProfileForm", () => {
 		expect((screen.getByLabelText("Zona (opcional)") as HTMLInputElement).name).toBe("zona");
 		expect(container.querySelector('input[name="fullName"]')).toBeNull();
 		expect(screen.getByText("@carla_c")).toBeTruthy();
-		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+		expect(screen.queryByRole("switch")).toBeNull();
+		expect(container.querySelector('input[name="isSeller"]')).toBeNull();
+		expect(container.querySelector('input[name="storeSlug"]')).toBeNull();
+		expect(screen.getByRole("button", { name: "Crear mi cuenta" })).toBeTruthy();
 		expect(container.querySelector<HTMLInputElement>('input[name="phone"]')?.value).toBe("71111111");
 		expect(container.querySelector<HTMLInputElement>('input[name="redirect"]')?.value).toBe("/publicar");
 	});

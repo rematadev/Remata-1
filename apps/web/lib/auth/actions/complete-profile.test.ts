@@ -61,20 +61,6 @@ class ClienteFalso {
 	}
 }
 
-function formularioVendedor(): FormData {
-	const datos = new FormData();
-	datos.set("nombre", " Carla ");
-	datos.set("apellido", "Vendedora");
-	datos.set("email", " Carla@Example.com ");
-	datos.set("ciudad", "Santa Cruz de la Sierra");
-	datos.set("zona", "Equipetrol");
-	datos.set("mostrarTelefono", "on");
-	datos.set("phone", "59171111111");
-	datos.set("isSeller", "on");
-	datos.set("storeSlug", "carla-tienda");
-	return datos;
-}
-
 function formularioComprador(): FormData {
 	const datos = new FormData();
 	datos.set("nombre", "Carla");
@@ -97,89 +83,49 @@ afterEach(() => {
 	createClientMock.mockReset();
 });
 
-describe("completeProfile (seller)", () => {
-	it("calls complete_vendedor_onboarding keeping the client's this and succeeds", async () => {
+describe("completeProfile without seller role", () => {
+	it("ignores isSeller/storeSlug, saves the own row and never calls the onboarding RPC", async () => {
+		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
+		createClientMock.mockResolvedValue(cliente);
+
+		const datos = formularioComprador();
+		datos.set("isSeller", "on");
+		datos.set("storeSlug", "carla-tienda");
+		const estado = await completeProfile(estadoInicial, datos);
+
+		expect(cliente.llamadasRpc).toEqual([]);
+		expect(cliente.llamadasUpsert).toEqual([
+			[
+				{
+					id: "carla-1",
+					telefono: "71111111",
+					nombre_completo: "Carla Compradora",
+					nombre: "Carla",
+					apellido: "Compradora",
+					email: "carla.c@example.com",
+					ciudad: null,
+					zona: null,
+					mostrar_telefono: false,
+					nombre_usuario: "carla_v",
+				},
+				{ onConflict: "id" },
+			],
+		]);
+		expect(estado.status).toBe("success");
+		expect(estado.message).toBe("Tu cuenta ya quedó lista para entrar a Remata.");
+		expect(estado.fieldErrors).toEqual({});
+	});
+
+	it("never writes es_vendedor, even for an existing account that had it", async () => {
 		const cliente = new ClienteFalso();
+		cliente.perfilExistente = { id: "carla-1", es_vendedor: true, nombre_usuario: "carla_vieja" };
 		createClientMock.mockResolvedValue(cliente);
 
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
+		const estado = await completeProfile(estadoInicial, formularioComprador());
 
-		expect(cliente.llamadasRpc).toEqual([
-			[
-				"complete_vendedor_onboarding",
-				{
-					p_nombre_completo: "Carla Vendedora",
-					p_telefono: "71111111",
-					p_store_slug: "carla-tienda",
-					p_nombre: "Carla",
-					p_apellido: "Vendedora",
-					p_email: "carla@example.com",
-					p_ciudad: "Santa Cruz de la Sierra",
-					p_zona: "Equipetrol",
-					p_mostrar_telefono: true,
-				},
-			],
-		]);
-		expect(estado.status).toBe("success");
-		expect(estado.message).toBe(
-			"Tu perfil vendedor y tu tienda quedaron listos en una sola operación.",
-		);
-	});
-
-	it("persists the signup username from user_metadata through p_nombre_usuario", async () => {
-		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
-
-		expect(cliente.llamadasRpc).toEqual([
-			[
-				"complete_vendedor_onboarding",
-				{
-					p_nombre_completo: "Carla Vendedora",
-					p_telefono: "71111111",
-					p_store_slug: "carla-tienda",
-					p_nombre: "Carla",
-					p_apellido: "Vendedora",
-					p_email: "carla@example.com",
-					p_ciudad: "Santa Cruz de la Sierra",
-					p_zona: "Equipetrol",
-					p_mostrar_telefono: true,
-					p_nombre_usuario: "carla_v",
-				},
-			],
-		]);
-		expect(estado.status).toBe("success");
-	});
-
-	it("maps a username conflict to the username field, not the slug", async () => {
-		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
-		cliente.errorRpc = { message: "Ese usuario ya está en uso.", code: "23505" };
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
-
-		expect(estado).toEqual({
-			status: "error",
-			message: "Alguien eligió ese usuario antes que vos. Elegí otro para seguir.",
-			fieldErrors: { nombreUsuario: ["Ese usuario ya está en uso. Elegí otro."] },
-			redirectTo: null,
-		});
-	});
-
-	it("still maps a store slug conflict to the slug field", async () => {
-		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
-		cliente.errorRpc = {
-			message: 'duplicate key value violates unique constraint "tiendas_slug_key"',
-			code: "23505",
-		};
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
-
-		expect(estado.fieldErrors).toEqual({
-			storeSlug: ["Ese nombre ya no está disponible. Elige otro para seguir."],
-		});
+		expect(cliente.llamadasRpc).toEqual([]);
+		expect(cliente.llamadasUpsert[0]?.[0]).not.toHaveProperty("es_vendedor");
+		expect(estado.message).toBe("Tu perfil quedó actualizado y listo para entrar a Remata.");
 	});
 });
 
@@ -196,7 +142,6 @@ describe("completeProfile (buyer)", () => {
 					id: "carla-1",
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
-					es_vendedor: false,
 					nombre: "Carla",
 					apellido: "Compradora",
 					email: "carla.c@example.com",
@@ -271,7 +216,6 @@ describe("completeProfile (buyer)", () => {
 					id: "carla-1",
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
-					es_vendedor: false,
 					nombre: "Carla",
 					apellido: "Compradora",
 					email: "carla.c@example.com",
@@ -296,7 +240,6 @@ describe("completeProfile (buyer)", () => {
 					id: "carla-1",
 					telefono: "71111111",
 					nombre_completo: "Carla Compradora",
-					es_vendedor: false,
 					nombre: "Carla",
 					apellido: "Compradora",
 					email: "carla.c@example.com",
@@ -345,12 +288,12 @@ describe("completeProfile account data errors", () => {
 		});
 	});
 
-	it("maps the seller RPC 'Ese email ya está en uso.' to the email field", async () => {
+	it("maps 'Ese email ya está en uso.' from the upsert to the email field", async () => {
 		const cliente = new ClienteFalso({ nombre_usuario: "carla_v" });
-		cliente.errorRpc = { message: "Ese email ya está en uso.", code: "23505" };
+		cliente.errorUpsert = { message: "Ese email ya está en uso.", code: "23505" };
 		createClientMock.mockResolvedValue(cliente);
 
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
+		const estado = await completeProfile(estadoInicial, formularioComprador());
 
 		expect(estado).toEqual(revisar({ email: ["Ese email ya está en uso."] }));
 	});
@@ -368,12 +311,12 @@ describe("completeProfile account data errors", () => {
 		expect(estado).toEqual(revisar({ email: ["Ese email ya está en uso."] }));
 	});
 
-	it("maps the seller RPC invalid-city message to the ciudad field", async () => {
+	it("maps the invalid-city message from the upsert to the ciudad field", async () => {
 		const cliente = new ClienteFalso();
-		cliente.errorRpc = { message: "Elegí una ciudad de la lista.", code: "23514" };
+		cliente.errorUpsert = { message: "Elegí una ciudad de la lista.", code: "23514" };
 		createClientMock.mockResolvedValue(cliente);
 
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
+		const estado = await completeProfile(estadoInicial, formularioComprador());
 
 		expect(estado).toEqual(revisar({ ciudad: ["Elegí una ciudad de la lista."] }));
 	});
@@ -396,41 +339,13 @@ describe("completeProfile account data errors", () => {
 		["Revisá tu apellido.", { apellido: ["Tu apellido tiene que tener entre 2 y 40 letras (podés usar espacios, apóstrofo o guion)."] }],
 		["Ingresá un email válido.", { email: ["Ingresá un email válido."] }],
 		["La zona puede tener hasta 60 caracteres.", { zona: ["La zona puede tener hasta 60 caracteres."] }],
-	])("maps the seller RPC message %j to its field", async (mensaje, fieldErrors) => {
+	])("maps the upsert message %j to its field", async (mensaje, fieldErrors) => {
 		const cliente = new ClienteFalso();
-		cliente.errorRpc = { message: mensaje, code: "23514" };
+		cliente.errorUpsert = { message: mensaje, code: "23514" };
 		createClientMock.mockResolvedValue(cliente);
 
-		const estado = await completeProfile(estadoInicial, formularioVendedor());
+		const estado = await completeProfile(estadoInicial, formularioComprador());
 
 		expect(estado).toEqual(revisar(fieldErrors));
-	});
-
-	it("sends no p_nombre_usuario and keeps null optional data for a seller without them", async () => {
-		const cliente = new ClienteFalso();
-		createClientMock.mockResolvedValue(cliente);
-
-		const datos = formularioVendedor();
-		datos.set("ciudad", "");
-		datos.set("zona", "");
-		datos.delete("mostrarTelefono");
-		await completeProfile(estadoInicial, datos);
-
-		expect(cliente.llamadasRpc).toEqual([
-			[
-				"complete_vendedor_onboarding",
-				{
-					p_nombre_completo: "Carla Vendedora",
-					p_telefono: "71111111",
-					p_store_slug: "carla-tienda",
-					p_nombre: "Carla",
-					p_apellido: "Vendedora",
-					p_email: "carla@example.com",
-					p_ciudad: null,
-					p_zona: null,
-					p_mostrar_telefono: false,
-				},
-			],
-		]);
 	});
 });

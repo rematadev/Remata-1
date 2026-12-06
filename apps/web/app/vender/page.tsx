@@ -16,23 +16,8 @@ export default async function VenderPage() {
     redirect('/auth?redirect=/vender');
   }
 
-  if (!currentUser.user.profile?.isSeller || !currentUser.user.profile.storeSlug) {
-    return (
-      <main className="container-shell py-12">
-        <div className="mx-auto max-w-md text-center">
-          <div className="avatar-amber mx-auto mb-5 h-20 w-20 text-4xl">🏪</div>
-          <h1 className="text-3xl font-bold text-remata-ink">
-            Empezá a vender en Remata
-          </h1>
-          <p className="mt-2 text-sm text-remata-stone">
-            Creá tu tienda, publicá productos y vendé con entrega garantizada.
-          </p>
-          <Link href={'/auth/completar-perfil?redirect=/vender' as Route} className="button-primary mt-6 inline-flex">
-            Crear mi tienda
-          </Link>
-        </div>
-      </main>
-    );
+  if (!currentUser.user.profile) {
+    redirect('/auth/completar-perfil?redirect=/vender');
   }
 
   const vendedorId = currentUser.user.id;
@@ -62,9 +47,18 @@ export default async function VenderPage() {
               <h1 className="text-2xl font-bold text-remata-ink">
                 Hola, {nombreVendedor.split(' ')[0]}
               </h1>
-              <Link href={`/tiendas/${storeSlug}` as Route} className="text-sm font-medium text-remata-orange hover:underline">
-                @{storeSlug}
-              </Link>
+              {storeSlug ? (
+                <Link href={`/tiendas/${storeSlug}` as Route} className="text-sm font-medium text-remata-orange hover:underline">
+                  @{storeSlug}
+                </Link>
+              ) : (
+                <p className="text-sm text-remata-stone">
+                  Todavía no tenés tienda.{' '}
+                  <Link href={'/tienda/editar' as Route} className="font-medium text-remata-orange hover:underline">
+                    Crear mi tienda
+                  </Link>
+                </p>
+              )}
             </div>
           </div>
           <Link href="/publicar" className="button-primary shrink-0 px-6">
@@ -86,7 +80,11 @@ export default async function VenderPage() {
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <QuickAction href="/publicar"              icono="📦" label="Publicar" />
             <QuickAction href="/mis-subastas"          icono="📋" label="Mis subastas" />
-            <QuickAction href={`/tiendas/${storeSlug}`}icono="🏪" label="Ver tienda" />
+            {storeSlug ? (
+              <QuickAction href={`/tiendas/${storeSlug}`} icono="🏪" label="Ver tienda" />
+            ) : (
+              <QuickAction href="/tienda/editar" icono="🏪" label="Crear tienda" />
+            )}
             <QuickAction href="/perfil"                icono="👤" label="Mi perfil" />
           </div>
         </section>

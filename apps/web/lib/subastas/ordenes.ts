@@ -70,7 +70,7 @@ export function mapearOrdenDetalle(filas: {
     vendedor: {
       id: vendedor.id,
       nombreCompleto: vendedor.nombre_completo,
-      tiendaSlug: tienda?.slug ?? '',
+      tiendaSlug: tienda?.slug ?? null,
     },
     comprador: {
       id: comprador.id,

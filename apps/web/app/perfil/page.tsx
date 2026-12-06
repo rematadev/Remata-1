@@ -47,7 +47,7 @@ export default async function PerfilPage() {
 						<p className="mt-0.5 text-sm text-remata-stone">
 							+591 {phoneFormatted}
 						</p>
-						{profile.isSeller && profile.storeSlug && (
+						{profile.storeSlug && (
 							<Link
 								href={`/tiendas/${encodeURIComponent(profile.storeSlug)}`}
 								className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-remata-sand px-3 py-1 text-xs font-medium text-remata-orange hover:bg-remata-peach transition-colors"
@@ -79,21 +79,7 @@ export default async function PerfilPage() {
 								+591 {phoneFormatted}
 							</dd>
 						</div>
-						<div className="flex items-center justify-between py-2.5">
-							<dt className="text-xs text-remata-stone">Tipo de cuenta</dt>
-							<dd>
-								<span
-									className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-										profile.isSeller
-											? "bg-remata-sand text-remata-orange"
-											: "bg-remata-sand/60 text-remata-stone"
-									}`}
-								>
-									{profile.isSeller ? "Vendedor" : "Comprador"}
-								</span>
-							</dd>
-						</div>
-						{profile.isSeller && profile.storeSlug && (
+						{profile.storeSlug && (
 							<div className="flex items-center justify-between py-2.5">
 								<dt className="text-xs text-remata-stone">Tienda</dt>
 								<dd className="text-sm font-medium text-remata-orange">
@@ -108,37 +94,16 @@ export default async function PerfilPage() {
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
 					<h2 className="text-base font-bold text-remata-ink">Actividad</h2>
 					<nav className="mt-3 flex flex-col">
-						{profile.isSeller && (
-							<>
-								<NavRow href="/mis-subastas" label="Mis subastas" />
-								<NavRow
-									href="/publicar"
-									label="Publicar nueva subasta"
-									accent
-								/>
-							</>
-						)}
+						<NavRow href="/mis-subastas" label="Mis subastas" />
+						<NavRow
+							href="/publicar"
+							label="Publicar nueva subasta"
+							accent
+						/>
 						<NavRow href="/mis-ordenes" label="Mis órdenes" />
 					</nav>
 				</section>
 
-				{/* Upgrade a vendedor */}
-				{!profile.isSeller && (
-					<section className="mt-4 rounded-2xl border border-remata-orange/20 bg-remata-peach/40 p-6 text-center">
-						<p className="text-base font-bold text-remata-ink">
-							¿Querés empezar a vender?
-						</p>
-						<p className="mt-1 text-sm text-remata-stone">
-							Creá tu tienda y publicá productos en subasta.
-						</p>
-						<Link
-							href="/auth/completar-perfil?redirect=/perfil"
-							className="button-primary mt-4 inline-flex text-sm"
-						>
-							Crear mi tienda
-						</Link>
-					</section>
-				)}
 			</div>
 		</main>
 	);

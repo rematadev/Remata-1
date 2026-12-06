@@ -132,7 +132,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                     {subasta.producto.titulo}
                   </Link>
                   <p className="mt-0.5 text-xs text-remata-stone">
-                    Vendedor: @{subasta.vendedor.tiendaSlug}
+                    Vendedor: {subasta.vendedor.tiendaSlug ? `@${subasta.vendedor.tiendaSlug}` : subasta.vendedor.nombreCompleto}
                   </p>
                 </div>
 

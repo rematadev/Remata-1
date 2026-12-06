@@ -30,7 +30,8 @@ export type SubastaFeedItem = {
   vendedor: {
     id: string;
     nombreCompleto: string;
-    tiendaSlug: string;
+    /** null when the seller has no store (a store is optional). */
+    tiendaSlug: string | null;
     reputacion?: ReputacionCompacta;
   };
 };
@@ -126,7 +127,8 @@ export type OrdenDetalle = {
   vendedor: {
     id: string;
     nombreCompleto: string;
-    tiendaSlug: string;
+    /** null when the seller has no store. */
+    tiendaSlug: string | null;
   };
   comprador: {
     id: string;

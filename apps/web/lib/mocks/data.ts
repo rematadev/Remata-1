@@ -427,7 +427,6 @@ export const MOCK_CURRENT_USER: CurrentUserLookup = {
       ciudad: 'Santa Cruz de la Sierra',
       zona: 'Equipetrol',
       mostrarTelefono: false,
-      isSeller: true,
       storeSlug: VENDEDORES.carlos.tiendaSlug,
     },
   },

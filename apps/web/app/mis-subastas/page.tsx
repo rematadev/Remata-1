@@ -27,27 +27,6 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
     redirect('/auth?redirect=/mis-subastas');
   }
 
-  if (!currentUser.user.profile?.isSeller) {
-    return (
-      <main className="container-shell py-8">
-        <div className="mx-auto max-w-md text-center">
-          <h1 className="text-2xl font-extrabold text-remata-ink">
-            Solo para vendedores
-          </h1>
-          <p className="mt-2 text-sm text-remata-stone">
-            Necesitás una tienda para ver tus subastas.
-          </p>
-          <Link
-            href={'/auth/completar-perfil?redirect=/mis-subastas' as Route}
-            className="button-primary mt-6 inline-flex"
-          >
-            Crear mi tienda
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
   const todasLasSubastas = await getSubastasPorVendedor(currentUser.user.id);
 
   // Tab activo
@@ -79,7 +58,7 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
               Mis subastas
             </h1>
             <p className="mt-1 text-sm text-remata-stone">
-              Gestioná todas las subastas de tu tienda.
+              Gestioná todas las subastas que publicaste.
             </p>
           </div>
           <Link href="/publicar" className="button-primary shrink-0 px-5">

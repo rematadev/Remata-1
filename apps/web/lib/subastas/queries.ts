@@ -98,7 +98,7 @@ async function hidratarSubastas(
         vendedor: {
           id: vendedor.id,
           nombreCompleto: vendedor.nombre_completo,
-          tiendaSlug: slugPorVendedor.get(vendedor.id) ?? ''
+          tiendaSlug: slugPorVendedor.get(vendedor.id) ?? null
         }
       } satisfies SubastaFeedItem;
     })
@@ -257,7 +257,7 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
     .from('tiendas')
     .select('*')
     .eq('usuario_id', vendedor.id)
-    .single();
+    .maybeSingle();
 
   const tienda = tiendaRaw as TiendaRow | null;
   const fotos = Array.isArray(producto.fotos) ? (producto.fotos as string[]) : [];
@@ -285,7 +285,7 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
     vendedor: {
       id: vendedor.id,
       nombreCompleto: vendedor.nombre_completo,
-      tiendaSlug: tienda?.slug ?? ''
+      tiendaSlug: tienda?.slug ?? null
     }
   };
 }
@@ -552,7 +552,7 @@ export async function getOrdenDetalle(subastaId: string, compradorId: string): P
     .from('tiendas')
     .select('*')
     .eq('usuario_id', vendedor.id)
-    .single();
+    .maybeSingle();
 
   const tienda = tiendaRaw as TiendaRow | null;
 

@@ -23,7 +23,8 @@ export async function generateMetadata({ params }: SubastaDetailPageProps): Prom
   const precio = formatPrecio(subasta.precioActual);
   const condicion = CONDICION_LABELS[subasta.producto.condicion];
   const titulo = `${subasta.producto.titulo} — ${precio} | Remata`;
-  const descripcion = `${condicion} · ${subasta.totalPujas} pujas · @${subasta.vendedor.tiendaSlug}. ${subasta.producto.descripcion}`;
+  const vendedor = subasta.vendedor.tiendaSlug ? `@${subasta.vendedor.tiendaSlug}` : subasta.vendedor.nombreCompleto;
+  const descripcion = `${condicion} · ${subasta.totalPujas} pujas · ${vendedor}. ${subasta.producto.descripcion}`;
   const foto = subasta.producto.fotos[0] ?? undefined;
 
   return {

@@ -86,7 +86,7 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
               />
             )}
             <p className="truncate text-[10px] text-remata-stone">
-              @{vendedor.tiendaSlug}
+              {vendedor.tiendaSlug ? `@${vendedor.tiendaSlug}` : vendedor.nombreCompleto}
             </p>
           </div>
         </div>

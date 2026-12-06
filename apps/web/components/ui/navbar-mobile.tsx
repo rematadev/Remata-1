@@ -7,7 +7,6 @@ import { Home, Search, PlusCircle, ShoppingBag, User } from 'lucide-react';
 
 type NavbarMobileProps = {
   isAuth: boolean;
-  isSeller: boolean;
 };
 
 type MobileTab = {
@@ -17,7 +16,7 @@ type MobileTab = {
   match: (pathname: string) => boolean;
 };
 
-export function NavbarMobile({ isAuth, isSeller }: NavbarMobileProps) {
+export function NavbarMobile({ isAuth }: NavbarMobileProps) {
   const pathname = usePathname();
 
   const tabs: MobileTab[] = [
@@ -33,7 +32,8 @@ export function NavbarMobile({ isAuth, isSeller }: NavbarMobileProps) {
       icon: Search,
       match: (p) => p.startsWith('/subastas'),
     },
-    ...(isSeller
+    // Every signed-in user can publish; a store is optional.
+    ...(isAuth
       ? [{
           href: '/publicar',
           label: 'Publicar',

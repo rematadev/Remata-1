@@ -90,45 +90,12 @@ export const storeSlugSchema = z
     message: 'Usa letras minúsculas, números o guiones simples.'
   });
 
+// Every user can buy and sell; the store is optional and created apart (no
+// seller toggle or slug here). Unknown keys such as isSeller are dropped.
 export const profileCompletionSchema = z.object({
   ...datosCuentaShape,
-  phone: boliviaPhoneSchema.shape.phone,
-  isSeller: z.boolean(),
-  storeSlug: z.string().trim().optional()
-}).superRefine((value, context) => {
-  if (!value.isSeller) {
-    return;
-  }
-
-  if (!value.storeSlug) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Elige el nombre corto de tu tienda.',
-      path: ['storeSlug']
-    });
-    return;
-  }
-
-  const parsedSlug = storeSlugSchema.safeParse(value.storeSlug);
-
-  if (!parsedSlug.success) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: parsedSlug.error.issues[0]?.message ?? 'Revisa el slug de tu tienda.',
-      path: ['storeSlug']
-    });
-  }
-}).transform((value) => ({
-  nombre: value.nombre,
-  apellido: value.apellido,
-  email: value.email,
-  ciudad: value.ciudad,
-  zona: value.zona,
-  mostrarTelefono: value.mostrarTelefono,
-  phone: value.phone,
-  isSeller: value.isSeller,
-  storeSlug: value.isSeller && value.storeSlug ? normalizeStoreSlug(value.storeSlug) : null
-}));
+  phone: boliviaPhoneSchema.shape.phone
+});
 
 export type ProfileCompletionInput = z.infer<typeof profileCompletionSchema>;
 
