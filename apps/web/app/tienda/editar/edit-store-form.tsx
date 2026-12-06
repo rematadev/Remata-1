@@ -18,6 +18,8 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 		initialUpdateStoreActionState,
 	);
 
+	// Hide the server's slug error once the user edits the slug again.
+	const [estadoAlEditar, setEstadoAlEditar] = useState(state);
 	const [slugValue, setSlugValue] = useState(currentSlug);
 	const [slugCheck, setSlugCheck] = useState<StoreSlugAvailabilityState>({
 		status: "idle",
@@ -57,8 +59,16 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 				normalizedSlug: normalized,
 			});
 
-			const result = await checkStoreSlugAvailability({ slug: normalized });
-			setSlugCheck(result);
+			let result: StoreSlugAvailabilityState;
+			try {
+				result = await checkStoreSlugAvailability({ slug: normalized });
+			} catch (error) {
+				// The server re-checks on save, so a failed live check must not block it.
+				console.error("[editar-tienda] slug availability check failed", error);
+				result = { status: "idle", message: null, normalizedSlug: normalized };
+			}
+			// Ignore answers for a value the user already changed.
+			setSlugCheck((actual) => (actual.normalizedSlug === normalized ? result : actual));
 		},
 		[currentSlug],
 	);
@@ -66,12 +76,16 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 	const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const value = e.target.value;
 		setSlugValue(value);
+		setEstadoAlEditar(state);
+		// Track the value being checked right away so a late answer for the
+		// previous value is ignored.
+		setSlugCheck((actual) => ({ ...actual, normalizedSlug: normalizeStoreSlug(value) }));
 
 		if (debounceRef.current) clearTimeout(debounceRef.current);
 		debounceRef.current = setTimeout(() => checkSlug(value), 400);
 	};
 
-	const slugErrors = state?.fieldErrors?.slug;
+	const slugErrors = state !== estadoAlEditar ? state?.fieldErrors?.slug : undefined;
 
 	const slugStatusIcon = {
 		idle: null,

@@ -52,9 +52,17 @@ export function NombreUsuarioField({
 		const timeout = setTimeout(() => {
 			setDisponibilidad({ status: "checking", message: null, nombreUsuario: normalized });
 			startTransition(async () => {
-				const respuesta = await checkNombreUsuarioDisponible({ nombreUsuario: normalized });
-				if (consulta === ultimaConsulta.current) {
-					setDisponibilidad(respuesta);
+				try {
+					const respuesta = await checkNombreUsuarioDisponible({ nombreUsuario: normalized });
+					if (consulta === ultimaConsulta.current) {
+						setDisponibilidad(respuesta);
+					}
+				} catch (error) {
+					// The server re-checks on submit; just stop the "checking" state.
+					console.error("[nombre-usuario] availability check failed", error);
+					if (consulta === ultimaConsulta.current) {
+						setDisponibilidad(initialNombreUsuarioDisponibilidadState);
+					}
 				}
 			});
 		}, 500);

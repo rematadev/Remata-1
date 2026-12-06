@@ -84,4 +84,18 @@ describe("NombreUsuarioField availability", () => {
 		expect(checkMock).toHaveBeenCalledWith({ nombreUsuario: "diego_scz" });
 		expect(screen.getByText("Ese usuario ya está en uso.")).toBeTruthy();
 	});
+
+	it("stops showing 'Verificando' when the availability check fails", async () => {
+		checkMock.mockRejectedValueOnce(new Error("network"));
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		render(<NombreUsuarioField />);
+
+		await escribir(screen.getByLabelText("Nombre de usuario"), "diego_scz");
+		await act(async () => {
+			await Promise.resolve();
+		});
+
+		expect(screen.queryByText("Verificando disponibilidad...")).toBeNull();
+		consoleError.mockRestore();
+	});
 });

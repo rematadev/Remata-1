@@ -16,6 +16,9 @@ type CrearTiendaFormProps = {
 
 export function CrearTiendaForm({ salirHref }: CrearTiendaFormProps) {
 	const [state, formAction, isPending] = useActionState(crearTienda, initialCrearTiendaActionState);
+	// The server's slug error belongs to the submitted value: hide it once the
+	// user edits the slug (only results newer than the last edit are shown).
+	const [estadoAlEditar, setEstadoAlEditar] = useState(state);
 	const [slugValue, setSlugValue] = useState("");
 	const [slugCheck, setSlugCheck] = useState<StoreSlugAvailabilityState>({
 		status: "idle",
@@ -33,7 +36,14 @@ export function CrearTiendaForm({ salirHref }: CrearTiendaFormProps) {
 		}
 
 		setSlugCheck({ status: "checking", message: "Verificando...", normalizedSlug: normalized });
-		const result = await checkStoreSlugAvailability({ slug: normalized });
+		let result: StoreSlugAvailabilityState;
+		try {
+			result = await checkStoreSlugAvailability({ slug: normalized });
+		} catch (error) {
+			// The server re-checks on submit, so a failed live check must not block it.
+			console.error("[crear-tienda] slug availability check failed", error);
+			result = { status: "idle", message: null, normalizedSlug: normalized };
+		}
 		// Ignore answers for a value the user already changed.
 		setSlugCheck((actual) => (actual.normalizedSlug === normalized ? result : actual));
 	}, []);
@@ -41,12 +51,13 @@ export function CrearTiendaForm({ salirHref }: CrearTiendaFormProps) {
 	const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const value = e.target.value;
 		setSlugValue(value);
+		setEstadoAlEditar(state);
 
 		if (debounceRef.current) clearTimeout(debounceRef.current);
 		debounceRef.current = setTimeout(() => checkSlug(value), 400);
 	};
 
-	const slugErrors = state.fieldErrors.slug;
+	const slugErrors = state !== estadoAlEditar ? state.fieldErrors.slug : undefined;
 	const slugBloqueado = slugCheck.status === "taken" || slugCheck.status === "checking";
 
 	return (
