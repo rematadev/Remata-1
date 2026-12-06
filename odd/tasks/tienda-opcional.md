@@ -8,7 +8,7 @@ Risk: item 1 (productos.tienda_id constraint/FK change) for T1; T2-T3 are UI/flo
 - S3 Publish without store: "No es necesario que todos los usuarios tengan tiendan alguno usuarios puede iniciar subastas si necesidad de una tienda"
 
 ## Tasks
-- [ ] T1 S3 — DB: productos.tienda_id nullable, FK on delete set null, trigger: a product's store must belong to its vendedor; pgTAP — worker — commit: _
+- [x] T1 S3 — DB: productos.tienda_id nullable, FK on delete set null, trigger: a product's store must belong to its vendedor; pgTAP — worker — commit: 70a59fd (native review approved review-3f6903b2587db269)
 - [ ] T2 S1,S3 — App: remove isSeller gates (navbar, publicar, mis-subastas, vender, perfil), completar-perfil without seller toggle/slug, publicar without store (attach own store if it exists), seller display without store (name, link only when slug) — worker — commit: _
 - [ ] T3 S2 — "Mi tienda" tab for everyone → /tienda/editar: no store → "Crear mi tienda" (slug + availability) or "Ahora no"; with store → slug edit + links to public store and /vender — worker — commit: _
 
@@ -16,3 +16,4 @@ Risk: item 1 (productos.tienda_id constraint/FK change) for T1; T2-T3 are UI/flo
 - L1 User: "ahora necesito cambiar a que todos los usuarios puedan crear su tienda, todos tienen que tener la opción y en esa pestaña eligen si crean una tienda o no. Todos los usuarios pueden ser vendedor y comprador."
 - L2 Answers: tab "Pestaña \"Mi tienda\" para todos"; publish: "No es necesario que todos los usuarios tengan tiendan alguno usuarios puede iniciar subastas si necesidad de una tienda".
 - L3 Design (agent): keep `usuarios.es_vendedor` in the DB but stop reading/writing it in the app (no drop: avoids touching views/RPC signatures/tests for no benefit). `complete_vendedor_onboarding` stays in the DB, unused by the app. Store creation = direct insert into `tiendas` under the existing own-row RLS. Deleting a store keeps its products (tienda_id → null). "Seller cannot bid on own auction" keeps working via `subastas.vendedor_id`. Exploration map: es_vendedor/isSeller uses in navbar, navbar-mobile, /vender, /publicar, /mis-subastas, /tienda/editar, /perfil, completar-perfil (form, schema, action), get-current-user, mocks; tiendaSlug assumed in subasta-card, subasta-detail-view, ordenes/[id], mis-ordenes/[id], mis-ordenes, subastas/[id] metadata, queries.ts/ordenes.ts mapping; publicar/actions.ts:88-107 requires a store.
+- L4 T1 done: 374 pgTAP. Advisories: FK dropped by assumed name; invariant only checked on productos writes (tiendas.usuario_id cannot be changed to another user under RLS with check auth.uid() = usuario_id); vendedor_id branch of the trigger untested. No delete policy on tiendas (deleting a store from the app would need one).
