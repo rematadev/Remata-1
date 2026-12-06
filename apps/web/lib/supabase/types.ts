@@ -179,7 +179,7 @@ export type Database = {
       productos: {
         Row: {
           id: string;
-          tienda_id: string;
+          tienda_id: string | null;
           vendedor_id: string;
           categoria_id: string;
           titulo: string;
@@ -194,7 +194,8 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          tienda_id: string;
+          /** Opcional: si viene, la tienda tiene que ser del vendedor (23514). */
+          tienda_id?: string | null;
           vendedor_id: string;
           categoria_id: string;
           titulo: string;
@@ -208,7 +209,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          tienda_id?: string;
+          tienda_id?: string | null;
           categoria_id?: string;
           titulo?: string;
           descripcion?: string;
