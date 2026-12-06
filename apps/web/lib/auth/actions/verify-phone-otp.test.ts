@@ -12,7 +12,7 @@ import { initialVerifyOtpActionState } from "./verify-phone-otp-state";
 class ClienteFalso {
 	llamadasVerify: unknown[] = [];
 	errorVerify: { message: string } | null = null;
-	perfil: { id: string } | null = null;
+	perfil: { id: string; nombre_usuario: string | null } | null = null;
 
 	auth = {
 		verifyOtp: (args: unknown) => {
@@ -25,6 +25,10 @@ class ClienteFalso {
 				error: null,
 			}),
 	};
+
+	schema() {
+		return this;
+	}
 
 	from() {
 		return {
@@ -106,5 +110,38 @@ describe("verifyPhoneOtp without mode (login with code, unchanged)", () => {
 			"Código confirmado. Falta un paso breve para dejar tu cuenta lista.",
 		);
 		expect(estado.redirectTo).toBe("/auth/completar-perfil");
+	});
+
+	it("sends an existing account without a username to crear-acceso", async () => {
+		const cliente = new ClienteFalso();
+		cliente.perfil = { id: "nuevo-1", nombre_usuario: null };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await verifyPhoneOtp(
+			initialVerifyOtpActionState,
+			formulario({ phone: "72222299", code: "123456", redirect: "/publicar" }),
+		);
+
+		expect(estado).toEqual({
+			status: "success",
+			message: "Código confirmado. Ahora elegí tu usuario y contraseña.",
+			fieldErrors: {},
+			redirectTo: "/auth/crear-acceso?redirect=%2Fpublicar",
+			requiresProfileCompletion: false,
+		});
+	});
+
+	it("sends an existing account with a username to the safe redirect", async () => {
+		const cliente = new ClienteFalso();
+		cliente.perfil = { id: "nuevo-1", nombre_usuario: "diego_scz" };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await verifyPhoneOtp(
+			initialVerifyOtpActionState,
+			formulario({ phone: "72222299", code: "123456", redirect: "/publicar" }),
+		);
+
+		expect(estado.status).toBe("success");
+		expect(estado.redirectTo).toBe("/publicar");
 	});
 });

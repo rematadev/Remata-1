@@ -20,7 +20,8 @@ export default async function AuthCelularPage({ searchParams }: AuthCelularPageP
             Entrá con tu <span className="italic text-remata-orange">celular</span>
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Para cuentas anteriores: ingresá tu celular boliviano y te mandamos un código SMS.
+            Solo para cuentas creadas antes de los nombres de usuario: ingresá tu celular y te
+            mandamos un código SMS. Después elegís tu usuario y contraseña.
           </p>
         </div>
 

@@ -1,0 +1,91 @@
+// Server-only by intent ("server-only" is not installed): it reads the session
+// access token, which the server already validated with auth.getUser().
+
+/** How long after an SMS code a session may set or change the password. */
+export const VENTANA_CODIGO_RECIENTE_SEGUNDOS = 10 * 60;
+
+// Tolerated clock skew between the auth server and this server.
+const DESFASE_RELOJ_SEGUNDOS = 60;
+
+// Supabase Auth records phone OTP sign-ins (verifyOtp type 'sms') as amr
+// method 'otp'; verified against the local stack.
+const METODO_CODIGO_SMS = "otp";
+
+type ClienteConSesion = {
+	auth: {
+		getSession: () => Promise<{
+			data: { session: { access_token: string } | null };
+			error: unknown;
+		}>;
+	};
+};
+
+function decodificarPayload(token: string): unknown {
+	const partes = token.split(".");
+
+	if (partes.length !== 3 || !partes[1]) {
+		return null;
+	}
+
+	try {
+		const base64 = partes[1].replace(/-/g, "+").replace(/_/g, "/");
+		const binario = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "="));
+		const bytes = Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0));
+		const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+		return payload;
+	} catch {
+		// Malformed token: treated as "no recent code".
+		return null;
+	}
+}
+
+function esEntradaCodigoReciente(entrada: unknown, ahoraSegundos: number) {
+	if (typeof entrada !== "object" || entrada === null) {
+		return false;
+	}
+
+	const { method, timestamp } = entrada as { method?: unknown; timestamp?: unknown };
+
+	if (method !== METODO_CODIGO_SMS || typeof timestamp !== "number") {
+		return false;
+	}
+
+	const antiguedad = ahoraSegundos - timestamp;
+	return antiguedad <= VENTANA_CODIGO_RECIENTE_SEGUNDOS && antiguedad >= -DESFASE_RELOJ_SEGUNDOS;
+}
+
+/**
+ * True when the JWT amr claim has an SMS code (method 'otp') from the last
+ * 10 minutes. The signature is not checked here: call it only with the token
+ * of a session that auth.getUser() already accepted.
+ */
+export function tokenTieneCodigoReciente(accessToken: string, ahoraMs: number = Date.now()) {
+	const payload = decodificarPayload(accessToken);
+
+	if (typeof payload !== "object" || payload === null) {
+		return false;
+	}
+
+	const amr: unknown = (payload as { amr?: unknown }).amr;
+
+	if (!Array.isArray(amr)) {
+		return false;
+	}
+
+	const ahoraSegundos = Math.floor(ahoraMs / 1000);
+	return amr.some((entrada) => esEntradaCodigoReciente(entrada, ahoraSegundos));
+}
+
+/** Call after auth.getUser() succeeded on the same client. */
+export async function sesionTieneCodigoReciente(supabase: ClienteConSesion) {
+	const {
+		data: { session },
+		error,
+	} = await supabase.auth.getSession();
+
+	if (error || !session) {
+		return false;
+	}
+
+	return tokenTieneCodigoReciente(session.access_token);
+}

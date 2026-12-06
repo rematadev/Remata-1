@@ -52,23 +52,17 @@ export async function requestPhoneOtp(
 		};
 	}
 
-	const phone = toBoliviaE164(parsedPhone.data.phone);
-	const { error } = await supabase.auth.signInWithOtp({ phone });
-
-	if (error) {
-		return {
-			status: "error",
-			message:
-				"No pudimos enviar el código en este momento. Si el número está bien, inténtalo nuevamente en un rato.",
-			fieldErrors: {},
-			nextStepHref: null,
-			phone: parsedPhone.data.phone,
-		};
-	}
+	// Legacy entry only (S4): it never creates accounts. Every outcome gets the
+	// same answer so the form does not reveal whether a phone has an account
+	// (an unknown phone fails with otp_disabled).
+	await supabase.auth.signInWithOtp({
+		phone: toBoliviaE164(parsedPhone.data.phone),
+		options: { shouldCreateUser: false },
+	});
 
 	return {
 		status: "success",
-		message: `Te enviamos un código al +591 ${parsedPhone.data.phone}. Revísalo y sigue con la verificación.`,
+		message: "Si el celular tiene una cuenta, te enviamos un código.",
 		fieldErrors: {},
 		nextStepHref,
 		phone: parsedPhone.data.phone,

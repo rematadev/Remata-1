@@ -1,0 +1,107 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { redirectMock, createServerMock } = vi.hoisted(() => ({
+	redirectMock: vi.fn((destino: string) => {
+		throw new Error(`NEXT_REDIRECT ${destino}`);
+	}),
+	createServerMock: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+	useRouter: () => ({ push: vi.fn() }),
+	redirect: redirectMock,
+}));
+vi.mock("@/lib/auth/actions/crear-acceso", () => ({ crearAcceso: vi.fn() }));
+vi.mock("@/lib/auth/actions/check-nombre-usuario", () => ({
+	checkNombreUsuarioDisponible: vi.fn(),
+}));
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
+
+import CrearAccesoPage from "./page";
+
+const ahora = () => Math.floor(Date.now() / 1000);
+
+function tokenConAmr(amr: { method: string; timestamp: number }[]) {
+	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+	return `${parte({ alg: "HS256" })}.${parte({ sub: "user-1", amr })}.firma`;
+}
+
+function preparar({
+	usuario = { id: "user-1" } as { id: string } | null,
+	accessToken = tokenConAmr([{ method: "otp", timestamp: ahora() - 10 }]),
+	perfil = { nombre_usuario: null } as { nombre_usuario: string | null } | null,
+} = {}) {
+	const tablas = {
+		from: () => ({
+			select: () => ({
+				eq: () => ({ maybeSingle: () => Promise.resolve({ data: perfil, error: null }) }),
+			}),
+		}),
+	};
+	createServerMock.mockResolvedValue({
+		schema: () => tablas,
+		auth: {
+			getUser: () => Promise.resolve({ data: { user: usuario }, error: null }),
+			getSession: () =>
+				Promise.resolve({
+					data: { session: usuario ? { access_token: accessToken } : null },
+					error: null,
+				}),
+		},
+	});
+}
+
+const pagina = (redirect?: string) =>
+	CrearAccesoPage({ searchParams: Promise.resolve(redirect ? { redirect } : {}) });
+
+afterEach(() => {
+	cleanup();
+	redirectMock.mockClear();
+	createServerMock.mockReset();
+});
+
+describe("/auth/crear-acceso", () => {
+	it("asks for username and password twice for an account without a username", async () => {
+		preparar();
+
+		const { container } = render(await pagina("/perfil"));
+
+		expect(screen.getByLabelText("Nombre de usuario").getAttribute("name")).toBe("nombreUsuario");
+		expect(screen.getByLabelText("Contraseña").getAttribute("type")).toBe("password");
+		expect(screen.getByLabelText("Confirmar contraseña").getAttribute("name")).toBe(
+			"confirmarPassword",
+		);
+		expect(container.querySelector<HTMLInputElement>('input[name="redirect"]')?.value).toBe(
+			"/perfil",
+		);
+	});
+
+	it("shows an already stored username as fixed and asks only for the password", async () => {
+		preparar({ perfil: { nombre_usuario: "diego_scz" } });
+
+		const { container } = render(await pagina());
+
+		expect(container.querySelector('input[name="nombreUsuario"]')).toBeNull();
+		expect(screen.getByText("diego_scz")).toBeTruthy();
+		expect(screen.getByLabelText("Contraseña")).toBeTruthy();
+	});
+
+	it.each([
+		["no session", { usuario: null }],
+		["an SMS code older than 10 minutes", { accessToken: tokenConAmr([{ method: "otp", timestamp: ahora() - 11 * 60 }]) }],
+		["a password-only session", { accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]) }],
+	])("sends %s to the SMS code entry", async (_caso, opciones) => {
+		preparar(opciones);
+
+		await expect(pagina("/perfil")).rejects.toThrow(
+			"NEXT_REDIRECT /auth/celular?redirect=%2Fperfil",
+		);
+	});
+
+	it("sends an account without a usuarios row to completar-perfil", async () => {
+		preparar({ perfil: null });
+
+		await expect(pagina()).rejects.toThrow("NEXT_REDIRECT /auth/completar-perfil");
+	});
+});

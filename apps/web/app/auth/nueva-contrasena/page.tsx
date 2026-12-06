@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { sesionTieneCodigoReciente } from '@/lib/auth/codigo-reciente';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { NuevaContrasenaForm } from './nueva-contrasena-form';
 
 export const dynamic = 'force-dynamic';
@@ -8,14 +9,21 @@ type NuevaContrasenaPageProps = {
   searchParams: Promise<{ redirect?: string }>;
 };
 
-// The middleware lets every /auth path through, so the session is checked here
-// (same as completar-perfil); the action checks it again.
+// The middleware lets every /auth path through, so the session is checked here;
+// the action checks it again. Only a session from an SMS code verified in the
+// last 10 minutes may change the password. Mock mode (no Supabase) renders.
 export default async function NuevaContrasenaPage({ searchParams }: NuevaContrasenaPageProps) {
   const params = await searchParams;
-  const currentUser = await getCurrentUser();
+  const supabase = await createServerSupabaseClient();
 
-  if (currentUser.status !== 'authenticated') {
-    redirect('/auth');
+  if (supabase) {
+    const {
+      data: { user }
+    } = await supabase.auth.getUser();
+
+    if (!user || !(await sesionTieneCodigoReciente(supabase))) {
+      redirect('/auth/recuperar');
+    }
   }
 
   return (

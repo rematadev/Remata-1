@@ -1,0 +1,319 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { createServerMock } = vi.hoisted(() => ({ createServerMock: vi.fn() }));
+
+vi.mock("@/lib/supabase/server", () => ({
+	createServerSupabaseClient: createServerMock,
+}));
+
+import { crearAcceso } from "./crear-acceso";
+import { initialCrearAccesoActionState } from "./crear-acceso-state";
+
+type ErrorAuth = { message: string; code?: string; status?: number };
+type RespuestaRpc = { data: unknown; error: { message: string } | null };
+
+const REVISAR = "Revisá los datos marcados.";
+
+function tokenConAmr(amr: { method: string; timestamp: number }[]) {
+	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+	return `${parte({ alg: "HS256" })}.${parte({ sub: "user-1", amr })}.firma`;
+}
+
+const ahora = () => Math.floor(Date.now() / 1000);
+
+class ServidorFalso {
+	pasos: unknown[] = [];
+	usuario: { id: string } | null = { id: "user-1" };
+	accessToken = tokenConAmr([{ method: "otp", timestamp: ahora() - 10 }]);
+	perfil: { nombre_usuario: string | null } | null = { nombre_usuario: null };
+	errorPerfil: { message: string } | null = null;
+	respuestaRpc: RespuestaRpc | null = null;
+	errorUpdate: ErrorAuth | null = null;
+
+	auth = {
+		getUser: () =>
+			Promise.resolve({
+				data: { user: this.usuario },
+				error: this.usuario ? null : { message: "Auth session missing!" },
+			}),
+		getSession: () =>
+			Promise.resolve({
+				data: { session: this.usuario ? { access_token: this.accessToken } : null },
+				error: null,
+			}),
+		updateUser: (args: unknown) => {
+			this.pasos.push(["updateUser", args]);
+			return Promise.resolve({
+				data: { user: this.errorUpdate ? null : { id: "user-1" } },
+				error: this.errorUpdate,
+			});
+		},
+	};
+
+	schema() {
+		return this;
+	}
+
+	from(tabla: string) {
+		return {
+			select: (columnas: string) => ({
+				eq: (columna: string, valor: string) => ({
+					maybeSingle: () => {
+						this.pasos.push(["select", tabla, columnas, columna, valor]);
+						return Promise.resolve({
+							data: this.errorPerfil ? null : this.perfil,
+							error: this.errorPerfil,
+						});
+					},
+				}),
+			}),
+		};
+	}
+
+	rpc(fn: string, args: { p_nombre_usuario: string }) {
+		this.pasos.push(["rpc", fn, args]);
+
+		if (this.respuestaRpc) {
+			return Promise.resolve(this.respuestaRpc);
+		}
+
+		if (this.perfil) {
+			this.perfil = { nombre_usuario: args.p_nombre_usuario };
+		}
+		return Promise.resolve({
+			data: { ok: true, nombre_usuario: args.p_nombre_usuario },
+			error: null,
+		});
+	}
+}
+
+function formulario(campos: Record<string, string>): FormData {
+	const datos = new FormData();
+	for (const [clave, valor] of Object.entries(campos)) {
+		datos.set(clave, valor);
+	}
+	return datos;
+}
+
+const VALIDO = {
+	nombreUsuario: " Diego_Scz ",
+	password: "clave-segura-1",
+	confirmarPassword: "clave-segura-1",
+};
+
+function preparar() {
+	const servidor = new ServidorFalso();
+	createServerMock.mockResolvedValue(servidor);
+	return servidor;
+}
+
+afterEach(() => {
+	createServerMock.mockReset();
+});
+
+describe("crearAcceso", () => {
+	it("sets the username first, then the password, and goes to the allowed redirect", async () => {
+		const servidor = preparar();
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ ...VALIDO, redirect: "/publicar" }),
+		);
+
+		expect(servidor.pasos).toEqual([
+			["select", "usuarios", "nombre_usuario", "id", "user-1"],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
+			["updateUser", { password: "clave-segura-1" }],
+		]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Listo, ya podés entrar con tu usuario y contraseña.",
+			fieldErrors: {},
+			nextStepHref: "/publicar",
+			nombreUsuarioFijado: "diego_scz",
+		});
+	});
+
+	it("goes to /subastas without a redirect or with a disallowed one", async () => {
+		preparar();
+		const sinRedirect = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+		expect(sinRedirect.nextStepHref).toBe("/subastas");
+
+		preparar();
+		const externo = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ ...VALIDO, redirect: "https://evil.example" }),
+		);
+		expect(externo.nextStepHref).toBe("/subastas");
+	});
+
+	it.each([
+		[
+			"Ese usuario ya está en uso.",
+			"Ese usuario ya está en uso. Elegí otro.",
+		],
+		[
+			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
+			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
+		],
+	])("maps the RPC error %j to the username field and never sets the password", async (rpcError, campo) => {
+		const servidor = preparar();
+		servidor.respuestaRpc = { data: { ok: false, error: rpcError }, error: null };
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(servidor.pasos.some((paso) => Array.isArray(paso) && paso[0] === "updateUser")).toBe(false);
+		expect(estado).toEqual({
+			status: "error",
+			message: REVISAR,
+			fieldErrors: { nombreUsuario: [campo] },
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it("validates the username and passwords before calling the RPC", async () => {
+		const servidor = preparar();
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ nombreUsuario: "a b", password: "corta", confirmarPassword: "otra" }),
+		);
+
+		expect(servidor.pasos.filter((paso) => Array.isArray(paso) && paso[0] !== "select")).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: REVISAR,
+			fieldErrors: {
+				nombreUsuario: [
+					"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
+				],
+				password: ["Tu contraseña necesita al menos 8 caracteres."],
+				confirmarPassword: ["Las contraseñas no coinciden."],
+			},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it("keeps the username when the password update fails and lets the user retry only the password", async () => {
+		const servidor = preparar();
+		servidor.errorUpdate = { message: "weak", code: "weak_password", status: 422 };
+
+		const fallido = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(fallido).toEqual({
+			status: "error",
+			message: REVISAR,
+			fieldErrors: { password: ["Tu contraseña necesita al menos 8 caracteres."] },
+			nextStepHref: null,
+			nombreUsuarioFijado: "diego_scz",
+		});
+
+		servidor.pasos = [];
+		servidor.errorUpdate = null;
+		const reintento = await crearAcceso(
+			fallido,
+			formulario({ password: "clave-segura-2", confirmarPassword: "clave-segura-2" }),
+		);
+
+		expect(servidor.pasos).toEqual([
+			["select", "usuarios", "nombre_usuario", "id", "user-1"],
+			["updateUser", { password: "clave-segura-2" }],
+		]);
+		expect(reintento.status).toBe("success");
+		expect(reintento.nombreUsuarioFijado).toBe("diego_scz");
+	});
+
+	it("maps same_password and unexpected password errors after the username is set", async () => {
+		const misma = preparar();
+		misma.errorUpdate = { message: "same", code: "same_password", status: 422 };
+		const estadoMisma = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+		expect(estadoMisma).toEqual({
+			status: "error",
+			message: "La contraseña nueva tiene que ser distinta a la anterior.",
+			fieldErrors: { password: ["La contraseña nueva tiene que ser distinta a la anterior."] },
+			nextStepHref: null,
+			nombreUsuarioFijado: "diego_scz",
+		});
+
+		const roto = preparar();
+		roto.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };
+		const estadoRoto = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+		expect(estadoRoto).toEqual({
+			status: "error",
+			message:
+				"Tu usuario quedó guardado, pero no pudimos guardar tu contraseña. Intentá de nuevo.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: "diego_scz",
+		});
+	});
+
+	it("does nothing without a session", async () => {
+		const servidor = preparar();
+		servidor.usuario = null;
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(servidor.pasos).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Tu sesión venció. Entrá de nuevo con tu código.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it.each([
+		["an SMS code older than 10 minutes", tokenConAmr([{ method: "otp", timestamp: ahora() - 11 * 60 }])],
+		["a password-only session", tokenConAmr([{ method: "password", timestamp: ahora() - 10 }])],
+		["a malformed token", "no-es-un-token"],
+	])("does nothing with %s", async (_caso, accessToken) => {
+		const servidor = preparar();
+		servidor.accessToken = accessToken;
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(servidor.pasos).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Por seguridad, pedí un código nuevo para crear tu acceso.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it("asks to complete the profile when the account has no usuarios row", async () => {
+		const servidor = preparar();
+		servidor.perfil = null;
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(servidor.pasos).toEqual([["select", "usuarios", "nombre_usuario", "id", "user-1"]]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Primero completá tu perfil.",
+			fieldErrors: {},
+			nextStepHref: "/auth/completar-perfil",
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it("reports a failed RPC call as a temporary failure", async () => {
+		const servidor = preparar();
+		servidor.respuestaRpc = { data: null, error: { message: "boom" } };
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(estado).toEqual({
+			status: "error",
+			message: "No pudimos guardar tu usuario en este momento. Intentá de nuevo en un rato.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+});

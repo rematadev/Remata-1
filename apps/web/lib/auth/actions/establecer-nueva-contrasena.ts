@@ -1,6 +1,7 @@
 "use server";
 
 import type { NuevaContrasenaActionState } from "@/lib/auth/actions/recuperar-acceso-state";
+import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
@@ -47,6 +48,12 @@ export async function establecerNuevaContrasena(
 
 	if (!user) {
 		return error("Tu sesión venció. Pedí un código nuevo para cambiar tu contraseña.");
+	}
+
+	// Any signed-in session is not enough: it must come from an SMS code
+	// verified in the last 10 minutes (signed amr claim).
+	if (!(await sesionTieneCodigoReciente(supabase))) {
+		return error("Por seguridad, pedí un código nuevo para cambiar tu contraseña.");
 	}
 
 	const { error: updateError } = await supabase.auth.updateUser({

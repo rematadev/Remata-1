@@ -90,8 +90,9 @@ export async function verifyPhoneOtp(
 	}
 
 	const { data: profile, error: profileError } = await supabase
+		.schema("public")
 		.from("usuarios")
-		.select("id")
+		.select("id, nombre_usuario")
 		.eq("id", user.id)
 		.maybeSingle();
 
@@ -118,6 +119,20 @@ export async function verifyPhoneOtp(
 				typeof redirect === "string" ? redirect : undefined,
 			),
 			requiresProfileCompletion: true,
+		};
+	}
+
+	// Account from before usernames (S4): it chooses usuario + contraseña now.
+	if (!esRegistro && !profile.nombre_usuario) {
+		return {
+			status: "success",
+			message: "Código confirmado. Ahora elegí tu usuario y contraseña.",
+			fieldErrors: {},
+			redirectTo: buildAuthPath(
+				"/auth/crear-acceso",
+				typeof redirect === "string" && redirect ? redirect : undefined,
+			),
+			requiresProfileCompletion: false,
 		};
 	}
 

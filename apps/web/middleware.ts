@@ -18,28 +18,42 @@ function isProtectedRoute(pathname: string) {
   return protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+function redirectWithAuthCookies(request: NextRequest, pathname: string, authResponse: NextResponse) {
+  const url = new URL(pathname, request.url);
+  url.searchParams.set('redirect', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+
+  const redirectResponse = NextResponse.redirect(url);
+
+  for (const cookie of authResponse.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
+  }
+
+  return redirectResponse;
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const response = NextResponse.next();
+  const isProtected = isProtectedRoute(pathname);
 
-  const { hasSession, response: authResponse } = await refreshAuthSession(request, response);
+  const {
+    hasSession,
+    nombreUsuarioPendiente,
+    response: authResponse
+  } = await refreshAuthSession(request, response, { revisarNombreUsuario: isProtected });
 
+  // /auth/* is never gated, so the crear-acceso gate below cannot loop.
   if (isPublicRoute(pathname) || pathname.startsWith('/auth')) {
     return authResponse;
   }
 
-  if (isProtectedRoute(pathname) && !hasSession) {
-    const loginUrl = new URL('/auth', request.url);
-    const redirectTarget = `${pathname}${request.nextUrl.search}`;
-    loginUrl.searchParams.set('redirect', redirectTarget);
+  if (isProtected && !hasSession) {
+    return redirectWithAuthCookies(request, '/auth', authResponse);
+  }
 
-    const redirectResponse = NextResponse.redirect(loginUrl);
-
-    for (const cookie of authResponse.cookies.getAll()) {
-      redirectResponse.cookies.set(cookie);
-    }
-
-    return redirectResponse;
+  // Accounts from before usernames choose usuario + contraseña first (S4).
+  if (isProtected && nombreUsuarioPendiente) {
+    return redirectWithAuthCookies(request, '/auth/crear-acceso', authResponse);
   }
 
   return authResponse;

@@ -27,6 +27,16 @@ type ErrorAuth = { message: string; code?: string; status?: number };
 const ENVIADO = "Si el usuario existe, te enviamos un código al celular registrado.";
 const CODIGO_INVALIDO = "El código no es válido o venció. Pedí uno nuevo.";
 const TELEFONO = "59173333333";
+const CODIGO_NUEVO = "Por seguridad, pedí un código nuevo para cambiar tu contraseña.";
+
+function tokenConAmr(amr: { method: string; timestamp: number }[]) {
+	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+	return `${parte({ alg: "HS256" })}.${parte({ sub: "user-1", amr })}.firma`;
+}
+
+function ahoraSegundos() {
+	return Math.floor(Date.now() / 1000);
+}
 
 class AdminFalso {
 	llamadasRpc: unknown[][] = [];
@@ -50,6 +60,7 @@ class ServidorFalso {
 	errorVerify: ErrorAuth | null = null;
 	errorUpdate: ErrorAuth | null = null;
 	usuario: { id: string } | null = { id: "user-1" };
+	accessToken = tokenConAmr([{ method: "otp", timestamp: ahoraSegundos() - 10 }]);
 
 	auth = {
 		signInWithOtp: (args: unknown) => {
@@ -69,6 +80,11 @@ class ServidorFalso {
 			Promise.resolve({
 				data: { user: this.usuario },
 				error: this.usuario ? null : { message: "Auth session missing!" },
+			}),
+		getSession: () =>
+			Promise.resolve({
+				data: { session: this.usuario ? { access_token: this.accessToken } : null },
+				error: null,
 			}),
 		updateUser: (args: unknown) => {
 			this.llamadasUpdate.push(args);
@@ -482,6 +498,40 @@ describe("establecerNuevaContrasena", () => {
 			fieldErrors: {},
 			nextStepHref: null,
 		});
+	});
+
+	it.each([
+		["an SMS code older than 10 minutes", [{ method: "otp", timestamp: ahoraSegundos() - 11 * 60 }]],
+		["a password-only session", [{ method: "password", timestamp: ahoraSegundos() - 10 }]],
+	])("does not update the password with %s", async (_caso, amr) => {
+		const { servidor } = preparar();
+		servidor.accessToken = tokenConAmr(amr);
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: CODIGO_NUEVO,
+			fieldErrors: {},
+			nextStepHref: null,
+		});
+	});
+
+	it("does not update the password with a malformed session token", async () => {
+		const { servidor } = preparar();
+		servidor.accessToken = "no-es-un-token";
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([]);
+		expect(estado.message).toBe(CODIGO_NUEVO);
 	});
 
 	it("does not update without a session and sends the user back to recovery", async () => {

@@ -1,11 +1,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { redirectMock, getCurrentUserMock } = vi.hoisted(() => ({
+const { redirectMock, getCurrentUserMock, createServerMock } = vi.hoisted(() => ({
 	redirectMock: vi.fn((destino: string) => {
 		throw new Error(`NEXT_REDIRECT ${destino}`);
 	}),
 	getCurrentUserMock: vi.fn(),
+	createServerMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/lib/auth/actions/establecer-nueva-contrasena", () => ({
 	establecerNuevaContrasena: vi.fn(),
 }));
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
 
 import RecuperarPage from "./page";
 import RecuperarCodigoPage from "./codigo/page";
@@ -30,7 +32,32 @@ afterEach(() => {
 	cleanup();
 	redirectMock.mockClear();
 	getCurrentUserMock.mockReset();
+	createServerMock.mockReset();
 });
+
+function tokenConAmr(amr: { method: string; timestamp: number }[]) {
+	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+	return `${parte({ alg: "HS256" })}.${parte({ sub: "user-1", amr })}.firma`;
+}
+
+function sesion(usuario: { id: string } | null, accessToken: string) {
+	createServerMock.mockResolvedValue({
+		auth: {
+			getUser: () =>
+				Promise.resolve({
+					data: { user: usuario },
+					error: usuario ? null : { message: "Auth session missing!" },
+				}),
+			getSession: () =>
+				Promise.resolve({
+					data: { session: usuario ? { access_token: accessToken } : null },
+					error: null,
+				}),
+		},
+	});
+}
+
+const ahora = () => Math.floor(Date.now() / 1000);
 
 function valorOculto(container: HTMLElement, nombre: string) {
 	return container.querySelector<HTMLInputElement>(`input[name="${nombre}"]`)?.value;
@@ -89,21 +116,30 @@ describe("/auth/recuperar/codigo", () => {
 });
 
 describe("/auth/nueva-contrasena", () => {
-	it("sends a visitor without a session to /auth", async () => {
-		getCurrentUserMock.mockResolvedValue({ status: "anonymous", user: null, message: null });
+	it("sends a visitor without a session to /auth/recuperar", async () => {
+		sesion(null, "");
 
 		await expect(
 			NuevaContrasenaPage({ searchParams: Promise.resolve({}) }),
-		).rejects.toThrow("NEXT_REDIRECT /auth");
-		expect(redirectMock).toHaveBeenCalledWith("/auth");
+		).rejects.toThrow("NEXT_REDIRECT /auth/recuperar");
+		expect(redirectMock).toHaveBeenCalledWith("/auth/recuperar");
+	});
+
+	it.each([
+		["an SMS code older than 10 minutes", [{ method: "otp", timestamp: ahora() - 11 * 60 }]],
+		["a password-only session", [{ method: "password", timestamp: ahora() - 10 }]],
+		["a malformed token", null],
+	])("sends a session with %s to /auth/recuperar", async (_caso, amr) => {
+		sesion({ id: "user-1" }, amr ? tokenConAmr(amr) : "no-es-un-token");
+
+		await expect(
+			NuevaContrasenaPage({ searchParams: Promise.resolve({ redirect: "/publicar" }) }),
+		).rejects.toThrow("NEXT_REDIRECT /auth/recuperar");
+		expect(redirectMock).toHaveBeenCalledWith("/auth/recuperar");
 	});
 
 	it("asks for the new password twice with the signup rules", async () => {
-		getCurrentUserMock.mockResolvedValue({
-			status: "authenticated",
-			message: null,
-			user: { id: "user-1", phone: "73333333", profile: null },
-		});
+		sesion({ id: "user-1" }, tokenConAmr([{ method: "otp", timestamp: ahora() - 10 }]));
 
 		const { container } = render(
 			await NuevaContrasenaPage({ searchParams: Promise.resolve({ redirect: "/publicar" }) }),

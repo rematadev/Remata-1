@@ -45,7 +45,7 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
         {/* Volver */}
         <p className="mt-4 text-center text-xs text-remata-stone">
           ¿Número incorrecto?{' '}
-          <a href={esRegistro ? buildAuthPath('/auth/registro', params.redirect) : '/auth'} className="font-semibold text-remata-orange hover:underline">
+          <a href={buildAuthPath(esRegistro ? '/auth/registro' : '/auth/celular', params.redirect)} className="font-semibold text-remata-orange hover:underline">
             Cambiarlo
           </a>
         </p>

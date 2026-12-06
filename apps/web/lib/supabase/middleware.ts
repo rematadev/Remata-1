@@ -5,15 +5,27 @@ import { hasSupabaseEnv, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/
 
 type MiddlewareAuthResult = {
   hasSession: boolean;
+  /** Signed-in account whose usuarios row has no nombre_usuario yet (S4). */
+  nombreUsuarioPendiente: boolean;
   response: NextResponse;
 };
 
-export async function refreshAuthSession(request: NextRequest, response: NextResponse): Promise<MiddlewareAuthResult> {
+type RefreshAuthSessionOptions = {
+  /** Look up usuarios.nombre_usuario (one query); only for protected routes. */
+  revisarNombreUsuario?: boolean;
+};
+
+export async function refreshAuthSession(
+  request: NextRequest,
+  response: NextResponse,
+  { revisarNombreUsuario = false }: RefreshAuthSessionOptions = {}
+): Promise<MiddlewareAuthResult> {
   if (!hasSupabaseEnv() || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
     // Sin Supabase → mock mode: simular sesión activa para que las pages
     // puedan renderizar con MOCK_CURRENT_USER sin ser bloqueadas
     return {
       hasSession: true,
+      nombreUsuarioPendiente: false,
       response
     };
   }
@@ -38,8 +50,26 @@ export async function refreshAuthSession(request: NextRequest, response: NextRes
     data: { user }
   } = await supabase.auth.getUser();
 
+  if (!user || !revisarNombreUsuario) {
+    return {
+      hasSession: Boolean(user),
+      nombreUsuarioPendiente: false,
+      response
+    };
+  }
+
+  // No row (profile not completed yet) keeps today's behavior. A failed lookup
+  // does not gate: the gate only routes the user, it does not protect data.
+  const { data: perfil, error } = await supabase
+    .schema('public')
+    .from('usuarios')
+    .select('nombre_usuario')
+    .eq('id', user.id)
+    .maybeSingle();
+
   return {
-    hasSession: Boolean(user),
+    hasSession: true,
+    nombreUsuarioPendiente: !error && perfil !== null && perfil.nombre_usuario === null,
     response
   };
 }
