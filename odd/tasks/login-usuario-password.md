@@ -10,7 +10,7 @@ High risk (auth, item 2): every unit gets verify + native review.
 
 ## Tasks
 - [x] T1 S2 — DB: `usuarios.nombre_usuario` (format, case-insensitive unique), availability RPC, server-only phone lookup (service_role), profile functions accept username; pgTAP — worker — commit: 52090f5 (native review approved review-fe1bf8095b66a231)
-- [ ] T2 S1,S2 — Signup: /auth/registro (usuario, celular, contraseña) → SMS code → completar perfil; local config SMS confirmations; tests — worker — commit: _
+- [x] T2 S1,S2 — Signup: /auth/registro (usuario, celular, contraseña) → SMS code → completar perfil; local config SMS confirmations; tests — worker — commit: eb51ebd (native review approved review-0157d3c1c605d092)
 - [ ] T3 S1,S2 — Login: /auth with usuario + contraseña (server-side phone lookup with service-role client, generic errors, unconfirmed phone → re-send code); tests — worker — commit: _
 - [ ] T4 S3 — Recovery: /auth/recuperar (usuario → SMS code → nueva contraseña), generic responses; tests — worker — commit: _
 - [ ] T5 S4 — Existing accounts: "entrar con código" path, forced /auth/crear-acceso when no username/password, middleware gate; tests — worker — commit: _
@@ -21,3 +21,4 @@ High risk (auth, item 2): every unit gets verify + native review.
 - L2 Answers: username "Uno propio para todos"; recovery "Código por SMS"; current login "Reemplazarlo".
 - L3 Design (agent): Supabase Auth phone+password (`signUp({ phone, password })` with SMS confirmations) — username is stored in `usuarios.nombre_usuario` and in signup user_metadata until the profile exists. Login resolves username→phone only on the server with the service-role key, then `signInWithPassword({ phone, password })`. Same message for unknown user and wrong password: "Usuario o contraseña incorrectos." Username: 3-20 chars, `^[a-z0-9_]+$`, stored lowercase, unique. Password: min 8 chars. Recovery and the legacy path never reveal whether a username exists.
 - L4 T1 review advisories folded into T2: make nombre_usuario immutable once set (trigger; direct own-row UPDATE/upsert must not change or clear it), revoke complete_vendedor_onboarding from public/anon and pin search_path; username-conflict vs slug-conflict should be distinguishable by the app.
+- L5 T2 done: 253 pgTAP, 177 vitest. Local auth: SMS confirmations on, min password 8 (config, needs restart), extra test number 59172222299. Advisories: availability check can apply a stale response (fold into T3); password limit counted in chars not bcrypt bytes (72); no pgTAP for the username-conflict message the app maps; untested error paths in get-nombre-usuario-registro/check-nombre-usuario.
