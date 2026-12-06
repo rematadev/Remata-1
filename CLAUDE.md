@@ -118,7 +118,8 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 ### Privadas (requieren login)
 | Ruta | Descripción | Estado |
 |---|---|---|
-| `/auth/completar-perfil` | Completar perfil + toggle vendedor + slug | ✅ Construida |
+| `/auth/completar-perfil` | Nombre, Apellido, email (obligatorios), Ciudad, Zona, mostrar celular + toggle vendedor + slug | ✅ Construida |
+| `/auth/completar-datos` | Cuentas existentes completan Nombre, Apellido y email (obligatorios) | ✅ Construida |
 | `/auth/crear-acceso` | Cuentas anteriores definen usuario + contraseña (exige código SMS reciente) | ✅ Construida |
 | `/auth/nueva-contrasena` | Nueva contraseña (exige código SMS de los últimos 10 min) | ✅ Construida |
 | `/publicar` | Formulario Zod + server action atómica producto + subasta | ✅ Construida |

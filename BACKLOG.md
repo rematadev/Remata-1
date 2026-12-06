@@ -84,6 +84,11 @@
 - [ ] Liberación de fondos post-foto
 - [ ] Dispatch a Yango post-confirmación (conectar `despacharEnvio` cuando exista la confirmación de pago, y guardar el envío en una tabla)
 
+### Deuda técnica (datos de la cuenta, 2026-12-06)
+- [ ] El email no se verifica: alguien podría registrar el email de otra persona antes que ella (decisión: "Solo se guarda")
+- [ ] En /perfil, al cancelar y volver a editar se muestran los errores del intento anterior
+- [ ] Faltan tests del envío de los formularios de datos (navegación y errores en pantalla)
+
 ### Deuda técnica (login con usuario y contraseña, 2026-12-06)
 - [ ] Si falla la contraseña en `/auth/crear-acceso` después de fijar el usuario, nada lo vuelve a llevar ahí; hoy debe usar "¿Olvidaste tu contraseña?"
 - [ ] Reenvío de código con límite de SMS alcanzado igual dice "te enviamos un código"; sin enfriamiento en el cliente
