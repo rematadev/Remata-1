@@ -14,7 +14,7 @@ High risk (auth, item 2): every unit gets verify + native review.
 - [x] T3 S1,S2 — Login: /auth with usuario + contraseña (server-side phone lookup with service-role client, generic errors, unconfirmed phone → re-send code); tests — worker — commit: 716e96e (native review approved review-7076819d760e6a9c)
 - [x] T4 S3 — Recovery: /auth/recuperar (usuario → SMS code → nueva contraseña), generic responses; tests — worker — commit: a8e3122 (native review approved review-275056ab00fd8635)
 - [x] T5 S4 — Existing accounts: "entrar con código" path, forced /auth/crear-acceso when no username/password, middleware gate; tests — worker — commit: d50bb5e (native review approved review-a7578c3a693f6846)
-- [ ] T6 S1-S4 — Docs (CLAUDE.md env SUPABASE_SERVICE_ROLE_KEY usage, BACKLOG), local browser check — inline — commit: _
+- [x] T6 S1-S4 — Docs (CLAUDE.md env SUPABASE_SERVICE_ROLE_KEY usage, BACKLOG), local browser check — inline — commit: e7ba1c7 (browser check pending with the user)
 
 ## Log
 - L1 User: "Perfecto, ahora quiero hacer cambios en el login. Quiero que el login sea con nombre de usuario y contraseña y tengan que validar su cuenta mediante un sms"
