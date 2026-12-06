@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { VerifyOtpForm } from './verify-otp-form';
 import { formatBoliviaPhone } from '@/lib/validations/auth/phone';
+import { buildAuthPath } from '@/lib/auth/build-auth-path';
 
 type VerificarPageProps = {
-  searchParams: Promise<{ phone?: string; redirect?: string }>;
+  searchParams: Promise<{ phone?: string; redirect?: string; modo?: string }>;
 };
 
 export default async function AuthVerificarPage({ searchParams }: VerificarPageProps) {
@@ -15,6 +16,7 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
   }
 
   const phoneFormatted = formatBoliviaPhone(params.phone);
+  const esRegistro = params.modo === 'registro';
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
@@ -22,7 +24,7 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
-            Verificá tu código
+            {esRegistro ? 'Verificá tu celular' : 'Verificá tu código'}
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
             Enviamos un SMS al{' '}
@@ -36,13 +38,14 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
           <VerifyOtpForm
             phone={params.phone}
             redirect={params.redirect}
+            modo={esRegistro ? 'registro' : undefined}
           />
         </div>
 
         {/* Volver */}
         <p className="mt-4 text-center text-xs text-remata-stone">
           ¿Número incorrecto?{' '}
-          <a href="/auth" className="font-semibold text-remata-orange hover:underline">
+          <a href={esRegistro ? buildAuthPath('/auth/registro', params.redirect) : '/auth'} className="font-semibold text-remata-orange hover:underline">
             Cambiarlo
           </a>
         </p>

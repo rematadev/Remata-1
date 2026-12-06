@@ -8,22 +8,28 @@ import {
 	useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Store, User } from "lucide-react";
+import { AtSign, Store, User } from "lucide-react";
 import { completeProfile } from "@/lib/auth/actions/complete-profile";
 import { initialCompleteProfileActionState } from "@/lib/auth/actions/complete-profile-state";
 import { checkStoreSlugAvailability } from "@/lib/auth/actions/check-store-slug";
 import { normalizeStoreSlug } from "@/lib/validations/auth/profile";
 import type { StoreSlugAvailabilityState } from "@/lib/types/auth";
 import type { Route } from "next";
+import { NombreUsuarioField } from "@/app/auth/nombre-usuario-field";
 
 type CompleteProfileFormProps = {
 	phone: string;
 	redirect?: string;
+	/** Username from the signup metadata; persisted by the action. */
+	nombreUsuarioRegistro?: string | null;
+	nombreUsuarioDisponible?: boolean;
 };
 
 export function CompleteProfileForm({
 	phone,
 	redirect,
+	nombreUsuarioRegistro = null,
+	nombreUsuarioDisponible = true,
 }: CompleteProfileFormProps) {
 	const router = useRouter();
 	const nameRef = useRef<HTMLInputElement>(null);
@@ -82,12 +88,38 @@ export function CompleteProfileForm({
 
 	const nameErrors = state?.fieldErrors?.fullName;
 	const slugErrors = state?.fieldErrors?.storeSlug;
+	const nombreUsuarioErrors = state?.fieldErrors?.nombreUsuario;
+	// Ask for another username only when the signup one was taken meanwhile.
+	const pedirNombreUsuario =
+		(!!nombreUsuarioRegistro && !nombreUsuarioDisponible) || !!nombreUsuarioErrors;
 
 	return (
 		<form action={formAction} className="flex flex-col gap-4">
 			{/* Hidden fields */}
 			<input type="hidden" name="phone" value={phone} />
 			{redirect && <input type="hidden" name="redirect" value={redirect} />}
+
+			{/* Usuario elegido al registrarse */}
+			{pedirNombreUsuario ? (
+				<div>
+					<p className="mb-2 text-xs text-remata-stone">
+						{nombreUsuarioRegistro && !nombreUsuarioDisponible
+							? `El usuario @${nombreUsuarioRegistro} se ocupó mientras verificabas tu celular. Elegí otro.`
+							: "Elegí tu nombre de usuario."}
+					</p>
+					<NombreUsuarioField
+						serverErrors={nombreUsuarioErrors}
+						icon={<AtSign size={18} />}
+					/>
+				</div>
+			) : (
+				nombreUsuarioRegistro && (
+					<p className="rounded-xl bg-remata-sand/30 px-3 py-2 text-xs text-remata-stone">
+						Tu usuario:{" "}
+						<span className="font-semibold text-remata-ink">@{nombreUsuarioRegistro}</span>
+					</p>
+				)
+			)}
 
 			{/* Nombre completo */}
 			<div>
@@ -207,6 +239,7 @@ export function CompleteProfileForm({
 			{state?.status === "error" &&
 				!nameErrors &&
 				!slugErrors &&
+				!nombreUsuarioErrors &&
 				state.message && <div className="feedback-error">{state.message}</div>}
 
 			{state?.status === "success" && state.message && (

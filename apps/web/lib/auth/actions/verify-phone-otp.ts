@@ -16,6 +16,8 @@ export async function verifyPhoneOtp(
 	formData: FormData,
 ): Promise<VerifyOtpActionState> {
 	const redirect = formData.get("redirect");
+	// registro: confirms a phone+password signup (same verifyOtp type 'sms').
+	const esRegistro = formData.get("modo") === "registro";
 	const safeRedirectTarget = resolveAuthRedirect(
 		typeof redirect === "string" ? redirect : null,
 	);
@@ -62,8 +64,9 @@ export async function verifyPhoneOtp(
 	if (otpError) {
 		return {
 			status: "error",
-			message:
-				"Ese código no coincide. Revísalo o pide uno nuevo cuando se habilite el reenvío.",
+			message: esRegistro
+				? "Ese código no coincide o ya venció. Revisalo e intentá de nuevo."
+				: "Ese código no coincide. Revísalo o pide uno nuevo cuando se habilite el reenvío.",
 			fieldErrors: {},
 			redirectTo: null,
 			requiresProfileCompletion: false,
@@ -106,8 +109,9 @@ export async function verifyPhoneOtp(
 	if (!profile) {
 		return {
 			status: "success",
-			message:
-				"Código confirmado. Falta un paso breve para dejar tu cuenta lista.",
+			message: esRegistro
+				? "Celular verificado. Falta un paso breve para dejar tu cuenta lista."
+				: "Código confirmado. Falta un paso breve para dejar tu cuenta lista.",
 			fieldErrors: {},
 			redirectTo: buildAuthPath(
 				"/auth/completar-perfil",

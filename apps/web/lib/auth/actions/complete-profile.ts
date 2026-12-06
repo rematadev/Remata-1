@@ -6,7 +6,8 @@ import {
 	type SupabasePublicClient,
 } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
-import type { CompleteProfileActionState } from "@/lib/types/auth";
+import type { CompletarPerfilActionState } from "@/lib/auth/actions/complete-profile-state";
+import { nombreUsuarioSchema } from "@/lib/validations/auth/nombre-usuario";
 import { profileCompletionSchema } from "@/lib/validations/auth/profile";
 import {
 	fromBoliviaE164,
@@ -26,6 +27,27 @@ type CompleteVendedorOnboardingRpc = (
 	} | null;
 }>;
 
+const USUARIO_OCUPADO: CompletarPerfilActionState = {
+	status: "error",
+	message: "Alguien eligió ese usuario antes que vos. Elegí otro para seguir.",
+	fieldErrors: { nombreUsuario: ["Ese usuario ya está en uso. Elegí otro."] },
+	redirectTo: null,
+};
+
+// complete_vendedor_onboarding raises 'Ese usuario ya está en uso.' (23505) for
+// a taken username; a raw unique violation names usuarios_nombre_usuario_key.
+// Checked before the slug conflict, whose pattern also matches "duplicate key".
+function isNombreUsuarioConflict(message: string | undefined) {
+	if (!message) {
+		return false;
+	}
+
+	return (
+		message === "Ese usuario ya está en uso." ||
+		message.includes("usuarios_nombre_usuario_key")
+	);
+}
+
 function isStoreSlugConflict(message: string | undefined) {
 	if (!message) {
 		return false;
@@ -41,20 +63,26 @@ async function upsertBuyerProfile(
 		fullName: string;
 		phone: string;
 		keepSellerEnabled: boolean;
+		nombreUsuario: string | null;
 	},
-): Promise<CompleteProfileActionState | null> {
+): Promise<CompletarPerfilActionState | null> {
 	const { error } = await supabase.schema("public").from("usuarios").upsert(
 		{
 			id: input.userId,
 			telefono: input.phone,
 			nombre_completo: input.fullName,
 			es_vendedor: input.keepSellerEnabled,
+			...(input.nombreUsuario ? { nombre_usuario: input.nombreUsuario } : {}),
 		},
 		{ onConflict: "id" },
 	);
 
 	if (!error) {
 		return null;
+	}
+
+	if (isNombreUsuarioConflict(error.message)) {
+		return USUARIO_OCUPADO;
 	}
 
 	return {
@@ -71,8 +99,9 @@ async function completeSellerOnboarding(
 		fullName: string;
 		phone: string;
 		storeSlug: string;
+		nombreUsuario: string | null;
 	},
-): Promise<CompleteProfileActionState | null> {
+): Promise<CompletarPerfilActionState | null> {
 	// bind: rpc is a class method that reads this.rest.
 	const completeVendedorOnboarding = supabase.rpc.bind(
 		supabase,
@@ -84,11 +113,16 @@ async function completeSellerOnboarding(
 			p_nombre_completo: input.fullName,
 			p_telefono: input.phone,
 			p_store_slug: input.storeSlug,
+			...(input.nombreUsuario ? { p_nombre_usuario: input.nombreUsuario } : {}),
 		},
 	);
 
 	if (!error) {
 		return null;
+	}
+
+	if (isNombreUsuarioConflict(error.message)) {
+		return USUARIO_OCUPADO;
 	}
 
 	if (isStoreSlugConflict(error.message)) {
@@ -117,9 +151,9 @@ async function completeSellerOnboarding(
 }
 
 export async function completeProfile(
-	_previousState: CompleteProfileActionState,
+	_previousState: CompletarPerfilActionState,
 	formData: FormData,
-): Promise<CompleteProfileActionState> {
+): Promise<CompletarPerfilActionState> {
 	const redirect = formData.get("redirect");
 	const safeRedirectTarget = resolveAuthRedirect(
 		typeof redirect === "string" ? redirect : null,
@@ -192,7 +226,7 @@ export async function completeProfile(
 	const { data: existingProfile, error: existingProfileError } = await supabase
 		.schema("public")
 		.from("usuarios")
-		.select("id, es_vendedor")
+		.select("id, es_vendedor, nombre_usuario")
 		.eq("id", user.id)
 		.maybeSingle();
 
@@ -206,11 +240,47 @@ export async function completeProfile(
 		};
 	}
 
+	// Signup username (S2): the one chosen in the form when the signup one was
+	// taken, otherwise the one stored in user_metadata by registrarCuenta.
+	// Never sent when the profile already has one (it is immutable).
+	let nombreUsuario: string | null = null;
+
+	if (!existingProfile?.nombre_usuario) {
+		const formNombreUsuario = formData.get("nombreUsuario");
+		const metadataNombreUsuario: unknown = user.user_metadata?.nombre_usuario;
+		const candidato =
+			typeof formNombreUsuario === "string" && formNombreUsuario.trim()
+				? formNombreUsuario
+				: typeof metadataNombreUsuario === "string"
+					? metadataNombreUsuario
+					: null;
+
+		if (candidato !== null) {
+			const parsedNombreUsuario = nombreUsuarioSchema.safeParse(candidato);
+
+			if (!parsedNombreUsuario.success) {
+				return {
+					status: "error",
+					message: "Hay datos que necesitan revisión antes de crear tu cuenta.",
+					fieldErrors: {
+						nombreUsuario: [
+							parsedNombreUsuario.error.issues[0]?.message ?? "Revisá el usuario.",
+						],
+					},
+					redirectTo: null,
+				};
+			}
+
+			nombreUsuario = parsedNombreUsuario.data;
+		}
+	}
+
 	if (parsedInput.data.isSeller && parsedInput.data.storeSlug) {
 		const sellerProvisioningState = await completeSellerOnboarding(supabase, {
 			fullName: parsedInput.data.fullName,
 			phone: parsedInput.data.phone,
 			storeSlug: parsedInput.data.storeSlug,
+			nombreUsuario,
 		});
 
 		if (sellerProvisioningState) {
@@ -231,6 +301,7 @@ export async function completeProfile(
 		fullName: parsedInput.data.fullName,
 		phone: parsedInput.data.phone,
 		keepSellerEnabled: existingProfile?.es_vendedor ?? false,
+		nombreUsuario,
 	});
 
 	if (buyerProfileState) {

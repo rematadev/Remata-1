@@ -10,9 +10,10 @@ import type { Route } from "next";
 type VerifyOtpFormProps = {
 	phone: string;
 	redirect?: string;
+	modo?: "registro";
 };
 
-export function VerifyOtpForm({ phone, redirect }: VerifyOtpFormProps) {
+export function VerifyOtpForm({ phone, redirect, modo }: VerifyOtpFormProps) {
 	const router = useRouter();
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -40,6 +41,7 @@ export function VerifyOtpForm({ phone, redirect }: VerifyOtpFormProps) {
 			{/* Hidden fields */}
 			<input type="hidden" name="phone" value={phone} />
 			{redirect && <input type="hidden" name="redirect" value={redirect} />}
+			{modo && <input type="hidden" name="modo" value={modo} />}
 
 			{/* Campo de código */}
 			<div>

@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { checkNombreUsuarioDisponible } from "@/lib/auth/actions/check-nombre-usuario";
+import {
+	initialNombreUsuarioDisponibilidadState,
+	type NombreUsuarioDisponibilidadState,
+} from "@/lib/auth/actions/check-nombre-usuario-state";
+import { normalizeNombreUsuario } from "@/lib/validations/auth/nombre-usuario";
+
+type NombreUsuarioFieldProps = {
+	defaultValue?: string;
+	serverErrors?: string[];
+	autoFocus?: boolean;
+	icon?: ReactNode;
+};
+
+/** "nombreUsuario" input with a debounced availability check (signup and completar-perfil). */
+export function NombreUsuarioField({
+	defaultValue = "",
+	serverErrors,
+	autoFocus,
+	icon,
+}: NombreUsuarioFieldProps) {
+	const [value, setValue] = useState(defaultValue);
+	const [disponibilidad, setDisponibilidad] = useState<NombreUsuarioDisponibilidadState>(
+		initialNombreUsuarioDisponibilidadState,
+	);
+	const [, startTransition] = useTransition();
+	// A server error stays visible until the user edits the value it refers to.
+	const [valorConError, setValorConError] = useState<string | null>(
+		serverErrors ? defaultValue : null,
+	);
+	const [erroresPrevios, setErroresPrevios] = useState(serverErrors);
+
+	if (erroresPrevios !== serverErrors) {
+		setErroresPrevios(serverErrors);
+		setValorConError(serverErrors ? value : null);
+	}
+
+	useEffect(() => {
+		const normalized = normalizeNombreUsuario(value);
+
+		if (normalized.length < 3) {
+			setDisponibilidad(initialNombreUsuarioDisponibilidadState);
+			return;
+		}
+
+		const timeout = setTimeout(() => {
+			setDisponibilidad({ status: "checking", message: null, nombreUsuario: normalized });
+			startTransition(async () => {
+				setDisponibilidad(await checkNombreUsuarioDisponible({ nombreUsuario: normalized }));
+			});
+		}, 500);
+
+		return () => clearTimeout(timeout);
+	}, [value]);
+
+	const showServerError = !!serverErrors && valorConError === value;
+	const invalid =
+		showServerError || disponibilidad.status === "taken" || disponibilidad.status === "invalid";
+
+	return (
+		<div>
+			<label htmlFor="nombre-usuario" className="mb-1.5 block text-xs font-semibold text-remata-ink">
+				Nombre de usuario
+			</label>
+			<div className="relative">
+				{icon && (
+					<span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40">
+						{icon}
+					</span>
+				)}
+				<input
+					id="nombre-usuario"
+					name="nombreUsuario"
+					type="text"
+					autoComplete="username"
+					autoCapitalize="none"
+					spellCheck={false}
+					autoFocus={autoFocus}
+					placeholder="diego_scz"
+					maxLength={20}
+					value={value}
+					onChange={(event) => setValue(event.target.value)}
+					aria-invalid={invalid}
+					aria-describedby="nombre-usuario-feedback"
+					className={`field-shell ${icon ? "pl-10" : ""}`}
+				/>
+			</div>
+			<div id="nombre-usuario-feedback" className="mt-1.5" aria-live="polite">
+				{showServerError && serverErrors && <p className="text-xs text-red-600">{serverErrors[0]}</p>}
+				{!showServerError && disponibilidad.status === "checking" && (
+					<p className="text-xs text-remata-stone">Verificando disponibilidad...</p>
+				)}
+				{!showServerError && disponibilidad.status === "available" && (
+					<p className="text-xs text-emerald-600">✓ @{disponibilidad.nombreUsuario} está disponible</p>
+				)}
+				{!showServerError &&
+					(disponibilidad.status === "taken" ||
+						disponibilidad.status === "invalid" ||
+						disponibilidad.status === "error") && (
+					<p className="text-xs text-red-600">{disponibilidad.message}</p>
+				)}
+				{!showServerError && disponibilidad.status === "idle" && (
+					<p className="text-[11px] text-remata-stone">
+						3 a 20 caracteres: letras minúsculas, números o guion bajo.
+					</p>
+				)}
+			</div>
+		</div>
+	);
+}

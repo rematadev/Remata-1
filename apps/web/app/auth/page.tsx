@@ -1,3 +1,4 @@
+import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { PhoneForm } from './phone-form';
 
 type AuthPageProps = {
@@ -43,6 +44,13 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
         <div className="auth-surface p-6">
           <PhoneForm redirect={redirect} />
         </div>
+
+        <p className="mt-4 text-center text-xs text-remata-stone">
+          ¿No tenés cuenta?{' '}
+          <a href={buildAuthPath('/auth/registro', redirect)} className="font-semibold text-remata-orange hover:underline">
+            Creá una
+          </a>
+        </p>
 
         {/* Nota legal */}
         <p className="mt-4 text-center text-[11px] leading-relaxed text-remata-stone/55">

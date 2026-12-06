@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { getNombreUsuarioRegistro } from '@/lib/auth/queries/get-nombre-usuario-registro';
 import { CompleteProfileForm } from './complete-profile-form';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ export default async function CompletarPerfilPage({ searchParams }: CompletarPer
     redirect(params.redirect ?? '/subastas');
   }
 
+  const nombreUsuarioRegistro = await getNombreUsuarioRegistro();
+
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
@@ -40,6 +43,8 @@ export default async function CompletarPerfilPage({ searchParams }: CompletarPer
           <CompleteProfileForm
             phone={currentUser.user.phone ?? ''}
             redirect={params.redirect}
+            nombreUsuarioRegistro={nombreUsuarioRegistro.nombreUsuario}
+            nombreUsuarioDisponible={nombreUsuarioRegistro.disponible}
           />
         </div>
       </div>
