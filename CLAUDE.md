@@ -27,7 +27,7 @@ sistema de reputación verificada.
 | UI compleja | shadcn/ui solo para: Dialog, DatePicker, Combobox |
 | Estado cliente | Zustand |
 | Estado servidor | TanStack React Query |
-| Auth | Supabase Auth + Twilio Verify (OTP SMS) |
+| Auth | Supabase Auth (celular + contraseña, verificación y recuperación por SMS) + Twilio |
 | Delivery | Yango API (integrar en V1.1) |
 | SMS | Twilio Verify |
 | Deploy web | Vercel |
@@ -62,7 +62,7 @@ remata/
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=     # SOLO servidor: login y recuperación resuelven usuario → celular (lib/supabase/admin.ts)
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 TWILIO_PHONE_NUMBER=
@@ -109,13 +109,18 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/subastas` | Feed con sidebar filtros, SearchBar, grid + SEO | ✅ Construida |
 | `/subastas/[id]` | Detalle con Realtime, countdown, puja form, historial + SEO | ✅ Construida |
 | `/tiendas/[slug]` | Tienda pública con tabs activas/finalizadas + SEO | ✅ Construida |
-| `/auth` | Ingreso de número de celular | ✅ Construida |
-| `/auth/verificar` | Verificación OTP | ✅ Construida |
+| `/auth` | Login con nombre de usuario + contraseña | ✅ Construida |
+| `/auth/registro` | Alta: usuario, celular, contraseña → código SMS | ✅ Construida |
+| `/auth/verificar` | Código SMS (registro o cuentas anteriores) | ✅ Construida |
+| `/auth/recuperar` | Recuperar contraseña: usuario → código SMS → `/auth/nueva-contrasena` | ✅ Construida |
+| `/auth/celular` | Entrada por código SMS solo para cuentas anteriores (no crea cuentas) | ✅ Construida |
 
 ### Privadas (requieren login)
 | Ruta | Descripción | Estado |
 |---|---|---|
 | `/auth/completar-perfil` | Completar perfil + toggle vendedor + slug | ✅ Construida |
+| `/auth/crear-acceso` | Cuentas anteriores definen usuario + contraseña (exige código SMS reciente) | ✅ Construida |
+| `/auth/nueva-contrasena` | Nueva contraseña (exige código SMS de los últimos 10 min) | ✅ Construida |
 | `/publicar` | Formulario Zod + server action atómica producto + subasta | ✅ Construida |
 | `/mis-subastas` | Tabs por estado + contadores + grid | ✅ Construida |
 | `/mis-ordenes` | Tabs pujando/ganadas | ✅ Construida |
@@ -248,7 +253,10 @@ stores/
 
 ## Features del MVP (construir ahora)
 
-- [x] Auth por número de celular boliviano + OTP SMS
+- [x] Auth con nombre de usuario + contraseña; celular verificado por SMS; recuperación por SMS
+  - El usuario es único, en minúsculas (3-20, letras/números/_) e inmutable una vez definido
+  - Nunca exponer el celular: `telefono_de_usuario()` solo lo ejecuta service_role
+  - Mismo mensaje para usuario inexistente y contraseña incorrecta: "Usuario o contraseña incorrectos."
 - [ ] Feed de subastas activas en tiempo real
 - [ ] Publicar producto con fotos y condición obligatoria
 - [ ] Subastas con timer en tiempo real (Supabase Realtime)

@@ -84,6 +84,13 @@
 - [ ] Liberación de fondos post-foto
 - [ ] Dispatch a Yango post-confirmación (conectar `despacharEnvio` cuando exista la confirmación de pago, y guardar el envío en una tabla)
 
+### Deuda técnica (login con usuario y contraseña, 2026-12-06)
+- [ ] Si falla la contraseña en `/auth/crear-acceso` después de fijar el usuario, nada lo vuelve a llevar ahí; hoy debe usar "¿Olvidaste tu contraseña?"
+- [ ] Reenvío de código con límite de SMS alcanzado igual dice "te enviamos un código"; sin enfriamiento en el cliente
+- [ ] `weak_password` siempre se muestra como "mínimo 8 caracteres"; el límite de 72 se cuenta en caracteres, no bytes
+- [ ] Faltan tests de los formularios de auth al enviar (navegación y errores en pantalla)
+- [ ] Antes de aplicar en el remoto: revisar políticas existentes de `usuarios`/`tiendas`, nombres de constraints y si hay filas con `incremento_minimo` < 10
+
 ### Deuda técnica (de la revisión de órdenes/entrega, 2026-12-05)
 - [ ] Subastas que fallan al cerrar se reintentan cada minuto sin marca de fallo; sin LIMIT por lote
 - [ ] Panel de coordinación dice "El siguiente paso es el pago" también después del pago o si la orden se cancela
