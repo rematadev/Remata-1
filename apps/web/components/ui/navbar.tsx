@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import type { Route } from 'next';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { NavLink } from './nav-link';
 import { NavbarMobile } from './navbar-mobile';
 
 export async function Navbar() {
@@ -32,6 +32,7 @@ export async function Navbar() {
             <NavLink href="/subastas">Subastas</NavLink>
             {isAuth && <NavLink href="/mis-subastas">Mis subastas</NavLink>}
             {isAuth && <NavLink href="/mis-ordenes">Mis órdenes</NavLink>}
+            {isAuth && <NavLink href="/tienda/editar">Mi tienda</NavLink>}
           </nav>
 
           {/* Acciones derecha */}
@@ -68,17 +69,5 @@ export async function Navbar() {
       {/* ── Mobile bottom nav ──────────────────────────────────── */}
       <NavbarMobile isAuth={isAuth} />
     </>
-  );
-}
-
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href as Route}
-      prefetch={false}
-      className="rounded-full px-4 py-2 text-sm font-medium text-remata-stone transition-colors hover:bg-remata-sand/40 hover:text-remata-ink"
-    >
-      {children}
-    </Link>
   );
 }

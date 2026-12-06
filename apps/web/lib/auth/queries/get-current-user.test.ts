@@ -10,7 +10,7 @@ import { getCurrentUser } from "./get-current-user";
 
 type Fila = Record<string, unknown>;
 
-function clienteFalso(usuario: Fila, tienda: Fila | null) {
+function clienteFalso(usuario: Fila, tienda: Fila | null, errorTienda: { message: string } | null = null) {
 	const tablasConsultadas: string[] = [];
 	const cliente = {
 		auth: {
@@ -24,7 +24,11 @@ function clienteFalso(usuario: Fila, tienda: Fila | null) {
 					select: () => ({
 						eq: () => ({
 							maybeSingle: () =>
-								Promise.resolve({ data: tabla === "tiendas" ? tienda : usuario, error: null }),
+								Promise.resolve(
+									tabla === "tiendas"
+										? { data: errorTienda ? null : tienda, error: errorTienda }
+										: { data: usuario, error: null },
+								),
 						}),
 					}),
 				};
@@ -49,6 +53,7 @@ const USUARIO: Fila = {
 
 afterEach(() => {
 	createClientMock.mockReset();
+	vi.restoreAllMocks();
 });
 
 describe("getCurrentUser", () => {
@@ -82,5 +87,20 @@ describe("getCurrentUser", () => {
 
 		expect(resultado.user?.profile?.storeSlug).toBeNull();
 		expect(resultado.user?.profile).not.toHaveProperty("isSeller");
+	});
+
+	it("keeps the session when the store lookup fails, with storeSlug null and a logged error", async () => {
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { cliente } = clienteFalso(USUARIO, { slug: "diego-shop" }, { message: "boom" });
+		createClientMock.mockResolvedValue(cliente);
+
+		const resultado = await getCurrentUser();
+
+		expect(resultado.status).toBe("authenticated");
+		expect(resultado.message).toBeNull();
+		expect(resultado.user?.id).toBe("user-1");
+		expect(resultado.user?.profile?.fullName).toBe("Diego Suárez");
+		expect(resultado.user?.profile?.storeSlug).toBeNull();
+		expect(consola).toHaveBeenCalledTimes(1);
 	});
 });

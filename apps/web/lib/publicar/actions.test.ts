@@ -15,6 +15,7 @@ class ClienteFalso {
 	inserts: { tabla: string; fila: Record<string, unknown> }[] = [];
 	borrados: string[] = [];
 	errorSubasta: { message: string } | null = null;
+	errorTienda: { message: string } | null = null;
 
 	constructor(private readonly tienda: { id: string } | null) {}
 
@@ -27,7 +28,12 @@ class ClienteFalso {
 			from: (tabla: string) => ({
 				select: () => ({
 					eq: () => ({
-						maybeSingle: (): Promise<Respuesta> => Promise.resolve({ data: this.tienda, error: null }),
+						maybeSingle: (): Promise<Respuesta> =>
+							Promise.resolve(
+								this.errorTienda
+									? { data: null, error: this.errorTienda }
+									: { data: this.tienda, error: null },
+							),
 					}),
 				}),
 				insert: (fila: Record<string, unknown>) => {
@@ -102,6 +108,23 @@ describe("publicarProducto", () => {
 
 		expect(estado.status).toBe("success");
 		expect(productoInsertado(cliente)).toMatchObject({ tienda_id: "tienda-1", vendedor_id: "user-1" });
+	});
+
+	it("does not insert anything when the store lookup fails", async () => {
+		const cliente = new ClienteFalso({ id: "tienda-1" });
+		cliente.errorTienda = { message: "boom" };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await publicarProducto(initialPublicarActionState, formulario());
+
+		expect(estado).toEqual({
+			status: "error",
+			message: "No pudimos crear el producto. Intentá de nuevo.",
+			fieldErrors: {},
+			subastaId: null,
+		});
+		expect(cliente.inserts).toEqual([]);
+		expect(cliente.borrados).toEqual([]);
 	});
 
 	it("still removes the product when the auction cannot be created", async () => {

@@ -57,15 +57,12 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
       .eq('usuario_id', user.id)
       .maybeSingle();
 
+    // The store is optional: a failed lookup must not sign the user out.
     if (storeError) {
-      return {
-        status: 'unavailable',
-        user: null,
-        message: 'No pudimos consultar la tienda asociada a tu cuenta.'
-      };
+      console.error('getCurrentUser: no se pudo consultar la tienda', storeError);
+    } else {
+      storeSlug = store?.slug ?? null;
     }
-
-    storeSlug = store?.slug ?? null;
   }
 
   return {

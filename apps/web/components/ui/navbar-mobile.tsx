@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import { usePathname } from 'next/navigation';
-import { Home, Search, PlusCircle, ShoppingBag, User } from 'lucide-react';
+import { Home, Search, PlusCircle, ShoppingBag, Store, User } from 'lucide-react';
+import { esRutaMiTienda } from './nav-link';
 
 type NavbarMobileProps = {
   isAuth: boolean;
@@ -39,6 +40,13 @@ export function NavbarMobile({ isAuth }: NavbarMobileProps) {
           label: 'Publicar',
           icon: PlusCircle,
           match: (p: string) => p === '/publicar',
+        },
+        // Every signed-in user: create the (optional) store or manage it.
+        {
+          href: '/tienda/editar',
+          label: 'Mi tienda',
+          icon: Store,
+          match: esRutaMiTienda,
         }]
       : []),
     {
@@ -69,8 +77,9 @@ export function NavbarMobile({ isAuth }: NavbarMobileProps) {
             <Link
               key={tab.href + tab.label}
               href={tab.href as Route}
+              aria-current={isActive ? 'page' : undefined}
               className={`
-                flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-medium transition-all
+                flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition-all
                 ${isActive
                   ? 'text-remata-orange'
                   : 'text-remata-stone hover:text-remata-ink'

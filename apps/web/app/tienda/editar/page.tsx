@@ -1,43 +1,61 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { resolveAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
 import { getVendedorStats } from '@/lib/subastas/queries';
 import { formatPrecio } from '@/lib/subastas/format';
+import { CrearTiendaForm } from './crear-tienda-form';
 import { EditStoreForm } from './edit-store-form';
 import type { Route } from 'next';
 
 export const dynamic = 'force-dynamic';
 
-export default async function EditarTiendaPage() {
+type EditarTiendaPageProps = {
+  searchParams: Promise<{ redirect?: string; creada?: string; vinculadas?: string }>;
+};
+
+export default async function EditarTiendaPage({ searchParams }: EditarTiendaPageProps) {
+  const params = await searchParams;
   const currentUser = await getCurrentUser();
 
   if (currentUser.status !== 'authenticated') {
     redirect('/auth?redirect=/tienda/editar');
   }
 
-  if (!currentUser.user.profile?.storeSlug) {
+  if (!currentUser.user.profile) {
+    redirect('/auth/completar-perfil?redirect=/tienda/editar');
+  }
+
+  const profile = currentUser.user.profile;
+  const storeSlug = profile.storeSlug;
+
+  // The store is optional (S2): offer to create it or skip it.
+  if (!storeSlug) {
     return (
       <main className="container-shell py-8">
-        <div className="mx-auto max-w-md text-center">
-          <p className="text-4xl">🏪</p>
-          <h1 className="mt-4 text-2xl font-extrabold text-remata-ink">
-            Todavía no tenés tienda
-          </h1>
-          <p className="mt-2 text-sm text-remata-stone">
-            Creá tu tienda para empezar a vender en Remata.
-          </p>
-          <Link
-            href={'/auth/completar-perfil?redirect=/tienda/editar' as Route}
-            className="button-primary mt-6 inline-flex"
-          >
-            Crear mi tienda
-          </Link>
+        <div className="mx-auto max-w-md">
+          <div className="text-center">
+            <p className="text-4xl" aria-hidden="true">🏪</p>
+            <h1 className="mt-4 text-2xl font-extrabold text-remata-ink">Crear mi tienda</h1>
+            <p className="mt-2 text-sm text-remata-stone">
+              La tienda es opcional: podés publicar subastas sin una.
+            </p>
+            <p className="mt-1 text-sm text-remata-stone">
+              Con una tienda tenés una página pública en /tiendas/tu-nombre-corto con todas tus subastas.
+            </p>
+          </div>
+          <section className="mt-6 rounded-2xl border border-black/[0.06] bg-white p-5 sm:p-6">
+            <CrearTiendaForm salirHref={resolveAuthRedirect(params.redirect)} />
+          </section>
         </div>
       </main>
     );
   }
 
-  const profile = currentUser.user.profile;
+  const mensajeCreada =
+    params.creada === '1'
+      ? `Tu tienda quedó creada.${params.vinculadas === '1' ? ' Tus subastas ya aparecen en ella.' : ''}`
+      : null;
   const stats = await getVendedorStats(currentUser.user.id);
 
   const miembro = new Date().toLocaleDateString('es-BO', {
@@ -48,27 +66,29 @@ export default async function EditarTiendaPage() {
   return (
     <main className="container-shell py-6 sm:py-8">
       <div className="mx-auto max-w-2xl">
-        {/* Breadcrumb */}
-        <nav className="mb-4 flex items-center gap-2 text-xs text-remata-stone">
-          <Link href="/vender" className="hover:text-remata-orange">
-            Panel
-          </Link>
-          <span>&rsaquo;</span>
-          <span className="font-medium text-remata-ink">Editar tienda</span>
-        </nav>
-
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
-            Editar tienda
+            Mi tienda
           </h1>
-          <Link
-            href={`/tiendas/${profile.storeSlug}` as Route}
-            className="button-secondary px-4 text-xs"
-          >
-            Ver tienda pública
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/tiendas/${encodeURIComponent(storeSlug)}` as Route}
+              className="button-secondary px-4 text-xs"
+            >
+              Ver mi tienda pública
+            </Link>
+            <Link href="/vender" className="button-secondary px-4 text-xs">
+              Panel de ventas
+            </Link>
+          </div>
         </div>
+
+        {mensajeCreada && (
+          <div role="status" className="feedback-success mt-4">
+            {mensajeCreada}
+          </div>
+        )}
 
         {/* Preview card */}
         <section className="mt-6 flex items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-5">
@@ -80,7 +100,7 @@ export default async function EditarTiendaPage() {
               {profile.fullName}
             </p>
             <p className="text-sm font-medium text-remata-orange">
-              @{profile.storeSlug}
+              @{storeSlug}
             </p>
             <p className="mt-0.5 text-xs text-remata-stone">
               Miembro desde {miembro}
@@ -110,7 +130,7 @@ export default async function EditarTiendaPage() {
             Estos datos se muestran en tu tienda pública y en tus subastas.
           </p>
           <div className="mt-5">
-            <EditStoreForm currentSlug={profile.storeSlug!} />
+            <EditStoreForm currentSlug={storeSlug} />
           </div>
         </section>
 
@@ -118,10 +138,6 @@ export default async function EditarTiendaPage() {
         <section className="mt-4 rounded-2xl border border-black/[0.06] bg-white p-5">
           <h2 className="text-sm font-bold text-remata-ink">Información de cuenta</h2>
           <dl className="mt-3 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <dt className="text-xs text-remata-stone">Tipo de cuenta</dt>
-              <dd className="text-sm font-medium text-remata-ink">Vendedor</dd>
-            </div>
             <div className="flex items-center justify-between">
               <dt className="text-xs text-remata-stone">Subastas publicadas</dt>
               <dd className="text-sm font-medium text-remata-ink">

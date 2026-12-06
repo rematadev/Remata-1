@@ -2,9 +2,12 @@ import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUserLookup, UserProfile } from "@/lib/types/auth";
 
-const { getCurrentUserMock } = vi.hoisted(() => ({ getCurrentUserMock: vi.fn() }));
+const { getCurrentUserMock, rutaActual } = vi.hoisted(() => ({
+	getCurrentUserMock: vi.fn(),
+	rutaActual: { valor: "/" },
+}));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => rutaActual.valor }));
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
 
 import { Navbar } from "./navbar";
@@ -37,7 +40,15 @@ function hrefs(contenedor: HTMLElement) {
 afterEach(() => {
 	cleanup();
 	getCurrentUserMock.mockReset();
+	rutaActual.valor = "/";
 });
+
+function secciones(contenedor: HTMLElement) {
+	const header = contenedor.querySelector<HTMLElement>("[data-navbar]");
+	const bottomNav = contenedor.querySelector<HTMLElement>("[data-bottomnav]");
+	if (!header || !bottomNav) throw new Error("navbar not found");
+	return { header, bottomNav };
+}
 
 describe("Navbar", () => {
 	it("shows Mis subastas and Publicar to a signed-in user without a store", async () => {
@@ -55,7 +66,56 @@ describe("Navbar", () => {
 		const bottomNav = container.querySelector<HTMLElement>("[data-bottomnav]");
 		if (!bottomNav) throw new Error("bottom nav not found");
 		expect(within(bottomNav).getByRole("link", { name: "Publicar" }).getAttribute("href")).toBe("/publicar");
-		expect(hrefs(bottomNav)).not.toContain("/tienda/editar");
+	});
+
+	it("shows Mi tienda to every signed-in user, with or without a store", async () => {
+		for (const storeSlug of [null, "diego-shop"]) {
+			getCurrentUserMock.mockResolvedValue(sesion({ ...PERFIL_SIN_TIENDA, storeSlug }));
+
+			const { container } = render(await Navbar());
+			const { header, bottomNav } = secciones(container);
+
+			expect(within(header).getByRole("link", { name: "Mi tienda" }).getAttribute("href")).toBe(
+				"/tienda/editar",
+			);
+			expect(within(bottomNav).getByRole("link", { name: "Mi tienda" }).getAttribute("href")).toBe(
+				"/tienda/editar",
+			);
+			// The existing tabs stay.
+			expect(within(bottomNav).getAllByRole("link").map((a) => a.textContent)).toEqual([
+				"Inicio",
+				"Subastas",
+				"Publicar",
+				"Mi tienda",
+				"Órdenes",
+				"Perfil",
+			]);
+			cleanup();
+		}
+	});
+
+	it("marks Mi tienda as current on /tienda/editar and /vender only", async () => {
+		for (const [ruta, activa] of [
+			["/tienda/editar", true],
+			["/vender", true],
+			["/tiendas/diego-shop", false],
+			["/subastas", false],
+		] as const) {
+			rutaActual.valor = ruta;
+			getCurrentUserMock.mockResolvedValue(sesion(PERFIL_SIN_TIENDA));
+
+			const { container } = render(await Navbar());
+			const { header, bottomNav } = secciones(container);
+			const esperado = activa ? "page" : null;
+
+			expect(within(header).getByRole("link", { name: "Mi tienda" }).getAttribute("aria-current")).toBe(
+				esperado,
+			);
+			expect(
+				within(bottomNav).getByRole("link", { name: "Mi tienda" }).getAttribute("aria-current"),
+			).toBe(esperado);
+			cleanup();
+		}
 	});
 
 	it("keeps Publicar and Mis subastas hidden for a visitor", async () => {
@@ -65,6 +125,8 @@ describe("Navbar", () => {
 
 		expect(hrefs(container)).not.toContain("/publicar");
 		expect(hrefs(container)).not.toContain("/mis-subastas");
+		expect(hrefs(container)).not.toContain("/tienda/editar");
+		expect(container.textContent).not.toContain("Mi tienda");
 		const header = container.querySelector<HTMLElement>("[data-navbar]");
 		if (!header) throw new Error("navbar not found");
 		expect(within(header).getByRole("link", { name: "Ingresar" }).getAttribute("href")).toBe("/auth");
