@@ -12,7 +12,7 @@ High risk (stored personal data + public exposure of phone, items 1-2): verify +
 - S7 Existing accounts: "Pedirlos al entrar — La próxima vez que entren, la app les pide Nombre, Apellido y email antes de seguir."
 
 ## Tasks
-- [ ] T1 S1,S2,S4,S5,S6 — DB: columns nombre, apellido, email (unique case-insensitive), ciudad (fixed list), zona, mostrar_telefono (default false); nombre_completo kept in sync; perfiles_publicos exposes telefono only when mostrar_telefono; onboarding accepts the new fields; pgTAP — worker — commit: _
+- [x] T1 S1,S2,S4,S5,S6 — DB: columns nombre, apellido, email (unique case-insensitive), ciudad (fixed list), zona, mostrar_telefono (default false); nombre_completo kept in sync; perfiles_publicos exposes telefono only when mostrar_telefono; onboarding accepts the new fields; pgTAP — worker — commit: 4de688d (native review approved review-2808fc164cac464e)
 - [ ] T2 S2,S3,S7 — App: completar-perfil collects all fields; /auth/completar-datos + middleware gate for existing profiles missing nombre/apellido/email; tests — worker — commit: _
 - [ ] T3 S2,S6 — /perfil edits the data (incl. phone visibility); /tiendas/[slug] shows the phone when allowed; tests — worker — commit: _
 
@@ -21,3 +21,4 @@ High risk (stored personal data + public exposure of phone, items 1-2): verify +
 - L2 User (custom answer): "Al momento de crear la cuenta hay que pedir todos los datos. Nombre Completo, Apellido, email son obligatorios. despues estan los campos Ciudad, Zona. El usuario tiene la opcion de elegir mostrar su numero de telefono o no mostrarlo"
 - L3 Answers: email "Solo se guarda"; ciudad "Lista de ciudades"; phone "Cualquiera, en su perfil y tienda"; existing "Pedirlos al entrar"; step "En completar perfil".
 - L4 Design (agent): "Nombre Completo" in L2 read as the first name field (Nombre). nombre/apellido 2-40 chars each, letters (incl. accents/ñ), spaces, apostrophe, hyphen; nombre_completo = nombre || ' ' || apellido maintained by trigger (existing reads keep working). email trimmed, lowercased, unique. Ciudad list: Santa Cruz de la Sierra, La Paz, El Alto, Cochabamba, Sucre, Oruro, Potosí, Tarija, Trinidad, Cobija. Zona free text up to 60. mostrar_telefono default false.
+- L5 T1 done: 324 pgTAP. Review advisories → T2: new 10-arg onboarding accepts SQL nulls for nombre/apellido/email and falls back to legacy (must reject); invalid nombre/ciudad surface as raw 23514 (map to Spanish field errors). → T3: the trigger overrides nombre_completo when nombre+apellido exist, so /perfil and /tienda/editar must edit nombre/apellido instead of nombre_completo. Accepted by design (S4, no email verification): a user could claim someone else's email first; note in BACKLOG.
