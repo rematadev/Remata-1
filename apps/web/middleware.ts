@@ -40,6 +40,7 @@ export async function middleware(request: NextRequest) {
     hasSession,
     nombreUsuarioPendiente,
     datosCuentaPendientes,
+    debeCambiarContrasena,
     response: authResponse
   } = await refreshAuthSession(request, response, { revisarNombreUsuario: isProtected });
 
@@ -52,7 +53,12 @@ export async function middleware(request: NextRequest) {
     return redirectWithAuthCookies(request, '/auth', authResponse);
   }
 
-  // Accounts from before usernames choose usuario + contraseña first (S4).
+  // A password that fails the current rule is replaced before anything else (L3).
+  if (isProtected && debeCambiarContrasena) {
+    return redirectWithAuthCookies(request, '/auth/actualizar-contrasena', authResponse);
+  }
+
+  // Accounts from before usernames choose usuario + contraseña (S4).
   if (isProtected && nombreUsuarioPendiente) {
     return redirectWithAuthCookies(request, '/auth/crear-acceso', authResponse);
   }

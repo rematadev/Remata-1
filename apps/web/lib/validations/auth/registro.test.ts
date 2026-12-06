@@ -5,8 +5,8 @@ import { registroSchema } from "./registro";
 const valido = {
 	nombreUsuario: "diego_scz",
 	phone: "72222299",
-	password: "clave-segura",
-	confirmarPassword: "clave-segura",
+	password: "Remata#2026",
+	confirmarPassword: "Remata#2026",
 };
 
 function erroresDe(input: Record<string, string>) {
@@ -26,7 +26,7 @@ describe("registroSchema", () => {
 		expect(parsed.success && parsed.data).toEqual({
 			nombreUsuario: "diego_scz",
 			phone: "72222299",
-			password: "clave-segura",
+			password: "Remata#2026",
 		});
 	});
 
@@ -74,28 +74,40 @@ describe("registroSchema", () => {
 
 	it("rejects a password shorter than 8 characters", () => {
 		expect(
-			erroresDe({ ...valido, password: "corta12", confirmarPassword: "corta12" }),
+			erroresDe({ ...valido, password: "Cort#12", confirmarPassword: "Cort#12" }),
 		).toEqual({
-			password: ["Tu contraseña necesita al menos 8 caracteres."],
+			password: ["La contraseña necesita al menos 8 caracteres."],
 		});
 	});
 
-	it("accepts a password of exactly 8 characters", () => {
+	it("accepts a password of exactly 8 characters that meets every rule", () => {
 		expect(
 			registroSchema.safeParse({
 				...valido,
-				password: "12345678",
-				confirmarPassword: "12345678",
+				password: "Abcdef1#",
+				confirmarPassword: "Abcdef1#",
 			}).success,
 		).toBe(true);
 	});
 
-	it("rejects a password longer than 72 characters", () => {
-		const larga = "a".repeat(73);
+	it("lists every failing password rule for the field", () => {
+		expect(
+			erroresDe({ ...valido, password: "12345678", confirmarPassword: "12345678" }),
+		).toEqual({
+			password: [
+				"Agregá al menos una letra mayúscula.",
+				"Agregá al menos una letra minúscula.",
+				"Agregá al menos un símbolo (por ejemplo # ! @ -).",
+			],
+		});
+	});
+
+	it("rejects a password longer than 72 bytes", () => {
+		const larga = `Ab1#${"ñ".repeat(35)}`;
 		expect(
 			erroresDe({ ...valido, password: larga, confirmarPassword: larga }),
 		).toEqual({
-			password: ["Tu contraseña no puede pasar de 72 caracteres."],
+			password: ["La contraseña es demasiado larga."],
 		});
 	});
 

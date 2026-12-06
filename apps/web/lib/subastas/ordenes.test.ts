@@ -58,6 +58,7 @@ const usuario = (id: string, nombre: string): Tables['usuarios']['Row'] => ({
   telefono: null,
   nombre_completo: nombre,
   nombre_usuario: null,
+  debe_cambiar_contrasena: false,
   nombre: null,
   apellido: null,
   email: null,

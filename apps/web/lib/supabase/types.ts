@@ -328,6 +328,8 @@ export type Database = {
           zona: string | null;
           /** Si true, perfiles_publicos expone el telefono. */
           mostrar_telefono: boolean;
+          /** Login con una contraseña que no cumple la regla: tiene que cambiarla. Solo service_role o marcar_contrasena_actualizada() lo cambian. */
+          debe_cambiar_contrasena: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -358,6 +360,8 @@ export type Database = {
           ciudad?: CiudadBolivia | null;
           zona?: string | null;
           mostrar_telefono?: boolean;
+          /** Solo service_role (el cliente no puede cambiarlo). */
+          debe_cambiar_contrasena?: boolean;
           updated_at?: string;
         };
         Relationships: [];
@@ -423,6 +427,11 @@ export type Database = {
           p_nombre_usuario: string;
         };
         Returns: Json;
+      };
+      /** Limpia usuarios.debe_cambiar_contrasena de auth.uid(); llamar después de cambiar la contraseña. */
+      marcar_contrasena_actualizada: {
+        Args: Record<string, never>;
+        Returns: undefined;
       };
       finalizar_subastas_vencidas: {
         Args: {

@@ -39,6 +39,7 @@ class ServidorFalso {
 	errorPerfil: { message: string } | null = null;
 	respuestaRpc: RespuestaRpc | null = null;
 	errorUpdate: ErrorAuth | null = null;
+	errorMarcar: { message: string } | null = null;
 
 	auth = {
 		getUser: () =>
@@ -80,7 +81,13 @@ class ServidorFalso {
 		};
 	}
 
-	rpc(fn: string, args: { p_nombre_usuario: string }) {
+	rpc(fn: string, args?: { p_nombre_usuario: string }) {
+		if (fn === "marcar_contrasena_actualizada") {
+			this.pasos.push(["rpc", fn]);
+			return Promise.resolve({ data: null, error: this.errorMarcar });
+		}
+
+		if (!args) throw new Error("faltan argumentos");
 		this.pasos.push(["rpc", fn, args]);
 
 		if (this.respuestaRpc) {
@@ -107,8 +114,8 @@ function formulario(campos: Record<string, string>): FormData {
 
 const VALIDO = {
 	nombreUsuario: " Diego_Scz ",
-	password: "clave-segura-1",
-	confirmarPassword: "clave-segura-1",
+	password: "Remata#2026",
+	confirmarPassword: "Remata#2026",
 };
 
 function preparar() {
@@ -133,7 +140,8 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
-			["updateUser", { password: "clave-segura-1" }],
+			["updateUser", { password: "Remata#2026" }],
+			["rpc", "marcar_contrasena_actualizada"],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -198,7 +206,12 @@ describe("crearAcceso", () => {
 				nombreUsuario: [
 					"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 				],
-				password: ["Tu contraseña necesita al menos 8 caracteres."],
+				password: [
+					"La contraseña necesita al menos 8 caracteres.",
+					"Agregá al menos una letra mayúscula.",
+					"Agregá al menos un número.",
+					"Agregá al menos un símbolo (por ejemplo # ! @ -).",
+				],
 				confirmarPassword: ["Las contraseñas no coinciden."],
 			},
 			nextStepHref: null,
@@ -215,7 +228,7 @@ describe("crearAcceso", () => {
 		expect(fallido).toEqual({
 			status: "error",
 			message: REVISAR,
-			fieldErrors: { password: ["Tu contraseña necesita al menos 8 caracteres."] },
+			fieldErrors: { password: ["La contraseña no cumple los requisitos de seguridad."] },
 			nextStepHref: null,
 			nombreUsuarioFijado: "diego_scz",
 		});
@@ -224,12 +237,13 @@ describe("crearAcceso", () => {
 		servidor.errorUpdate = null;
 		const reintento = await crearAcceso(
 			fallido,
-			formulario({ password: "clave-segura-2", confirmarPassword: "clave-segura-2" }),
+			formulario({ password: "Remata#2027", confirmarPassword: "Remata#2027" }),
 		);
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
-			["updateUser", { password: "clave-segura-2" }],
+			["updateUser", { password: "Remata#2027" }],
+			["rpc", "marcar_contrasena_actualizada"],
 		]);
 		expect(reintento.status).toBe("success");
 		expect(reintento.nombreUsuarioFijado).toBe("diego_scz");
@@ -339,7 +353,8 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
-			["updateUser", { password: "clave-segura-1" }],
+			["updateUser", { password: "Remata#2026" }],
+			["rpc", "marcar_contrasena_actualizada"],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -350,13 +365,42 @@ describe("crearAcceso", () => {
 		});
 	});
 
+	it("still succeeds when clearing the forced-change flag fails (logged)", async () => {
+		const servidor = preparar();
+		servidor.errorMarcar = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(estado.status).toBe("success");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("shows every failing password rule at once and never updates", async () => {
+		const servidor = preparar();
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ ...VALIDO, password: "clave", confirmarPassword: "clave" }),
+		);
+
+		expect(servidor.pasos.some((paso) => Array.isArray(paso) && paso[0] === "updateUser")).toBe(false);
+		expect(estado.fieldErrors.password).toEqual([
+			"La contraseña necesita al menos 8 caracteres.",
+			"Agregá al menos una letra mayúscula.",
+			"Agregá al menos un número.",
+			"Agregá al menos un símbolo (por ejemplo # ! @ -).",
+		]);
+	});
+
 	it("goes to completar-datos without a redirect when only the email is missing", async () => {
 		const servidor = preparar();
 		servidor.perfil = { ...DATOS, email: null, nombre_usuario: "diego_scz" };
 
 		const estado = await crearAcceso(
 			initialCrearAccesoActionState,
-			formulario({ password: "clave-segura-1", confirmarPassword: "clave-segura-1" }),
+			formulario({ password: "Remata#2026", confirmarPassword: "Remata#2026" }),
 		);
 
 		expect(estado.status).toBe("success");

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { passwordSchema } from '@/lib/validations/auth/registro';
+import { passwordSchema } from '@/lib/validations/auth/password';
 
 /** Same password rules and messages as the signup form. */
 export const nuevaContrasenaSchema = z

@@ -9,11 +9,13 @@ type MiddlewareAuthResult = {
   nombreUsuarioPendiente: boolean;
   /** Signed-in account whose usuarios row lacks nombre, apellido or email (S7). */
   datosCuentaPendientes: boolean;
+  /** Signed in with a password that fails the current rule (usuarios.debe_cambiar_contrasena). */
+  debeCambiarContrasena: boolean;
   response: NextResponse;
 };
 
 type RefreshAuthSessionOptions = {
-  /** Look up nombre_usuario, nombre, apellido and email (one query); only for protected routes. */
+  /** Look up nombre_usuario, nombre, apellido, email and debe_cambiar_contrasena (one query); only for protected routes. */
   revisarNombreUsuario?: boolean;
 };
 
@@ -29,6 +31,7 @@ export async function refreshAuthSession(
       hasSession: true,
       nombreUsuarioPendiente: false,
       datosCuentaPendientes: false,
+      debeCambiarContrasena: false,
       response
     };
   }
@@ -58,6 +61,7 @@ export async function refreshAuthSession(
       hasSession: Boolean(user),
       nombreUsuarioPendiente: false,
       datosCuentaPendientes: false,
+      debeCambiarContrasena: false,
       response
     };
   }
@@ -67,7 +71,7 @@ export async function refreshAuthSession(
   const { data: perfil, error } = await supabase
     .schema('public')
     .from('usuarios')
-    .select('nombre_usuario, nombre, apellido, email')
+    .select('nombre_usuario, nombre, apellido, email, debe_cambiar_contrasena')
     .eq('id', user.id)
     .maybeSingle();
   const conPerfil = !error && perfil !== null;
@@ -76,6 +80,7 @@ export async function refreshAuthSession(
     hasSession: true,
     nombreUsuarioPendiente: conPerfil && perfil.nombre_usuario === null,
     datosCuentaPendientes: conPerfil && (!perfil.nombre || !perfil.apellido || !perfil.email),
+    debeCambiarContrasena: conPerfil && perfil.debe_cambiar_contrasena === true,
     response
   };
 }

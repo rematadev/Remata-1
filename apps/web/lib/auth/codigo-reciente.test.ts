@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	METODOS_INGRESO_RECIENTE,
+	sesionTieneAutenticacionReciente,
 	sesionTieneCodigoReciente,
+	tokenTieneAutenticacionReciente,
 	tokenTieneCodigoReciente,
 } from "./codigo-reciente";
 
@@ -95,5 +98,86 @@ describe("sesionTieneCodigoReciente", () => {
 			sesionTieneCodigoReciente(cliente({ access_token: "x" }, { message: "boom" })),
 		).resolves.toBe(false);
 		await expect(sesionTieneCodigoReciente(cliente({ access_token: viejo }))).resolves.toBe(false);
+	});
+});
+
+describe("tokenTieneAutenticacionReciente", () => {
+	it("lists password and otp as the recent sign-in methods", () => {
+		expect(METODOS_INGRESO_RECIENTE).toEqual(["password", "otp"]);
+	});
+
+	it.each(["password", "otp"])("accepts a %s entry exactly 10 minutes old", (method) => {
+		expect(
+			tokenTieneAutenticacionReciente(
+				conAmr([{ method, timestamp: AHORA_S - 600 }]),
+				METODOS_INGRESO_RECIENTE,
+				AHORA_MS,
+			),
+		).toBe(true);
+	});
+
+	it.each(["password", "otp"])("rejects a %s entry older than 10 minutes", (method) => {
+		expect(
+			tokenTieneAutenticacionReciente(
+				conAmr([{ method, timestamp: AHORA_S - 601 }]),
+				METODOS_INGRESO_RECIENTE,
+				AHORA_MS,
+			),
+		).toBe(false);
+	});
+
+	it("rejects a recent method that is not in the list", () => {
+		expect(
+			tokenTieneAutenticacionReciente(
+				conAmr([{ method: "oauth", timestamp: AHORA_S - 5 }]),
+				METODOS_INGRESO_RECIENTE,
+				AHORA_MS,
+			),
+		).toBe(false);
+		expect(
+			tokenTieneAutenticacionReciente(
+				conAmr([{ method: "password", timestamp: AHORA_S - 5 }]),
+				["otp"],
+				AHORA_MS,
+			),
+		).toBe(false);
+	});
+
+	it("rejects malformed tokens and future timestamps", () => {
+		expect(tokenTieneAutenticacionReciente("x", METODOS_INGRESO_RECIENTE, AHORA_MS)).toBe(false);
+		expect(
+			tokenTieneAutenticacionReciente(
+				conAmr([{ method: "password", timestamp: AHORA_S + 3600 }]),
+				METODOS_INGRESO_RECIENTE,
+				AHORA_MS,
+			),
+		).toBe(false);
+	});
+});
+
+describe("sesionTieneAutenticacionReciente", () => {
+	function cliente(session: { access_token: string } | null) {
+		return { auth: { getSession: () => Promise.resolve({ data: { session }, error: null }) } };
+	}
+
+	it("accepts a session from a recent password sign-in and rejects an old or missing one", async () => {
+		const ahora = Math.floor(Date.now() / 1000);
+		const reciente = conAmr([{ method: "password", timestamp: ahora - 5 }]);
+		const viejo = conAmr([{ method: "password", timestamp: ahora - 3600 }]);
+
+		await expect(
+			sesionTieneAutenticacionReciente(cliente({ access_token: reciente }), METODOS_INGRESO_RECIENTE),
+		).resolves.toBe(true);
+		await expect(
+			sesionTieneAutenticacionReciente(cliente({ access_token: viejo }), METODOS_INGRESO_RECIENTE),
+		).resolves.toBe(false);
+		await expect(
+			sesionTieneAutenticacionReciente(cliente(null), METODOS_INGRESO_RECIENTE),
+		).resolves.toBe(false);
+	});
+
+	it("keeps the otp-only helper rejecting a recent password sign-in", async () => {
+		const reciente = conAmr([{ method: "password", timestamp: Math.floor(Date.now() / 1000) - 5 }]);
+		await expect(sesionTieneCodigoReciente(cliente({ access_token: reciente }))).resolves.toBe(false);
 	});
 });

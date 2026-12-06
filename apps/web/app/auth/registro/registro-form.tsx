@@ -2,10 +2,11 @@
 
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { AtSign, Lock, Smartphone } from "lucide-react";
+import { AtSign, Smartphone } from "lucide-react";
 import type { Route } from "next";
 import { registrarCuenta } from "@/lib/auth/actions/registrar-cuenta";
 import { initialRegistroActionState } from "@/lib/auth/actions/registrar-cuenta-state";
+import { ContrasenaField } from "@/app/auth/contrasena-field";
 import { NombreUsuarioField } from "@/app/auth/nombre-usuario-field";
 
 type RegistroFormProps = {
@@ -74,22 +75,21 @@ export function RegistroForm({ redirect }: RegistroFormProps) {
 				)}
 			</div>
 
-			<PasswordInput
+			<ContrasenaField
 				id="registro-password"
 				name="password"
 				label="Contraseña"
-				autoComplete="new-password"
-				placeholder="Mínimo 8 caracteres"
+				placeholder="Ej.: Remata#2026"
 				errors={passwordErrors}
 			/>
 
-			<PasswordInput
+			<ContrasenaField
 				id="registro-confirmar"
 				name="confirmarPassword"
 				label="Confirmar contraseña"
-				autoComplete="new-password"
 				placeholder="Repetí tu contraseña"
 				errors={confirmarErrors}
+				sinChecklist
 			/>
 
 			{state.status === "error" && !hasFieldErrors && state.message && (
@@ -110,44 +110,3 @@ export function RegistroForm({ redirect }: RegistroFormProps) {
 		</form>
 	);
 }
-
-type PasswordInputProps = {
-	id: string;
-	name: string;
-	label: string;
-	autoComplete: string;
-	placeholder: string;
-	errors?: string[];
-};
-
-function PasswordInput({ id, name, label, autoComplete, placeholder, errors }: PasswordInputProps) {
-	return (
-		<div>
-			<label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-remata-ink">
-				{label}
-			</label>
-			<div className="relative">
-				<Lock
-					className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
-					size={18}
-				/>
-				<input
-					id={id}
-					name={name}
-					type="password"
-					autoComplete={autoComplete}
-					placeholder={placeholder}
-					aria-invalid={!!errors}
-					aria-describedby={errors ? `${id}-error` : undefined}
-					className="field-shell pl-10"
-				/>
-			</div>
-			{errors && (
-				<p id={`${id}-error`} className="mt-1.5 text-xs text-red-600">
-					{errors[0]}
-				</p>
-			)}
-		</div>
-	);
-}
-

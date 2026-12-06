@@ -1,15 +1,11 @@
 import { z } from 'zod';
 import { nombreUsuarioSchema } from '@/lib/validations/auth/nombre-usuario';
+import { passwordSchema } from '@/lib/validations/auth/password';
 import { boliviaPhoneSchema } from '@/lib/validations/auth/phone';
 
-export const PASSWORD_MIN_LENGTH = 8;
-// bcrypt (Supabase Auth) ignores anything past 72 bytes.
-export const PASSWORD_MAX_LENGTH = 72;
-
-export const passwordSchema = z
-  .string()
-  .min(PASSWORD_MIN_LENGTH, `Tu contraseña necesita al menos ${PASSWORD_MIN_LENGTH} caracteres.`)
-  .max(PASSWORD_MAX_LENGTH, `Tu contraseña no puede pasar de ${PASSWORD_MAX_LENGTH} caracteres.`);
+// The shared password rule lives in password.ts (registro, nueva contraseña,
+// crear acceso and actualizar contraseña all use it).
+export { passwordSchema };
 
 // boliviaPhoneSchema stacks several messages for one bad value; the signup
 // form shows only the first one.

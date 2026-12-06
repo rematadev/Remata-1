@@ -183,7 +183,10 @@ enable_manual_linking = false
 minimum_password_length = 8
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-password_requirements = ""
+# Remata (seguridad-login S2): 8+ with lowercase, uppercase, digit and symbol; the app
+# schema (lib/validations/auth/password.ts) asks for the same. Hosted projects set it
+# in Authentication → Providers → Email/Phone (password requirements).
+password_requirements = "lower_upper_letters_digits_symbols"
 
 # Configure passkey sign-ins.
 # [auth.passkey]

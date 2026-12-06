@@ -1,15 +1,18 @@
 // Server-only by intent ("server-only" is not installed): it reads the session
 // access token, which the server already validated with auth.getUser().
 
-/** How long after an SMS code a session may set or change the password. */
+/** How long after an SMS code (or a sign-in) a session may set or change the password. */
 export const VENTANA_CODIGO_RECIENTE_SEGUNDOS = 10 * 60;
 
 // Tolerated clock skew between the auth server and this server.
 const DESFASE_RELOJ_SEGUNDOS = 60;
 
 // Supabase Auth records phone OTP sign-ins (verifyOtp type 'sms') as amr
-// method 'otp'; verified against the local stack.
+// method 'otp' and signInWithPassword as 'password'; verified against the local stack.
 const METODO_CODIGO_SMS = "otp";
+
+/** Methods accepted by /auth/actualizar-contrasena: a fresh password sign-in or SMS code. */
+export const METODOS_INGRESO_RECIENTE: readonly string[] = ["password", METODO_CODIGO_SMS];
 
 type ClienteConSesion = {
 	auth: {
@@ -34,19 +37,19 @@ function decodificarPayload(token: string): unknown {
 		const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
 		return payload;
 	} catch {
-		// Malformed token: treated as "no recent code".
+		// Malformed token: treated as "no recent authentication".
 		return null;
 	}
 }
 
-function esEntradaCodigoReciente(entrada: unknown, ahoraSegundos: number) {
+function esEntradaReciente(entrada: unknown, metodos: readonly string[], ahoraSegundos: number) {
 	if (typeof entrada !== "object" || entrada === null) {
 		return false;
 	}
 
 	const { method, timestamp } = entrada as { method?: unknown; timestamp?: unknown };
 
-	if (method !== METODO_CODIGO_SMS || typeof timestamp !== "number") {
+	if (typeof method !== "string" || !metodos.includes(method) || typeof timestamp !== "number") {
 		return false;
 	}
 
@@ -55,11 +58,15 @@ function esEntradaCodigoReciente(entrada: unknown, ahoraSegundos: number) {
 }
 
 /**
- * True when the JWT amr claim has an SMS code (method 'otp') from the last
- * 10 minutes. The signature is not checked here: call it only with the token
- * of a session that auth.getUser() already accepted.
+ * True when the JWT amr claim has one of `metodos` from the last 10 minutes.
+ * The signature is not checked here: call it only with the token of a session
+ * that auth.getUser() already accepted.
  */
-export function tokenTieneCodigoReciente(accessToken: string, ahoraMs: number = Date.now()) {
+export function tokenTieneAutenticacionReciente(
+	accessToken: string,
+	metodos: readonly string[],
+	ahoraMs: number = Date.now(),
+) {
 	const payload = decodificarPayload(accessToken);
 
 	if (typeof payload !== "object" || payload === null) {
@@ -73,11 +80,19 @@ export function tokenTieneCodigoReciente(accessToken: string, ahoraMs: number = 
 	}
 
 	const ahoraSegundos = Math.floor(ahoraMs / 1000);
-	return amr.some((entrada) => esEntradaCodigoReciente(entrada, ahoraSegundos));
+	return amr.some((entrada) => esEntradaReciente(entrada, metodos, ahoraSegundos));
+}
+
+/** SMS code only (method 'otp'): nueva-contrasena and crear-acceso. */
+export function tokenTieneCodigoReciente(accessToken: string, ahoraMs: number = Date.now()) {
+	return tokenTieneAutenticacionReciente(accessToken, [METODO_CODIGO_SMS], ahoraMs);
 }
 
 /** Call after auth.getUser() succeeded on the same client. */
-export async function sesionTieneCodigoReciente(supabase: ClienteConSesion) {
+export async function sesionTieneAutenticacionReciente(
+	supabase: ClienteConSesion,
+	metodos: readonly string[],
+) {
 	const {
 		data: { session },
 		error,
@@ -87,5 +102,10 @@ export async function sesionTieneCodigoReciente(supabase: ClienteConSesion) {
 		return false;
 	}
 
-	return tokenTieneCodigoReciente(session.access_token);
+	return tokenTieneAutenticacionReciente(session.access_token, metodos);
+}
+
+/** Call after auth.getUser() succeeded on the same client. */
+export function sesionTieneCodigoReciente(supabase: ClienteConSesion) {
+	return sesionTieneAutenticacionReciente(supabase, [METODO_CODIGO_SMS]);
 }

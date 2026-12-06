@@ -18,6 +18,7 @@ type Perfil = {
 	nombre: string | null;
 	apellido: string | null;
 	email: string | null;
+	debe_cambiar_contrasena: boolean;
 };
 
 const COMPLETO: Perfil = {
@@ -25,9 +26,10 @@ const COMPLETO: Perfil = {
 	nombre: "Diego",
 	apellido: "Suárez",
 	email: "diego@example.com",
+	debe_cambiar_contrasena: false,
 };
 
-const COLUMNAS = "nombre_usuario, nombre, apellido, email";
+const COLUMNAS = "nombre_usuario, nombre, apellido, email, debe_cambiar_contrasena";
 
 class ClienteFalso {
 	consultas: unknown[] = [];
@@ -154,7 +156,7 @@ describe("middleware gate for accounts without a username", () => {
 
 	it("sends a user missing both the username and the data to crear-acceso first", async () => {
 		const cliente = preparar();
-		cliente.perfil = { nombre_usuario: null, nombre: null, apellido: null, email: null };
+		cliente.perfil = { ...COMPLETO, nombre_usuario: null, nombre: null, apellido: null, email: null };
 
 		const respuesta = await pedir("/perfil");
 
@@ -163,6 +165,49 @@ describe("middleware gate for accounts without a username", () => {
 		);
 		expect(cliente.consultas).toHaveLength(1);
 	});
+
+	it("sends a flagged user on a protected route to actualizar-contrasena with one query", async () => {
+		const cliente = preparar();
+		cliente.perfil = { ...COMPLETO, debe_cambiar_contrasena: true };
+
+		const respuesta = await pedir("/mis-ordenes/abc?tab=ganadas");
+
+		expect(respuesta.status).toBe(307);
+		expect(respuesta.headers.get("location")).toBe(
+			"http://localhost:3000/auth/actualizar-contrasena?redirect=%2Fmis-ordenes%2Fabc%3Ftab%3Dganadas",
+		);
+		expect(cliente.consultas).toEqual([["usuarios", COLUMNAS, "id", "user-1"]]);
+	});
+
+	it("sends a flagged user to actualizar-contrasena before crear-acceso and completar-datos", async () => {
+		const cliente = preparar();
+		cliente.perfil = {
+			nombre_usuario: null,
+			nombre: null,
+			apellido: null,
+			email: null,
+			debe_cambiar_contrasena: true,
+		};
+
+		const respuesta = await pedir("/perfil");
+
+		expect(respuesta.headers.get("location")).toBe(
+			"http://localhost:3000/auth/actualizar-contrasena?redirect=%2Fperfil",
+		);
+	});
+
+	it.each(["/auth", "/auth/actualizar-contrasena", "/auth/actualizar-contrasena?redirect=%2Fperfil", "/subastas", "/subastas/abc"])(
+		"never gates a flagged user on %s (no loop)",
+		async (ruta) => {
+			const cliente = preparar();
+			cliente.perfil = { ...COMPLETO, debe_cambiar_contrasena: true };
+
+			const respuesta = await pedir(ruta);
+
+			expect(respuesta.headers.get("location")).toBeNull();
+			expect(cliente.consultas).toEqual([]);
+		},
+	);
 
 	it("does not gate public routes for a profile missing data", async () => {
 		const cliente = preparar();

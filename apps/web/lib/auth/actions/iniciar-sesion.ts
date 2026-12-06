@@ -11,6 +11,7 @@ import {
 	nombreUsuarioSchema,
 	normalizeNombreUsuario,
 } from "@/lib/validations/auth/nombre-usuario";
+import { cumpleReglasContrasena } from "@/lib/validations/auth/password";
 import { normalizeBoliviaPhone } from "@/lib/validations/auth/phone";
 
 // One message for bad format, unknown username and wrong password: the login
@@ -124,6 +125,29 @@ export async function iniciarSesion(
 		return error(
 			"Ingresaste bien, pero no pudimos revisar si tu perfil ya existe. Intentá otra vez en un rato.",
 		);
+	}
+
+	// L3 forced change: the password matched but predates the current rule.
+	// Only the server knows the plaintext now, so the flag is set here.
+	if (!cumpleReglasContrasena(parsed.data.password)) {
+		if (profile) {
+			const { error: flagError } = await admin
+				.from("usuarios")
+				.update({ debe_cambiar_contrasena: true })
+				.eq("id", user.id);
+
+			// Not fatal: the user is still sent to change it right now.
+			if (flagError) {
+				console.error("[iniciarSesion] no se pudo marcar debe_cambiar_contrasena");
+			}
+		}
+
+		return {
+			status: "success",
+			message: "Listo, ingresaste. Por seguridad, actualizá tu contraseña.",
+			nextStepHref: buildAuthPath("/auth/actualizar-contrasena", redirectPermitido),
+			usuario,
+		};
 	}
 
 	if (!profile) {

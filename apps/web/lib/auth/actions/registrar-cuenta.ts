@@ -9,6 +9,7 @@ import {
 	normalizeBoliviaPhone,
 	toBoliviaE164,
 } from "@/lib/validations/auth/phone";
+import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password";
 import { registroSchema } from "@/lib/validations/auth/registro";
 
 const CELULAR_REGISTRADO =
@@ -104,6 +105,17 @@ export async function registrarCuenta(
 				status: "error",
 				message: CELULAR_REGISTRADO,
 				fieldErrors: { phone: [CELULAR_REGISTRADO] },
+				nextStepHref: null,
+				values,
+			};
+		}
+
+		// Supabase `password_requirements` rejected it (the app rule should catch it first).
+		if (error.code === "weak_password") {
+			return {
+				status: "error",
+				message: REVISAR_DATOS,
+				fieldErrors: { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] },
 				nextStepHref: null,
 				values,
 			};

@@ -2,14 +2,14 @@
 
 import type { NuevaContrasenaActionState } from "@/lib/auth/actions/recuperar-acceso-state";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
+import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
-import { PASSWORD_MIN_LENGTH } from "@/lib/validations/auth/registro";
+import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password";
 
 const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
-const CONTRASENA_DEBIL = `Tu contraseña necesita al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
 
 function texto(formData: FormData, campo: string) {
 	const valor = formData.get(campo);
@@ -66,10 +66,18 @@ export async function establecerNuevaContrasena(
 		}
 
 		if (updateError.code === "weak_password") {
-			return error(REVISAR_DATOS, { password: [CONTRASENA_DEBIL] });
+			return error(REVISAR_DATOS, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] });
 		}
 
 		return error("No pudimos cambiar tu contraseña en este momento. Intentá de nuevo en un rato.");
+	}
+
+	// The new password meets the rule: clear a pending forced change. Not fatal:
+	// if it fails, the middleware sends the user to /auth/actualizar-contrasena.
+	const marcado = await marcarContrasenaActualizada(supabase);
+
+	if (!marcado.ok) {
+		console.error("[establecerNuevaContrasena] marcar_contrasena_actualizada falló");
 	}
 
 	return {

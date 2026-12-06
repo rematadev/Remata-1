@@ -3,6 +3,7 @@
 import type { CrearAccesoActionState } from "@/lib/auth/actions/crear-acceso-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
+import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient, type SupabasePublicClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
@@ -11,7 +12,7 @@ import {
 	nombreUsuarioSchema,
 } from "@/lib/validations/auth/nombre-usuario";
 import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
-import { PASSWORD_MIN_LENGTH } from "@/lib/validations/auth/registro";
+import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password";
 
 type Funcion = Database["public"]["Functions"]["establecer_nombre_usuario"];
 
@@ -22,7 +23,6 @@ type EstablecerNombreUsuarioRpc = (
 
 const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
-const CONTRASENA_DEBIL = `Tu contraseña necesita al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
 const SESION_VENCIDA = "Tu sesión venció. Entrá de nuevo con tu código.";
 
 // Spanish errors returned by public.establecer_nombre_usuario.
@@ -207,13 +207,22 @@ export async function crearAcceso(
 		}
 
 		if (updateError.code === "weak_password") {
-			return error(REVISAR_DATOS, nombreUsuarioFijado, { password: [CONTRASENA_DEBIL] });
+			return error(REVISAR_DATOS, nombreUsuarioFijado, {
+				password: [CONTRASENA_NO_CUMPLE_REQUISITOS],
+			});
 		}
 
 		return error(
 			"Tu usuario quedó guardado, pero no pudimos guardar tu contraseña. Intentá de nuevo.",
 			nombreUsuarioFijado,
 		);
+	}
+
+	// Not fatal: if it fails, the middleware sends the user to /auth/actualizar-contrasena.
+	const marcado = await marcarContrasenaActualizada(supabase);
+
+	if (!marcado.ok) {
+		console.error("[crearAcceso] marcar_contrasena_actualizada falló");
 	}
 
 	return {

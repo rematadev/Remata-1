@@ -43,8 +43,8 @@ function formulario(campos: Partial<Record<string, string>> = {}): FormData {
 	const valores: Record<string, string> = {
 		nombreUsuario: "Diego_Scz",
 		phone: "72222299",
-		password: "clave-segura",
-		confirmarPassword: "clave-segura",
+		password: "Remata#2026",
+		confirmarPassword: "Remata#2026",
 		...campos,
 	} as Record<string, string>;
 	for (const [clave, valor] of Object.entries(valores)) {
@@ -70,7 +70,7 @@ describe("registrarCuenta", () => {
 		expect(cliente.llamadasSignUp).toEqual([
 			{
 				phone: "+59172222299",
-				password: "clave-segura",
+				password: "Remata#2026",
 				options: { data: { nombre_usuario: "diego_scz" } },
 			},
 		]);
@@ -113,10 +113,31 @@ describe("registrarCuenta", () => {
 			nombreUsuario: [
 				"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 			],
-			password: ["Tu contraseña necesita al menos 8 caracteres."],
+			password: [
+				"La contraseña necesita al menos 8 caracteres.",
+				"Agregá al menos una letra mayúscula.",
+				"Agregá al menos un número.",
+				"Agregá al menos un símbolo (por ejemplo # ! @ -).",
+			],
 			confirmarPassword: ["Las contraseñas no coinciden."],
 		});
 		expect(estado.nextStepHref).toBeNull();
+	});
+
+	it("maps a Supabase weak_password to the generic requirements message", async () => {
+		const cliente = new ClienteFalso();
+		cliente.errorSignUp = { message: "weak", code: "weak_password", status: 422 };
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await registrarCuenta(initialRegistroActionState, formulario());
+
+		expect(estado).toEqual({
+			status: "error",
+			message: "Revisá los datos marcados.",
+			fieldErrors: { password: ["La contraseña no cumple los requisitos de seguridad."] },
+			nextStepHref: null,
+			values: { nombreUsuario: "diego_scz", phone: "72222299" },
+		});
 	});
 
 	it("rejects a taken username without calling signUp", async () => {

@@ -61,6 +61,13 @@ class ServidorFalso {
 	errorUpdate: ErrorAuth | null = null;
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "otp", timestamp: ahoraSegundos() - 10 }]);
+	llamadasRpc: string[] = [];
+	errorRpc: { message: string } | null = null;
+
+	rpc(fn: string) {
+		this.llamadasRpc.push(fn);
+		return Promise.resolve({ data: null, error: this.errorRpc });
+	}
 
 	auth = {
 		signInWithOtp: (args: unknown) => {
@@ -385,13 +392,14 @@ describe("establecerNuevaContrasena", () => {
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
 			formulario({
-				password: "nueva-clave-1",
-				confirmarPassword: "nueva-clave-1",
+				password: "Nueva#Clave1",
+				confirmarPassword: "Nueva#Clave1",
 				redirect: "/publicar",
 			}),
 		);
 
-		expect(servidor.llamadasUpdate).toEqual([{ password: "nueva-clave-1" }]);
+		expect(servidor.llamadasUpdate).toEqual([{ password: "Nueva#Clave1" }]);
+		expect(servidor.llamadasRpc).toEqual(["marcar_contrasena_actualizada"]);
 		expect(estado).toEqual({
 			status: "success",
 			message: "Listo, actualizamos tu contraseña.",
@@ -404,7 +412,7 @@ describe("establecerNuevaContrasena", () => {
 		preparar();
 		const sinRedirect = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 		expect(sinRedirect.nextStepHref).toBe("/subastas");
 
@@ -412,8 +420,8 @@ describe("establecerNuevaContrasena", () => {
 		const externo = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
 			formulario({
-				password: "nueva-clave-1",
-				confirmarPassword: "nueva-clave-1",
+				password: "Nueva#Clave1",
+				confirmarPassword: "Nueva#Clave1",
 				redirect: "//evil.example",
 			}),
 		);
@@ -423,18 +431,25 @@ describe("establecerNuevaContrasena", () => {
 	it.each([
 		{
 			campos: { password: "corta", confirmarPassword: "corta" },
-			fieldErrors: { password: ["Tu contraseña necesita al menos 8 caracteres."] },
+			fieldErrors: {
+				password: [
+					"La contraseña necesita al menos 8 caracteres.",
+					"Agregá al menos una letra mayúscula.",
+					"Agregá al menos un número.",
+					"Agregá al menos un símbolo (por ejemplo # ! @ -).",
+				],
+			},
 		},
 		{
-			campos: { password: "x".repeat(73), confirmarPassword: "x".repeat(73) },
-			fieldErrors: { password: ["Tu contraseña no puede pasar de 72 caracteres."] },
+			campos: { password: `Ab1#${"x".repeat(69)}`, confirmarPassword: `Ab1#${"x".repeat(69)}` },
+			fieldErrors: { password: ["La contraseña es demasiado larga."] },
 		},
 		{
-			campos: { password: "nueva-clave-1", confirmarPassword: "" },
+			campos: { password: "Nueva#Clave1", confirmarPassword: "" },
 			fieldErrors: { confirmarPassword: ["Confirmá tu contraseña."] },
 		},
 		{
-			campos: { password: "nueva-clave-1", confirmarPassword: "otra-clave-1" },
+			campos: { password: "Nueva#Clave1", confirmarPassword: "Otra#Clave1" },
 			fieldErrors: { confirmarPassword: ["Las contraseñas no coinciden."] },
 		},
 	])("validates like registro ($fieldErrors)", async ({ campos, fieldErrors }) => {
@@ -464,7 +479,7 @@ describe("establecerNuevaContrasena", () => {
 
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "misma-clave-1", confirmarPassword: "misma-clave-1" }),
+			formulario({ password: "Misma#Clave1", confirmarPassword: "Misma#Clave1" }),
 		);
 
 		expect(estado).toEqual({
@@ -475,22 +490,38 @@ describe("establecerNuevaContrasena", () => {
 		});
 	});
 
-	it("maps weak_password to the length message and other errors to a temporary failure", async () => {
+	it("still succeeds when clearing the forced-change flag fails (logged)", async () => {
+		const { servidor } = preparar();
+		servidor.errorRpc = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
+		);
+
+		expect(estado.status).toBe("success");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("maps weak_password to the generic requirements message and other errors to a temporary failure", async () => {
 		const debil = preparar();
 		debil.servidor.errorUpdate = { message: "weak", code: "weak_password", status: 422 };
 		const estadoDebil = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 		expect(estadoDebil.fieldErrors).toEqual({
-			password: ["Tu contraseña necesita al menos 8 caracteres."],
+			password: ["La contraseña no cumple los requisitos de seguridad."],
 		});
+		expect(debil.servidor.llamadasRpc).toEqual([]);
 
 		const roto = preparar();
 		roto.servidor.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };
 		const estadoRoto = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 		expect(estadoRoto).toEqual({
 			status: "error",
@@ -509,7 +540,7 @@ describe("establecerNuevaContrasena", () => {
 
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 
 		expect(servidor.llamadasUpdate).toEqual([]);
@@ -527,7 +558,7 @@ describe("establecerNuevaContrasena", () => {
 
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 
 		expect(servidor.llamadasUpdate).toEqual([]);
@@ -540,7 +571,7 @@ describe("establecerNuevaContrasena", () => {
 
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
-			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
 		);
 
 		expect(servidor.llamadasUpdate).toEqual([]);

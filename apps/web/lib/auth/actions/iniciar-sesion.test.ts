@@ -22,8 +22,21 @@ const INCORRECTOS = "Usuario o contraseña incorrectos.";
 
 class AdminFalso {
 	llamadasRpc: unknown[][] = [];
+	llamadasUpdate: unknown[][] = [];
 	telefono: string | null = "59172222299";
 	errorRpc: { message: string } | null = null;
+	errorUpdate: { message: string } | null = null;
+
+	from(tabla: string) {
+		return {
+			update: (valores: object) => ({
+				eq: (columna: string, valor: string) => {
+					this.llamadasUpdate.push([tabla, valores, columna, valor]);
+					return Promise.resolve({ data: null, error: this.errorUpdate });
+				},
+			}),
+		};
+	}
 
 	rpc(fn: string, args: object) {
 		this.llamadasRpc.push([fn, args]);
@@ -71,7 +84,7 @@ class ServidorFalso {
 
 function formulario(campos: Record<string, string> = {}): FormData {
 	const datos = new FormData();
-	const valores = { usuario: " Diego_Scz ", password: "clave-segura", ...campos };
+	const valores = { usuario: " Diego_Scz ", password: "Remata#2026", ...campos };
 	for (const [clave, valor] of Object.entries(valores)) {
 		datos.set(clave, valor);
 	}
@@ -101,9 +114,10 @@ describe("iniciarSesion", () => {
 			["telefono_de_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(servidor.llamadasSignIn).toEqual([
-			{ phone: "+59172222299", password: "clave-segura" },
+			{ phone: "+59172222299", password: "Remata#2026" },
 		]);
 		expect(servidor.llamadasResend).toEqual([]);
+		expect(admin.llamadasUpdate).toEqual([]);
 		expect(estado).toEqual({
 			status: "success",
 			message: "Listo, ingresaste.",
@@ -264,6 +278,82 @@ describe("iniciarSesion", () => {
 			nextStepHref: null,
 			usuario: "diego_scz",
 		});
+	});
+
+	it("flags a sign-in with a password that fails the rule and sends it to actualizar-contrasena", async () => {
+		const { admin, servidor } = preparar();
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ password: "clave-segura", redirect: "/publicar" }),
+		);
+
+		expect(servidor.llamadasSignIn).toEqual([
+			{ phone: "+59172222299", password: "clave-segura" },
+		]);
+		expect(admin.llamadasUpdate).toEqual([
+			["usuarios", { debe_cambiar_contrasena: true }, "id", "user-1"],
+		]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Listo, ingresaste. Por seguridad, actualizá tu contraseña.",
+			nextStepHref: "/auth/actualizar-contrasena?redirect=%2Fpublicar",
+			usuario: "diego_scz",
+		});
+	});
+
+	it.each(["Remata#2026", "Abcdef1#", "Clave-Segura-9"])(
+		"does not flag a compliant password (%s)",
+		async (password) => {
+			const { admin } = preparar();
+
+			const estado = await iniciarSesion(initialIniciarSesionActionState, formulario({ password }));
+
+			expect(admin.llamadasUpdate).toEqual([]);
+			expect(estado.nextStepHref).toBe("/subastas");
+		},
+	);
+
+	it("still sends a weak password to actualizar-contrasena when the flag write fails", async () => {
+		const { admin } = preparar();
+		admin.errorUpdate = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ password: "12345678" }),
+		);
+
+		expect(estado.status).toBe("success");
+		expect(estado.nextStepHref).toBe("/auth/actualizar-contrasena");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("sends a weak password without usuarios row to actualizar-contrasena without writing the flag", async () => {
+		const { admin, servidor } = preparar();
+		servidor.perfil = null;
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ password: "clave-segura", redirect: "/publicar" }),
+		);
+
+		expect(admin.llamadasUpdate).toEqual([]);
+		expect(estado.nextStepHref).toBe("/auth/actualizar-contrasena?redirect=%2Fpublicar");
+	});
+
+	it("never flags when the sign-in fails", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ password: "clave-segura" }),
+		);
+
+		expect(admin.llamadasUpdate).toEqual([]);
+		expect(estado.message).toBe(INCORRECTOS);
 	});
 
 	it("reports a missing server client", async () => {
