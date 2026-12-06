@@ -95,7 +95,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 4. Timer se extiende **2 minutos** si hay puja en el último minuto
 5. Producto sin actividad **7 días** se archiva automáticamente
 6. El QR de pago es **ÚNICO por orden** — no el QR genérico del vendedor
-7. El vendedor **NO puede pujar** en su propia subasta
+7. El vendedor **NO puede pujar** en su propia subasta (cualquier usuario puede vender: se compara con `subastas.vendedor_id`; no hay rol vendedor y la tienda es opcional)
 8. La foto de entrega es **OBLIGATORIA** para liberar fondos
 
 ---
@@ -118,7 +118,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 ### Privadas (requieren login)
 | Ruta | Descripción | Estado |
 |---|---|---|
-| `/auth/completar-perfil` | Nombre, Apellido, email (obligatorios), Ciudad, Zona, mostrar celular + toggle vendedor + slug | ✅ Construida |
+| `/auth/completar-perfil` | Nombre, Apellido, email (obligatorios), Ciudad, Zona, mostrar celular (sin rol: todos compran y venden) | ✅ Construida |
 | `/auth/completar-datos` | Cuentas existentes completan Nombre, Apellido y email (obligatorios) | ✅ Construida |
 | `/auth/crear-acceso` | Cuentas anteriores definen usuario + contraseña (exige código SMS reciente) | ✅ Construida |
 | `/auth/nueva-contrasena` | Nueva contraseña (exige código SMS de los últimos 10 min) | ✅ Construida |
@@ -129,7 +129,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/ordenes/[id]` | Coordinación dual vendedor/comprador, 5 pasos, reglas | ✅ Construida |
 | `/perfil` | Avatar, editar nombre, links, sign out | ✅ Construida |
 | `/vender` | Dashboard stats, acciones rápidas, subastas recientes | ✅ Construida |
-| `/tienda/editar` | Editar nombre + slug con check disponibilidad | ✅ Construida |
+| `/tienda/editar` | Pestaña "Mi tienda": crear tienda opcional o editar su slug | ✅ Construida |
 
 ---
 
