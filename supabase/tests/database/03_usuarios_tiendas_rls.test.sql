@@ -3,7 +3,7 @@
 -- other users' names come from perfiles_publicos, tiendas are public to read
 -- and only writable by their owner.
 begin;
-select plan(26);
+select plan(27);
 
 -- Fixtures: seller a1 (with tienda), buyer b1, fresh users c1 and d1 without profile.
 insert into auth.users (id, email) values
@@ -20,8 +20,8 @@ insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', 'tienda-test');
 
 -- perfiles_publicos: public names, never telefono.
-select hasnt_column('public', 'perfiles_publicos', 'telefono', 'perfiles_publicos has no telefono column');
-select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor'], 'perfiles_publicos exposes only id, nombre_completo, es_vendedor');
+select hasnt_column('public', 'perfiles_publicos', 'email', 'perfiles_publicos has no email column'); select is((select telefono from public.perfiles_publicos where id = '00000000-0000-0000-0000-0000000000a1'), null, 'perfiles_publicos hides telefono unless mostrar_telefono');
+select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor', 'telefono', 'ciudad', 'zona'], 'perfiles_publicos exposes only id, nombre_completo, es_vendedor, telefono (opt-in), ciudad, zona');
 
 set local role anon;
 select results_eq(

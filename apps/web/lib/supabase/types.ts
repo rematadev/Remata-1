@@ -9,6 +9,22 @@ export type CondicionProducto =
   | 'aceptable'
   | 'para_reparar';
 
+/** Lista fija de usuarios.ciudad (check usuarios_ciudad_chk), en el orden del selector. */
+export const CIUDADES_BOLIVIA = [
+  'Santa Cruz de la Sierra',
+  'La Paz',
+  'El Alto',
+  'Cochabamba',
+  'Sucre',
+  'Oruro',
+  'Potosí',
+  'Tarija',
+  'Trinidad',
+  'Cobija',
+] as const;
+
+export type CiudadBolivia = (typeof CIUDADES_BOLIVIA)[number];
+
 export type EstadoProducto =
   | 'borrador'
   | 'activo_precio_fijo'
@@ -301,15 +317,32 @@ export type Database = {
           es_vendedor: boolean;
           /** 3-20 caracteres [a-z0-9_], único. null en cuentas que todavía no lo eligieron. */
           nombre_usuario: string | null;
+          /** 2-40: letras (acentos, ñ, ü), espacios, apóstrofo, guion. null en cuentas que todavía no lo cargaron. */
+          nombre: string | null;
+          apellido: string | null;
+          /** Guardado en minúsculas, único. Nunca público. */
+          email: string | null;
+          ciudad: CiudadBolivia | null;
+          /** Hasta 60 caracteres. */
+          zona: string | null;
+          /** Si true, perfiles_publicos expone el telefono. */
+          mostrar_telefono: boolean;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id: string;
           telefono?: string | null;
+          /** Con nombre y apellido, la base lo recalcula como `nombre apellido`. */
           nombre_completo: string;
           es_vendedor?: boolean;
           nombre_usuario?: string | null;
+          nombre?: string | null;
+          apellido?: string | null;
+          email?: string | null;
+          ciudad?: CiudadBolivia | null;
+          zona?: string | null;
+          mostrar_telefono?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -318,30 +351,56 @@ export type Database = {
           nombre_completo?: string;
           es_vendedor?: boolean;
           nombre_usuario?: string | null;
+          nombre?: string | null;
+          apellido?: string | null;
+          email?: string | null;
+          ciudad?: CiudadBolivia | null;
+          zona?: string | null;
+          mostrar_telefono?: boolean;
           updated_at?: string;
         };
         Relationships: [];
       };
     };
     Views: {
-      /** Perfil público de cualquier usuario, sin telefono (lee aunque el RLS de usuarios sea solo fila propia). */
+      /** Perfil público de cualquier usuario, sin email (lee aunque el RLS de usuarios sea solo fila propia). */
       perfiles_publicos: {
         Row: {
           id: string;
           nombre_completo: string;
           es_vendedor: boolean;
+          /** Solo si el usuario eligió mostrarlo (mostrar_telefono); null si no. */
+          telefono: string | null;
+          ciudad: CiudadBolivia | null;
+          zona: string | null;
         };
         Relationships: [];
       };
     };
     Functions: {
       complete_vendedor_onboarding: {
-        Args: {
-          p_nombre_completo: string;
-          p_telefono: string;
-          p_store_slug: string;
-          p_nombre_usuario?: string | null;
-        };
+        Args:
+          | {
+              p_nombre_completo: string;
+              p_telefono: string;
+              p_store_slug: string;
+              p_nombre_usuario?: string | null;
+            }
+          | {
+              /** Con nombre y apellido se ignora: la base usa `nombre apellido`. */
+              p_nombre_completo: string;
+              p_telefono: string;
+              p_store_slug: string;
+              p_nombre: string;
+              p_apellido: string;
+              /** Un email ya usado da 23505 "Ese email ya está en uso.". */
+              p_email: string;
+              p_nombre_usuario?: string | null;
+              p_ciudad?: CiudadBolivia | null;
+              p_zona?: string | null;
+              /** null conserva el valor guardado (false en una cuenta nueva). */
+              p_mostrar_telefono?: boolean | null;
+            };
         Returns: {
           usuario_id: string;
           telefono: string;
