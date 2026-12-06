@@ -1,5 +1,5 @@
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
-import { PhoneForm } from './phone-form';
+import { LoginForm } from './login-form';
 
 type AuthPageProps = {
   searchParams: Promise<{ redirect?: string }>;
@@ -36,19 +36,25 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
             Entrá a <span className="italic text-remata-orange">Remata</span>
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Ingresá tu celular boliviano y te mandamos un código SMS.
+            Ingresá con tu usuario y contraseña.
           </p>
         </div>
 
         {/* Formulario */}
         <div className="auth-surface p-6">
-          <PhoneForm redirect={redirect} />
+          <LoginForm redirect={redirect} />
         </div>
 
         <p className="mt-4 text-center text-xs text-remata-stone">
           ¿No tenés cuenta?{' '}
           <a href={buildAuthPath('/auth/registro', redirect)} className="font-semibold text-remata-orange hover:underline">
             Creá una
+          </a>
+        </p>
+
+        <p className="mt-3 text-center text-[11px] text-remata-stone">
+          <a href={buildAuthPath('/auth/celular', redirect)} className="underline hover:text-remata-ink">
+            Entrar con código por SMS (cuentas anteriores)
           </a>
         </p>
 

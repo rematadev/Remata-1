@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { checkNombreUsuarioDisponible } from "@/lib/auth/actions/check-nombre-usuario";
 import {
 	initialNombreUsuarioDisponibilidadState,
@@ -27,6 +27,8 @@ export function NombreUsuarioField({
 		initialNombreUsuarioDisponibilidadState,
 	);
 	const [, startTransition] = useTransition();
+	// Only the latest check may update the feedback; older responses can resolve later.
+	const ultimaConsulta = useRef(0);
 	// A server error stays visible until the user edits the value it refers to.
 	const [valorConError, setValorConError] = useState<string | null>(
 		serverErrors ? defaultValue : null,
@@ -40,6 +42,7 @@ export function NombreUsuarioField({
 
 	useEffect(() => {
 		const normalized = normalizeNombreUsuario(value);
+		const consulta = ++ultimaConsulta.current;
 
 		if (normalized.length < 3) {
 			setDisponibilidad(initialNombreUsuarioDisponibilidadState);
@@ -49,7 +52,10 @@ export function NombreUsuarioField({
 		const timeout = setTimeout(() => {
 			setDisponibilidad({ status: "checking", message: null, nombreUsuario: normalized });
 			startTransition(async () => {
-				setDisponibilidad(await checkNombreUsuarioDisponible({ nombreUsuario: normalized }));
+				const respuesta = await checkNombreUsuarioDisponible({ nombreUsuario: normalized });
+				if (consulta === ultimaConsulta.current) {
+					setDisponibilidad(respuesta);
+				}
 			});
 		}, 500);
 
