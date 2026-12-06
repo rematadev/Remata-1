@@ -1,0 +1,74 @@
+"use server";
+
+import type { NuevaContrasenaActionState } from "@/lib/auth/actions/recuperar-acceso-state";
+import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
+import { PASSWORD_MIN_LENGTH } from "@/lib/validations/auth/registro";
+
+const REVISAR_DATOS = "Revisá los datos marcados.";
+const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
+const CONTRASENA_DEBIL = `Tu contraseña necesita al menos ${PASSWORD_MIN_LENGTH} caracteres.`;
+
+function texto(formData: FormData, campo: string) {
+	const valor = formData.get(campo);
+	return typeof valor === "string" ? valor : "";
+}
+
+function error(
+	message: string,
+	fieldErrors: NuevaContrasenaActionState["fieldErrors"] = {},
+): NuevaContrasenaActionState {
+	return { status: "error", message, fieldErrors, nextStepHref: null };
+}
+
+export async function establecerNuevaContrasena(
+	_previousState: NuevaContrasenaActionState,
+	formData: FormData,
+): Promise<NuevaContrasenaActionState> {
+	const parsed = nuevaContrasenaSchema.safeParse({
+		password: texto(formData, "password"),
+		confirmarPassword: texto(formData, "confirmarPassword"),
+	});
+
+	if (!parsed.success) {
+		return error(REVISAR_DATOS, parsed.error.flatten().fieldErrors);
+	}
+
+	const supabase = await createServerSupabaseClient();
+
+	if (!supabase) {
+		return error("La recuperación de contraseña no está disponible en este entorno.");
+	}
+
+	const {
+		data: { user },
+	} = await supabase.auth.getUser();
+
+	if (!user) {
+		return error("Tu sesión venció. Pedí un código nuevo para cambiar tu contraseña.");
+	}
+
+	const { error: updateError } = await supabase.auth.updateUser({
+		password: parsed.data.password,
+	});
+
+	if (updateError) {
+		if (updateError.code === "same_password") {
+			return error(MISMA_CONTRASENA, { password: [MISMA_CONTRASENA] });
+		}
+
+		if (updateError.code === "weak_password") {
+			return error(REVISAR_DATOS, { password: [CONTRASENA_DEBIL] });
+		}
+
+		return error("No pudimos cambiar tu contraseña en este momento. Intentá de nuevo en un rato.");
+	}
+
+	return {
+		status: "success",
+		message: "Listo, actualizamos tu contraseña.",
+		fieldErrors: {},
+		nextStepHref: resolveAuthRedirect(texto(formData, "redirect")),
+	};
+}

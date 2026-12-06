@@ -1,0 +1,504 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { createServerMock, createAdminMock } = vi.hoisted(() => ({
+	createServerMock: vi.fn(),
+	createAdminMock: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+	createServerSupabaseClient: createServerMock,
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+	createAdminSupabaseClient: createAdminMock,
+}));
+
+import { establecerNuevaContrasena } from "./establecer-nueva-contrasena";
+import { solicitarRecuperacion } from "./solicitar-recuperacion";
+import { verificarCodigoRecuperacion } from "./verificar-codigo-recuperacion";
+import {
+	initialNuevaContrasenaActionState,
+	initialSolicitarRecuperacionActionState,
+	initialVerificarCodigoRecuperacionActionState,
+} from "./recuperar-acceso-state";
+
+type ErrorAuth = { message: string; code?: string; status?: number };
+
+const ENVIADO = "Si el usuario existe, te enviamos un código al celular registrado.";
+const CODIGO_INVALIDO = "El código no es válido o venció. Pedí uno nuevo.";
+const TELEFONO = "59173333333";
+
+class AdminFalso {
+	llamadasRpc: unknown[][] = [];
+	telefono: string | null = TELEFONO;
+	errorRpc: { message: string } | null = null;
+
+	rpc(fn: string, args: object) {
+		this.llamadasRpc.push([fn, args]);
+		return Promise.resolve({
+			data: this.errorRpc ? null : this.telefono,
+			error: this.errorRpc,
+		});
+	}
+}
+
+class ServidorFalso {
+	llamadasOtp: unknown[] = [];
+	llamadasVerify: unknown[] = [];
+	llamadasUpdate: unknown[] = [];
+	errorOtp: ErrorAuth | null = null;
+	errorVerify: ErrorAuth | null = null;
+	errorUpdate: ErrorAuth | null = null;
+	usuario: { id: string } | null = { id: "user-1" };
+
+	auth = {
+		signInWithOtp: (args: unknown) => {
+			this.llamadasOtp.push(args);
+			return Promise.resolve({ data: {}, error: this.errorOtp });
+		},
+		verifyOtp: (args: unknown) => {
+			this.llamadasVerify.push(args);
+			return Promise.resolve({
+				data: this.errorVerify
+					? { user: null, session: null }
+					: { user: { id: "user-1" }, session: { access_token: "t" } },
+				error: this.errorVerify,
+			});
+		},
+		getUser: () =>
+			Promise.resolve({
+				data: { user: this.usuario },
+				error: this.usuario ? null : { message: "Auth session missing!" },
+			}),
+		updateUser: (args: unknown) => {
+			this.llamadasUpdate.push(args);
+			return Promise.resolve({
+				data: { user: this.errorUpdate ? null : { id: "user-1" } },
+				error: this.errorUpdate,
+			});
+		},
+	};
+}
+
+function formulario(campos: Record<string, string>): FormData {
+	const datos = new FormData();
+	for (const [clave, valor] of Object.entries(campos)) {
+		datos.set(clave, valor);
+	}
+	return datos;
+}
+
+function preparar() {
+	const admin = new AdminFalso();
+	const servidor = new ServidorFalso();
+	createAdminMock.mockReturnValue(admin);
+	createServerMock.mockResolvedValue(servidor);
+	return { admin, servidor };
+}
+
+function sinTelefono(valor: unknown) {
+	const texto = JSON.stringify(valor);
+	expect(texto).not.toContain("73333333");
+}
+
+afterEach(() => {
+	createServerMock.mockReset();
+	createAdminMock.mockReset();
+});
+
+describe("solicitarRecuperacion", () => {
+	it("sends the SMS code to the resolved phone without creating users", async () => {
+		const { admin, servidor } = preparar();
+
+		const estado = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: " Diego_Scz " }),
+		);
+
+		expect(admin.llamadasRpc).toEqual([
+			["telefono_de_usuario", { p_nombre_usuario: "diego_scz" }],
+		]);
+		expect(servidor.llamadasOtp).toEqual([
+			{ phone: "+59173333333", options: { shouldCreateUser: false } },
+		]);
+		expect(estado).toEqual({
+			status: "success",
+			message: ENVIADO,
+			nextStepHref: "/auth/recuperar/codigo?usuario=diego_scz",
+			usuario: "diego_scz",
+		});
+		sinTelefono(estado);
+	});
+
+	it("answers an unknown username exactly like an existing one and never sends a code", async () => {
+		const existente = preparar();
+		const conCuenta = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz" }),
+		);
+		expect(existente.servidor.llamadasOtp).toHaveLength(1);
+
+		const { admin, servidor } = preparar();
+		admin.telefono = null;
+		const sinCuenta = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz" }),
+		);
+
+		expect(servidor.llamadasOtp).toEqual([]);
+		expect(sinCuenta).toEqual(conCuenta);
+	});
+
+	it.each(["a b", "ab", "nombre-con-guion", "x".repeat(21)])(
+		"answers the invalid-format username %j with the same response and no lookups",
+		async (usuario) => {
+			const { admin, servidor } = preparar();
+
+			const estado = await solicitarRecuperacion(
+				initialSolicitarRecuperacionActionState,
+				formulario({ usuario }),
+			);
+
+			const normalizado = usuario.trim().toLowerCase();
+			expect(admin.llamadasRpc).toEqual([]);
+			expect(servidor.llamadasOtp).toEqual([]);
+			expect(estado).toEqual({
+				status: "success",
+				message: ENVIADO,
+				nextStepHref: `/auth/recuperar/codigo?${new URLSearchParams({ usuario: normalizado }).toString()}`,
+				usuario: normalizado,
+			});
+		},
+	);
+
+	it("keeps the same response when sending the SMS fails", async () => {
+		const { servidor } = preparar();
+		servidor.errorOtp = { message: "rate", code: "over_sms_send_rate_limit", status: 429 };
+
+		const estado = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz" }),
+		);
+
+		expect(estado.status).toBe("success");
+		expect(estado.message).toBe(ENVIADO);
+	});
+
+	it("carries an allowed redirect and drops a disallowed one", async () => {
+		preparar();
+		const permitido = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz", redirect: "/publicar" }),
+		);
+		expect(permitido.nextStepHref).toBe(
+			"/auth/recuperar/codigo?usuario=diego_scz&redirect=%2Fpublicar",
+		);
+
+		preparar();
+		const externo = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz", redirect: "https://evil.example" }),
+		);
+		expect(externo.nextStepHref).toBe("/auth/recuperar/codigo?usuario=diego_scz");
+	});
+
+	it("asks for the username when the field is empty", async () => {
+		const { admin } = preparar();
+
+		const estado = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "  " }),
+		);
+
+		expect(admin.llamadasRpc).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Ingresá tu usuario.",
+			nextStepHref: null,
+			usuario: "",
+		});
+	});
+
+	it("reports a failed lookup as a temporary failure without sending", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorRpc = { message: "boom" };
+
+		const estado = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz" }),
+		);
+
+		expect(servidor.llamadasOtp).toEqual([]);
+		expect(estado.status).toBe("error");
+		expect(estado.message).toBe(
+			"No pudimos enviar el código en este momento. Intentá de nuevo en un rato.",
+		);
+	});
+
+	it("reports a missing admin client", async () => {
+		const { servidor } = preparar();
+		createAdminMock.mockReturnValue(null);
+
+		const estado = await solicitarRecuperacion(
+			initialSolicitarRecuperacionActionState,
+			formulario({ usuario: "diego_scz" }),
+		);
+
+		expect(servidor.llamadasOtp).toEqual([]);
+		expect(estado.status).toBe("error");
+		expect(estado.message).toBe(
+			"La recuperación de contraseña no está disponible en este entorno.",
+		);
+	});
+});
+
+describe("verificarCodigoRecuperacion", () => {
+	it("resolves the phone on the server, verifies the code and goes to nueva-contrasena", async () => {
+		const { admin, servidor } = preparar();
+
+		const estado = await verificarCodigoRecuperacion(
+			initialVerificarCodigoRecuperacionActionState,
+			formulario({ usuario: "Diego_Scz", code: " 123456 ", redirect: "/publicar" }),
+		);
+
+		expect(admin.llamadasRpc).toEqual([
+			["telefono_de_usuario", { p_nombre_usuario: "diego_scz" }],
+		]);
+		expect(servidor.llamadasVerify).toEqual([
+			{ phone: "+59173333333", token: "123456", type: "sms" },
+		]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Código confirmado. Elegí tu contraseña nueva.",
+			fieldErrors: {},
+			nextStepHref: "/auth/nueva-contrasena?redirect=%2Fpublicar",
+		});
+		sinTelefono(estado);
+	});
+
+	it("ignores any phone sent by the client", async () => {
+		const { servidor } = preparar();
+
+		await verificarCodigoRecuperacion(
+			initialVerificarCodigoRecuperacionActionState,
+			formulario({ usuario: "diego_scz", code: "123456", phone: "71111111" }),
+		);
+
+		expect(servidor.llamadasVerify).toEqual([
+			{ phone: "+59173333333", token: "123456", type: "sms" },
+		]);
+	});
+
+	it("answers a wrong or expired code with the generic message", async () => {
+		const { servidor } = preparar();
+		servidor.errorVerify = { message: "Token has expired or is invalid", code: "otp_expired" };
+
+		const estado = await verificarCodigoRecuperacion(
+			initialVerificarCodigoRecuperacionActionState,
+			formulario({ usuario: "diego_scz", code: "654321" }),
+		);
+
+		expect(estado).toEqual({
+			status: "error",
+			message: CODIGO_INVALIDO,
+			fieldErrors: {},
+			nextStepHref: null,
+		});
+	});
+
+	it.each(["otro_usuario", "a b"])(
+		"answers the unknown or invalid username %j with the same message and never verifies",
+		async (usuario) => {
+			const { admin, servidor } = preparar();
+			admin.telefono = null;
+
+			const estado = await verificarCodigoRecuperacion(
+				initialVerificarCodigoRecuperacionActionState,
+				formulario({ usuario, code: "123456" }),
+			);
+
+			expect(servidor.llamadasVerify).toEqual([]);
+			expect(estado).toEqual({
+				status: "error",
+				message: CODIGO_INVALIDO,
+				fieldErrors: {},
+				nextStepHref: null,
+			});
+		},
+	);
+
+	it("rejects a code that is not 6 digits without lookups", async () => {
+		const { admin, servidor } = preparar();
+
+		const estado = await verificarCodigoRecuperacion(
+			initialVerificarCodigoRecuperacionActionState,
+			formulario({ usuario: "diego_scz", code: "12ab" }),
+		);
+
+		expect(admin.llamadasRpc).toEqual([]);
+		expect(servidor.llamadasVerify).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Revisá el código.",
+			fieldErrors: { code: ["El código debe tener 6 dígitos."] },
+			nextStepHref: null,
+		});
+	});
+
+	it("reports a failed lookup as a temporary failure", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorRpc = { message: "boom" };
+
+		const estado = await verificarCodigoRecuperacion(
+			initialVerificarCodigoRecuperacionActionState,
+			formulario({ usuario: "diego_scz", code: "123456" }),
+		);
+
+		expect(servidor.llamadasVerify).toEqual([]);
+		expect(estado.status).toBe("error");
+		expect(estado.message).toBe(
+			"No pudimos revisar el código en este momento. Intentá de nuevo en un rato.",
+		);
+	});
+});
+
+describe("establecerNuevaContrasena", () => {
+	it("updates the password and goes to the allowed redirect", async () => {
+		const { servidor } = preparar();
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({
+				password: "nueva-clave-1",
+				confirmarPassword: "nueva-clave-1",
+				redirect: "/publicar",
+			}),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([{ password: "nueva-clave-1" }]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Listo, actualizamos tu contraseña.",
+			fieldErrors: {},
+			nextStepHref: "/publicar",
+		});
+	});
+
+	it("goes to /subastas without a redirect or with a disallowed one", async () => {
+		preparar();
+		const sinRedirect = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+		expect(sinRedirect.nextStepHref).toBe("/subastas");
+
+		preparar();
+		const externo = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({
+				password: "nueva-clave-1",
+				confirmarPassword: "nueva-clave-1",
+				redirect: "//evil.example",
+			}),
+		);
+		expect(externo.nextStepHref).toBe("/subastas");
+	});
+
+	it.each([
+		{
+			campos: { password: "corta", confirmarPassword: "corta" },
+			fieldErrors: { password: ["Tu contraseña necesita al menos 8 caracteres."] },
+		},
+		{
+			campos: { password: "x".repeat(73), confirmarPassword: "x".repeat(73) },
+			fieldErrors: { password: ["Tu contraseña no puede pasar de 72 caracteres."] },
+		},
+		{
+			campos: { password: "nueva-clave-1", confirmarPassword: "" },
+			fieldErrors: { confirmarPassword: ["Confirmá tu contraseña."] },
+		},
+		{
+			campos: { password: "nueva-clave-1", confirmarPassword: "otra-clave-1" },
+			fieldErrors: { confirmarPassword: ["Las contraseñas no coinciden."] },
+		},
+	])("validates like registro ($fieldErrors)", async ({ campos, fieldErrors }) => {
+		const { servidor } = preparar();
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario(campos),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Revisá los datos marcados.",
+			fieldErrors,
+			nextStepHref: null,
+		});
+	});
+
+	it("maps same_password to its Spanish message", async () => {
+		const { servidor } = preparar();
+		servidor.errorUpdate = {
+			message: "New password should be different from the old password.",
+			code: "same_password",
+			status: 422,
+		};
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "misma-clave-1", confirmarPassword: "misma-clave-1" }),
+		);
+
+		expect(estado).toEqual({
+			status: "error",
+			message: "La contraseña nueva tiene que ser distinta a la anterior.",
+			fieldErrors: { password: ["La contraseña nueva tiene que ser distinta a la anterior."] },
+			nextStepHref: null,
+		});
+	});
+
+	it("maps weak_password to the length message and other errors to a temporary failure", async () => {
+		const debil = preparar();
+		debil.servidor.errorUpdate = { message: "weak", code: "weak_password", status: 422 };
+		const estadoDebil = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+		expect(estadoDebil.fieldErrors).toEqual({
+			password: ["Tu contraseña necesita al menos 8 caracteres."],
+		});
+
+		const roto = preparar();
+		roto.servidor.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };
+		const estadoRoto = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+		expect(estadoRoto).toEqual({
+			status: "error",
+			message: "No pudimos cambiar tu contraseña en este momento. Intentá de nuevo en un rato.",
+			fieldErrors: {},
+			nextStepHref: null,
+		});
+	});
+
+	it("does not update without a session and sends the user back to recovery", async () => {
+		const { servidor } = preparar();
+		servidor.usuario = null;
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "nueva-clave-1", confirmarPassword: "nueva-clave-1" }),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Tu sesión venció. Pedí un código nuevo para cambiar tu contraseña.",
+			fieldErrors: {},
+			nextStepHref: null,
+		});
+	});
+});
