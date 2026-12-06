@@ -54,8 +54,8 @@ function crearClienteFalso(tablas: Record<string, Fila[]>) {
 }
 
 const perfiles: Fila[] = [
-  { id: 'vend-1', nombre_completo: 'Carlos', es_vendedor: true },
-  { id: 'comp-1', nombre_completo: 'María', es_vendedor: false },
+  { id: 'vend-1', nombre_completo: 'Carlos', es_vendedor: true, telefono: '+59171234567', ciudad: 'La Paz', zona: 'Sopocachi' },
+  { id: 'comp-1', nombre_completo: 'María', es_vendedor: false, telefono: null, ciudad: null, zona: null },
 ];
 
 const subasta: Fila = {
@@ -76,13 +76,19 @@ const tablas: Record<string, Fila[]> = {
   }],
 };
 
-/** Las lecturas de otros usuarios van a perfiles_publicos, con columnas explícitas y sin telefono. */
-function esperarSoloPerfilesPublicos(consultas: Consulta[]) {
+/**
+ * Las lecturas de otros usuarios van a perfiles_publicos, con columnas explícitas.
+ * Solo la tienda pública pide telefono (la vista lo deja en null si el vendedor no eligió mostrarlo).
+ */
+function esperarSoloPerfilesPublicos(consultas: Consulta[], { conTelefono = false } = {}) {
   expect(consultas.some((c) => c.tabla === 'perfiles_publicos')).toBe(true);
   expect(consultas.filter((c) => c.tabla === 'usuarios')).toEqual([]);
   for (const c of consultas.filter((x) => x.tabla === 'perfiles_publicos')) {
     expect(c.columnas).not.toBe('*');
-    expect(c.columnas).not.toContain('telefono');
+    expect(c.columnas).not.toContain('email');
+    if (!conTelefono) {
+      expect(c.columnas).not.toContain('telefono');
+    }
   }
 }
 
@@ -128,8 +134,37 @@ describe('lecturas de perfiles de otros usuarios', () => {
 
     const tienda = await getTiendaPorSlug('carlos');
 
-    esperarSoloPerfilesPublicos(consultas);
-    expect(tienda?.vendedor).toEqual({ id: 'vend-1', nombreCompleto: 'Carlos' });
+    esperarSoloPerfilesPublicos(consultas, { conTelefono: true });
+    expect(consultas.find((c) => c.tabla === 'perfiles_publicos')?.columnas).toBe(
+      'id, nombre_completo, telefono, ciudad, zona',
+    );
+    expect(tienda?.vendedor).toEqual({
+      id: 'vend-1',
+      nombreCompleto: 'Carlos',
+      telefono: '+59171234567',
+      ciudad: 'La Paz',
+      zona: 'Sopocachi',
+    });
+  });
+
+  it('la tienda pública deja telefono, ciudad y zona en null cuando la vista no los trae', async () => {
+    const { cliente } = crearClienteFalso({
+      ...tablas,
+      tiendas: [{ usuario_id: 'comp-1', slug: 'maria', created_at: '2026-01-01T00:00:00Z' }],
+    });
+    createClientMock.mockResolvedValue(cliente);
+
+    const tienda = await getTiendaPorSlug('maria');
+
+    expect(tienda?.vendedor).toEqual({ id: 'comp-1', nombreCompleto: 'María', telefono: null, ciudad: null, zona: null });
+  });
+
+  it('en mock mode la tienda no muestra telefono', async () => {
+    createClientMock.mockResolvedValue(null);
+
+    const tienda = await getTiendaPorSlug('carlos-tech');
+
+    expect(tienda?.vendedor.telefono).toBeNull();
   });
 
   it('el detalle de orden lee vendedor y comprador desde perfiles_publicos', async () => {

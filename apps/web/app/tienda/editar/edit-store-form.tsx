@@ -1,12 +1,7 @@
 "use client";
 
-import {
-	useActionState,
-	useEffect,
-	useRef,
-	useState,
-	useCallback,
-} from "react";
+import Link from "next/link";
+import { useActionState, useRef, useState, useCallback } from "react";
 import { updateStore } from "@/lib/auth/actions/update-store";
 import { initialUpdateStoreActionState } from "@/lib/auth/actions/update-store-state";
 import { checkStoreSlugAvailability } from "@/lib/auth/actions/check-store-slug";
@@ -15,13 +10,9 @@ import type { StoreSlugAvailabilityState } from "@/lib/types/auth";
 
 type EditStoreFormProps = {
 	currentSlug: string;
-	currentName: string;
 };
 
-export function EditStoreForm({
-	currentSlug,
-	currentName,
-}: EditStoreFormProps) {
+export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 	const [state, formAction, isPending] = useActionState(
 		updateStore,
 		initialUpdateStoreActionState,
@@ -35,7 +26,6 @@ export function EditStoreForm({
 	});
 
 	const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
-	const nameRef = useRef<HTMLInputElement>(null);
 
 	// Debounced slug availability check
 	const checkSlug = useCallback(
@@ -81,13 +71,7 @@ export function EditStoreForm({
 		debounceRef.current = setTimeout(() => checkSlug(value), 400);
 	};
 
-	// Focus name on mount
-	useEffect(() => {
-		nameRef.current?.focus();
-	}, []);
-
 	const slugErrors = state?.fieldErrors?.slug;
-	const nameErrors = state?.fieldErrors?.fullName;
 
 	const slugStatusIcon = {
 		idle: null,
@@ -100,28 +84,14 @@ export function EditStoreForm({
 
 	return (
 		<form action={formAction} className="flex flex-col gap-5">
-			{/* Nombre del vendedor */}
-			<div>
-				<label htmlFor="fullName" className="text-xs font-bold text-remata-ink">
-					Nombre del vendedor
-				</label>
-				<p className="mt-0.5 text-[10px] text-remata-stone">
-					Se muestra en tu tienda y en las subastas.
-				</p>
-				<input
-					ref={nameRef}
-					id="fullName"
-					name="fullName"
-					type="text"
-					defaultValue={currentName}
-					maxLength={80}
-					aria-invalid={!!nameErrors}
-					className="field-shell mt-2"
-				/>
-				{nameErrors && (
-					<p className="mt-1 text-xs text-red-600">{nameErrors[0]}</p>
-				)}
-			</div>
+			{/* Nombre: datos personales, se editan en /perfil */}
+			<p className="text-xs text-remata-stone">
+				Tu nombre, apellido y datos de contacto se editan en{" "}
+				<Link href="/perfil" className="font-semibold text-remata-orange hover:underline">
+					Mi perfil
+				</Link>
+				.
+			</p>
 
 			{/* Slug de la tienda */}
 			<div>

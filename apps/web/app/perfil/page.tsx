@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/queries/get-current-user";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
-import { EditNameForm } from "./edit-name-form";
+import { DatosCuentaSection } from "./datos-cuenta-section";
 import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
@@ -58,16 +58,16 @@ export default async function PerfilPage() {
 					</div>
 				</div>
 
-				{/* Sección: Editar nombre */}
-				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
-					<h2 className="text-base font-bold text-remata-ink">Nombre</h2>
-					<p className="mt-0.5 text-xs text-remata-stone">
-						Este nombre se muestra en tus pujas y tu tienda.
-					</p>
-					<div className="mt-4">
-						<EditNameForm currentName={profile.fullName} />
-					</div>
-				</section>
+				<DatosCuentaSection
+					datos={{
+						nombre: profile.nombre,
+						apellido: profile.apellido,
+						email: profile.email,
+						ciudad: profile.ciudad,
+						zona: profile.zona,
+						mostrarTelefono: profile.mostrarTelefono,
+					}}
+				/>
 
 				{/* Sección: Información de cuenta */}
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">

@@ -1,4 +1,4 @@
-import type { CondicionProducto, EstadoOrden, EstadoSubasta } from '@/lib/supabase/types';
+import type { CiudadBolivia, CondicionProducto, EstadoOrden, EstadoSubasta } from '@/lib/supabase/types';
 
 export type { EstadoOrden };
 
@@ -78,6 +78,10 @@ export type TiendaPublica = {
   vendedor: {
     id: string;
     nombreCompleto: string;
+    /** Only when the seller chose to show it (perfiles_publicos); null otherwise. */
+    telefono: string | null;
+    ciudad: CiudadBolivia | null;
+    zona: string | null;
   };
   creadaEn: string;
 };

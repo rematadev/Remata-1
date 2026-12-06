@@ -6,7 +6,8 @@ import { SubastaCard } from '@/components/subastas/subasta-card';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 import { CalificacionesList } from '@/components/reputacion/calificaciones-list';
 import type { Route } from 'next';
-import type { ReputacionResumen } from '@/lib/subastas/types';
+import type { ReputacionResumen, TiendaPublica } from '@/lib/subastas/types';
+import { formatBoliviaPhone, normalizeBoliviaPhone } from '@/lib/validations/auth/phone';
 
 type TiendaPageProps = {
   params: Promise<{ slug: string }>;
@@ -86,6 +87,7 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
             <p className="mt-1 text-xs text-remata-stone">
               Miembro desde {miembro} · {reputacion.totalVentas} {reputacion.totalVentas === 1 ? 'venta' : 'ventas'}
             </p>
+            <ContactoVendedor vendedor={tienda.vendedor} />
             <div className="mt-3">
               <ReputacionBadge
                 insignia={reputacion.insignia}
@@ -152,6 +154,38 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
 
       </div>
     </main>
+  );
+}
+
+// ── Contacto del vendedor ────────────────────────────────────────────────────
+
+/**
+ * Location and, only when the seller chose to show it (S6), the phone with a
+ * WhatsApp link. perfiles_publicos already returns telefono null otherwise.
+ */
+function ContactoVendedor({ vendedor }: { vendedor: TiendaPublica['vendedor'] }) {
+  const ubicacion = [vendedor.zona, vendedor.ciudad].filter(Boolean).join(', ');
+  const celular = vendedor.telefono ? normalizeBoliviaPhone(vendedor.telefono) : '';
+
+  if (!ubicacion && !celular) return null;
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-remata-stone">
+      {ubicacion && <span data-testid="ubicacion-vendedor">{ubicacion}</span>}
+      {celular && (
+        <>
+          <span className="font-medium text-remata-ink">{`+591 ${formatBoliviaPhone(celular)}`}</span>
+          <a
+            href={`https://wa.me/591${celular}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+          >
+            Escribir por WhatsApp
+          </a>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -1,9 +1,18 @@
+import type { CiudadBolivia } from '@/lib/supabase/types';
+
 export type AuthFlowStep = 'phone' | 'verify' | 'complete-profile';
 
 export type UserProfile = {
   id: string;
   phone: string | null;
   fullName: string;
+  nombre: string | null;
+  apellido: string | null;
+  email: string | null;
+  ciudad: CiudadBolivia | null;
+  zona: string | null;
+  /** Whether perfiles_publicos exposes the phone (S6). */
+  mostrarTelefono: boolean;
   isSeller: boolean;
   storeSlug: string | null;
 };

@@ -19,6 +19,12 @@ type ProductoRow = Database['public']['Tables']['productos']['Row'];
 // Otros usuarios se leen de perfiles_publicos: RLS de usuarios solo deja leer la fila propia.
 type PerfilPublico = Pick<Database['public']['Views']['perfiles_publicos']['Row'], 'id' | 'nombre_completo'>;
 const COLUMNAS_PERFIL = 'id, nombre_completo';
+// Only the public store asks for the phone: the view returns null unless the seller opted in (S6).
+type PerfilPublicoTienda = Pick<
+  Database['public']['Views']['perfiles_publicos']['Row'],
+  'id' | 'nombre_completo' | 'telefono' | 'ciudad' | 'zona'
+>;
+const COLUMNAS_PERFIL_TIENDA = 'id, nombre_completo, telefono, ciudad, zona';
 type TiendaRow = Database['public']['Tables']['tiendas']['Row'];
 type CategoriaRow = Database['public']['Tables']['categorias']['Row'];
 type OrdenRow = Database['public']['Tables']['ordenes']['Row'];
@@ -309,18 +315,21 @@ export async function getTiendaPorSlug(slug: string): Promise<TiendaPublica | nu
 
   const { data: vendedorRaw } = await supabase
     .from('perfiles_publicos')
-    .select(COLUMNAS_PERFIL)
+    .select(COLUMNAS_PERFIL_TIENDA)
     .eq('id', t.usuario_id)
     .single();
 
   if (!vendedorRaw) return null;
-  const vendedor = vendedorRaw as PerfilPublico;
+  const vendedor = vendedorRaw as PerfilPublicoTienda;
 
   return {
     slug: t.slug,
     vendedor: {
       id: vendedor.id,
       nombreCompleto: vendedor.nombre_completo,
+      telefono: vendedor.telefono ?? null,
+      ciudad: vendedor.ciudad ?? null,
+      zona: vendedor.zona ?? null,
     },
     creadaEn: t.created_at,
   };

@@ -404,7 +404,8 @@ export function getMockTienda(slug: string): TiendaPublica | null {
 
   return {
     slug,
-    vendedor: { id: vendedor.id, nombreCompleto: vendedor.nombreCompleto },
+    // Mock sellers do not share their phone.
+    vendedor: { id: vendedor.id, nombreCompleto: vendedor.nombreCompleto, telefono: null, ciudad: null, zona: null },
     creadaEn: '2025-09-15T00:00:00Z',
   };
 }
@@ -420,6 +421,12 @@ export const MOCK_CURRENT_USER: CurrentUserLookup = {
       id: VENDEDORES.carlos.id,
       phone: '70001111',
       fullName: VENDEDORES.carlos.nombreCompleto,
+      nombre: 'Carlos',
+      apellido: 'Mendoza',
+      email: 'carlos@example.com',
+      ciudad: 'Santa Cruz de la Sierra',
+      zona: 'Equipetrol',
+      mostrarTelefono: false,
       isSeller: true,
       storeSlug: VENDEDORES.carlos.tiendaSlug,
     },

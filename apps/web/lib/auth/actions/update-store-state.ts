@@ -3,7 +3,6 @@ export type UpdateStoreActionState = {
 	message: string | null;
 	fieldErrors: {
 		slug?: string[];
-		fullName?: string[];
 	};
 };
 

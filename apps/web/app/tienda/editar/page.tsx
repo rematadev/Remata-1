@@ -110,10 +110,7 @@ export default async function EditarTiendaPage() {
             Estos datos se muestran en tu tienda pública y en tus subastas.
           </p>
           <div className="mt-5">
-            <EditStoreForm
-              currentSlug={profile.storeSlug!}
-              currentName={profile.fullName}
-            />
+            <EditStoreForm currentSlug={profile.storeSlug!} />
           </div>
         </section>
 

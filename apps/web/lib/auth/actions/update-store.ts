@@ -5,13 +5,9 @@ import type { UpdateStoreActionState } from "@/lib/auth/actions/update-store-sta
 import { storeSlugSchema } from "@/lib/validations/auth/profile";
 import { z } from "zod";
 
+// Only the store: personal data (nombre, apellido) is edited in /perfil.
 const updateStoreSchema = z.object({
 	slug: storeSlugSchema,
-	fullName: z
-		.string()
-		.trim()
-		.min(3, "Tu nombre necesita al menos 3 caracteres.")
-		.max(80, "Mantenelo dentro de 80 caracteres."),
 });
 
 export async function updateStore(
@@ -20,10 +16,6 @@ export async function updateStore(
 ): Promise<UpdateStoreActionState> {
 	const raw = {
 		slug: typeof formData.get("slug") === "string" ? formData.get("slug") : "",
-		fullName:
-			typeof formData.get("fullName") === "string"
-				? formData.get("fullName")
-				: "",
 	};
 
 	const parsed = updateStoreSchema.safeParse(raw);
@@ -73,20 +65,6 @@ export async function updateStore(
 			status: "error",
 			message: null,
 			fieldErrors: { slug: ["Ese nombre ya está ocupado por otra tienda."] },
-		};
-	}
-
-	// Actualizar nombre del vendedor
-	const { error: nameError } = await db
-		.from("usuarios")
-		.update({ nombre_completo: parsed.data.fullName })
-		.eq("id", user.id);
-
-	if (nameError) {
-		return {
-			status: "error",
-			message: "No pudimos actualizar tu nombre. Intentá de nuevo.",
-			fieldErrors: {},
 		};
 	}
 
