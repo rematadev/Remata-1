@@ -32,9 +32,16 @@ class AdminFalso {
 	respuestaReserva: unknown = undefined;
 	errorLimpiar: { message: string } | null = null;
 	errorMarcar: { message: string } | null = null;
+	errorLiberar: { message: string } | null = null;
 	// Stateful lockout like the database: 5 reserved attempts block the 6th.
 	simularBloqueo = false;
-	fallos = 0;
+	// Ids of the reserved rows still in the table (they count as failures).
+	reservas: number[] = [];
+	siguienteId = 1;
+
+	get fallos() {
+		return this.reservas.length;
+	}
 
 	from(tabla: string) {
 		return {
@@ -67,12 +74,19 @@ class AdminFalso {
 				if (hasta) {
 					return Promise.resolve({ data: { bloqueado: true, hasta }, error: null });
 				}
-				this.fallos += 1;
-				return Promise.resolve({ data: { bloqueado: false, id: this.fallos }, error: null });
+				const id = this.siguienteId;
+				this.siguienteId += 1;
+				this.reservas.push(id);
+				return Promise.resolve({ data: { bloqueado: false, id }, error: null });
 			}
 			case "limpiar_intentos_login":
-				if (!this.errorLimpiar) this.fallos = 0;
+				if (!this.errorLimpiar) this.reservas = [];
 				return Promise.resolve({ data: null, error: this.errorLimpiar });
+			case "liberar_intento_login": {
+				const { p_id } = args as { p_id: number };
+				if (!this.errorLiberar) this.reservas = this.reservas.filter((id) => id !== p_id);
+				return Promise.resolve({ data: null, error: this.errorLiberar });
+			}
 			case "marcar_contrasena_actualizada":
 				return Promise.resolve({ data: null, error: this.errorMarcar });
 			default:
@@ -85,12 +99,16 @@ const usuarioRpc = { p_nombre_usuario: "diego_scz" };
 const rpcReserva = ["reservar_intento_login", usuarioRpc];
 const rpcTelefono = ["telefono_de_usuario", usuarioRpc];
 const rpcLimpiar = ["limpiar_intentos_login", usuarioRpc];
+const rpcLiberar = (id: number) => ["liberar_intento_login", { p_id: id }];
 
 class ServidorFalso {
 	llamadasSignIn: unknown[] = [];
 	llamadasResend: unknown[] = [];
 	errorSignIn: ErrorAuth | null = null;
 	errorResend: ErrorAuth | null = null;
+	// Per-password sign-in errors (for parallel logins with different outcomes).
+	errorPorPassword: Record<string, ErrorAuth> = {};
+	sinUsuario = false;
 	perfil: { id: string; debe_cambiar_contrasena: boolean } | null = {
 		id: "user-1",
 		debe_cambiar_contrasena: false,
@@ -98,13 +116,15 @@ class ServidorFalso {
 	columnasPerfil: string[] = [];
 
 	auth = {
-		signInWithPassword: (args: unknown) => {
+		signInWithPassword: (args: { phone: string; password: string }) => {
 			this.llamadasSignIn.push(args);
+			const errorSignIn = this.errorPorPassword[args.password] ?? this.errorSignIn;
 			return Promise.resolve({
-				data: this.errorSignIn
-					? { user: null, session: null }
-					: { user: { id: "user-1" }, session: { access_token: "t" } },
-				error: this.errorSignIn,
+				data:
+					errorSignIn || this.sinUsuario
+						? { user: null, session: null }
+						: { user: { id: "user-1" }, session: { access_token: "t" } },
+				error: errorSignIn,
 			});
 		},
 		resend: (args: unknown) => {
@@ -328,27 +348,29 @@ describe("iniciarSesion", () => {
 		expect(estado.nextStepHref).toBeNull();
 	});
 
-	it("maps other sign-in errors to a temporary failure without clearing the reservation", async () => {
+	it("maps other sign-in errors to a temporary failure and releases only this reservation", async () => {
 		const { admin, servidor } = preparar();
 		servidor.errorSignIn = { message: "boom", code: "unexpected_failure", status: 500 };
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+		expect(admin.fallos).toBe(0);
 		expect(estado.status).toBe("error");
 		expect(estado.message).toBe(
 			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
 		);
 	});
 
-	it("maps a failed phone lookup to a temporary failure without signing in or clearing the reservation", async () => {
+	it("maps a failed phone lookup to a temporary failure without signing in and releases only this reservation", async () => {
 		const { admin, servidor } = preparar();
 		admin.errorRpc = { message: "boom" };
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
 		expect(servidor.llamadasSignIn).toEqual([]);
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+		expect(admin.fallos).toBe(0);
 		expect(estado.message).toBe(
 			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
 		);
@@ -662,12 +684,151 @@ describe("iniciarSesion lockout (S3)", () => {
 		consola.mockRestore();
 	});
 
-	it("clears the reservation when the password matched but the phone is not confirmed", async () => {
+	it("releases only this reservation when the password matched but the phone is not confirmed", async () => {
 		const { admin, servidor } = preparar();
 		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
 
 		await iniciarSesion(initialIniciarSesionActionState, formulario());
 
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+	});
+
+	it("keeps earlier failures of the same username when an unconfirmed-phone login releases its reservation", async () => {
+		const { admin, servidor } = preparar();
+		admin.reservas = [1, 2, 3];
+		admin.siguienteId = 4;
+		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(4)]);
+		expect(admin.reservas).toEqual([1, 2, 3]);
+	});
+
+	it("does not wipe concurrent wrong-password failures when an unconfirmed-phone login runs in parallel", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorPorPassword = {
+			"Otra#2026x": { message: "Invalid login credentials", code: "invalid_credentials" },
+			"Remata#2026": { message: "Phone not confirmed", code: "phone_not_confirmed" },
+		};
+
+		const estados = await Promise.all([
+			iniciarSesion(initialIniciarSesionActionState, formulario({ password: "Otra#2026x" })),
+			iniciarSesion(initialIniciarSesionActionState, formulario()),
+			iniciarSesion(initialIniciarSesionActionState, formulario({ password: "Otra#2026x" })),
+			iniciarSesion(initialIniciarSesionActionState, formulario({ password: "Otra#2026x" })),
+		]);
+
+		expect(estados.map((estado) => estado.message)).toEqual([
+			INCORRECTOS,
+			"Tu celular todavía no está verificado. Te enviamos un código al +591 72222299.",
+			INCORRECTOS,
+			INCORRECTOS,
+		]);
+		expect(admin.llamadasRpc.filter(([fn]) => fn === "limpiar_intentos_login")).toEqual([]);
+		expect(admin.llamadasRpc.filter(([fn]) => fn === "liberar_intento_login")).toEqual([
+			rpcLiberar(2),
+		]);
+		expect(admin.reservas).toEqual([1, 3, 4]);
+	});
+
+	it("keeps the reservation of a wrong password (it counts)", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+		expect(admin.reservas).toEqual([1]);
+	});
+
+	it("keeps the reservation of an unknown username (it counts)", async () => {
+		const { admin } = preparar();
+		admin.telefono = null;
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.reservas).toEqual([1]);
+	});
+
+	it("clears every attempt of the username after a successful login", async () => {
+		const { admin } = preparar();
+		admin.reservas = [1, 2];
+		admin.siguienteId = 3;
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+
 		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar]);
+		expect(admin.reservas).toEqual([]);
+	});
+
+	it("releases this reservation when the sign-in returns no user", async () => {
+		const { admin, servidor } = preparar();
+		servidor.sinUsuario = true;
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+		expect(estado.message).toBe(
+			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
+		);
+	});
+
+	it("skips the release when the reservation failed open (no id)", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorReserva = { message: "boom" };
+		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+		expect(estado.status).toBe("success");
+		consola.mockRestore();
+	});
+
+	it.each([{ bloqueado: false }, { bloqueado: false, id: "7" }])(
+		"skips the release when the reservation answers without a usable id (%j)",
+		async (respuesta) => {
+			const { admin, servidor } = preparar();
+			admin.respuestaReserva = respuesta;
+			servidor.errorSignIn = { message: "boom", code: "unexpected_failure", status: 500 };
+			const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+			await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+			expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+			consola.mockRestore();
+		},
+	);
+
+	it("still answers a temporary failure and logs when releasing the reservation errors", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorLiberar = { message: "boom" };
+		servidor.errorSignIn = { message: "boom", code: "unexpected_failure", status: 500 };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+		expect(estado.message).toBe(
+			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
+		);
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("still goes to verification and logs when releasing the reservation errors", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorLiberar = { message: "boom" };
+		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado.status).toBe("success");
+		expect(estado.nextStepHref).toBe("/auth/verificar?phone=72222299&modo=registro");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
 	});
 });

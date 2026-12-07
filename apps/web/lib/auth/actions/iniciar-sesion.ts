@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
-import { limpiarIntentosLogin, reservarIntentoLogin } from "@/lib/auth/intentos-login";
+import {
+	liberarIntentoLogin,
+	limpiarIntentosLogin,
+	reservarIntentoLogin,
+} from "@/lib/auth/intentos-login";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { isAllowedAuthRedirect, resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -58,13 +62,16 @@ export async function iniciarSesion(
 	// S3 lockout key: the normalized username, also when it does not exist or
 	// has an invalid format, so the lockout behaves the same for every name.
 	// Every attempt is reserved (counted) before anything else, atomically in
-	// the database; only a successful login clears the reservations.
+	// the database; a successful login clears all the username's reservations,
+	// and an attempt that must not count (correct password with an unconfirmed
+	// phone, temporary failure) releases only its own reservation by id, so
+	// concurrent failures are kept.
 	const claveIntentos = usuario.slice(0, LARGO_MAXIMO_CLAVE_INTENTOS);
 
 	if (!parsed.success) {
 		const admin = claveIntentos ? createAdminSupabaseClient() : null;
 
-		if (admin && (await reservarIntentoLogin(admin, claveIntentos))) {
+		if (admin && (await reservarIntentoLogin(admin, claveIntentos)).bloqueado) {
 			return error(BLOQUEADO);
 		}
 
@@ -80,13 +87,23 @@ export async function iniciarSesion(
 
 	// Before the phone lookup and the password check: a blocked username gets
 	// no answer about its password, even a correct one.
-	if (await reservarIntentoLogin(admin, claveIntentos)) {
+	const reserva = await reservarIntentoLogin(admin, claveIntentos);
+
+	if (reserva.bloqueado) {
 		return error(BLOQUEADO);
 	}
+
+	// Fail-open reservations have no id: nothing to release.
+	const liberarReserva = async () => {
+		if (reserva.id !== null) {
+			await liberarIntentoLogin(admin, reserva.id);
+		}
+	};
 
 	const busqueda = await consultarTelefonoDeUsuario(admin, parsed.data.usuario);
 
 	if (!busqueda.ok) {
+		await liberarReserva();
 		return error(FALLA_TEMPORAL);
 	}
 
@@ -105,7 +122,8 @@ export async function iniciarSesion(
 		// GoTrue only reports phone_not_confirmed after the password matched.
 		if (signInError.code === "phone_not_confirmed") {
 			// Correct password: this attempt must not count towards the lockout.
-			await limpiarIntentosLogin(admin, claveIntentos);
+			// Only this request's reservation: concurrent failures still count.
+			await liberarReserva();
 			const { error: resendError } = await supabase.auth.resend({ type: "sms", phone });
 
 			if (resendError && resendError.code !== "over_sms_send_rate_limit") {
@@ -133,6 +151,7 @@ export async function iniciarSesion(
 			/invalid login credentials/i.test(signInError.message);
 
 		if (!credencialesInvalidas) {
+			await liberarReserva();
 			return error(FALLA_TEMPORAL);
 		}
 
@@ -142,6 +161,7 @@ export async function iniciarSesion(
 	const user = data.user;
 
 	if (!user) {
+		await liberarReserva();
 		return error(FALLA_TEMPORAL);
 	}
 

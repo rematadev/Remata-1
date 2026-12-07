@@ -499,6 +499,13 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      /** Solo service_role: borra solo el intento reservado con ese id (celular sin confirmar o falla temporal). */
+      liberar_intento_login: {
+        Args: {
+          p_id: number;
+        };
+        Returns: undefined;
+      };
       /** Solo service_role: borra los logins fallidos del usuario tras un login exitoso. */
       limpiar_intentos_login: {
         Args: {
