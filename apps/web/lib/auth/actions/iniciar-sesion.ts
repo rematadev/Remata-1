@@ -4,6 +4,12 @@ import { z } from "zod";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
+import {
+	limpiarIntentosLogin,
+	loginBloqueado,
+	registrarIntentoFallido,
+} from "@/lib/auth/intentos-login";
+import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { isAllowedAuthRedirect, resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -20,6 +26,10 @@ const INCORRECTOS = "Usuario o contraseña incorrectos.";
 const NO_DISPONIBLE = "El inicio de sesión no está disponible en este entorno.";
 const FALLA_TEMPORAL =
 	"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.";
+// S3: same message whether or not the username exists.
+const BLOQUEADO = "Demasiados intentos. Esperá 15 minutos e intentá de nuevo.";
+// Invalid-format usernames are counted too; cap the stored key length.
+const LARGO_MAXIMO_CLAVE_INTENTOS = 64;
 
 const iniciarSesionSchema = z.object({
 	usuario: nombreUsuarioSchema,
@@ -49,7 +59,21 @@ export async function iniciarSesion(
 		password: texto(formData, "password"),
 	});
 
+	// S3 lockout key: the normalized username, also when it does not exist or
+	// has an invalid format, so the lockout behaves the same for every name.
+	const claveIntentos = usuario.slice(0, LARGO_MAXIMO_CLAVE_INTENTOS);
+
 	if (!parsed.success) {
+		const admin = claveIntentos ? createAdminSupabaseClient() : null;
+
+		if (admin) {
+			if (await loginBloqueado(admin, claveIntentos)) {
+				return error(BLOQUEADO);
+			}
+
+			await registrarIntentoFallido(admin, claveIntentos);
+		}
+
 		return error(INCORRECTOS);
 	}
 
@@ -60,6 +84,12 @@ export async function iniciarSesion(
 		return error(NO_DISPONIBLE);
 	}
 
+	// Before the phone lookup and the password check: a blocked username gets
+	// no answer about its password, even a correct one.
+	if (await loginBloqueado(admin, claveIntentos)) {
+		return error(BLOQUEADO);
+	}
+
 	const busqueda = await consultarTelefonoDeUsuario(admin, parsed.data.usuario);
 
 	if (!busqueda.ok) {
@@ -67,6 +97,7 @@ export async function iniciarSesion(
 	}
 
 	if (!busqueda.telefono) {
+		await registrarIntentoFallido(admin, claveIntentos);
 		return error(INCORRECTOS);
 	}
 
@@ -105,7 +136,13 @@ export async function iniciarSesion(
 		const credencialesInvalidas =
 			signInError.code === "invalid_credentials" ||
 			/invalid login credentials/i.test(signInError.message);
-		return error(credencialesInvalidas ? INCORRECTOS : FALLA_TEMPORAL);
+
+		if (!credencialesInvalidas) {
+			return error(FALLA_TEMPORAL);
+		}
+
+		await registrarIntentoFallido(admin, claveIntentos);
+		return error(INCORRECTOS);
 	}
 
 	const user = data.user;
@@ -114,10 +151,13 @@ export async function iniciarSesion(
 		return error(FALLA_TEMPORAL);
 	}
 
+	await limpiarIntentosLogin(admin, claveIntentos);
+
 	// Same profile check as verifyPhoneOtp: no usuarios row → completar-perfil.
 	const { data: profile, error: profileError } = await supabase
+		.schema("public")
 		.from("usuarios")
-		.select("id")
+		.select("id, debe_cambiar_contrasena")
 		.eq("id", user.id)
 		.maybeSingle();
 
@@ -148,6 +188,17 @@ export async function iniciarSesion(
 			nextStepHref: buildAuthPath("/auth/actualizar-contrasena", redirectPermitido),
 			usuario,
 		};
+	}
+
+	// L4: the password meets the rule now (e.g. changed through recovery), so a
+	// leftover flag would only bounce the user to a change they do not need.
+	if (profile?.debe_cambiar_contrasena) {
+		const marcado = await marcarContrasenaActualizada(user.id);
+
+		// Not fatal: the middleware would send them to actualizar-contrasena.
+		if (!marcado.ok) {
+			console.error("[iniciarSesion] no se pudo limpiar debe_cambiar_contrasena");
+		}
 	}
 
 	if (!profile) {

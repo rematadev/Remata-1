@@ -428,7 +428,7 @@ export type Database = {
         };
         Returns: Json;
       };
-      /** Limpia usuarios.debe_cambiar_contrasena de auth.uid(); llamar después de cambiar la contraseña. */
+      /** Solo service_role: limpia usuarios.debe_cambiar_contrasena de p_usuario_id; llamar después de cambiar la contraseña. */
       marcar_contrasena_actualizada: {
         Args: {
           p_usuario_id: string;
@@ -469,6 +469,27 @@ export type Database = {
           p_monto: number;
         };
         Returns: Json;
+      };
+      /** Solo service_role: hasta cuándo está bloqueado el login del usuario (5+ fallos en 15 min), o null. */
+      login_bloqueado: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: string | null;
+      };
+      /** Solo service_role: registra un login fallido del usuario (normalizado). */
+      registrar_intento_fallido: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: undefined;
+      };
+      /** Solo service_role: borra los logins fallidos del usuario tras un login exitoso. */
+      limpiar_intentos_login: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: undefined;
       };
       /** Solo service_role: teléfono de auth (E.164 sin +) del nombre de usuario, o null. */
       telefono_de_usuario: {

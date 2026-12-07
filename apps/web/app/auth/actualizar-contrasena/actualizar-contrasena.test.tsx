@@ -1,20 +1,27 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { redirectMock, createServerMock } = vi.hoisted(() => ({
-	redirectMock: vi.fn((destino: string) => {
-		throw new Error(`NEXT_REDIRECT ${destino}`);
-	}),
-	createServerMock: vi.fn(),
-}));
+const { pasos, redirectMock, createServerMock } = vi.hoisted(() => {
+	const pasos: string[] = [];
+	return {
+		pasos,
+		redirectMock: vi.fn((destino: string) => {
+			pasos.push(`redirect ${destino}`);
+			throw new Error(`NEXT_REDIRECT ${destino}`);
+		}),
+		createServerMock: vi.fn(),
+	};
+});
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: vi.fn() }),
 	redirect: redirectMock,
 }));
 vi.mock("@/lib/auth/actions/actualizar-contrasena", () => ({ actualizarContrasena: vi.fn() }));
+vi.mock("@/lib/auth/actions/iniciar-sesion", () => ({ iniciarSesion: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
 
+import AuthPage from "../page";
 import ActualizarContrasenaPage from "./page";
 
 const ahora = () => Math.floor(Date.now() / 1000);
@@ -30,6 +37,10 @@ function preparar({
 } = {}) {
 	createServerMock.mockResolvedValue({
 		auth: {
+			signOut: () => {
+				pasos.push("signOut");
+				return Promise.resolve({ error: null });
+			},
 			getUser: () => Promise.resolve({ data: { user: usuario }, error: null }),
 			getSession: () =>
 				Promise.resolve({
@@ -46,6 +57,7 @@ const pagina = (redirect?: string) =>
 afterEach(() => {
 	cleanup();
 	redirectMock.mockClear();
+	pasos.length = 0;
 	createServerMock.mockReset();
 });
 
@@ -70,12 +82,33 @@ describe("/auth/actualizar-contrasena", () => {
 		);
 	});
 
-	it.each([
-		["no session", { usuario: null }],
-		["a sign-in older than 10 minutes", { accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]) }],
-	])("sends %s to log in again keeping the redirect", async (_caso, opciones) => {
-		preparar(opciones);
+	it("sends no session to log in again keeping the redirect, without signing out", async () => {
+		preparar({ usuario: null });
 
 		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
+		expect(pasos).toEqual(["redirect /auth?redirect=%2Fperfil"]);
+	});
+
+	it("signs a session older than 10 minutes out before sending it to log in again", async () => {
+		preparar({
+			accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]),
+		});
+
+		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
+		expect(pasos).toEqual(["signOut", "redirect /auth?redirect=%2Fperfil"]);
+	});
+
+	it("does not loop: /auth shows the login form instead of bouncing back (L4)", async () => {
+		preparar({
+			accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]),
+		});
+		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
+
+		render(await AuthPage({ searchParams: Promise.resolve({ redirect: "/perfil" }) }));
+
+		expect(screen.getByLabelText("Usuario")).toBeTruthy();
+		expect(screen.getByLabelText("Contraseña")).toBeTruthy();
+		expect(pasos).toEqual(["signOut", "redirect /auth?redirect=%2Fperfil"]);
+		expect(redirectMock).toHaveBeenCalledTimes(1);
 	});
 });

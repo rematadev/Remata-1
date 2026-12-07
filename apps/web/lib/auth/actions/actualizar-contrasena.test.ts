@@ -43,6 +43,10 @@ class ServidorFalso {
 				data: { session: this.usuario ? { access_token: this.accessToken } : null },
 				error: null,
 			}),
+		signOut: () => {
+			this.pasos.push(["signOut"]);
+			return Promise.resolve({ error: null });
+		},
 		updateUser: (args: unknown) => {
 			this.pasos.push(["updateUser", args]);
 			return Promise.resolve({
@@ -164,13 +168,13 @@ describe("actualizarContrasena", () => {
 	it.each([
 		["a password sign-in older than 10 minutes", [{ method: "password", timestamp: ahora() - 11 * 60 }]],
 		["an SMS code older than 10 minutes", [{ method: "otp", timestamp: ahora() - 11 * 60 }]],
-	])("does not update with %s and asks to log in again", async (_caso, amr) => {
+	])("does not update with %s, signs out and asks to log in again", async (_caso, amr) => {
 		const servidor = preparar();
 		servidor.accessToken = tokenConAmr(amr);
 
 		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
 
-		expect(servidor.pasos).toEqual([]);
+		expect(servidor.pasos).toEqual([["signOut"]]);
 		expect(estado).toEqual({
 			status: "error",
 			message: INGRESA_DE_NUEVO,

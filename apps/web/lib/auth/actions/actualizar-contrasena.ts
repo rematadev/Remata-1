@@ -49,7 +49,13 @@ export async function actualizarContrasena(
 		data: { user },
 	} = await supabase.auth.getUser();
 
-	if (!user || !(await sesionTieneAutenticacionReciente(supabase, METODOS_INGRESO_RECIENTE))) {
+	if (!user) {
+		return error(INGRESA_DE_NUEVO, {}, buildAuthPath("/auth", redirectPermitido));
+	}
+
+	if (!(await sesionTieneAutenticacionReciente(supabase, METODOS_INGRESO_RECIENTE))) {
+		// L4: same as the page, end the stale session before sending to /auth.
+		await supabase.auth.signOut();
 		return error(INGRESA_DE_NUEVO, {}, buildAuthPath("/auth", redirectPermitido));
 	}
 

@@ -19,6 +19,7 @@ import { initialIniciarSesionActionState } from "./iniciar-sesion-state";
 type ErrorAuth = { message: string; code?: string; status?: number };
 
 const INCORRECTOS = "Usuario o contraseña incorrectos.";
+const BLOQUEADO = "Demasiados intentos. Esperá 15 minutos e intentá de nuevo.";
 
 class AdminFalso {
 	llamadasRpc: unknown[][] = [];
@@ -26,6 +27,14 @@ class AdminFalso {
 	telefono: string | null = "59172222299";
 	errorRpc: { message: string } | null = null;
 	errorUpdate: { message: string } | null = null;
+	bloqueadoHasta: string | null = null;
+	errorBloqueo: { message: string } | null = null;
+	errorRegistro: { message: string } | null = null;
+	errorLimpiar: { message: string } | null = null;
+	errorMarcar: { message: string } | null = null;
+	// Stateful lockout like the database: 5 registered failures block.
+	simularBloqueo = false;
+	fallos = 0;
 
 	from(tabla: string) {
 		return {
@@ -40,19 +49,50 @@ class AdminFalso {
 
 	rpc(fn: string, args: object) {
 		this.llamadasRpc.push([fn, args]);
-		return Promise.resolve({
-			data: this.errorRpc ? null : this.telefono,
-			error: this.errorRpc,
-		});
+		switch (fn) {
+			case "telefono_de_usuario":
+				return Promise.resolve({
+					data: this.errorRpc ? null : this.telefono,
+					error: this.errorRpc,
+				});
+			case "login_bloqueado": {
+				const hasta =
+					this.simularBloqueo && this.fallos >= 5 ? "2026-12-06T12:15:00Z" : this.bloqueadoHasta;
+				return Promise.resolve({
+					data: this.errorBloqueo ? null : hasta,
+					error: this.errorBloqueo,
+				});
+			}
+			case "registrar_intento_fallido":
+				if (!this.errorRegistro) this.fallos += 1;
+				return Promise.resolve({ data: null, error: this.errorRegistro });
+			case "limpiar_intentos_login":
+				if (!this.errorLimpiar) this.fallos = 0;
+				return Promise.resolve({ data: null, error: this.errorLimpiar });
+			case "marcar_contrasena_actualizada":
+				return Promise.resolve({ data: null, error: this.errorMarcar });
+			default:
+				throw new Error(`rpc inesperada ${fn}`);
+		}
 	}
 }
+
+const usuarioRpc = { p_nombre_usuario: "diego_scz" };
+const rpcBloqueo = ["login_bloqueado", usuarioRpc];
+const rpcTelefono = ["telefono_de_usuario", usuarioRpc];
+const rpcRegistro = ["registrar_intento_fallido", usuarioRpc];
+const rpcLimpiar = ["limpiar_intentos_login", usuarioRpc];
 
 class ServidorFalso {
 	llamadasSignIn: unknown[] = [];
 	llamadasResend: unknown[] = [];
 	errorSignIn: ErrorAuth | null = null;
 	errorResend: ErrorAuth | null = null;
-	perfil: { id: string } | null = { id: "user-1" };
+	perfil: { id: string; debe_cambiar_contrasena: boolean } | null = {
+		id: "user-1",
+		debe_cambiar_contrasena: false,
+	};
+	columnasPerfil: string[] = [];
 
 	auth = {
 		signInWithPassword: (args: unknown) => {
@@ -70,12 +110,19 @@ class ServidorFalso {
 		},
 	};
 
+	schema() {
+		return this;
+	}
+
 	from(tabla: string) {
 		if (tabla !== "usuarios") throw new Error(`tabla inesperada ${tabla}`);
 		return {
-			select: () => ({
+			select: (columnas: string) => ({
 				eq: () => ({
-					maybeSingle: () => Promise.resolve({ data: this.perfil, error: null }),
+					maybeSingle: () => {
+						this.columnasPerfil.push(columnas);
+						return Promise.resolve({ data: this.perfil, error: null });
+					},
 				}),
 			}),
 		};
@@ -105,14 +152,12 @@ afterEach(() => {
 });
 
 describe("iniciarSesion", () => {
-	it("resolves the phone with the admin RPC and signs in with phone + password", async () => {
+	it("checks the lockout, resolves the phone with the admin RPC, signs in and clears the failures", async () => {
 		const { admin, servidor } = preparar();
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
-		expect(admin.llamadasRpc).toEqual([
-			["telefono_de_usuario", { p_nombre_usuario: "diego_scz" }],
-		]);
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono, rpcLimpiar]);
 		expect(servidor.llamadasSignIn).toEqual([
 			{ phone: "+59172222299", password: "Remata#2026" },
 		]);
@@ -155,13 +200,14 @@ describe("iniciarSesion", () => {
 		expect(estado.nextStepHref).toBe("/auth/completar-perfil?redirect=%2Fpublicar");
 	});
 
-	it("answers an unknown username with the generic message and never signs in", async () => {
+	it("answers an unknown username with the generic message, never signs in and counts the failure", async () => {
 		const { admin, servidor } = preparar();
 		admin.telefono = null;
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
 		expect(servidor.llamadasSignIn).toEqual([]);
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono, rpcRegistro]);
 		expect(estado).toEqual({
 			status: "error",
 			message: INCORRECTOS,
@@ -170,8 +216,8 @@ describe("iniciarSesion", () => {
 		});
 	});
 
-	it("answers a wrong password with the same generic message", async () => {
-		const { servidor } = preparar();
+	it("answers a wrong password with the same generic message and counts the failure", async () => {
+		const { admin, servidor } = preparar();
 		servidor.errorSignIn = {
 			message: "Invalid login credentials",
 			code: "invalid_credentials",
@@ -180,6 +226,7 @@ describe("iniciarSesion", () => {
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono, rpcRegistro]);
 		expect(estado).toEqual({
 			status: "error",
 			message: INCORRECTOS,
@@ -189,20 +236,51 @@ describe("iniciarSesion", () => {
 	});
 
 	it.each([
-		{ usuario: "a b", password: "clave-segura" },
-		{ usuario: "ab", password: "clave-segura" },
-		{ usuario: "", password: "clave-segura" },
-		{ usuario: "diego_scz", password: "" },
-	])("answers an invalid input ($usuario) with the generic message without lookups", async (campos) => {
+		{ campos: { usuario: "a b" }, clave: "a b" },
+		{ campos: { usuario: "AB " }, clave: "ab" },
+		{ campos: { usuario: "diego_scz", password: "" }, clave: "diego_scz" },
+	])(
+		"answers an invalid input ($campos.usuario) with the generic message and counts it as a failure",
+		async ({ campos, clave }) => {
+			const { admin, servidor } = preparar();
+
+			const estado = await iniciarSesion(
+				initialIniciarSesionActionState,
+				formulario({ password: "clave-segura", ...campos }),
+			);
+
+			expect(admin.llamadasRpc).toEqual([
+				["login_bloqueado", { p_nombre_usuario: clave }],
+				["registrar_intento_fallido", { p_nombre_usuario: clave }],
+			]);
+			expect(servidor.llamadasSignIn).toEqual([]);
+			expect(estado.status).toBe("error");
+			expect(estado.message).toBe(INCORRECTOS);
+			expect(estado.nextStepHref).toBeNull();
+		},
+	);
+
+	it("answers an empty username with the generic message without lookups", async () => {
 		const { admin, servidor } = preparar();
 
-		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario(campos));
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario({ usuario: "  " }));
 
 		expect(admin.llamadasRpc).toEqual([]);
 		expect(servidor.llamadasSignIn).toEqual([]);
-		expect(estado.status).toBe("error");
 		expect(estado.message).toBe(INCORRECTOS);
-		expect(estado.nextStepHref).toBeNull();
+	});
+
+	it("answers an invalid input with the generic message when the admin client is missing", async () => {
+		const { servidor } = preparar();
+		createAdminMock.mockReturnValue(null);
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ usuario: "a b" }),
+		);
+
+		expect(servidor.llamadasSignIn).toEqual([]);
+		expect(estado.message).toBe(INCORRECTOS);
 	});
 
 	it("re-sends the signup code and goes to verification when the phone is not confirmed", async () => {
@@ -241,25 +319,27 @@ describe("iniciarSesion", () => {
 		expect(estado.nextStepHref).toBeNull();
 	});
 
-	it("maps other sign-in errors to a temporary failure", async () => {
-		const { servidor } = preparar();
+	it("maps other sign-in errors to a temporary failure without counting it", async () => {
+		const { admin, servidor } = preparar();
 		servidor.errorSignIn = { message: "boom", code: "unexpected_failure", status: 500 };
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono]);
 		expect(estado.status).toBe("error");
 		expect(estado.message).toBe(
 			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
 		);
 	});
 
-	it("maps a failed phone lookup to a temporary failure without signing in", async () => {
+	it("maps a failed phone lookup to a temporary failure without signing in or counting it", async () => {
 		const { admin, servidor } = preparar();
 		admin.errorRpc = { message: "boom" };
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
 		expect(servidor.llamadasSignIn).toEqual([]);
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono]);
 		expect(estado.message).toBe(
 			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
 		);
@@ -343,6 +423,54 @@ describe("iniciarSesion", () => {
 		expect(estado.nextStepHref).toBe("/auth/actualizar-contrasena?redirect=%2Fpublicar");
 	});
 
+	it("clears a stale flag when the password already meets the rule (L4)", async () => {
+		const { admin, servidor } = preparar();
+		servidor.perfil = { id: "user-1", debe_cambiar_contrasena: true };
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(servidor.columnasPerfil).toEqual(["id, debe_cambiar_contrasena"]);
+		expect(admin.llamadasRpc).toEqual([
+			rpcBloqueo,
+			rpcTelefono,
+			rpcLimpiar,
+			["marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+		]);
+		expect(admin.llamadasUpdate).toEqual([]);
+		expect(estado).toEqual({
+			status: "success",
+			message: "Listo, ingresaste.",
+			nextStepHref: "/subastas",
+			usuario: "diego_scz",
+		});
+	});
+
+	it("still lets a compliant login in when clearing the flag fails, and logs it", async () => {
+		const { admin, servidor } = preparar();
+		servidor.perfil = { id: "user-1", debe_cambiar_contrasena: true };
+		admin.errorMarcar = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado.status).toBe("success");
+		expect(estado.nextStepHref).toBe("/subastas");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("keeps the flag of a weak password login (sets it, never clears it)", async () => {
+		const { admin, servidor } = preparar();
+		servidor.perfil = { id: "user-1", debe_cambiar_contrasena: true };
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario({ password: "clave-segura" }));
+
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono, rpcLimpiar]);
+		expect(admin.llamadasUpdate).toEqual([
+			["usuarios", { debe_cambiar_contrasena: true }, "id", "user-1"],
+		]);
+	});
+
 	it("never flags when the sign-in fails", async () => {
 		const { admin, servidor } = preparar();
 		servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
@@ -364,5 +492,122 @@ describe("iniciarSesion", () => {
 
 		expect(admin.llamadasRpc).toEqual([]);
 		expect(estado.message).toBe("El inicio de sesión no está disponible en este entorno.");
+	});
+});
+
+describe("iniciarSesion lockout (S3)", () => {
+	it("answers a blocked username with the lockout message without looking up the phone or signing in", async () => {
+		const { admin, servidor } = preparar();
+		admin.bloqueadoHasta = "2026-12-06T12:15:00Z";
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo]);
+		expect(servidor.llamadasSignIn).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: BLOQUEADO,
+			nextStepHref: null,
+			usuario: "diego_scz",
+		});
+	});
+
+	it("answers a blocked invalid-format username with the same lockout message", async () => {
+		const { admin, servidor } = preparar();
+		admin.bloqueadoHasta = "2026-12-06T12:15:00Z";
+
+		const estado = await iniciarSesion(
+			initialIniciarSesionActionState,
+			formulario({ usuario: "A B" }),
+		);
+
+		expect(admin.llamadasRpc).toEqual([["login_bloqueado", { p_nombre_usuario: "a b" }]]);
+		expect(servidor.llamadasSignIn).toEqual([]);
+		expect(estado.message).toBe(BLOQUEADO);
+	});
+
+	it("blocks after 5 wrong passwords, even when the 6th is right", async () => {
+		const { admin, servidor } = preparar();
+		admin.simularBloqueo = true;
+		servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
+
+		const mensajes: (string | null)[] = [];
+		for (let intento = 0; intento < 5; intento += 1) {
+			const estado = await iniciarSesion(
+				initialIniciarSesionActionState,
+				formulario({ password: "Otra#2026x" }),
+			);
+			mensajes.push(estado.message);
+		}
+		expect(mensajes).toEqual(Array(5).fill(INCORRECTOS));
+		expect(admin.fallos).toBe(5);
+
+		servidor.errorSignIn = null;
+		const bloqueado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(bloqueado.message).toBe(BLOQUEADO);
+		expect(servidor.llamadasSignIn).toHaveLength(5);
+		expect(admin.fallos).toBe(5);
+	});
+
+	it("blocks an unknown username after 5 attempts the same way", async () => {
+		const { admin } = preparar();
+		admin.simularBloqueo = true;
+		admin.telefono = null;
+
+		for (let intento = 0; intento < 5; intento += 1) {
+			await iniciarSesion(initialIniciarSesionActionState, formulario());
+		}
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado.message).toBe(BLOQUEADO);
+	});
+
+	it("fails open and logs when the lockout check errors", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorBloqueo = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(servidor.llamadasSignIn).toHaveLength(1);
+		expect(estado.status).toBe("success");
+		expect(estado.nextStepHref).toBe("/subastas");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("keeps the generic message and logs when registering the failure errors", async () => {
+		const { admin, servidor } = preparar();
+		admin.errorRegistro = { message: "boom" };
+		servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado.message).toBe(INCORRECTOS);
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("still signs in and logs when clearing the failures errors", async () => {
+		const { admin } = preparar();
+		admin.errorLimpiar = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado.status).toBe("success");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
+	});
+
+	it("does not count or clear when the password matched but the phone is not confirmed", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
+
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcBloqueo, rpcTelefono]);
 	});
 });
