@@ -258,6 +258,10 @@ stores/
   - El usuario es único, en minúsculas (3-20, letras/números/_) e inmutable una vez definido
   - Nunca exponer el celular: `telefono_de_usuario()` solo lo ejecuta service_role
   - Mismo mensaje para usuario inexistente y contraseña incorrecta: "Usuario o contraseña incorrectos."
+  - Contraseña: 8+ caracteres, mayúscula, minúscula, número y símbolo ASCII (`lib/validations/auth/password.ts`); Supabase lo exige con `password_requirements = "lower_upper_letters_digits_symbols"` (en hosted: configurarlo en el dashboard)
+  - Contraseñas filtradas: se rechazan con Have I Been Pwned (solo se envían 5 caracteres del SHA-1; si el servicio no responde, se permite y se registra)
+  - Bloqueo: 5 intentos fallidos en 15 min bloquean ese usuario 15 min (`reservar_intento_login`, atómico); los intentos se purgan cada hora con pg_cron
+  - Contraseñas viejas que no cumplen la regla: al entrar se exige cambiarla en `/auth/actualizar-contrasena`
 - [ ] Feed de subastas activas en tiempo real
 - [ ] Publicar producto con fotos y condición obligatoria
 - [ ] Subastas con timer en tiempo real (Supabase Realtime)
