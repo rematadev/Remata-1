@@ -1,8 +1,8 @@
 import type { SupabaseAdminClient } from '@/lib/supabase/admin';
-import type { Database } from '@/lib/supabase/types';
+import type { Database, Json } from '@/lib/supabase/types';
 
 type Funciones = Database['public']['Functions'];
-type FuncionIntentos = 'login_bloqueado' | 'registrar_intento_fallido' | 'limpiar_intentos_login';
+type FuncionIntentos = 'reservar_intento_login' | 'limpiar_intentos_login';
 
 type IntentosLoginRpc = <Fn extends FuncionIntentos>(
   fn: Fn,
@@ -14,37 +14,46 @@ function rpcIntentos(admin: SupabaseAdminClient) {
   return admin.rpc.bind(admin) as unknown as IntentosLoginRpc;
 }
 
+function leerBloqueado(data: Json | null): boolean | null {
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    return null;
+  }
+
+  const bloqueado = data.bloqueado;
+  return typeof bloqueado === 'boolean' ? bloqueado : null;
+}
+
 /**
- * S3 lockout: true when the username has 5+ failures in the last 15 minutes
- * (public.login_bloqueado, service_role only). Fails open: if the RPC errors
- * the login goes on (and it is logged), so a database hiccup cannot lock
- * everyone out; the password check itself still applies.
+ * S3 lockout (T2b): reserves this login attempt before the password is tried
+ * (public.reservar_intento_login, service_role only). The database serializes
+ * reservations per username, so parallel requests cannot exceed 5 attempts in
+ * 15 minutes. The reservation counts as a failure until a successful login
+ * clears it (limpiarIntentosLogin). Returns true when the username is blocked.
+ * Fails open: if the RPC errors or answers something unexpected the login goes
+ * on (and it is logged), so a database hiccup cannot lock everyone out; the
+ * password check itself still applies.
  */
-export async function loginBloqueado(admin: SupabaseAdminClient, nombreUsuario: string) {
-  const { data, error } = await rpcIntentos(admin)('login_bloqueado', {
+export async function reservarIntentoLogin(admin: SupabaseAdminClient, nombreUsuario: string) {
+  const { data, error } = await rpcIntentos(admin)('reservar_intento_login', {
     p_nombre_usuario: nombreUsuario
   });
 
   if (error) {
-    console.error('[loginBloqueado] no se pudo revisar el bloqueo; se permite el intento');
+    console.error('[reservarIntentoLogin] no se pudo reservar el intento; se permite el intento');
     return false;
   }
 
-  return data !== null;
-}
+  const bloqueado = leerBloqueado(data);
 
-/** Records a failed login for the (normalized) username. Errors are logged, not fatal. */
-export async function registrarIntentoFallido(admin: SupabaseAdminClient, nombreUsuario: string) {
-  const { error } = await rpcIntentos(admin)('registrar_intento_fallido', {
-    p_nombre_usuario: nombreUsuario
-  });
-
-  if (error) {
-    console.error('[registrarIntentoFallido] no se pudo registrar el intento fallido');
+  if (bloqueado === null) {
+    console.error('[reservarIntentoLogin] respuesta inesperada; se permite el intento');
+    return false;
   }
+
+  return bloqueado;
 }
 
-/** Clears the username's failures after a successful login. Errors are logged, not fatal. */
+/** Clears the username's attempts after a successful login. Errors are logged, not fatal. */
 export async function limpiarIntentosLogin(admin: SupabaseAdminClient, nombreUsuario: string) {
   const { error } = await rpcIntentos(admin)('limpiar_intentos_login', {
     p_nombre_usuario: nombreUsuario

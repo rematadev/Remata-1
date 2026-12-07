@@ -30,6 +30,7 @@ class ServidorFalso {
 	accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]);
 	errorUpdate: ErrorAuth | null = null;
 	errorRpc: { message: string } | null = null;
+	errorSignOut: { message: string } | null = null;
 	perfil: { id: string } | null = { id: "user-1" };
 
 	auth = {
@@ -43,9 +44,9 @@ class ServidorFalso {
 				data: { session: this.usuario ? { access_token: this.accessToken } : null },
 				error: null,
 			}),
-		signOut: () => {
-			this.pasos.push(["signOut"]);
-			return Promise.resolve({ error: null });
+		signOut: (args?: unknown) => {
+			this.pasos.push(["signOut", args]);
+			return Promise.resolve({ error: this.errorSignOut });
 		},
 		updateUser: (args: unknown) => {
 			this.pasos.push(["updateUser", args]);
@@ -174,13 +175,33 @@ describe("actualizarContrasena", () => {
 
 		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
 
-		expect(servidor.pasos).toEqual([["signOut"]]);
+		// Local scope: only this device's session ends, other devices stay signed in.
+		expect(servidor.pasos).toEqual([["signOut", { scope: "local" }]]);
 		expect(estado).toEqual({
 			status: "error",
 			message: INGRESA_DE_NUEVO,
 			fieldErrors: {},
 			nextStepHref: "/auth",
 		});
+	});
+
+	it("logs a failed sign-out of a stale session and still asks to log in again", async () => {
+		const servidor = preparar();
+		servidor.accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]);
+		servidor.errorSignOut = { message: "boom" };
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
+
+		expect(servidor.pasos).toEqual([["signOut", { scope: "local" }]]);
+		expect(consola).toHaveBeenCalled();
+		expect(estado).toEqual({
+			status: "error",
+			message: INGRESA_DE_NUEVO,
+			fieldErrors: {},
+			nextStepHref: "/auth",
+		});
+		consola.mockRestore();
 	});
 
 	it("validates the new password with every failing rule and never updates", async () => {

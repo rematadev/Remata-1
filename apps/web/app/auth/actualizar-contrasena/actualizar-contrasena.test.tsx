@@ -25,6 +25,7 @@ import AuthPage from "../page";
 import ActualizarContrasenaPage from "./page";
 
 const ahora = () => Math.floor(Date.now() / 1000);
+const SIGN_OUT_LOCAL = 'signOut {"scope":"local"}';
 
 function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -34,12 +35,13 @@ function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 function preparar({
 	usuario = { id: "user-1" } as { id: string } | null,
 	accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]),
+	errorSignOut = null as { message: string } | null,
 } = {}) {
 	createServerMock.mockResolvedValue({
 		auth: {
-			signOut: () => {
-				pasos.push("signOut");
-				return Promise.resolve({ error: null });
+			signOut: (args?: unknown) => {
+				pasos.push(`signOut ${JSON.stringify(args)}`);
+				return Promise.resolve({ error: errorSignOut });
 			},
 			getUser: () => Promise.resolve({ data: { user: usuario }, error: null }),
 			getSession: () =>
@@ -95,7 +97,21 @@ describe("/auth/actualizar-contrasena", () => {
 		});
 
 		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
-		expect(pasos).toEqual(["signOut", "redirect /auth?redirect=%2Fperfil"]);
+		// Local scope: only this device's session ends, other devices stay signed in.
+		expect(pasos).toEqual([SIGN_OUT_LOCAL, "redirect /auth?redirect=%2Fperfil"]);
+	});
+
+	it("logs a failed sign-out of a stale session and still sends it to log in again", async () => {
+		preparar({
+			accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]),
+			errorSignOut: { message: "boom" },
+		});
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
+		expect(pasos).toEqual([SIGN_OUT_LOCAL, "redirect /auth?redirect=%2Fperfil"]);
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
 	});
 
 	it("does not loop: /auth shows the login form instead of bouncing back (L4)", async () => {
@@ -108,7 +124,7 @@ describe("/auth/actualizar-contrasena", () => {
 
 		expect(screen.getByLabelText("Usuario")).toBeTruthy();
 		expect(screen.getByLabelText("Contraseña")).toBeTruthy();
-		expect(pasos).toEqual(["signOut", "redirect /auth?redirect=%2Fperfil"]);
+		expect(pasos).toEqual([SIGN_OUT_LOCAL, "redirect /auth?redirect=%2Fperfil"]);
 		expect(redirectMock).toHaveBeenCalledTimes(1);
 	});
 });

@@ -4,11 +4,7 @@ import { z } from "zod";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
-import {
-	limpiarIntentosLogin,
-	loginBloqueado,
-	registrarIntentoFallido,
-} from "@/lib/auth/intentos-login";
+import { limpiarIntentosLogin, reservarIntentoLogin } from "@/lib/auth/intentos-login";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { isAllowedAuthRedirect, resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -61,17 +57,15 @@ export async function iniciarSesion(
 
 	// S3 lockout key: the normalized username, also when it does not exist or
 	// has an invalid format, so the lockout behaves the same for every name.
+	// Every attempt is reserved (counted) before anything else, atomically in
+	// the database; only a successful login clears the reservations.
 	const claveIntentos = usuario.slice(0, LARGO_MAXIMO_CLAVE_INTENTOS);
 
 	if (!parsed.success) {
 		const admin = claveIntentos ? createAdminSupabaseClient() : null;
 
-		if (admin) {
-			if (await loginBloqueado(admin, claveIntentos)) {
-				return error(BLOQUEADO);
-			}
-
-			await registrarIntentoFallido(admin, claveIntentos);
+		if (admin && (await reservarIntentoLogin(admin, claveIntentos))) {
+			return error(BLOQUEADO);
 		}
 
 		return error(INCORRECTOS);
@@ -86,7 +80,7 @@ export async function iniciarSesion(
 
 	// Before the phone lookup and the password check: a blocked username gets
 	// no answer about its password, even a correct one.
-	if (await loginBloqueado(admin, claveIntentos)) {
+	if (await reservarIntentoLogin(admin, claveIntentos)) {
 		return error(BLOQUEADO);
 	}
 
@@ -97,7 +91,6 @@ export async function iniciarSesion(
 	}
 
 	if (!busqueda.telefono) {
-		await registrarIntentoFallido(admin, claveIntentos);
 		return error(INCORRECTOS);
 	}
 
@@ -111,6 +104,8 @@ export async function iniciarSesion(
 	if (signInError) {
 		// GoTrue only reports phone_not_confirmed after the password matched.
 		if (signInError.code === "phone_not_confirmed") {
+			// Correct password: this attempt must not count towards the lockout.
+			await limpiarIntentosLogin(admin, claveIntentos);
 			const { error: resendError } = await supabase.auth.resend({ type: "sms", phone });
 
 			if (resendError && resendError.code !== "over_sms_send_rate_limit") {
@@ -141,7 +136,6 @@ export async function iniciarSesion(
 			return error(FALLA_TEMPORAL);
 		}
 
-		await registrarIntentoFallido(admin, claveIntentos);
 		return error(INCORRECTOS);
 	}
 

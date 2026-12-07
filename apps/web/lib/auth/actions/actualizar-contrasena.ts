@@ -54,8 +54,13 @@ export async function actualizarContrasena(
 	}
 
 	if (!(await sesionTieneAutenticacionReciente(supabase, METODOS_INGRESO_RECIENTE))) {
-		// L4: same as the page, end the stale session before sending to /auth.
-		await supabase.auth.signOut();
+		// L4: same as the page, end the stale session (this device only) before
+		// sending to /auth.
+		const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+
+		if (signOutError) {
+			console.error("[actualizarContrasena] no se pudo cerrar la sesión vencida");
+		}
 		return error(INGRESA_DE_NUEVO, {}, buildAuthPath("/auth", redirectPermitido));
 	}
 

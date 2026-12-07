@@ -470,19 +470,34 @@ export type Database = {
         };
         Returns: Json;
       };
-      /** Solo service_role: hasta cuándo está bloqueado el login del usuario (5+ fallos en 15 min), o null. */
+      /** Legacy (T2; la app usa reservar_intento_login). Solo service_role: hasta cuándo está bloqueado el login del usuario (5+ fallos en 15 min), o null. */
       login_bloqueado: {
         Args: {
           p_nombre_usuario: string;
         };
         Returns: string | null;
       };
-      /** Solo service_role: registra un login fallido del usuario (normalizado). */
+      /** Legacy (T2; la app usa reservar_intento_login). Solo service_role: registra un login fallido del usuario (normalizado). */
       registrar_intento_fallido: {
         Args: {
           p_nombre_usuario: string;
         };
         Returns: undefined;
+      };
+      /**
+       * Solo service_role: reserva un intento de login (cuenta como fallo hasta limpiar_intentos_login).
+       * {"bloqueado": true, "hasta": timestamptz} con 5+ intentos en 15 min; si no {"bloqueado": false, "id": bigint}.
+       */
+      reservar_intento_login: {
+        Args: {
+          p_nombre_usuario: string;
+        };
+        Returns: Json;
+      };
+      /** Solo service_role / pg_cron (cada hora): borra intentos de login de más de 1 día; devuelve cuántos. */
+      purgar_intentos_login: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
       /** Solo service_role: borra los logins fallidos del usuario tras un login exitoso. */
       limpiar_intentos_login: {
