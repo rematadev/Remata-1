@@ -35,7 +35,7 @@ function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 function preparar({
 	usuario = { id: "user-1" } as { id: string } | null,
 	accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]),
-	errorSignOut = null as { message: string } | null,
+	errorSignOut = null as { message: string; code?: string } | null,
 } = {}) {
 	createServerMock.mockResolvedValue({
 		auth: {
@@ -104,13 +104,16 @@ describe("/auth/actualizar-contrasena", () => {
 	it("logs a failed sign-out of a stale session and still sends it to log in again", async () => {
 		preparar({
 			accessToken: tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]),
-			errorSignOut: { message: "boom" },
+			errorSignOut: { message: "boom", code: "session_not_found" },
 		});
 		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 		await expect(pagina("/perfil")).rejects.toThrow("NEXT_REDIRECT /auth?redirect=%2Fperfil");
 		expect(pasos).toEqual([SIGN_OUT_LOCAL, "redirect /auth?redirect=%2Fperfil"]);
-		expect(consola).toHaveBeenCalled();
+		expect(consola).toHaveBeenCalledWith(
+			"[actualizar-contrasena] no se pudo cerrar la sesión vencida",
+			{ code: "session_not_found", message: "boom" },
+		);
 		consola.mockRestore();
 	});
 

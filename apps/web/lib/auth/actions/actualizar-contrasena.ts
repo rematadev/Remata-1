@@ -6,6 +6,7 @@ import {
 	METODOS_INGRESO_RECIENTE,
 	sesionTieneAutenticacionReciente,
 } from "@/lib/auth/codigo-reciente";
+import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { isAllowedAuthRedirect, resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -59,7 +60,10 @@ export async function actualizarContrasena(
 		const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
 
 		if (signOutError) {
-			console.error("[actualizarContrasena] no se pudo cerrar la sesión vencida");
+			console.error("[actualizarContrasena] no se pudo cerrar la sesión vencida", {
+				code: signOutError.code,
+				message: signOutError.message,
+			});
 		}
 		return error(INGRESA_DE_NUEVO, {}, buildAuthPath("/auth", redirectPermitido));
 	}
@@ -71,6 +75,11 @@ export async function actualizarContrasena(
 
 	if (!parsed.success) {
 		return error(REVISAR_DATOS, parsed.error.flatten().fieldErrors);
+	}
+
+	// S4: null (check unavailable) lets it through; it is already logged.
+	if ((await contrasenaFiltrada(parsed.data.password)) === true) {
+		return error(REVISAR_DATOS, { password: [CONTRASENA_FILTRADA] });
 	}
 
 	const { error: updateError } = await supabase.auth.updateUser({

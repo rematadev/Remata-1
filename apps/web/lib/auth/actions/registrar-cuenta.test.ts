@@ -1,10 +1,21 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }));
+const { createClientMock, filtradaMock } = vi.hoisted(() => ({
+	createClientMock: vi.fn(),
+	filtradaMock: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createClientMock,
 }));
+
+// Keep the real message; only the HIBP request is replaced.
+vi.mock("@/lib/auth/contrasena-filtrada", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/auth/contrasena-filtrada")>()),
+	contrasenaFiltrada: filtradaMock,
+}));
+
+const FILTRADA = "Esa contraseña apareció en filtraciones de datos. Elegí otra.";
 
 import { registrarCuenta } from "./registrar-cuenta";
 import { initialRegistroActionState } from "./registrar-cuenta-state";
@@ -53,8 +64,13 @@ function formulario(campos: Partial<Record<string, string>> = {}): FormData {
 	return datos;
 }
 
+beforeEach(() => {
+	filtradaMock.mockResolvedValue(false);
+});
+
 afterEach(() => {
 	createClientMock.mockReset();
+	filtradaMock.mockReset();
 });
 
 describe("registrarCuenta", () => {
@@ -239,6 +255,51 @@ describe("registrarCuenta", () => {
 
 		expect(estado.status).toBe("success");
 		expect(estado.nextStepHref).toBe("/auth/completar-perfil");
+	});
+
+	it("rejects a leaked password with a field error and never calls Supabase", async () => {
+		const cliente = new ClienteFalso();
+		createClientMock.mockResolvedValue(cliente);
+		filtradaMock.mockResolvedValue(true);
+
+		const estado = await registrarCuenta(initialRegistroActionState, formulario());
+
+		expect(filtradaMock).toHaveBeenCalledWith("Remata#2026");
+		expect(createClientMock).not.toHaveBeenCalled();
+		expect(cliente.llamadasRpc).toEqual([]);
+		expect(cliente.llamadasSignUp).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Revisá los datos marcados.",
+			fieldErrors: { password: [FILTRADA] },
+			nextStepHref: null,
+			values: { nombreUsuario: "diego_scz", phone: "72222299" },
+		});
+	});
+
+	it.each([
+		["the check is unavailable (fail-open)", null],
+		["the password is not leaked", false],
+	])("signs up when %s", async (_caso, resultado) => {
+		const cliente = new ClienteFalso();
+		createClientMock.mockResolvedValue(cliente);
+		filtradaMock.mockResolvedValue(resultado);
+
+		const estado = await registrarCuenta(initialRegistroActionState, formulario());
+
+		expect(cliente.llamadasSignUp).toHaveLength(1);
+		expect(estado.status).toBe("success");
+	});
+
+	it("does not check leaks when validation fails", async () => {
+		createClientMock.mockResolvedValue(new ClienteFalso());
+
+		await registrarCuenta(
+			initialRegistroActionState,
+			formulario({ password: "corta", confirmarPassword: "corta" }),
+		);
+
+		expect(filtradaMock).not.toHaveBeenCalled();
 	});
 
 	it("reports a missing Supabase connection without signing up", async () => {

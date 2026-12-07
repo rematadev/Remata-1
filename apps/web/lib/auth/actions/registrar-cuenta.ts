@@ -3,6 +3,7 @@
 import type { RegistroActionState } from "@/lib/auth/actions/registrar-cuenta-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarNombreUsuarioDisponible } from "@/lib/auth/consultar-nombre-usuario";
+import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
@@ -58,6 +59,18 @@ export async function registrarCuenta(
 
 	const { nombreUsuario, phone, password } = parsed.data;
 	const values = { nombreUsuario, phone };
+
+	// S4: null (check unavailable) lets it through; it is already logged.
+	if ((await contrasenaFiltrada(password)) === true) {
+		return {
+			status: "error",
+			message: REVISAR_DATOS,
+			fieldErrors: { password: [CONTRASENA_FILTRADA] },
+			nextStepHref: null,
+			values,
+		};
+	}
+
 	const supabase = await createServerSupabaseClient();
 
 	if (!supabase) {

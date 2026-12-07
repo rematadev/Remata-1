@@ -1,6 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock, createAdminMock } = vi.hoisted(() => ({ createServerMock: vi.fn(), createAdminMock: vi.fn() }));
+const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
+	createServerMock: vi.fn(),
+	createAdminMock: vi.fn(),
+	filtradaMock: vi.fn(),
+}));
+
+// Keep the real message; only the HIBP request is replaced.
+vi.mock("@/lib/auth/contrasena-filtrada", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/auth/contrasena-filtrada")>()),
+	contrasenaFiltrada: filtradaMock,
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createServerMock,
@@ -15,6 +25,7 @@ type ErrorAuth = { message: string; code?: string; status?: number };
 type RespuestaRpc = { data: unknown; error: { message: string } | null };
 
 const REVISAR = "Revisá los datos marcados.";
+const FILTRADA = "Esa contraseña apareció en filtraciones de datos. Elegí otra.";
 
 function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -127,9 +138,14 @@ function preparar() {
 	return servidor;
 }
 
+beforeEach(() => {
+	filtradaMock.mockResolvedValue(false);
+});
+
 afterEach(() => {
 	createServerMock.mockReset();
 	createAdminMock.mockReset();
+	filtradaMock.mockReset();
 });
 
 describe("crearAcceso", () => {
@@ -396,6 +412,52 @@ describe("crearAcceso", () => {
 			"Agregá al menos un número.",
 			"Agregá al menos un símbolo (por ejemplo # ! @ -).",
 		]);
+	});
+
+	it("rejects a leaked password before setting the username or the password", async () => {
+		const servidor = preparar();
+		filtradaMock.mockResolvedValue(true);
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(filtradaMock).toHaveBeenCalledWith("Remata#2026");
+		// Only the earlier profile read: no username RPC, no password update, no flag clear.
+		expect(servidor.pasos).toEqual([["select", "usuarios", COLUMNAS, "id", "user-1"]]);
+		expect(estado).toEqual({
+			status: "error",
+			message: REVISAR,
+			fieldErrors: { password: [FILTRADA] },
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+	});
+
+	it("keeps an already fixed username when rejecting a leaked password", async () => {
+		const servidor = preparar();
+		servidor.perfil = { ...DATOS, nombre_usuario: "diego_scz" };
+		filtradaMock.mockResolvedValue(true);
+
+		const estado = await crearAcceso(
+			initialCrearAccesoActionState,
+			formulario({ password: "Remata#2026", confirmarPassword: "Remata#2026" }),
+		);
+
+		expect(servidor.pasos).toEqual([["select", "usuarios", COLUMNAS, "id", "user-1"]]);
+		expect(estado.fieldErrors).toEqual({ password: [FILTRADA] });
+		expect(estado.nombreUsuarioFijado).toBe("diego_scz");
+	});
+
+	it.each([
+		["the check is unavailable (fail-open)", null],
+		["the password is not leaked", false],
+	])("sets the username and the password when %s", async (_caso, resultado) => {
+		const servidor = preparar();
+		filtradaMock.mockResolvedValue(resultado);
+
+		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(servidor.pasos).toContainEqual(["updateUser", { password: "Remata#2026" }]);
+		expect(estado.status).toBe("success");
 	});
 
 	it("goes to completar-datos without a redirect when only the email is missing", async () => {

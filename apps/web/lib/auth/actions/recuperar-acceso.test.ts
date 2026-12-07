@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock, createAdminMock } = vi.hoisted(() => ({
+const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
 	createServerMock: vi.fn(),
 	createAdminMock: vi.fn(),
+	filtradaMock: vi.fn(),
+}));
+
+// Keep the real message; only the HIBP request is replaced.
+vi.mock("@/lib/auth/contrasena-filtrada", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/auth/contrasena-filtrada")>()),
+	contrasenaFiltrada: filtradaMock,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -28,6 +35,7 @@ const ENVIADO = "Si el usuario existe, te enviamos un código al celular registr
 const CODIGO_INVALIDO = "El código no es válido o venció. Pedí uno nuevo.";
 const TELEFONO = "59173333333";
 const CODIGO_NUEVO = "Por seguridad, pedí un código nuevo para cambiar tu contraseña.";
+const FILTRADA = "Esa contraseña apareció en filtraciones de datos. Elegí otra.";
 
 function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -116,9 +124,14 @@ function sinTelefono(valor: unknown) {
 	expect(texto).not.toContain("73333333");
 }
 
+beforeEach(() => {
+	filtradaMock.mockResolvedValue(false);
+});
+
 afterEach(() => {
 	createServerMock.mockReset();
 	createAdminMock.mockReset();
+	filtradaMock.mockReset();
 });
 
 describe("solicitarRecuperacion", () => {
@@ -542,6 +555,43 @@ describe("establecerNuevaContrasena", () => {
 			fieldErrors: {},
 			nextStepHref: null,
 		});
+	});
+
+	it("rejects a leaked password with a field error and never calls Supabase", async () => {
+		const { admin, servidor } = preparar();
+		filtradaMock.mockResolvedValue(true);
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
+		);
+
+		expect(filtradaMock).toHaveBeenCalledWith("Nueva#Clave1");
+		expect(createServerMock).not.toHaveBeenCalled();
+		expect(servidor.llamadasUpdate).toEqual([]);
+		expect(admin.llamadasRpc).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: "Revisá los datos marcados.",
+			fieldErrors: { password: [FILTRADA] },
+			nextStepHref: null,
+		});
+	});
+
+	it.each([
+		["the check is unavailable (fail-open)", null],
+		["the password is not leaked", false],
+	])("updates the password when %s", async (_caso, resultado) => {
+		const { servidor } = preparar();
+		filtradaMock.mockResolvedValue(resultado);
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1" }),
+		);
+
+		expect(servidor.llamadasUpdate).toEqual([{ password: "Nueva#Clave1" }]);
+		expect(estado.status).toBe("success");
 	});
 
 	it("does not update the password with a malformed session token", async () => {

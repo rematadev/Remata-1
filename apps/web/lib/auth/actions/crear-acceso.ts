@@ -3,6 +3,7 @@
 import type { CrearAccesoActionState } from "@/lib/auth/actions/crear-acceso-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
+import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient, type SupabasePublicClient } from "@/lib/supabase/server";
@@ -151,6 +152,12 @@ export async function crearAcceso(
 
 	if (!parsedPassword.success || Object.keys(fieldErrors).length > 0) {
 		return error(REVISAR_DATOS, nombreUsuarioFijado, fieldErrors);
+	}
+
+	// S4: checked before fixing the username, so a rejected password changes
+	// nothing. null (check unavailable) lets it through; it is already logged.
+	if ((await contrasenaFiltrada(parsedPassword.data.password)) === true) {
+		return error(REVISAR_DATOS, nombreUsuarioFijado, { password: [CONTRASENA_FILTRADA] });
 	}
 
 	if (nombreUsuarioNuevo) {

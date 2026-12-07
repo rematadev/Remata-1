@@ -2,6 +2,7 @@
 
 import type { NuevaContrasenaActionState } from "@/lib/auth/actions/recuperar-acceso-state";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
+import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -34,6 +35,11 @@ export async function establecerNuevaContrasena(
 
 	if (!parsed.success) {
 		return error(REVISAR_DATOS, parsed.error.flatten().fieldErrors);
+	}
+
+	// S4: null (check unavailable) lets it through; it is already logged.
+	if ((await contrasenaFiltrada(parsed.data.password)) === true) {
+		return error(REVISAR_DATOS, { password: [CONTRASENA_FILTRADA] });
 	}
 
 	const supabase = await createServerSupabaseClient();

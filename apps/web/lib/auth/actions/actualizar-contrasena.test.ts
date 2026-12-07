@@ -1,6 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock, createAdminMock } = vi.hoisted(() => ({ createServerMock: vi.fn(), createAdminMock: vi.fn() }));
+const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
+	createServerMock: vi.fn(),
+	createAdminMock: vi.fn(),
+	filtradaMock: vi.fn(),
+}));
+
+// Keep the real message; only the HIBP request is replaced.
+vi.mock("@/lib/auth/contrasena-filtrada", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/auth/contrasena-filtrada")>()),
+	contrasenaFiltrada: filtradaMock,
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createServerMock,
@@ -16,6 +26,7 @@ type ErrorAuth = { message: string; code?: string; status?: number };
 const REVISAR = "Revisá los datos marcados.";
 const INGRESA_DE_NUEVO = "Por seguridad, ingresá de nuevo para cambiar tu contraseña.";
 const VALIDO = { password: "Remata#2026", confirmarPassword: "Remata#2026" };
+const FILTRADA = "Esa contraseña apareció en filtraciones de datos. Elegí otra.";
 
 function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 	const parte = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -30,7 +41,7 @@ class ServidorFalso {
 	accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]);
 	errorUpdate: ErrorAuth | null = null;
 	errorRpc: { message: string } | null = null;
-	errorSignOut: { message: string } | null = null;
+	errorSignOut: { message: string; code?: string } | null = null;
 	perfil: { id: string } | null = { id: "user-1" };
 
 	auth = {
@@ -95,9 +106,14 @@ function preparar() {
 	return servidor;
 }
 
+beforeEach(() => {
+	filtradaMock.mockResolvedValue(false);
+});
+
 afterEach(() => {
 	createServerMock.mockReset();
 	createAdminMock.mockReset();
+	filtradaMock.mockReset();
 });
 
 describe("actualizarContrasena", () => {
@@ -188,13 +204,16 @@ describe("actualizarContrasena", () => {
 	it("logs a failed sign-out of a stale session and still asks to log in again", async () => {
 		const servidor = preparar();
 		servidor.accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 11 * 60 }]);
-		servidor.errorSignOut = { message: "boom" };
+		servidor.errorSignOut = { message: "boom", code: "session_not_found" };
 		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
 
 		expect(servidor.pasos).toEqual([["signOut", { scope: "local" }]]);
-		expect(consola).toHaveBeenCalled();
+		expect(consola).toHaveBeenCalledWith(
+			"[actualizarContrasena] no se pudo cerrar la sesión vencida",
+			{ code: "session_not_found", message: "boom" },
+		);
 		expect(estado).toEqual({
 			status: "error",
 			message: INGRESA_DE_NUEVO,
@@ -290,6 +309,35 @@ describe("actualizarContrasena", () => {
 		expect(estado.message).toBe("Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.");
 		expect(consola).toHaveBeenCalled();
 		consola.mockRestore();
+	});
+
+	it("rejects a leaked password with a field error and never updates", async () => {
+		const servidor = preparar();
+		filtradaMock.mockResolvedValue(true);
+
+		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
+
+		expect(filtradaMock).toHaveBeenCalledWith("Remata#2026");
+		expect(servidor.pasos).toEqual([]);
+		expect(estado).toEqual({
+			status: "error",
+			message: REVISAR,
+			fieldErrors: { password: [FILTRADA] },
+			nextStepHref: null,
+		});
+	});
+
+	it.each([
+		["the check is unavailable (fail-open)", null],
+		["the password is not leaked", false],
+	])("updates the password when %s", async (_caso, resultado) => {
+		const servidor = preparar();
+		filtradaMock.mockResolvedValue(resultado);
+
+		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
+
+		expect(servidor.pasos[0]).toEqual(["updateUser", { password: "Remata#2026" }]);
+		expect(estado.status).toBe("success");
 	});
 
 	it("reports a missing server client", async () => {

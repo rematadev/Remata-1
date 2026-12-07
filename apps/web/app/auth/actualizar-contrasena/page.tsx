@@ -36,7 +36,10 @@ export default async function ActualizarContrasenaPage({ searchParams }: Actuali
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
 
       if (signOutError) {
-        console.error('[actualizar-contrasena] no se pudo cerrar la sesión vencida');
+        console.error('[actualizar-contrasena] no se pudo cerrar la sesión vencida', {
+          code: signOutError.code,
+          message: signOutError.message
+        });
       }
       redirect(buildAuthPath('/auth', destino));
     }
