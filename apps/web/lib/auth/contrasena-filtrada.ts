@@ -37,6 +37,8 @@ export async function contrasenaFiltrada(
 
     if (!respuesta.ok) {
       console.error('[contrasenaFiltrada] respuesta inesperada', { status: respuesta.status });
+      // Free the pooled connection instead of leaving the body unread.
+      await respuesta.body?.cancel().catch(() => undefined);
       return null;
     }
 

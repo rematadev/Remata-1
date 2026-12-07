@@ -802,6 +802,21 @@ describe("iniciarSesion lockout (S3)", () => {
 		},
 	);
 
+	it.each([
+		{ code: "over_request_rate_limit", status: 429 },
+		{ code: "user_banned", status: 400 },
+	])("keeps the reservation counted for a non-server rejection ($code)", async ({ code, status }) => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "rechazado", code, status };
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono]);
+		expect(estado.message).toBe(
+			"No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
+		);
+	});
+
 	it("still answers a temporary failure and logs when releasing the reservation errors", async () => {
 		const { admin, servidor } = preparar();
 		admin.errorLiberar = { message: "boom" };

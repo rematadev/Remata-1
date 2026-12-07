@@ -151,7 +151,12 @@ export async function iniciarSesion(
 			/invalid login credentials/i.test(signInError.message);
 
 		if (!credencialesInvalidas) {
-			await liberarReserva();
+			// Only real server/network failures give the attempt back; 4xx rejections
+			// (rate limit, banned user, ...) keep counting towards the lockout.
+			const status = (signInError as { status?: number }).status;
+			if (status === undefined || status >= 500) {
+				await liberarReserva();
+			}
 			return error(FALLA_TEMPORAL);
 		}
 
