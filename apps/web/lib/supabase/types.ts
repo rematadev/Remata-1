@@ -430,7 +430,9 @@ export type Database = {
       };
       /** Limpia usuarios.debe_cambiar_contrasena de auth.uid(); llamar después de cambiar la contraseña. */
       marcar_contrasena_actualizada: {
-        Args: Record<string, never>;
+        Args: {
+          p_usuario_id: string;
+        };
         Returns: undefined;
       };
       finalizar_subastas_vencidas: {

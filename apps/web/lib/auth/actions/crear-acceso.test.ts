@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock } = vi.hoisted(() => ({ createServerMock: vi.fn() }));
+const { createServerMock, createAdminMock } = vi.hoisted(() => ({ createServerMock: vi.fn(), createAdminMock: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createServerMock,
 }));
+
+vi.mock("@/lib/supabase/admin", () => ({ createAdminSupabaseClient: createAdminMock }));
 
 import { crearAcceso } from "./crear-acceso";
 import { initialCrearAccesoActionState } from "./crear-acceso-state";
@@ -83,7 +85,7 @@ class ServidorFalso {
 
 	rpc(fn: string, args?: { p_nombre_usuario: string }) {
 		if (fn === "marcar_contrasena_actualizada") {
-			this.pasos.push(["rpc", fn]);
+			this.pasos.push(["admin.rpc", fn, args]);
 			return Promise.resolve({ data: null, error: this.errorMarcar });
 		}
 
@@ -121,11 +123,13 @@ const VALIDO = {
 function preparar() {
 	const servidor = new ServidorFalso();
 	createServerMock.mockResolvedValue(servidor);
+	createAdminMock.mockReturnValue({ rpc: servidor.rpc.bind(servidor) });
 	return servidor;
 }
 
 afterEach(() => {
 	createServerMock.mockReset();
+	createAdminMock.mockReset();
 });
 
 describe("crearAcceso", () => {
@@ -141,7 +145,7 @@ describe("crearAcceso", () => {
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "marcar_contrasena_actualizada"],
+			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -243,7 +247,7 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2027" }],
-			["rpc", "marcar_contrasena_actualizada"],
+			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(reintento.status).toBe("success");
 		expect(reintento.nombreUsuarioFijado).toBe("diego_scz");
@@ -354,7 +358,7 @@ describe("crearAcceso", () => {
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "marcar_contrasena_actualizada"],
+			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",

@@ -74,7 +74,7 @@ export async function establecerNuevaContrasena(
 
 	// The new password meets the rule: clear a pending forced change. Not fatal:
 	// if it fails, the middleware sends the user to /auth/actualizar-contrasena.
-	const marcado = await marcarContrasenaActualizada(supabase);
+	const marcado = await marcarContrasenaActualizada(user.id);
 
 	if (!marcado.ok) {
 		console.error("[establecerNuevaContrasena] marcar_contrasena_actualizada falló");

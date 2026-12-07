@@ -219,7 +219,7 @@ export async function crearAcceso(
 	}
 
 	// Not fatal: if it fails, the middleware sends the user to /auth/actualizar-contrasena.
-	const marcado = await marcarContrasenaActualizada(supabase);
+	const marcado = await marcarContrasenaActualizada(user.id);
 
 	if (!marcado.ok) {
 		console.error("[crearAcceso] marcar_contrasena_actualizada falló");

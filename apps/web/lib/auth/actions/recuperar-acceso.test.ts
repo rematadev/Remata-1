@@ -61,14 +61,6 @@ class ServidorFalso {
 	errorUpdate: ErrorAuth | null = null;
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "otp", timestamp: ahoraSegundos() - 10 }]);
-	llamadasRpc: string[] = [];
-	errorRpc: { message: string } | null = null;
-
-	rpc(fn: string) {
-		this.llamadasRpc.push(fn);
-		return Promise.resolve({ data: null, error: this.errorRpc });
-	}
-
 	auth = {
 		signInWithOtp: (args: unknown) => {
 			this.llamadasOtp.push(args);
@@ -387,7 +379,7 @@ describe("verificarCodigoRecuperacion", () => {
 
 describe("establecerNuevaContrasena", () => {
 	it("updates the password and goes to the allowed redirect", async () => {
-		const { servidor } = preparar();
+		const { admin, servidor } = preparar();
 
 		const estado = await establecerNuevaContrasena(
 			initialNuevaContrasenaActionState,
@@ -399,7 +391,7 @@ describe("establecerNuevaContrasena", () => {
 		);
 
 		expect(servidor.llamadasUpdate).toEqual([{ password: "Nueva#Clave1" }]);
-		expect(servidor.llamadasRpc).toEqual(["marcar_contrasena_actualizada"]);
+		expect(admin.llamadasRpc).toEqual([["marcar_contrasena_actualizada", { p_usuario_id: "user-1" }]]);
 		expect(estado).toEqual({
 			status: "success",
 			message: "Listo, actualizamos tu contraseña.",
@@ -491,8 +483,8 @@ describe("establecerNuevaContrasena", () => {
 	});
 
 	it("still succeeds when clearing the forced-change flag fails (logged)", async () => {
-		const { servidor } = preparar();
-		servidor.errorRpc = { message: "boom" };
+		const { admin } = preparar();
+		admin.errorRpc = { message: "boom" };
 		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 		const estado = await establecerNuevaContrasena(
@@ -515,7 +507,7 @@ describe("establecerNuevaContrasena", () => {
 		expect(estadoDebil.fieldErrors).toEqual({
 			password: ["La contraseña no cumple los requisitos de seguridad."],
 		});
-		expect(debil.servidor.llamadasRpc).toEqual([]);
+		expect(debil.admin.llamadasRpc).toEqual([]);
 
 		const roto = preparar();
 		roto.servidor.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };

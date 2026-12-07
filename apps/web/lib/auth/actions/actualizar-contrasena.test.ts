@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock } = vi.hoisted(() => ({ createServerMock: vi.fn() }));
+const { createServerMock, createAdminMock } = vi.hoisted(() => ({ createServerMock: vi.fn(), createAdminMock: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createServerMock,
 }));
+
+vi.mock("@/lib/supabase/admin", () => ({ createAdminSupabaseClient: createAdminMock }));
 
 import { actualizarContrasena } from "./actualizar-contrasena";
 import { initialNuevaContrasenaActionState } from "./recuperar-acceso-state";
@@ -50,10 +52,10 @@ class ServidorFalso {
 		},
 	};
 
-	rpc(fn: string) {
-		this.pasos.push(["rpc", fn]);
+	rpcAdmin = (fn: string, args: object) => {
+		this.pasos.push(["admin.rpc", fn, args]);
 		return Promise.resolve({ data: null, error: this.errorRpc });
-	}
+	};
 
 	schema() {
 		return this;
@@ -84,11 +86,13 @@ function formulario(campos: Record<string, string>): FormData {
 function preparar() {
 	const servidor = new ServidorFalso();
 	createServerMock.mockResolvedValue(servidor);
+	createAdminMock.mockReturnValue({ rpc: servidor.rpcAdmin });
 	return servidor;
 }
 
 afterEach(() => {
 	createServerMock.mockReset();
+	createAdminMock.mockReset();
 });
 
 describe("actualizarContrasena", () => {
@@ -102,7 +106,7 @@ describe("actualizarContrasena", () => {
 
 		expect(servidor.pasos).toEqual([
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "marcar_contrasena_actualizada"],
+			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 			["select", "usuarios", "id", "id", "user-1"],
 		]);
 		expect(estado).toEqual({
@@ -217,7 +221,7 @@ describe("actualizarContrasena", () => {
 
 		expect(servidor.pasos).toEqual([
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "marcar_contrasena_actualizada"],
+			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 			["select", "usuarios", "id", "id", "user-1"],
 		]);
 		expect(estado.status).toBe("success");
@@ -250,6 +254,17 @@ describe("actualizarContrasena", () => {
 			fieldErrors: {},
 			nextStepHref: null,
 		});
+	});
+
+	it("keeps the flag (fail-closed) and logs without the admin client", async () => {
+		const servidor = preparar();
+		createAdminMock.mockReturnValue(null);
+		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const estado = await actualizarContrasena(initialNuevaContrasenaActionState, formulario(VALIDO));
+		expect(servidor.pasos).toEqual([["updateUser", { password: "Remata#2026" }]]);
+		expect(estado.message).toBe("Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.");
+		expect(consola).toHaveBeenCalled();
+		consola.mockRestore();
 	});
 
 	it("reports a missing server client", async () => {

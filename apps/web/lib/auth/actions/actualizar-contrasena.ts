@@ -76,7 +76,7 @@ export async function actualizarContrasena(
 		return error("No pudimos cambiar tu contraseña en este momento. Intentá de nuevo en un rato.");
 	}
 
-	const marcado = await marcarContrasenaActualizada(supabase);
+	const marcado = await marcarContrasenaActualizada(user.id);
 
 	if (!marcado.ok) {
 		return error("Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.");

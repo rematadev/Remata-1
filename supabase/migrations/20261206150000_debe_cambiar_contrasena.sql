@@ -42,32 +42,26 @@ revoke all on function public.usuarios_debe_cambiar_contrasena_protegida() from 
 -- Called by the app right after a successful password update (actualizar
 -- contraseña, nueva contraseña, crear acceso). It cannot check the password
 -- itself: the flag routes the user, the password rule is enforced by the app
--- schema and Supabase `password_requirements`.
-create or replace function public.marcar_contrasena_actualizada()
+-- schema and Supabase `password_requirements`. service_role only, or a client could skip the change.
+drop function if exists public.marcar_contrasena_actualizada();
+create or replace function public.marcar_contrasena_actualizada(p_usuario_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_user_id uuid := auth.uid();
 begin
-  if v_user_id is null then
-    raise exception 'Tu sesión ya no está activa.' using errcode = '42501';
-  end if;
-
   update public.usuarios
   set debe_cambiar_contrasena = false
-  where id = v_user_id
+  where id = p_usuario_id
     and debe_cambiar_contrasena;
 end;
 $$;
 
-alter function public.marcar_contrasena_actualizada() owner to postgres;
+alter function public.marcar_contrasena_actualizada(uuid) owner to postgres;
 
-revoke all on function public.marcar_contrasena_actualizada() from public;
-revoke all on function public.marcar_contrasena_actualizada() from anon;
-grant execute on function public.marcar_contrasena_actualizada() to authenticated, service_role;
+revoke all on function public.marcar_contrasena_actualizada(uuid) from public, anon, authenticated;
+grant execute on function public.marcar_contrasena_actualizada(uuid) to service_role;
 
-comment on function public.marcar_contrasena_actualizada() is
-'Limpia usuarios.debe_cambiar_contrasena de auth.uid(). Llamar solo después de cambiar la contraseña.';
+comment on function public.marcar_contrasena_actualizada(uuid) is
+'Solo service_role: limpia usuarios.debe_cambiar_contrasena de p_usuario_id. Llamar solo después de cambiar la contraseña.';

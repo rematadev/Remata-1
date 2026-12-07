@@ -1,9 +1,9 @@
 -- L3 (seguridad-login T1): usuarios.debe_cambiar_contrasena marca cuentas que
 -- entraron con una contraseña que no cumple la regla. El cliente no la puede
 -- cambiar directo; solo service_role o marcar_contrasena_actualizada() (que la
--- limpia para auth.uid()).
+-- limpia para p_usuario_id y solo la ejecuta service_role).
 begin;
-select plan(17);
+select plan(20);
 
 insert into auth.users (id, email, phone) values
   ('00000000-0000-0000-0000-0000000010a1', 'c1-contrasena@test.local', '59179991001'),
@@ -49,27 +49,29 @@ select lives_ok(
 reset role;
 select is((select debe_cambiar_contrasena from public.usuarios where id = '00000000-0000-0000-0000-0000000010a1'), true, 'rejected changes leave the flag set');
 
--- marcar_contrasena_actualizada clears it only for auth.uid().
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000010a1","role":"authenticated"}', true);
-select lives_ok($$select public.marcar_contrasena_actualizada()$$, 'the user can clear their own flag through the function');
+-- marcar_contrasena_actualizada(p_usuario_id) clears it only for the given user.
+set local role service_role;
+select lives_ok($$select public.marcar_contrasena_actualizada('00000000-0000-0000-0000-0000000010a1')$$, 'service_role can clear the flag through the function');
 reset role;
 select is((select debe_cambiar_contrasena from public.usuarios where id = '00000000-0000-0000-0000-0000000010a1'), false, 'the function cleared the caller flag');
 select is((select debe_cambiar_contrasena from public.usuarios where id = '00000000-0000-0000-0000-0000000010a2'), true, 'the function does not touch other users');
 
--- Without a session it is rejected; anon cannot execute it.
+-- Only service_role: a user cannot call it to skip the forced change.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000010a2","role":"authenticated"}', true);
 select throws_ok(
-  $$select public.marcar_contrasena_actualizada()$$,
-  '42501', 'Tu sesión ya no está activa.',
-  'the function needs auth.uid()'
+  $$select public.marcar_contrasena_actualizada('00000000-0000-0000-0000-0000000010a2')$$,
+  '42501', null,
+  'authenticated cannot call marcar_contrasena_actualizada'
 );
 reset role;
-select is(has_function_privilege('anon', 'public.marcar_contrasena_actualizada()', 'execute'), false, 'anon cannot execute marcar_contrasena_actualizada');
-select is(has_function_privilege('authenticated', 'public.marcar_contrasena_actualizada()', 'execute'), true, 'authenticated can execute marcar_contrasena_actualizada');
+select is((select debe_cambiar_contrasena from public.usuarios where id = '00000000-0000-0000-0000-0000000010a2'), true, 'the rejected call leaves the flag set');
+select hasnt_function('public', 'marcar_contrasena_actualizada', array[]::text[], 'the 0-arg auth.uid() version is gone');
+select is(has_function_privilege('anon', 'public.marcar_contrasena_actualizada(uuid)', 'execute'), false, 'anon cannot execute marcar_contrasena_actualizada');
+select is(has_function_privilege('authenticated', 'public.marcar_contrasena_actualizada(uuid)', 'execute'), false, 'authenticated cannot execute marcar_contrasena_actualizada');
+select is(has_function_privilege('service_role', 'public.marcar_contrasena_actualizada(uuid)', 'execute'), true, 'service_role can execute marcar_contrasena_actualizada');
 select is(
-  (select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.marcar_contrasena_actualizada()'::regprocedure),
+  (select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.marcar_contrasena_actualizada(uuid)'::regprocedure),
   true,
   'marcar_contrasena_actualizada is SECURITY DEFINER with an empty search_path'
 );

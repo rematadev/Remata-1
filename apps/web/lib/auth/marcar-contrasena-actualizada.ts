@@ -1,10 +1,11 @@
-import type { SupabasePublicClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import type { Database } from '@/lib/supabase/types';
 
 type Funcion = Database['public']['Functions']['marcar_contrasena_actualizada'];
 
 type MarcarContrasenaActualizadaRpc = (
-  fn: 'marcar_contrasena_actualizada'
+  fn: 'marcar_contrasena_actualizada',
+  args: Funcion['Args']
 ) => Promise<{ data: Funcion['Returns'] | null; error: { message: string } | null }>;
 
 /**
@@ -12,10 +13,15 @@ type MarcarContrasenaActualizadaRpc = (
  * cannot be written by the client; only this SECURITY DEFINER function or
  * service_role change it). Call it only after a successful password update.
  */
-export async function marcarContrasenaActualizada(supabase: SupabasePublicClient) {
+export async function marcarContrasenaActualizada(userId: string) {
+  const admin = createAdminSupabaseClient();
+  if (!admin) {
+    console.error('[marcarContrasenaActualizada] sin cliente admin: el flag queda');
+    return { ok: false };
+  }
   // bind: rpc is a class method that reads this.rest (same pattern as the other RPC callers).
-  const rpc = supabase.rpc.bind(supabase) as unknown as MarcarContrasenaActualizadaRpc;
-  const { error } = await rpc('marcar_contrasena_actualizada');
+  const rpc = admin.rpc.bind(admin) as unknown as MarcarContrasenaActualizadaRpc;
+  const { error } = await rpc('marcar_contrasena_actualizada', { p_usuario_id: userId });
 
   return { ok: !error };
 }
