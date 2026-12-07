@@ -817,6 +817,13 @@ describe("iniciarSesion lockout (S3)", () => {
 		);
 	});
 
+	it("releases the reservation on a network failure (status 0)", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "fetch failed", code: "unknown", status: 0 };
+		await iniciarSesion(initialIniciarSesionActionState, formulario());
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLiberar(1)]);
+	});
+
 	it("still answers a temporary failure and logs when releasing the reservation errors", async () => {
 		const { admin, servidor } = preparar();
 		admin.errorLiberar = { message: "boom" };
