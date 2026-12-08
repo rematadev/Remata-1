@@ -36,7 +36,7 @@ export function CoordinacionEntregaPanel({
   return (
     <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
       <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
-      <p className="mt-2 text-xs leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador)}</p>
+      <p className="mt-2 text-sm leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador)}</p>
 
       {coordinacion && (
         <PropuestaActual coordinacion={coordinacion} usuarioId={usuarioId} esComprador={esComprador} />
@@ -91,7 +91,7 @@ function PropuestaActual({
   const propuestoPor = propuestoPorMi ? 'Vos' : esComprador ? 'El vendedor' : 'El comprador';
 
   return (
-    <dl className="mt-3 flex flex-col gap-1.5 rounded-xl bg-white p-3 text-xs">
+    <dl className="mt-3 flex flex-col gap-1.5 rounded-xl bg-white p-3 text-sm">
       <div className="flex justify-between gap-2">
         <dt className="text-remata-stone">Modalidad</dt>
         <dd className="text-right font-medium text-remata-ink">{MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad]}</dd>
@@ -112,13 +112,13 @@ function PropuestaActual({
       </div>
       <div className="flex justify-between gap-2">
         <dt className="text-remata-stone">Comprador</dt>
-        <dd className={coordinacion.confirmadoCompradorEn ? 'font-medium text-emerald-600' : 'text-remata-stone'}>
+        <dd className={coordinacion.confirmadoCompradorEn ? 'font-medium text-emerald-700' : 'text-remata-stone'}>
           {coordinacion.confirmadoCompradorEn ? '✓ Confirmó' : 'Pendiente'}
         </dd>
       </div>
       <div className="flex justify-between gap-2">
         <dt className="text-remata-stone">Vendedor</dt>
-        <dd className={coordinacion.confirmadoVendedorEn ? 'font-medium text-emerald-600' : 'text-remata-stone'}>
+        <dd className={coordinacion.confirmadoVendedorEn ? 'font-medium text-emerald-700' : 'text-remata-stone'}>
           {coordinacion.confirmadoVendedorEn ? '✓ Confirmó' : 'Pendiente'}
         </dd>
       </div>
@@ -131,7 +131,7 @@ function MensajeEstado({ state }: { state: EntregaActionState }) {
   return (
     <p
       role={state.status === 'error' ? 'alert' : 'status'}
-      className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${
+      className={`mt-2 rounded-lg px-3 py-2 text-sm font-medium ${
         state.status === 'error' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
       }`}
     >
@@ -157,7 +157,7 @@ function ConfirmarHorarioForm({
       <input type="hidden" name="subastaId" value={subastaId} />
       {/* La propuesta mostrada: si cambió, la RPC rechaza la confirmación. */}
       <input type="hidden" name="revision" value={revision} />
-      <button type="submit" disabled={isPending} className="button-primary w-full text-xs disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="submit" disabled={isPending} className="button-primary w-full text-sm disabled:cursor-not-allowed disabled:opacity-60">
         {isPending ? 'Confirmando...' : 'Confirmar horario'}
       </button>
       <MensajeEstado state={state} />
@@ -230,17 +230,17 @@ function PropuestaForm({
 
   return (
     <form onSubmit={enviar} noValidate className="mt-4 flex flex-col gap-3 border-t border-remata-orange/15 pt-4">
-      <p className="text-xs font-bold text-remata-ink">{titulo}</p>
+      <p className="text-sm font-bold text-remata-ink">{titulo}</p>
 
       {esComprador && (
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-xs font-medium text-remata-stone">¿Cómo querés recibirlo?</legend>
+          <legend className="text-sm font-medium text-remata-stone">¿Cómo querés recibirlo?</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {(['delivery', 'pickup'] as const).map((opcion) => (
               <label
                 key={opcion}
-                className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-xs ${
-                  modalidad === opcion ? 'border-remata-orange text-remata-ink' : 'border-black/[0.08] text-remata-stone'
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm ${
+                  modalidad === opcion ? 'border-remata-orange text-remata-ink' : 'border-remata-control-outline text-remata-stone'
                 }`}
               >
                 <input type="radio" value={opcion} {...register('modalidad')} disabled={isPending} />
@@ -248,13 +248,13 @@ function PropuestaForm({
               </label>
             ))}
           </div>
-          {errors.modalidad && <p className="text-[11px] text-red-600">{errors.modalidad.message}</p>}
+          {errors.modalidad && <p className="text-sm text-red-600">{errors.modalidad.message}</p>}
         </fieldset>
       )}
 
       {esComprador && modalidad === 'delivery' && (
         <div className="flex flex-col gap-1">
-          <label htmlFor="direccion-entrega" className="text-xs font-medium text-remata-stone">Dirección de entrega</label>
+          <label htmlFor="direccion-entrega" className="text-sm font-medium text-remata-stone">Dirección de entrega</label>
           <input
             id="direccion-entrega"
             type="text"
@@ -262,25 +262,25 @@ function PropuestaForm({
             placeholder="Barrio, calle, número y referencia"
             {...register('direccion')}
             disabled={isPending}
-            className="rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-orange/40 focus:outline-none"
+            className="rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
           />
-          {errors.direccion && <p className="text-[11px] text-red-600">{errors.direccion.message}</p>}
+          {errors.direccion && <p className="text-sm text-red-600">{errors.direccion.message}</p>}
         </div>
       )}
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="horario-entrega" className="text-xs font-medium text-remata-stone">Fecha y hora (hora de Bolivia)</label>
+        <label htmlFor="horario-entrega" className="text-sm font-medium text-remata-stone">Fecha y hora (hora de Bolivia)</label>
         <input
           id="horario-entrega"
           type="datetime-local"
           {...register('horario')}
           disabled={isPending}
-          className="rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-orange/40 focus:outline-none"
+          className="rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
         />
-        {errors.horario && <p className="text-[11px] text-red-600">{errors.horario.message}</p>}
+        {errors.horario && <p className="text-sm text-red-600">{errors.horario.message}</p>}
       </div>
 
-      <button type="submit" disabled={isPending} className="button-secondary w-full text-xs disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="submit" disabled={isPending} className="button-secondary w-full text-sm disabled:cursor-not-allowed disabled:opacity-60">
         {isPending ? 'Enviando...' : 'Enviar propuesta'}
       </button>
       <MensajeEstado state={state} />

@@ -27,7 +27,7 @@ export default function GlobalError({ error, reset }: ErrorPageProps) {
         Tuvimos un problema cargando esta página. Podés intentar de nuevo o volver al inicio.
       </p>
       {error.digest && (
-        <p className="mt-2 font-mono text-xs text-remata-stone/50">
+        <p className="mt-2 font-mono text-sm text-remata-stone">
           Ref: {error.digest}
         </p>
       )}

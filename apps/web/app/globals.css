@@ -1,29 +1,33 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
 
 @theme {
-  /* ──────────────────────────────────────────────────────────────
-     NUEVA PALETA ÁMBAR/CREAM — Bolivian warm editorial
-     Los tokens mantienen los MISMOS NOMBRES que antes para que
-     todo el código existente herede el nuevo diseño sin cambios.
-     ────────────────────────────────────────────────────────────── */
-  --color-remata-orange: #D4680A;
-  --color-remata-ink:    #1A1209;
-  --color-remata-canvas: #FDF7EE;
-  --color-remata-stone:  #6B5B44;
-  --color-remata-white:  #FFFFFF;
-  --color-remata-sand:   #F5E5C8;
-  --color-remata-peach:  #FBEEDC;
+  /* Blanco y tinta: roles semánticos y alias para clases existentes. */
+  --color-remata-ink:           #0F172A;
+  --color-remata-secondary:     #334155;
+  --color-remata-canvas:        #FFFFFF;
+  --color-remata-white:         #FFFFFF;
+  --color-remata-accent:        #761B36;
+  --color-remata-accent-hover:  #59142A;
+  --color-remata-surface-ice:   #E1EBF5;
+  --color-remata-surface-muted: #F4F6F7;
+  --color-remata-surface-soft:  #E9EEF1;
+  /* Solo separadores decorativos; los controles usan control-outline. */
+  --color-remata-line:            #DCE3E7;
+  --color-remata-control-outline: var(--color-remata-secondary);
+  --color-remata-red-live:        #A31D48;
 
-  /* Nuevos tokens para casos específicos del nuevo diseño */
-  --color-remata-amber-dark: #7A3500;
-  --color-remata-red-live:   #C13A1A;
-  --color-remata-amber-soft: #FEF9F2;
+  --color-remata-orange:     var(--color-remata-accent);
+  --color-remata-stone:      var(--color-remata-secondary);
+  --color-remata-sand:       var(--color-remata-surface-soft);
+  --color-remata-peach:      var(--color-remata-surface-ice);
+  --color-remata-amber-dark: var(--color-remata-accent-hover);
+  --color-remata-amber-soft: var(--color-remata-surface-muted);
 
   /* ── Sombras ── */
-  --shadow-soft:   0 18px 60px rgba(26, 18, 9, 0.08);
-  --shadow-card:   0 8px 32px rgba(26, 18, 9, 0.09);
-  --shadow-amber:  0 4px 20px rgba(212, 104, 10, 0.28);
+  --shadow-soft:   0 18px 60px rgba(15, 23, 42, 0.08);
+  --shadow-card:   0 8px 32px rgba(15, 23, 42, 0.09);
+  --shadow-accent: 0 4px 20px rgba(118, 27, 54, 0.18);
+  --shadow-amber:  var(--shadow-accent);
 
   /* ── Layout ── */
   --radius-4xl: 2rem;
@@ -34,7 +38,7 @@
 
   /* ── Fuentes ── */
   --font-display: 'Playfair Display', Georgia, serif;
-  --font-body:    'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-body:    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 /* ── Animations ── */
@@ -61,20 +65,18 @@ html {
 
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top, rgba(212, 104, 10, 0.10), transparent 30%),
-    radial-gradient(circle at bottom right, rgba(26, 18, 9, 0.04), transparent 24%),
-    #FDF7EE;
-  color: #1A1209;
+  background: var(--color-remata-canvas);
+  color: var(--color-remata-ink);
 }
 
 ::selection {
-  background: rgba(212, 104, 10, 0.20);
+  background: var(--color-remata-surface-ice);
+  color: var(--color-remata-ink);
 }
 
 @layer base {
   * {
-    border-color: rgba(107, 91, 68, 0.12);
+    border-color: var(--color-remata-line);
   }
 
   body {
@@ -89,37 +91,26 @@ body {
     transition: color 0.2s;
   }
 
-  /* ── Headings con Playfair Display ──
-     Esto hace que TODO h1, h2, h3, h4 del proyecto adopte la
-     tipografía editorial automáticamente, sin tocar los componentes. */
-  h1 {
-    font-family: var(--font-display);
-    font-weight: 900;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
-  }
-  h2 {
-    font-family: var(--font-display);
+  /* Sans para lectura; font-display queda disponible para la marca. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-body);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-  }
-  h3 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.015em;
     line-height: 1.2;
   }
-  h4 {
-    font-family: var(--font-display);
+  h1 { letter-spacing: -0.025em; }
+  h2 { letter-spacing: -0.02em; }
+  h3 { letter-spacing: -0.015em; }
+  h4 { letter-spacing: -0.01em; }
+
+  .price-display, .stat-number {
+    font-family: var(--font-body);
     font-weight: 700;
-    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
-  /* Precios y números destacados — Playfair también */
-  .price-display, .stat-number {
-    font-family: var(--font-display);
-    font-weight: 700;
+  :focus-visible {
+    outline: 3px solid var(--color-remata-ink);
+    outline-offset: 4px;
   }
 }
 
@@ -138,18 +129,18 @@ body {
   /* ── Surfaces ── */
   .glass-panel {
     border-radius: 2rem;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--color-remata-line);
+    background: var(--color-remata-white);
     box-shadow: var(--shadow-soft);
     backdrop-filter: blur(12px);
   }
 
   .auth-surface {
     border-radius: 1.6rem;
-    border: 1px solid rgba(26, 18, 9, 0.08);
-    background-color: white;
+    border: 1px solid var(--color-remata-line);
+    background-color: var(--color-remata-white);
     padding: 1rem;
-    box-shadow: 0 12px 32px rgba(26, 18, 9, 0.05);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
   }
 
   /* ── Buttons ── */
@@ -159,23 +150,23 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
-    background-color: var(--color-remata-orange);
+    background-color: var(--color-remata-accent);
     padding: 0.75rem 1.5rem;
     font-family: var(--font-body);
     font-size: 0.9rem;
     font-weight: 500;
     color: var(--color-remata-white);
-    box-shadow: var(--shadow-amber);
+    box-shadow: var(--shadow-accent);
     transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
   }
   .button-primary:hover {
-    background-color: var(--color-remata-amber-dark);
+    background-color: var(--color-remata-accent-hover);
     transform: translateY(-2px);
-    box-shadow: 0 8px 28px rgba(212, 104, 10, 0.38);
+    box-shadow: 0 8px 28px rgba(118, 27, 54, 0.24);
   }
   .button-primary:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(212, 104, 10, 0.4);
+    outline: 3px solid var(--color-remata-ink);
+    outline-offset: 4px;
   }
   .button-primary:active { transform: translateY(1px); }
 
@@ -195,13 +186,13 @@ body {
     transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.15s;
   }
   .button-secondary:hover {
-    border-color: var(--color-remata-orange);
-    color: var(--color-remata-orange);
-    background: rgba(212, 104, 10, 0.04);
+    border-color: var(--color-remata-accent);
+    color: var(--color-remata-accent);
+    background: var(--color-remata-surface-muted);
   }
   .button-secondary:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(212, 104, 10, 0.2);
+    outline: 3px solid var(--color-remata-ink);
+    outline-offset: 4px;
   }
   .button-secondary:active { transform: translateY(1px); }
 
@@ -211,7 +202,7 @@ body {
     align-items: center;
     gap: 0.5rem;
     border-radius: 9999px;
-    border: 1px solid rgba(212, 104, 10, 0.20);
+    border: 1px solid var(--color-remata-line);
     background-color: var(--color-remata-sand);
     padding: 0.25rem 0.85rem;
     font-family: var(--font-body);
@@ -222,7 +213,7 @@ body {
     color: var(--color-remata-orange);
   }
 
-  /* ── Section tag (nuevo — con guión ámbar) ── */
+  /* ── Section tag ── */
   .section-tag {
     display: inline-flex;
     align-items: center;
@@ -245,9 +236,9 @@ body {
 
   /* ── Auction card (nuevo estilo compartido) ── */
   .auction-card {
-    background: white;
+    background: var(--color-remata-white);
     border-radius: 1.25rem;
-    border: 1px solid rgba(107, 91, 68, 0.10);
+    border: 1px solid var(--color-remata-line);
     overflow: hidden;
     transition: transform 0.25s var(--ease-fluid),
                 border-color 0.2s,
@@ -255,8 +246,8 @@ body {
   }
   .auction-card:hover {
     transform: translateY(-4px);
-    border-color: rgba(212, 104, 10, 0.25);
-    box-shadow: 0 18px 42px rgba(26, 18, 9, 0.12);
+    border-color: var(--color-remata-control-outline);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12);
   }
 
   /* ── Live badge ── */
@@ -287,8 +278,8 @@ body {
   .field-shell {
     width: 100%;
     border-radius: 1.5rem;
-    border: 1px solid rgba(26, 18, 9, 0.10);
-    background-color: white;
+    border: 1px solid var(--color-remata-control-outline);
+    background-color: var(--color-remata-white);
     padding: 0.875rem 1rem;
     font-family: var(--font-body);
     font-size: 0.875rem;
@@ -297,11 +288,13 @@ body {
     transition: all 0.2s;
   }
   .field-shell::placeholder {
-    color: rgba(107, 91, 68, 0.6);
+    color: var(--color-remata-secondary);
+    opacity: 1;
   }
   .field-shell:focus {
-    border-color: rgba(212, 104, 10, 0.5);
-    box-shadow: 0 0 0 4px rgba(212, 104, 10, 0.10);
+    border-color: var(--color-remata-accent);
+    outline: 3px solid var(--color-remata-ink);
+    outline-offset: 3px;
   }
 
   /* ── Feedback states ── */
@@ -346,7 +339,7 @@ body {
     top: -4rem;
     width: 55%;
     height: 110%;
-    background: linear-gradient(135deg, #F5E5C8 0%, #EDCA8A 45%, #D4A350 100%);
+    background: linear-gradient(135deg, var(--color-remata-surface-muted) 0%, var(--color-remata-surface-soft) 45%, var(--color-remata-line) 100%);
     transform: skewX(-8deg);
     opacity: 0.45;
     pointer-events: none;
@@ -364,13 +357,13 @@ body {
 
   /* ── Surface card (tarjetas genéricas de perfil/tienda/orden) ── */
   .surface-card {
-    background: white;
+    background: var(--color-remata-white);
     border-radius: 1.25rem;
-    border: 1px solid rgba(107, 91, 68, 0.10);
+    border: 1px solid var(--color-remata-line);
     padding: 1.25rem;
   }
 
-  /* ── Avatar ámbar (unifica los círculos iniciales del perfil, nav, tienda) ── */
+  /* ── Avatar (alias compartido de perfil, nav y tienda) ── */
   .avatar-amber {
     display: inline-flex;
     align-items: center;

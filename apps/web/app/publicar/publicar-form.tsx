@@ -71,13 +71,13 @@ export function PublicarForm() {
 			<div>
 				<label
 					htmlFor="pub-titulo"
-					className="mb-1.5 block text-xs font-semibold text-remata-ink"
+					className="mb-1.5 block text-sm font-semibold text-remata-ink"
 				>
 					Título del producto
 				</label>
 				<div className="relative">
 					<Package
-						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 						size={18}
 					/>
 					<input
@@ -91,7 +91,7 @@ export function PublicarForm() {
 					/>
 				</div>
 				{errors.titulo && (
-					<p className="mt-1 text-xs text-red-600">{errors.titulo[0]}</p>
+					<p className="mt-1 text-sm text-red-600">{errors.titulo[0]}</p>
 				)}
 			</div>
 
@@ -99,13 +99,13 @@ export function PublicarForm() {
 			<div>
 				<label
 					htmlFor="pub-desc"
-					className="mb-1.5 block text-xs font-semibold text-remata-ink"
+					className="mb-1.5 block text-sm font-semibold text-remata-ink"
 				>
 					Descripción
 				</label>
 				<div className="relative">
 					<FileText
-						className="pointer-events-none absolute left-3.5 top-3.5 text-remata-stone/40"
+						className="pointer-events-none absolute left-3.5 top-3.5 text-remata-secondary"
 						size={18}
 					/>
 					<textarea
@@ -119,7 +119,7 @@ export function PublicarForm() {
 					/>
 				</div>
 				{errors.descripcion && (
-					<p className="mt-1 text-xs text-red-600">{errors.descripcion[0]}</p>
+					<p className="mt-1 text-sm text-red-600">{errors.descripcion[0]}</p>
 				)}
 			</div>
 
@@ -129,13 +129,13 @@ export function PublicarForm() {
 				<div>
 					<label
 						htmlFor="pub-cat"
-						className="mb-1.5 block text-xs font-semibold text-remata-ink"
+						className="mb-1.5 block text-sm font-semibold text-remata-ink"
 					>
 						Categoría
 					</label>
 					<div className="relative">
 						<Layers
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 							size={18}
 						/>
 						<select
@@ -156,7 +156,7 @@ export function PublicarForm() {
 						</select>
 					</div>
 					{errors.categoriaId && (
-						<p className="mt-1 text-xs text-red-600">{errors.categoriaId[0]}</p>
+						<p className="mt-1 text-sm text-red-600">{errors.categoriaId[0]}</p>
 					)}
 				</div>
 
@@ -164,13 +164,13 @@ export function PublicarForm() {
 				<div>
 					<label
 						htmlFor="pub-cond"
-						className="mb-1.5 block text-xs font-semibold text-remata-ink"
+						className="mb-1.5 block text-sm font-semibold text-remata-ink"
 					>
 						Condición
 					</label>
 					<div className="relative">
 						<Tag
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 							size={18}
 						/>
 						<select
@@ -191,7 +191,7 @@ export function PublicarForm() {
 						</select>
 					</div>
 					{errors.condicion && (
-						<p className="mt-1 text-xs text-red-600">{errors.condicion[0]}</p>
+						<p className="mt-1 text-sm text-red-600">{errors.condicion[0]}</p>
 					)}
 				</div>
 			</div>
@@ -201,13 +201,13 @@ export function PublicarForm() {
 				<div>
 					<label
 						htmlFor="pub-precio"
-						className="mb-1.5 block text-xs font-semibold text-remata-ink"
+						className="mb-1.5 block text-sm font-semibold text-remata-ink"
 					>
 						Precio base (Bs)
 					</label>
 					<div className="relative">
 						<DollarSign
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 							size={18}
 						/>
 						<input
@@ -222,20 +222,20 @@ export function PublicarForm() {
 						/>
 					</div>
 					{errors.precioBase && (
-						<p className="mt-1 text-xs text-red-600">{errors.precioBase[0]}</p>
+						<p className="mt-1 text-sm text-red-600">{errors.precioBase[0]}</p>
 					)}
 				</div>
 
 				<div>
 					<label
 						htmlFor="pub-incr"
-						className="mb-1.5 block text-xs font-semibold text-remata-ink"
+						className="mb-1.5 block text-sm font-semibold text-remata-ink"
 					>
 						Incremento mínimo (Bs)
 					</label>
 					<div className="relative">
 						<DollarSign
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 							size={18}
 						/>
 						<input
@@ -251,7 +251,7 @@ export function PublicarForm() {
 						/>
 					</div>
 					{errors.incrementoMinimo && (
-						<p className="mt-1 text-xs text-red-600">
+						<p className="mt-1 text-sm text-red-600">
 							{errors.incrementoMinimo[0]}
 						</p>
 					)}
@@ -262,13 +262,13 @@ export function PublicarForm() {
 			<div>
 				<label
 					htmlFor="pub-dur"
-					className="mb-1.5 block text-xs font-semibold text-remata-ink"
+					className="mb-1.5 block text-sm font-semibold text-remata-ink"
 				>
 					Duración de la subasta
 				</label>
 				<div className="relative">
 					<Clock
-						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-stone/40"
+						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
 						size={18}
 					/>
 					<select
@@ -286,9 +286,9 @@ export function PublicarForm() {
 					</select>
 				</div>
 				{errors.duracion && (
-					<p className="mt-1 text-xs text-red-600">{errors.duracion[0]}</p>
+					<p className="mt-1 text-sm text-red-600">{errors.duracion[0]}</p>
 				)}
-				<p className="mt-1 text-[11px] text-remata-stone/70">
+				<p className="mt-1 text-sm text-remata-secondary">
 					El timer se extiende 2 minutos si hay una puja en el último minuto.
 				</p>
 			</div>

@@ -18,7 +18,7 @@ export function Hero() {
       <div className="container-shell relative">
         <div className="mx-auto max-w-2xl text-center">
           {/* Eyebrow */}
-          <div className="eyebrow mx-auto w-fit">
+          <div className="eyebrow mx-auto w-fit text-sm">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
@@ -48,12 +48,12 @@ export function Hero() {
 
           {/* Categorías rápidas */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <span className="text-xs text-remata-stone/60">Popular:</span>
+            <span className="text-sm text-remata-secondary">Popular:</span>
             {CATEGORIAS_RAPIDAS.map((cat) => (
               <Link
                 key={cat.nombre}
                 href={`/subastas?categoria=${cat.slug}`}
-                className="rounded-full border border-black/[0.06] bg-white px-3 py-1 text-xs font-medium text-remata-stone transition-all hover:border-remata-orange/30 hover:text-remata-orange"
+                className="rounded-full border border-black/[0.06] bg-white px-3 py-1 text-sm font-medium text-remata-stone transition-all hover:border-remata-orange/30 hover:text-remata-orange"
               >
                 {cat.nombre}
               </Link>

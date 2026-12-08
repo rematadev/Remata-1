@@ -17,7 +17,7 @@ export function FilterSection({ titulo, defaultOpen = true, children }: FilterSe
       <button
         type="button"
         onClick={() => setAbierto(!abierto)}
-        className="flex w-full items-center justify-between py-2 text-xs font-bold uppercase tracking-wider text-remata-stone/60 transition-colors hover:text-remata-ink"
+        className="flex w-full items-center justify-between py-2 text-sm font-bold uppercase tracking-wider text-remata-stone transition-colors hover:text-remata-ink"
       >
         {titulo}
         <ChevronDown

@@ -35,7 +35,7 @@ export default async function AuthCelularPage({ searchParams }: AuthCelularPageP
           </a>
         </p>
 
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-remata-stone/55">
+        <p className="mt-4 text-center text-sm leading-relaxed text-remata-stone">
           Al continuar, aceptás nuestros Términos de Servicio y Política de Privacidad.
           No compartimos tu número con terceros.
         </p>

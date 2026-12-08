@@ -17,7 +17,7 @@ export function CategoriasLanding() {
       <div className="container-shell">
         {/* Header */}
         <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow mx-auto w-fit">Explorá</div>
+          <div className="eyebrow mx-auto w-fit text-sm">Explorá</div>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-remata-ink sm:text-4xl">
             ¿Qué estás buscando?
           </h2>
@@ -32,7 +32,7 @@ export function CategoriasLanding() {
             <Link
               key={cat.slug}
               href={`/subastas?categoria=${cat.slug}`}
-              className="group flex flex-col items-center gap-3 rounded-2xl border border-black/[0.06] bg-white px-4 py-6 transition-all duration-300 hover:border-remata-orange/30 hover:shadow-[0_12px_40px_rgba(255,92,26,0.08)]"
+              className="group flex flex-col items-center gap-3 rounded-2xl border border-black/[0.06] bg-white px-4 py-6 transition-all duration-300 hover:border-remata-orange/30 hover:shadow-card"
             >
               <span className="text-3xl transition-transform duration-300 group-hover:scale-110">
                 {cat.icono}

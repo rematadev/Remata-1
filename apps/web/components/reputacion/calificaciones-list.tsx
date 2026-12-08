@@ -59,7 +59,7 @@ function CalificacionCard({
           </span>
           <time
             dateTime={fecha.toISOString()}
-            className="shrink-0 text-[10px] text-remata-stone"
+            className="shrink-0 text-xs text-remata-stone"
             title={fecha.toLocaleDateString('es-BO', {
               day: 'numeric',
               month: 'long',
@@ -79,7 +79,7 @@ function CalificacionCard({
               fill={i <= calificacion.puntaje ? 'currentColor' : 'none'}
               stroke="currentColor"
               strokeWidth={i <= calificacion.puntaje ? 0 : 1.5}
-              className={`h-3.5 w-3.5 ${i <= calificacion.puntaje ? 'text-amber-400' : 'text-remata-sand'}`}
+              className={`h-3.5 w-3.5 ${i <= calificacion.puntaje ? 'text-remata-accent' : 'text-remata-secondary'}`}
             >
               <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
             </svg>
@@ -88,14 +88,14 @@ function CalificacionCard({
 
         {/* Producto (si corresponde) */}
         {mostrarProducto && calificacion.productoTitulo && (
-          <p className="mt-1 text-[10px] text-remata-stone">
+          <p className="mt-1 text-xs text-remata-stone">
             Compró: {calificacion.productoTitulo}
           </p>
         )}
 
         {/* Comentario */}
         {calificacion.comentario && (
-          <p className="mt-1.5 text-xs leading-relaxed text-remata-ink/80">
+          <p className="mt-1.5 text-xs leading-relaxed text-remata-ink">
             {calificacion.comentario}
           </p>
         )}

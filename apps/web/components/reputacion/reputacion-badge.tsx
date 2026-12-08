@@ -25,7 +25,7 @@ export function ReputacionBadge({
         {/* Verificado */}
         {esVerificado && (
           <span
-            className="flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700"
+            className="flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700"
             title="Vendedor verificado: 5+ ventas, rating ≥ 4.0, sin disputas"
           >
             <svg viewBox="0 0 16 16" fill="currentColor" className="h-2.5 w-2.5">
@@ -37,8 +37,8 @@ export function ReputacionBadge({
 
         {/* Rating si tiene */}
         {promedioCalificacion !== null && (
-          <span className="flex items-center gap-0.5 text-[10px] font-semibold text-amber-600">
-            <svg viewBox="0 0 24 24" fill="currentColor" className="h-2.5 w-2.5 text-amber-400">
+          <span className="flex items-center gap-0.5 text-xs font-semibold text-remata-accent">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-2.5 w-2.5 text-remata-accent">
               <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
             </svg>
             {promedioCalificacion}
@@ -48,7 +48,7 @@ export function ReputacionBadge({
         {/* Insignia si no es 'nuevo' */}
         {insignia !== 'nuevo' && (
           <span
-            className="text-[10px]"
+            className="text-xs"
             title={config.label}
           >
             {config.icono}
@@ -67,9 +67,9 @@ export function ReputacionBadge({
         <span
           className={`
             inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold
-            ${insignia === 'elite' ? 'bg-gradient-to-r from-amber-100 to-amber-50 text-amber-800' : ''}
+            ${insignia === 'elite' ? 'bg-remata-accent text-white' : ''}
             ${insignia === 'premium' ? 'bg-violet-50 text-violet-700' : ''}
-            ${insignia === 'destacado' ? 'bg-orange-50 text-orange-700' : ''}
+            ${insignia === 'destacado' ? 'bg-remata-surface-ice text-remata-accent' : ''}
             ${insignia === 'activo' ? 'bg-blue-50 text-blue-700' : ''}
             ${insignia === 'nuevo' ? 'bg-remata-sand text-remata-stone' : ''}
           `}
@@ -101,7 +101,7 @@ export function ReputacionBadge({
                 fill={llena ? 'currentColor' : 'none'}
                 stroke="currentColor"
                 strokeWidth={llena ? 0 : 1.5}
-                className={`h-5 w-5 ${llena ? 'text-amber-400' : 'text-remata-sand'}`}
+                className={`h-5 w-5 ${llena ? 'text-remata-accent' : 'text-remata-secondary'}`}
               >
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
               </svg>

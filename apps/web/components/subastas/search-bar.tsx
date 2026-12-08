@@ -49,7 +49,7 @@ export function SearchBar() {
         <button
           type="button"
           onClick={handleClear}
-          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-remata-stone/50 transition-colors hover:bg-remata-sand hover:text-remata-ink"
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-remata-stone transition-colors hover:bg-remata-sand hover:text-remata-ink"
         >
           <X size={16} />
         </button>

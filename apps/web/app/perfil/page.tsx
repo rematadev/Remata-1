@@ -132,7 +132,7 @@ function NavRow({
 			>
 				{label}
 			</span>
-			<span className="text-remata-stone/50">→</span>
+			<span className="text-remata-secondary">→</span>
 		</Link>
 	);
 }

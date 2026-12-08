@@ -79,7 +79,7 @@ export function NavbarMobile({ isAuth }: NavbarMobileProps) {
               href={tab.href as Route}
               aria-current={isActive ? 'page' : undefined}
               className={`
-                flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition-all
+                flex flex-col items-center gap-1 rounded-xl min-w-0 flex-1 px-1 py-1.5 text-xs font-medium transition-all
                 ${isActive
                   ? 'text-remata-orange'
                   : 'text-remata-stone hover:text-remata-ink'

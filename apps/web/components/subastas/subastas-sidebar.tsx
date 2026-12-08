@@ -41,7 +41,7 @@ function Estrellas({ cantidad, max = 5 }: { cantidad: number; max?: number }) {
   return (
     <span className="inline-flex gap-0.5">
       {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < cantidad ? 'text-amber-400' : 'text-remata-stone/20'}>
+        <span key={i} className={i < cantidad ? 'text-remata-accent' : 'text-remata-secondary'}>
           ★
         </span>
       ))}
@@ -172,7 +172,7 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
             className={`
               flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm font-medium transition-all duration-200
               ${calificacionActiva === cal.valor
-                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-amber-300'
+                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-white'
                 : 'text-remata-stone hover:bg-remata-sand hover:text-remata-ink'
               }
             `}
