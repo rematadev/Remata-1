@@ -1,21 +1,85 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock("@/lib/subastas/actions", () => ({ pujarEnSubasta: vi.fn() }));
 
 import { getMockSubastaDetalle, MOCK_SUBASTAS } from "@/lib/mocks/data";
-import type { SubastaDetalle } from "@/lib/subastas/types";
+import { CONDICION_LABELS, type SubastaDetalle } from "@/lib/subastas/types";
+import { formatPrecio } from "@/lib/subastas/format";
 import { SubastaDetailView } from "./subasta-detail-view";
 
 function detalle(tiendaSlug: string | null): SubastaDetalle {
 	const base = getMockSubastaDetalle(MOCK_SUBASTAS[0]?.id ?? "");
 	if (!base) throw new Error("mock subasta not found");
-	return { ...base, vendedor: { id: "vend-1", nombreCompleto: "Carla Rojas", tiendaSlug } };
+	return { ...base, estado: "activa", finalizaEn: "2099-01-01T12:00:00Z", vendedor: { id: "vend-1", nombreCompleto: "Carla Rojas", tiendaSlug } };
 }
 
 afterEach(() => {
 	cleanup();
+});
+
+describe("SubastaDetailView presentation", () => {
+	it("exposes the auction region and readable live auction data before photos, details, seller and history", () => {
+		const subasta = detalle(null);
+		render(<SubastaDetailView subasta={subasta} pujasIniciales={[]} userId={null} />);
+		const title = screen.getByRole("heading", { level: 1, name: subasta.producto.titulo });
+		const auction = screen.getByRole("region", { name: "La subasta" });
+		const gallery = screen.getByRole("region", { name: "Fotos del producto" });
+		const details = screen.getByRole("region", { name: "Detalles del producto" });
+		const seller = screen.getByRole("region", { name: "Vendedor" });
+		const history = screen.getByRole("region", { name: "Actividad de pujas" });
+		const ordered = [title, auction, gallery, details, seller, history];
+		for (let i = 1; i < ordered.length; i++) {
+			expect(ordered[i - 1]!.compareDocumentPosition(ordered[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		}
+		expect(screen.getByText(CONDICION_LABELS[subasta.producto.condicion])).toBeTruthy();
+		expect(within(auction).getByText("Precio actual")).toBeTruthy();
+		expect(within(auction).getByText(formatPrecio(subasta.precioActual))).toBeTruthy();
+		expect(within(auction).getByText(`${subasta.totalPujas} pujas`)).toBeTruthy();
+		expect(within(auction).getByText(`Precio base: ${formatPrecio(subasta.producto.precioBase)}`)).toBeTruthy();
+		expect(within(auction).getByText(`Incremento mínimo: ${formatPrecio(subasta.incrementoMinimo)}`)).toBeTruthy();
+		expect(within(auction).getByText("Tiempo restante")).toBeTruthy();
+		expect(within(auction).queryByText("Terminó")).toBeNull();
+		expect(within(details).getByText(subasta.producto.descripcion)).toBeTruthy();
+	});
+
+	it("preserves the guest login destination and renders no bid form", () => {
+		const subasta = detalle(null);
+		const { container } = render(<SubastaDetailView subasta={subasta} pujasIniciales={[]} userId={null} />);
+		expect(screen.getByRole("link", { name: "Ingresá para pujar" }).getAttribute("href")).toBe(`/auth?redirect=/subastas/${subasta.id}`);
+		expect(container.querySelector("form")).toBeNull();
+	});
+
+	it("preserves the owner restriction without login or bid controls", () => {
+		const { container } = render(<SubastaDetailView subasta={detalle(null)} pujasIniciales={[]} userId="vend-1" />);
+		expect(screen.getByText("No podés pujar en tu propia subasta.")).toBeTruthy();
+		expect(container.querySelector("form")).toBeNull();
+		expect(screen.queryByRole("link", { name: "Ingresá para pujar" })).toBeNull();
+	});
+
+	it("renders exactly one real bidder form with the existing minimum and history", () => {
+		const subasta = detalle(null);
+		const monto = subasta.precioActual + subasta.incrementoMinimo;
+		const { container } = render(<SubastaDetailView subasta={subasta} userId="buyer-1" pujasIniciales={[{
+			id: "bid-1", compradorId: "buyer-1", compradorNombre: "Ana", monto: subasta.precioActual, creadaEn: "2026-01-01T12:00:00Z",
+		}]} />);
+		expect(container.querySelectorAll("form")).toHaveLength(1);
+		expect(screen.getByRole("spinbutton").getAttribute("min")).toBe(String(monto));
+		expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe(String(monto));
+		expect(screen.getByRole("button", { name: `Pujar ${formatPrecio(monto)}` })).toBeTruthy();
+		expect(screen.getByText("Vos")).toBeTruthy();
+		expect(screen.queryByRole("link", { name: "Ingresá para pujar" })).toBeNull();
+	});
+
+	it.each([null, "vend-1", "buyer-1"])("preserves ended behavior for %s", (userId) => {
+		const { container } = render(<SubastaDetailView subasta={{ ...detalle(null), estado: "finalizada", finalizaEn: "2000-01-01T12:00:00Z" }} pujasIniciales={[]} userId={userId} />);
+		expect(screen.getByText("Esta subasta terminó")).toBeTruthy();
+		expect(screen.getByText("Terminó")).toBeTruthy();
+		expect(container.querySelector("form")).toBeNull();
+		expect(screen.queryByRole("link", { name: "Ingresá para pujar" })).toBeNull();
+		expect(screen.queryByText("No podés pujar en tu propia subasta.")).toBeNull();
+	});
 });
 
 describe("SubastaDetailView seller", () => {

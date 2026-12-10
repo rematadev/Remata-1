@@ -5,6 +5,7 @@ import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { getPujasBySubasta } from '@/lib/subastas/queries-pujas';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { SubastaDetailView } from '@/components/subastas/subasta-detail-view';
+import styles from '@/components/subastas/subasta-detail-view.module.css';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 
@@ -64,7 +65,7 @@ export default async function SubastaDetailPage({ params }: SubastaDetailPagePro
   const userId = userLookup.status === 'authenticated' ? userLookup.user.id : null;
 
   return (
-    <main className="container-shell py-6 sm:py-8">
+    <main className={styles.page}>
       <SubastaDetailView
         subasta={subasta}
         pujasIniciales={pujas}
