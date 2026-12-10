@@ -20,11 +20,11 @@ insert into public.usuarios (id, telefono, nombre_completo, es_vendedor) values
 insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'tienda-test');
 
-insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto 1', 'buen_estado', 'reservado', 100),
-  ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto 2', 'buen_estado', 'reservado', 100),
-  ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto 3', 'buen_estado', 'reservado', 100),
-  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto 4', 'buen_estado', 'reservado', 100);
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto 1', 'buen_estado', 'reservado', 100),
+  ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto 2', 'buen_estado', 'reservado', 100),
+  ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto 3', 'buen_estado', 'reservado', 100),
+  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto 4', 'buen_estado', 'reservado', 100);
 
 insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, total_pujas, ganador_id, inicia_en, finaliza_en, finalizada_real_en) values
   ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000a1', 'finalizada', 200, 1, '00000000-0000-0000-0000-0000000000b1', now() - interval '2 days', now() - interval '1 hour', now() - interval '1 hour'),

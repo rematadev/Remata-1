@@ -34,8 +34,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 
 -- A user without a store publishes a product and an auction.
 select lives_ok(
-  $$insert into public.productos (id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-    ('00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'otros', 'Producto sin tienda', 'buen_estado', 'en_subasta', 100)$$,
+  $$insert into public.productos (id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+    ('00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'otros', 'otros-otros', 'Producto sin tienda', 'buen_estado', 'en_subasta', 100)$$,
   'a user can insert a product without tienda_id'
 );
 select is((select tienda_id from public.productos where id = '00000000-0000-0000-0000-000000000901'), null, 'the product has no store');
@@ -47,8 +47,8 @@ select lives_ok(
 
 -- Someone else's store is rejected, also via direct authenticated insert.
 select throws_ok(
-  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-    ('00000000-0000-0000-0000-000000000902', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a1', 'otros', 'Producto tienda ajena', 'buen_estado', 'borrador', 100)$$,
+  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+    ('00000000-0000-0000-0000-000000000902', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a1', 'otros', 'otros-otros', 'Producto tienda ajena', 'buen_estado', 'borrador', 100)$$,
   '23514', 'La tienda no pertenece al vendedor.',
   'authenticated insert with someone else''s store is rejected'
 );
@@ -64,8 +64,8 @@ reset role;
 
 -- Also enforced for privileged inserts (trigger, not only RLS).
 select throws_ok(
-  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-    ('00000000-0000-0000-0000-000000000903', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a1', 'otros', 'Producto tienda ajena 2', 'buen_estado', 'borrador', 100)$$,
+  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+    ('00000000-0000-0000-0000-000000000903', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a1', 'otros', 'otros-otros', 'Producto tienda ajena 2', 'buen_estado', 'borrador', 100)$$,
   '23514', 'La tienda no pertenece al vendedor.',
   'privileged insert with someone else''s store is rejected'
 );
@@ -74,8 +74,8 @@ select throws_ok(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000009a2","role":"authenticated"}', true);
 select lives_ok(
-  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-    ('00000000-0000-0000-0000-000000000904', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a2', 'otros', 'Producto tienda propia', 'buen_estado', 'borrador', 100)$$,
+  $$insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+    ('00000000-0000-0000-0000-000000000904', '00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a2', 'otros', 'otros-otros', 'Producto tienda propia', 'buen_estado', 'borrador', 100)$$,
   'a seller can insert a product in their own store'
 );
 reset role;

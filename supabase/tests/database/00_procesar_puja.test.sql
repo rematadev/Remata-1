@@ -16,8 +16,8 @@ insert into public.usuarios (id, telefono, nombre_completo, es_vendedor) values
 insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'tienda-test');
 
-insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto de prueba', 'buen_estado', 'en_subasta', 100);
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto de prueba', 'buen_estado', 'en_subasta', 100);
 
 -- Ends in 1 minute: a valid bid must extend it by 2 minutes.
 insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, incremento_minimo, total_pujas, inicia_en, finaliza_en) values
