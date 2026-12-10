@@ -1,12 +1,13 @@
 import Link from 'next/link';
+import { hrefFeedCategoria } from './atajos-categorias';
 import { HeroSearch } from './hero-search';
 
 const CATEGORIAS_RAPIDAS = [
-  { nombre: 'Electrónica', slug: 'electronica' },
-  { nombre: 'Vehículos', slug: 'vehiculos' },
-  { nombre: 'Hogar', slug: 'hogar' },
-  { nombre: 'Deportes', slug: 'deportes' },
-  { nombre: 'Gaming', slug: 'electronica' },
+  { nombre: 'Electrónica', href: hrefFeedCategoria('electronica') },
+  { nombre: 'Vehículos', href: hrefFeedCategoria('vehiculos') },
+  { nombre: 'Hogar', href: hrefFeedCategoria('hogar') },
+  { nombre: 'Deportes', href: hrefFeedCategoria('deportes') },
+  { nombre: 'Gaming', href: hrefFeedCategoria('electronica', 'electronica-consolas') },
 ] as const;
 
 export function Hero() {
@@ -52,7 +53,7 @@ export function Hero() {
             {CATEGORIAS_RAPIDAS.map((cat) => (
               <Link
                 key={cat.nombre}
-                href={`/subastas?categoria=${cat.slug}`}
+                href={cat.href}
                 className="rounded-full border border-black/[0.06] bg-white px-3 py-1 text-sm font-medium text-remata-stone transition-all hover:border-remata-orange/30 hover:text-remata-orange"
               >
                 {cat.nombre}

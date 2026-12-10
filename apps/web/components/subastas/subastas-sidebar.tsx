@@ -84,7 +84,13 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
     setFiltro(clave, actual === valor ? null : valor);
   }
 
-  const tieneAlgunFiltro = condicionActiva || duracionActiva || precioActivo || calificacionActiva || searchParams.get('categoria');
+  const tieneAlgunFiltro =
+    condicionActiva ||
+    duracionActiva ||
+    precioActivo ||
+    calificacionActiva ||
+    searchParams.get('categoria') ||
+    searchParams.get('subcategoria');
 
   function limpiarTodo() {
     const params = new URLSearchParams();
@@ -103,6 +109,7 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
         </div>
         {tieneAlgunFiltro && (
           <button
+            type="button"
             onClick={limpiarTodo}
             className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-remata-orange transition-colors hover:bg-remata-peach/60"
           >
