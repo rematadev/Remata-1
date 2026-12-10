@@ -2,7 +2,7 @@
 -- subcategoría obligatoria que pertenece a su categoría; los productos
 -- existentes pasan a "<categoria>-otros"; lectura pública como categorias.
 begin;
-select plan(22);
+select plan(23);
 
 -- Schema
 select has_table('public', 'subcategorias', 'subcategorias table exists');
@@ -52,6 +52,14 @@ select results_eq(
   $$select categoria_id, nombre, orden::int from public.subcategorias where id = 'electronica-celulares'$$,
   $$values ('electronica', 'Celulares', 1)$$,
   'Celulares is the first subcategory of Electrónica'
+);
+
+select ok(
+  exists (
+    select 1 from public.productos
+    where vendedor_id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0001'
+  ),
+  'demo products exist to exercise migration backfill'
 );
 
 -- Backfill: the demo seed products moved to their category's "Otros".

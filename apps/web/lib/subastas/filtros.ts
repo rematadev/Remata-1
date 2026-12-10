@@ -70,6 +70,7 @@ function filtrarPorBusqueda(subastas: SubastaFeedItem[], termino: string): Subas
     if (s.producto.titulo.toLowerCase().includes(q)) return true;
     const subcategoria = getSubcategoria(s.producto.subcategoriaId);
     return (
+      qSinTildes !== '' &&
       subcategoria !== undefined &&
       !subcategoria.id.endsWith('-otros') &&
       sinTildes(subcategoria.nombre).includes(qSinTildes)

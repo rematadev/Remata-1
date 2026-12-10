@@ -69,6 +69,11 @@ describe('aplicarFiltros — búsqueda q', () => {
     expect(ids(aplicarFiltros([...TODAS, VARIOS, OTROS_EN_TITULO], { q: 'otros' }))).toEqual(['7']);
   });
 
+  it('no coincide por subcategoría si la consulta solo contiene una tilde', () => {
+    const literal = item('8', 'Título con tilde aislada ́', 'hogar', 'hogar-otros');
+    expect(ids(aplicarFiltros([...TODAS, literal], { q: '́' }))).toEqual(['8']);
+  });
+
   it('q vacío no filtra', () => {
     expect(ids(aplicarFiltros(TODAS, { q: '' }))).toEqual(ids(TODAS));
   });
