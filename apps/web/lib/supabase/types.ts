@@ -103,6 +103,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      subcategorias: {
+        Row: {
+          id: string;
+          categoria_id: string;
+          nombre: string;
+          orden: number;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          categoria_id: string;
+          nombre: string;
+          orden?: number;
+          created_at?: string;
+        };
+        Update: {
+          categoria_id?: string;
+          nombre?: string;
+          orden?: number;
+        };
+        Relationships: [];
+      };
       coordinacion_entrega: {
         Row: {
           id: string;
@@ -182,6 +204,8 @@ export type Database = {
           tienda_id: string | null;
           vendedor_id: string;
           categoria_id: string;
+          /** Tiene que pertenecer a categoria_id (FK compuesta a subcategorias). */
+          subcategoria_id: string;
           titulo: string;
           descripcion: string;
           condicion: CondicionProducto;
@@ -198,6 +222,7 @@ export type Database = {
           tienda_id?: string | null;
           vendedor_id: string;
           categoria_id: string;
+          subcategoria_id: string;
           titulo: string;
           descripcion?: string;
           condicion: CondicionProducto;
@@ -211,6 +236,7 @@ export type Database = {
         Update: {
           tienda_id?: string | null;
           categoria_id?: string;
+          subcategoria_id?: string;
           titulo?: string;
           descripcion?: string;
           condicion?: CondicionProducto;

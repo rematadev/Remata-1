@@ -1,8 +1,11 @@
 import type { SubastaFeedItem } from './types';
 import type { CondicionProducto } from '@/lib/supabase/types';
+import { esSubcategoriaDe, getSubcategoria } from '@/lib/categorias/catalogo';
 
 export type FiltrosSubasta = {
   categoria?: string;
+  /** Solo aplica si pertenece a `categoria`; si no, se ignora. */
+  subcategoria?: string;
   q?: string;
   condicion?: string;
   duracion?: string;
@@ -52,9 +55,26 @@ function filtrarPorPrecio(subastas: SubastaFeedItem[], precio: string): SubastaF
   return subastas.filter((s) => s.precioActual >= min && s.precioActual <= max);
 }
 
+function sinTildes(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/**
+ * Título: como siempre (minúsculas). Subcategoría: además sin tildes.
+ * Las "Otros" no cuentan por nombre: buscar "otros" traería todo lo no clasificado.
+ */
 function filtrarPorBusqueda(subastas: SubastaFeedItem[], termino: string): SubastaFeedItem[] {
   const q = termino.toLowerCase();
-  return subastas.filter((s) => s.producto.titulo.toLowerCase().includes(q));
+  const qSinTildes = sinTildes(termino);
+  return subastas.filter((s) => {
+    if (s.producto.titulo.toLowerCase().includes(q)) return true;
+    const subcategoria = getSubcategoria(s.producto.subcategoriaId);
+    return (
+      subcategoria !== undefined &&
+      !subcategoria.id.endsWith('-otros') &&
+      sinTildes(subcategoria.nombre).includes(qSinTildes)
+    );
+  });
 }
 
 export function aplicarFiltros(subastas: SubastaFeedItem[], filtros: FiltrosSubasta): SubastaFeedItem[] {
@@ -62,6 +82,11 @@ export function aplicarFiltros(subastas: SubastaFeedItem[], filtros: FiltrosSuba
 
   if (filtros.categoria) {
     resultado = resultado.filter((s) => s.producto.categoriaId === filtros.categoria);
+
+    const subcategoria = filtros.subcategoria;
+    if (subcategoria && esSubcategoriaDe(filtros.categoria, subcategoria)) {
+      resultado = resultado.filter((s) => s.producto.subcategoriaId === subcategoria);
+    }
   }
 
   if (filtros.q) {

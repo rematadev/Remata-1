@@ -6,13 +6,14 @@
  */
 
 import type {
-  SubastaFeedItem, SubastaDetalle, PujaItem, Categoria, TiendaPublica,
+  SubastaFeedItem, SubastaDetalle, PujaItem, TiendaPublica,
   VendedorStats, OrdenDetalle, ReputacionResumen, CalificacionItem,
   ReputacionCompacta,
 } from '@/lib/subastas/types';
 import { calcularInsignia } from '@/lib/subastas/types';
 import { calcularComision } from '@/lib/subastas/ordenes';
 import type { CondicionProducto, EstadoSubasta } from '@/lib/supabase/types';
+import type { CategoriaId, SubcategoriaId } from '@/lib/categorias/catalogo';
 import type { CurrentUserLookup } from '@/lib/types/auth';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -45,7 +46,8 @@ function crearSubasta(overrides: {
   id: string;
   titulo: string;
   condicion: CondicionProducto;
-  categoriaId: string;
+  categoriaId: CategoriaId;
+  subcategoriaId: SubcategoriaId;
   precioActual: number;
   precioBase?: number;
   incrementoMinimo?: number;
@@ -75,6 +77,7 @@ function crearSubasta(overrides: {
       condicion: overrides.condicion,
       fotos: [foto(overrides.fotoSeed), foto(overrides.fotoSeed + 100)],
       categoriaId: overrides.categoriaId,
+      subcategoriaId: overrides.subcategoriaId,
     },
     vendedor: overrides.vendedor,
     _detalle: {
@@ -93,6 +96,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'iPhone 15 Pro Max 256GB — Batería 96%',
     condicion: 'como_nuevo',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-celulares',
     precioActual: 4800,
     precioBase: 3500,
     incrementoMinimo: 50,
@@ -109,6 +113,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'MacBook Air M2 2023 — 8GB/512GB Midnight',
     condicion: 'como_nuevo',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-computadoras',
     precioActual: 6800,
     precioBase: 5500,
     incrementoMinimo: 100,
@@ -124,6 +129,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'PS5 Slim Digital + 2 mandos + 8 juegos',
     condicion: 'nuevo_sin_etiqueta',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-consolas',
     precioActual: 3400,
     precioBase: 2500,
     incrementoMinimo: 50,
@@ -140,6 +146,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Samsung Galaxy S24 Ultra 512GB Titanium',
     condicion: 'nuevo_con_etiqueta',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-celulares',
     precioActual: 5200,
     precioBase: 4800,
     incrementoMinimo: 50,
@@ -154,6 +161,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'AirPods Pro 2 USB-C — sellados',
     condicion: 'nuevo_con_etiqueta',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-audio',
     precioActual: 980,
     precioBase: 800,
     incrementoMinimo: 20,
@@ -170,6 +178,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Scooter eléctrico Xiaomi Pro 2 — 45km autonomía',
     condicion: 'buen_estado',
     categoriaId: 'vehiculos',
+    subcategoriaId: 'vehiculos-scooters-bicis-electricas',
     precioActual: 2200,
     precioBase: 1500,
     incrementoMinimo: 50,
@@ -185,6 +194,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Casco AGV K3 talle M — casi sin uso',
     condicion: 'como_nuevo',
     categoriaId: 'vehiculos',
+    subcategoriaId: 'vehiculos-accesorios',
     precioActual: 650,
     precioBase: 400,
     incrementoMinimo: 20,
@@ -201,6 +211,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Bicicleta Trek Marlin 7 Aro 29 — Shimano Deore',
     condicion: 'buen_estado',
     categoriaId: 'deportes',
+    subcategoriaId: 'deportes-bicicletas',
     precioActual: 5100,
     precioBase: 4200,
     incrementoMinimo: 100,
@@ -216,6 +227,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Mancuernas ajustables 24kg c/u — par completo',
     condicion: 'buen_estado',
     categoriaId: 'deportes',
+    subcategoriaId: 'deportes-gimnasio-fitness',
     precioActual: 850,
     precioBase: 600,
     incrementoMinimo: 20,
@@ -232,6 +244,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Sofá esquinero 3 cuerpos gris — tela premium',
     condicion: 'buen_estado',
     categoriaId: 'hogar',
+    subcategoriaId: 'hogar-muebles',
     precioActual: 3200,
     precioBase: 2800,
     incrementoMinimo: 50,
@@ -247,6 +260,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Aire acondicionado split 12000 BTU Midea',
     condicion: 'buen_estado',
     categoriaId: 'hogar',
+    subcategoriaId: 'hogar-climatizacion',
     precioActual: 1800,
     precioBase: 1400,
     incrementoMinimo: 50,
@@ -263,6 +277,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Nike Air Jordan 1 Retro High OG — talle 42',
     condicion: 'nuevo_con_etiqueta',
     categoriaId: 'ropa',
+    subcategoriaId: 'ropa-calzado',
     precioActual: 1100,
     precioBase: 800,
     incrementoMinimo: 20,
@@ -280,6 +295,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Nintendo Switch OLED + 3 juegos',
     condicion: 'como_nuevo',
     categoriaId: 'electronica',
+    subcategoriaId: 'electronica-consolas',
     precioActual: 2100,
     precioBase: 1600,
     totalPujas: 11,
@@ -294,6 +310,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Guitarra acústica Yamaha FG800',
     condicion: 'buen_estado',
     categoriaId: 'otros',
+    subcategoriaId: 'otros-instrumentos-musicales',
     precioActual: 750,
     precioBase: 500,
     totalPujas: 6,
@@ -308,6 +325,7 @@ const MOCK_SUBASTAS_RAW = [
     titulo: 'Reloj Casio G-Shock GA-2100 "CasiOak"',
     condicion: 'nuevo_sin_etiqueta',
     categoriaId: 'ropa',
+    subcategoriaId: 'ropa-relojes-joyas-lentes',
     precioActual: 480,
     precioBase: 300,
     totalPujas: 7,
@@ -382,20 +400,6 @@ export function getMockPujas(subastaId: string): PujaItem[] {
 
   return pujas;
 }
-
-/** Categorías mock */
-export const MOCK_CATEGORIAS: Categoria[] = [
-  { id: 'electronica', nombre: 'Electrónica', icono: '📱', orden: 1 },
-  { id: 'vehiculos', nombre: 'Vehículos y motos', icono: '🚗', orden: 2 },
-  { id: 'hogar', nombre: 'Hogar y muebles', icono: '🛋️', orden: 3 },
-  { id: 'ropa', nombre: 'Ropa y accesorios', icono: '👕', orden: 4 },
-  { id: 'deportes', nombre: 'Deportes y aire libre', icono: '⚽', orden: 5 },
-  { id: 'herramientas', nombre: 'Herramientas', icono: '🔧', orden: 6 },
-  { id: 'juguetes', nombre: 'Juguetes y niños', icono: '🧸', orden: 7 },
-  { id: 'libros', nombre: 'Libros y educación', icono: '📚', orden: 8 },
-  { id: 'mascotas', nombre: 'Mascotas', icono: '🐕', orden: 9 },
-  { id: 'otros', nombre: 'Otros', icono: '📦', orden: 10 },
-];
 
 /** Tienda mock por slug */
 export function getMockTienda(slug: string): TiendaPublica | null {

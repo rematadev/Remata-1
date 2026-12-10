@@ -1,10 +1,10 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
 import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, TiendaPublica, VendedorStats, OrdenDetalle, OrdenResumen, ReputacionResumen } from './types';
+import { CATEGORIAS } from '@/lib/categorias/catalogo';
 import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
   MOCK_SUBASTAS,
-  MOCK_CATEGORIAS,
   MOCK_COMPRADOR_ID,
   getMockSubastaDetalle,
   getMockTienda,
@@ -93,7 +93,8 @@ async function hidratarSubastas(
           titulo: producto.titulo,
           condicion: producto.condicion,
           fotos,
-          categoriaId: producto.categoria_id
+          categoriaId: producto.categoria_id,
+          subcategoriaId: producto.subcategoria_id
         },
         vendedor: {
           id: vendedor.id,
@@ -280,6 +281,7 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
       condicion: producto.condicion,
       fotos,
       categoriaId: producto.categoria_id,
+      subcategoriaId: producto.subcategoria_id,
       precioBase: producto.precio_base
     },
     vendedor: {
@@ -638,7 +640,7 @@ export async function getCategorias(): Promise<Categoria[]> {
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    return MOCK_CATEGORIAS;
+    return CATEGORIAS.map(({ id, nombre, icono, orden }) => ({ id, nombre, icono, orden }));
   }
 
   const { data, error } = await supabase
