@@ -51,7 +51,7 @@ export function NavbarMobile({ isAuth }: NavbarMobileProps) {
       : []),
     {
       href: isAuth ? '/mis-ordenes' : '/auth',
-      label: isAuth ? 'Órdenes' : 'Ingresar',
+      label: isAuth ? 'Pujas' : 'Ingresar',
       icon: ShoppingBag,
       match: (p) => p.startsWith('/mis-ordenes'),
     },

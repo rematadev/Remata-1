@@ -48,7 +48,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
         {/* Breadcrumb */}
         <nav className="mb-4 flex items-center gap-2 text-xs text-remata-stone">
           <Link href="/mis-ordenes" className="hover:text-remata-orange">
-            Mis ordenes
+            Mis pujas
           </Link>
           <span>&rsaquo;</span>
           <span className="text-remata-ink font-medium">Orden</span>

@@ -94,13 +94,13 @@ export default async function PerfilPage() {
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
 					<h2 className="text-base font-bold text-remata-ink">Actividad</h2>
 					<nav className="mt-3 flex flex-col">
-						<NavRow href="/mis-subastas" label="Mis subastas" />
+						<NavRow href="/mis-subastas" label="Mis publicaciones" />
 						<NavRow
 							href="/publicar"
 							label="Publicar nueva subasta"
 							accent
 						/>
-						<NavRow href="/mis-ordenes" label="Mis órdenes" />
+						<NavRow href="/mis-ordenes" label="Mis pujas" />
 					</nav>
 				</section>
 

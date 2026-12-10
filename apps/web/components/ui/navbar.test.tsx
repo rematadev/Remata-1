@@ -51,16 +51,21 @@ function secciones(contenedor: HTMLElement) {
 }
 
 describe("Navbar", () => {
-	it("shows Mis subastas and Publicar to a signed-in user without a store", async () => {
+	it("shows Mis publicaciones, Mis pujas and Publicar to a signed-in user without a store", async () => {
 		getCurrentUserMock.mockResolvedValue(sesion(PERFIL_SIN_TIENDA));
 
 		const { container } = render(await Navbar());
 
 		const header = container.querySelector<HTMLElement>("[data-navbar]");
 		if (!header) throw new Error("navbar not found");
-		expect(within(header).getByRole("link", { name: "Mis subastas" }).getAttribute("href")).toBe(
+		expect(within(header).getByRole("link", { name: "Mis publicaciones" }).getAttribute("href")).toBe(
 			"/mis-subastas",
 		);
+		expect(within(header).getByRole("link", { name: "Mis pujas" }).getAttribute("href")).toBe(
+			"/mis-ordenes",
+		);
+		expect(within(header).queryByText("Mis subastas")).toBeNull();
+		expect(within(header).queryByText("Mis órdenes")).toBeNull();
 		expect(within(header).getByRole("link", { name: "+ Publicar" }).getAttribute("href")).toBe("/publicar");
 
 		const bottomNav = container.querySelector<HTMLElement>("[data-bottomnav]");
@@ -87,7 +92,7 @@ describe("Navbar", () => {
 				"Subastas",
 				"Publicar",
 				"Mi tienda",
-				"Órdenes",
+				"Pujas",
 				"Perfil",
 			]);
 			cleanup();
@@ -118,7 +123,7 @@ describe("Navbar", () => {
 		}
 	});
 
-	it("keeps Publicar and Mis subastas hidden for a visitor", async () => {
+	it("keeps Publicar and Mis publicaciones hidden for a visitor", async () => {
 		getCurrentUserMock.mockResolvedValue({ status: "anonymous", user: null, message: null });
 
 		const { container } = render(await Navbar());
