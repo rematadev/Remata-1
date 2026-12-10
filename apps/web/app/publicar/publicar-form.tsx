@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
 	Package,
@@ -8,26 +8,16 @@ import {
 	DollarSign,
 	Clock,
 	FileText,
+	Info,
 	Layers,
+	ListTree,
 } from "lucide-react";
+import { CATEGORIAS, getSubcategorias } from "@/lib/categorias/catalogo";
 import { publicarProducto } from "@/lib/publicar/actions";
 import { initialPublicarActionState } from "@/lib/publicar/action-state";
 import { CONDICION_LABELS } from "@/lib/subastas/types";
 import type { CondicionProducto } from "@/lib/supabase/types";
 import type { Route } from "next";
-
-const CATEGORIAS = [
-	{ id: "electronica", nombre: "Electrónica", icono: "📱" },
-	{ id: "vehiculos", nombre: "Vehículos y motos", icono: "🚗" },
-	{ id: "hogar", nombre: "Hogar y muebles", icono: "🛋️" },
-	{ id: "ropa", nombre: "Ropa y accesorios", icono: "👕" },
-	{ id: "deportes", nombre: "Deportes y aire libre", icono: "⚽" },
-	{ id: "herramientas", nombre: "Herramientas", icono: "🔧" },
-	{ id: "juguetes", nombre: "Juguetes y niños", icono: "🧸" },
-	{ id: "libros", nombre: "Libros y educación", icono: "📚" },
-	{ id: "mascotas", nombre: "Mascotas", icono: "🐕" },
-	{ id: "otros", nombre: "Otros", icono: "📦" },
-] as const;
 
 const CONDICIONES: { value: CondicionProducto; label: string }[] = [
 	{ value: "nuevo_con_etiqueta", label: CONDICION_LABELS.nuevo_con_etiqueta },
@@ -64,6 +54,12 @@ export function PublicarForm() {
 	}, [state?.status, state?.subastaId, router]);
 
 	const errors = state?.fieldErrors ?? {};
+
+	// La subcategoría depende de la categoría: cambiar la categoría la limpia.
+	const [categoriaId, setCategoriaId] = useState("");
+	const [subcategoriaId, setSubcategoriaId] = useState("");
+	const subcategorias = getSubcategorias(categoriaId);
+	const sinCategoria = subcategorias.length === 0;
 
 	return (
 		<form action={formAction} className="flex flex-col gap-5">
@@ -123,77 +119,131 @@ export function PublicarForm() {
 				)}
 			</div>
 
-			{/* Categoría + Condición en 2 cols */}
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				{/* Categoría */}
-				<div>
-					<label
-						htmlFor="pub-cat"
-						className="mb-1.5 block text-sm font-semibold text-remata-ink"
-					>
-						Categoría
-					</label>
-					<div className="relative">
-						<Layers
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
-							size={18}
-						/>
-						<select
-							id="pub-cat"
-							name="categoriaId"
-							aria-invalid={!!errors.categoriaId}
-							className="field-shell appearance-none pl-10 pr-8"
-							defaultValue=""
+			{/* Categoría + Subcategoría en 2 cols */}
+			<div className="flex flex-col gap-3">
+				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					{/* Categoría */}
+					<div>
+						<label
+							htmlFor="pub-cat"
+							className="mb-1.5 block text-sm font-semibold text-remata-ink"
 						>
-							<option value="" disabled>
-								Elegir...
-							</option>
-							{CATEGORIAS.map((cat) => (
-								<option key={cat.id} value={cat.id}>
-									{cat.icono} {cat.nombre}
+							Categoría
+						</label>
+						<div className="relative">
+							<Layers
+								className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
+								size={18}
+							/>
+							<select
+								id="pub-cat"
+								name="categoriaId"
+								aria-invalid={!!errors.categoriaId}
+								className="field-shell appearance-none pl-10 pr-8"
+								value={categoriaId}
+								onChange={(event) => {
+									setCategoriaId(event.target.value);
+									setSubcategoriaId("");
+								}}
+							>
+								<option value="" disabled>
+									Elegir...
 								</option>
-							))}
-						</select>
+								{CATEGORIAS.map((cat) => (
+									<option key={cat.id} value={cat.id}>
+										{cat.icono} {cat.nombre}
+									</option>
+								))}
+							</select>
+						</div>
+						{errors.categoriaId && (
+							<p className="mt-1 text-sm text-red-600">{errors.categoriaId[0]}</p>
+						)}
 					</div>
-					{errors.categoriaId && (
-						<p className="mt-1 text-sm text-red-600">{errors.categoriaId[0]}</p>
-					)}
+
+					{/* Subcategoría */}
+					<div>
+						<label
+							htmlFor="pub-subcat"
+							className="mb-1.5 block text-sm font-semibold text-remata-ink"
+						>
+							Subcategoría
+						</label>
+						<div className="relative">
+							<ListTree
+								className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
+								size={18}
+							/>
+							<select
+								id="pub-subcat"
+								name="subcategoriaId"
+								required
+								disabled={sinCategoria}
+								aria-invalid={!!errors.subcategoriaId}
+								className="field-shell appearance-none pl-10 pr-8 disabled:cursor-not-allowed"
+								value={subcategoriaId}
+								onChange={(event) => setSubcategoriaId(event.target.value)}
+							>
+								<option value="" disabled>
+									{sinCategoria ? "Elegí primero una categoría" : "Elegir..."}
+								</option>
+								{subcategorias.map((sub) => (
+									<option key={sub.id} value={sub.id}>
+										{sub.nombre}
+									</option>
+								))}
+							</select>
+						</div>
+						{errors.subcategoriaId && (
+							<p className="mt-1 text-sm text-red-600">
+								{errors.subcategoriaId[0]}
+							</p>
+						)}
+					</div>
 				</div>
 
-				{/* Condición */}
-				<div>
-					<label
-						htmlFor="pub-cond"
-						className="mb-1.5 block text-sm font-semibold text-remata-ink"
+				<p
+					role="note"
+					className="flex items-start gap-2 rounded-xl bg-remata-surface-ice px-3.5 py-3 text-sm text-remata-ink"
+				>
+					<Info className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
+					<span>No se permiten animales, plantas ni nada vivo. Autos y motos todavía no.</span>
+				</p>
+			</div>
+
+			{/* Condición */}
+			<div>
+				<label
+					htmlFor="pub-cond"
+					className="mb-1.5 block text-sm font-semibold text-remata-ink"
+				>
+					Condición
+				</label>
+				<div className="relative">
+					<Tag
+						className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
+						size={18}
+					/>
+					<select
+						id="pub-cond"
+						name="condicion"
+						aria-invalid={!!errors.condicion}
+						className="field-shell appearance-none pl-10 pr-8"
+						defaultValue=""
 					>
-						Condición
-					</label>
-					<div className="relative">
-						<Tag
-							className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-remata-secondary"
-							size={18}
-						/>
-						<select
-							id="pub-cond"
-							name="condicion"
-							aria-invalid={!!errors.condicion}
-							className="field-shell appearance-none pl-10 pr-8"
-							defaultValue=""
-						>
-							<option value="" disabled>
-								Elegir...
+						<option value="" disabled>
+							Elegir...
+						</option>
+						{CONDICIONES.map((cond) => (
+							<option key={cond.value} value={cond.value}>
+								{cond.label}
 							</option>
-							{CONDICIONES.map((cond) => (
-								<option key={cond.value} value={cond.value}>
-									{cond.label}
-								</option>
-							))}
-						</select>
-					</div>
-					{errors.condicion && (
-						<p className="mt-1 text-sm text-red-600">{errors.condicion[0]}</p>
-					)}
+						))}
+					</select>
 				</div>
+				{errors.condicion && (
+					<p className="mt-1 text-sm text-red-600">{errors.condicion[0]}</p>
+				)}
 			</div>
 
 			{/* Precio base + Incremento mínimo */}
