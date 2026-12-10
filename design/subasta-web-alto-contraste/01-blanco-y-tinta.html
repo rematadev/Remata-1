@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Remata · Blanco y tinta</title>
+<style>
+:root{--contrast-white:#FFFFFF;--contrast-panel:#E1EBF5;--contrast-ink:#0F172A;--contrast-secondary:#334155;--contrast-action:#761B36;--art-canvas:#F4F6F7;--art-line:#DCE3E7;--art-soft:#E9EEF1;--art-petrol:#154B70;--font-display:Georgia,serif;--font-body:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html{font-size:100%;scroll-behavior:auto}
+body{margin:0;background:var(--contrast-white);color:var(--contrast-ink);font:400 1.125rem/1.6 var(--font-body)}
+h1,h2,p,figure,dl,dd{margin:0}
+h1,h2,p,dt,dd,a,button,figcaption,span,strong{overflow-wrap:anywhere}
+h1,h2{font-weight:700;line-height:1.2;letter-spacing:-.025em}
+h1{font-size:clamp(2rem,3.1vw,2.75rem);max-width:18ch}
+h2{font-size:1.5rem}
+a{color:var(--contrast-ink);text-underline-offset:.3em;touch-action:manipulation}
+a:hover{text-decoration-thickness:3px}
+a:focus,button:focus{outline:3px solid var(--contrast-ink);outline-offset:5px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.shell{max-width:1280px;margin-inline:auto;padding-inline:32px}
+.masthead{border-bottom:1px solid var(--art-line)}
+.masthead .shell{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px 32px;padding-block:20px}
+.brand{font:900 2.25rem/1.2 var(--font-display);letter-spacing:-.04em}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-size:1rem}
+.skip{position:absolute;z-index:2;inset:12px auto auto 16px;max-width:calc(100% - 32px);transform:translateY(calc(-100% - 22px));padding:8px 16px;font-size:1rem;min-height:44px;background:var(--contrast-white);border:1px solid var(--contrast-secondary);border-radius:8px}
+.skip:focus{transform:none}
+main{padding-block:32px 40px}
+.context{color:var(--contrast-secondary);font-size:1rem;margin-bottom:24px}
+.product-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px 48px;align-items:start}
+.intro{grid-column:1;grid-row:1}
+.lot{font-size:1rem;color:var(--contrast-secondary);margin-bottom:12px}
+.subtitle{margin-top:16px;font-size:1.125rem;max-width:55ch}
+.decision{grid-column:2;grid-row:1 / span 2;border:2px solid var(--contrast-secondary);border-radius:16px;padding:28px;background:var(--contrast-panel);min-width:0}
+.decision h2{font-size:1.25rem;margin-bottom:20px}
+.bid-label{font-size:1rem;color:var(--contrast-secondary)}
+.price{font-size:clamp(2.5rem,4vw,3.5rem);line-height:1.15;font-weight:750;margin-top:4px;letter-spacing:-.04em}
+.numbers{font-variant-numeric:tabular-nums lining-nums}
+.bid-count{font-size:1rem;margin-top:8px}
+.closing{margin-top:24px;color:var(--contrast-action);border-block:1px solid var(--art-line);padding-block:20px}
+.closing dt{font-size:1rem;font-weight:650}
+.closing dd{font-size:2rem;font-weight:700;line-height:1.3;margin-top:4px}
+.step{font-size:1rem;color:var(--contrast-secondary);margin-top:20px}
+.next{margin-top:12px;font-size:1.125rem}
+.button{display:block;width:100%;min-height:56px;border:2px solid var(--contrast-action);border-radius:8px;background:var(--contrast-action);color:var(--contrast-white);font-size:1.125rem;font-weight:700;padding:14px 16px;margin-top:20px;text-align:center}
+.button:hover,.button:active{text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:2px}
+.demo-help{font-size:1rem;color:var(--contrast-secondary);margin-top:12px}
+.feedback{font-size:1rem;color:var(--contrast-ink);border-left:3px solid var(--contrast-secondary);padding-left:16px;margin-top:20px}
+.feedback:empty{margin:0;padding:0;border:0}
+.rules-short{font-size:1rem;color:var(--contrast-secondary);border-top:1px solid var(--art-line);padding-top:20px;margin-top:24px}
+.gallery{grid-column:1;grid-row:2;min-width:0}
+.main-art{display:block;width:100%;height:auto;border-radius:12px;background:var(--art-soft)}
+figcaption{font-size:1rem;color:var(--contrast-secondary);margin-top:12px;max-width:60ch}
+.below{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:48px;margin-top:48px}
+.description,.seller{min-width:0;border-top:1px solid var(--art-line);padding-top:24px}
+.description p{margin-top:16px;max-width:60ch}
+.specs{display:flex;flex-wrap:wrap;gap:20px 32px;margin-top:24px;font-size:1rem}
+.specs dt{color:var(--contrast-secondary)}
+.specs dd{font-weight:650;margin-top:4px}
+.seller-person{margin-top:20px;display:flex;gap:16px;align-items:flex-start}
+.avatar{flex-shrink:0;display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--contrast-secondary);border-radius:50%;font-size:1rem;font-weight:650}
+.seller-meta{font-size:1rem;color:var(--contrast-secondary);margin-top:4px}
+.seller-note{font-size:1.125rem;margin-top:20px;max-width:50ch}
+.notice{margin-top:40px;border-top:1px solid var(--art-line);padding-top:24px;font-size:1rem;color:var(--contrast-secondary);max-width:75ch}
+@media(max-width:1000px){.product-layout,.below{gap:24px}.decision{padding:24px}.shell{padding-inline:24px}}
+@media(max-width:760px){.shell{padding-inline:20px}.masthead .shell{padding-block:16px}.product-layout,.below{display:block}.intro,.decision,.gallery{margin-bottom:28px}.decision{padding:24px}.gallery{margin-top:32px}.below{margin-top:32px}.seller{margin-top:32px}main{padding-top:24px}.context{margin-bottom:20px}}
+@media(max-width:360px){.shell{padding-inline:16px}.decision{padding:20px}.masthead nav{gap:8px 16px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="masthead"><div class="shell"><span class="brand">remata.</span><nav aria-label="En esta página"><a href="#puja">La subasta</a><a href="#galeria">Ver el sillón</a><a href="#descripcion">Detalles</a></nav></div></header>
+<main class="shell" id="contenido" tabindex="-1">
+<p class="context">Subastas / Hogar y muebles</p>
+<div class="product-layout">
+<header class="intro"><p class="lot">Lote de muestra 024 · Equipetrol, Santa Cruz</p><h1>Sillón de lectura Nórdico</h1><p class="subtitle">Muy buen estado. Tapizado gris claro y cojín incluido.</p></header>
+<section class="decision" id="puja" aria-labelledby="bid-title"><h2 id="bid-title">La subasta</h2><p class="bid-label">Puja actual</p><p class="price numbers" id="current-price">Bs 480</p><p class="bid-count" id="bid-count">8 pujas · datos de muestra</p><dl class="closing"><div><dt>Cierra pronto · tiempo fijo de muestra</dt><dd class="numbers" id="closing-time">00:48</dd></div></dl><p class="step">Incremento mínimo: <strong class="numbers">Bs 20</strong></p><p class="next">Tu siguiente puja: <strong class="numbers">Bs 500</strong></p><button class="button" id="demo-bid" type="button" aria-describedby="demo-help">Probar puja de Bs 500</button><p class="demo-help" id="demo-help">Solo demostración. No se enviará ninguna puja.</p><p class="feedback" id="demo-result" role="status" aria-live="polite" aria-atomic="true"></p><p class="rules-short">El precio ganado es vinculante. Primero coordinas la entrega; después pagas. Una puja en el último minuto extiende el cierre 2 minutos.</p></section>
+<section class="gallery" id="galeria" aria-label="Galería ilustrada del sillón"><figure><svg class="main-art" viewBox="0 0 760 480" role="img" aria-labelledby="art-title art-desc"><title id="art-title">Sillón Nórdico en un rincón de lectura</title><desc id="art-desc">Ilustración en tonos fríos: sillón tapizado gris claro, cojín azul petróleo, patas grafito y una planta junto a una ventana. No es una fotografía.</desc>
+<defs><pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1h6M1 0v6" stroke="var(--contrast-secondary)" stroke-opacity=".12" stroke-width=".6"/></pattern></defs>
+<rect width="760" height="480" fill="var(--art-soft)"/><path d="M0 365H760V480H0Z" fill="var(--art-line)"/><path d="M534 0V365M0 365H760" stroke="var(--contrast-secondary)" stroke-opacity=".2"/>
+<path d="M50 0H240V286H50Z" fill="var(--art-canvas)"/><path d="M145 0V286M50 135H240" stroke="var(--art-line)" stroke-width="7"/><path d="M240 40 485 365H315L100 80Z" fill="var(--contrast-white)" fill-opacity=".28"/>
+<ellipse cx="355" cy="421" rx="236" ry="23" fill="var(--contrast-secondary)" fill-opacity=".12"/><ellipse cx="355" cy="414" rx="196" ry="16" fill="var(--contrast-secondary)" fill-opacity=".12"/>
+<path d="m243 350-22 62m226-62 26 62" stroke="var(--contrast-ink)" stroke-width="13" stroke-linecap="round"/>
+<rect x="232" y="91" width="230" height="263" rx="67" fill="var(--contrast-secondary)"/><rect x="243" y="96" width="209" height="245" rx="59" fill="var(--art-canvas)"/><rect x="243" y="96" width="209" height="245" rx="59" fill="url(#weave)"/><path d="M348 112V289" stroke="var(--art-line)" stroke-width="3"/>
+<rect x="208" y="294" width="280" height="84" rx="38" fill="var(--contrast-secondary)"/><rect x="208" y="285" width="280" height="69" rx="32" fill="var(--art-line)"/><path d="M230 315H467" stroke="var(--art-canvas)" stroke-width="2"/>
+<rect x="190" y="234" width="54" height="136" rx="25" fill="var(--art-canvas)"/><rect x="451" y="234" width="54" height="136" rx="25" fill="var(--art-canvas)"/><path d="M202 251V343M463 251V343" stroke="var(--art-line)" stroke-width="2"/>
+<path d="m294 222 82-27 35 77-83 28Z" fill="var(--art-petrol)"/><path d="m307 230 61-20 28 55-61 22Z" fill="none" stroke="var(--art-canvas)" stroke-opacity=".45"/>
+<path d="M594 363V218m0 58-32-38m32 12 35-49m-35 29-18-36" fill="none" stroke="var(--contrast-secondary)" stroke-width="5"/><path d="M594 250q-55 0-55-42 42-1 55 42m0-22q-12-53 28-61 19 37-28 61m0 55q36-47 64-21-16 37-64 21m-2-57q-38-23-32-51 39 1 32 51" fill="var(--contrast-secondary)"/><path d="M564 341H626L617 390H573Z" fill="var(--art-petrol)"/>
+<path d="M75 356H163V367H75Z" fill="var(--contrast-secondary)"/><path d="M89 368 81 411m68-43 8 43" stroke="var(--contrast-ink)" stroke-width="5"/><rect x="90" y="342" width="59" height="7" rx="2" fill="var(--art-petrol)"/><rect x="94" y="349" width="61" height="7" rx="2" fill="var(--art-canvas)"/>
+</svg><figcaption>Ilustración de muestra, no fotografía del producto. Ver la condición y la marca de uso en los detalles.</figcaption></figure></section>
+</div>
+<div class="below">
+<section class="description" id="descripcion" aria-labelledby="description-title"><h2 id="description-title">El sillón, en detalle</h2><p>Sillón de líneas simples, tapizado gris claro y cojín incluido. Cómodo para leer o acompañar una sala pequeña. Tiene una pequeña marca en la pata posterior; el tapizado está cuidado, sin roturas. Se entrega en zona Equipetrol, previa coordinación.</p><dl class="specs"><div><dt>Condición</dt><dd>Muy buen estado</dd></div><div><dt>Medidas de muestra</dt><dd>78 × 82 × 90 cm</dd></div><div><dt>Incluye</dt><dd>Sillón y cojín</dd></div></dl></section>
+<section class="seller" aria-labelledby="seller-title"><h2 id="seller-title">Sobre la vendedora</h2><div class="seller-person"><span class="avatar" aria-hidden="true">VL</span><div><strong>Valeria L.</strong><p class="seller-meta">Perfil ficticio · Santa Cruz, Equipetrol</p></div></div><p class="seller-note">Si ganas, acuerdan la entrega antes del pago. Esta muestra no contacta a ninguna persona.</p></section>
+</div>
+<footer class="notice"><strong>Demo de diseño.</strong> Producto, persona y pujas ficticios. El tiempo permanece en 00:48. Sin conexión, pagos ni ofertas reales.</footer>
+</main>
+<script>
+document.getElementById('demo-bid').addEventListener('click',function(){document.getElementById('demo-result').textContent='Demostración: elegiste Bs 500. No se envió ninguna puja; el precio sigue en Bs 480, el contador en 8 pujas y el tiempo en 00:48.';});
+</script>
+</body>
+</html>

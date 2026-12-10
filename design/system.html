@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remata — Sistema visual observado</title>
+<style>
+:root {
+  --color-remata-orange: #D4680A;
+  --color-remata-ink: #1A1209;
+  --color-remata-canvas: #FDF7EE;
+  --color-remata-stone: #6B5B44;
+  --color-remata-white: #FFFFFF;
+  --color-remata-sand: #F5E5C8;
+  --color-remata-peach: #FBEEDC;
+  --color-remata-amber-dark: #7A3500;
+  --color-remata-red-live: #C13A1A;
+  --color-remata-amber-soft: #FEF9F2;
+  --shadow-soft: 0 18px 60px rgba(26, 18, 9, 0.08);
+  --shadow-card: 0 8px 32px rgba(26, 18, 9, 0.09);
+  --shadow-amber: 0 4px 20px rgba(212, 104, 10, 0.28);
+  --radius-4xl: 2rem;
+  --ease-fluid: cubic-bezier(0.3, 0, 0, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-remata-canvas); color: var(--color-remata-ink); font: 400 16px/1.6 system-ui, -apple-system, sans-serif; }
+h1,h2,h3,.display { font-family: Georgia, serif; }
+h1 { font-size: clamp(2.5rem,5vw,4.5rem); font-weight: 900; letter-spacing: -.025em; line-height: 1.08; margin: 1.5rem 0; }
+h2 { font-size: 2rem; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+h3 { font-size: 1.25rem; letter-spacing: -.015em; line-height: 1.2; margin: 0 0 .75rem; }
+p { margin: 0 0 1rem; }
+a { color: inherit; text-underline-offset: .25rem; }
+:focus-visible { outline: 3px solid var(--color-remata-ink); outline-offset: 4px; }
+.board { width: 1440px; max-width: 100%; margin: auto; }
+.masthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem; border-bottom: 1px solid var(--color-remata-sand); }
+.brand { font: 700 2rem/1 Georgia, serif; letter-spacing: -.025em; }
+.brand span { color: var(--color-remata-orange); }
+.meta { color: var(--color-remata-stone); font-size: .875rem; }
+main { max-width: 72rem; margin: auto; padding: 2rem; }
+.hero { display: grid; grid-template-columns: 1.6fr 1fr; gap: 2rem; padding: 2rem 0; align-items: end; }
+.kicker { color: var(--color-remata-amber-dark); font-size: .72rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.intro { max-width: 36rem; font-size: 1.25rem; color: var(--color-remata-stone); }
+.note { background: var(--color-remata-sand); padding: 1.5rem; border-radius: 1.25rem; }
+.note p:last-child { margin: 0; }
+section { padding: 2rem 0; border-top: 1px solid var(--color-remata-sand); }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
+.section-head span { color: var(--color-remata-stone); font-size: .875rem; }
+.swatches { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1rem; }
+.swatch { overflow: hidden; border: 1px solid var(--color-remata-sand); border-radius: 1.25rem; background: var(--color-remata-white); }
+.chip { height: 5rem; background: var(--swatch); }
+.swatch p { margin: 0; padding: .75rem; font-size: .875rem; }
+.swatch b { display: block; font-weight: 500; }
+.swatch small { color: var(--color-remata-stone); }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.type-sample { border-bottom: 1px solid var(--color-remata-sand); padding: 1rem 0; }
+.type-large { font: 900 3rem/1.08 Georgia, serif; letter-spacing: -.025em; }
+.type-medium { font: 700 2rem/1.15 Georgia, serif; letter-spacing: -.02em; }
+.price { font: 700 2rem/1.2 Georgia, serif; }
+.type-sample .meta { display: block; margin-top: .5rem; }
+.spacing { display: grid; gap: .75rem; }
+.space-row { display: grid; grid-template-columns: 5rem 1fr; align-items: center; gap: 1rem; }
+.bar { width: var(--size); height: 1rem; background: var(--color-remata-orange); }
+.radius-grid, .shadows { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; margin-top: 1.5rem; }
+.radius-sample { border: 1px solid var(--color-remata-stone); padding: 1rem; text-align: center; background: var(--color-remata-peach); }
+.shadow { min-height: 7rem; padding: 1.5rem; background: var(--color-remata-white); border-radius: 1.25rem; }
+.component-layout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; align-items: start; }
+.panel { border-radius: 1.25rem; background: var(--color-remata-white); padding: 1.25rem; border: 1px solid var(--color-remata-sand); }
+.actions { display: grid; gap: 1rem; margin: 1.5rem 0; }
+button { cursor: default; font: 500 .9rem/1.6 system-ui, -apple-system, sans-serif; min-height: 3rem; padding: .75rem 1.5rem; border-radius: 9999px; }
+.primary { border: 0; background: var(--color-remata-orange); color: var(--color-remata-ink); box-shadow: var(--shadow-amber); }
+.inverse { border: 0; background: var(--color-remata-amber-dark); color: var(--color-remata-white); }
+.secondary { background: transparent; border: 1.5px solid var(--color-remata-ink); color: var(--color-remata-ink); }
+button:disabled { background: var(--color-remata-sand); color: var(--color-remata-stone); border: 0; }
+label { display: block; font-size: .875rem; font-weight: 500; margin-top: 1rem; }
+input { margin: .5rem 0; width: 100%; min-height: 3rem; border-radius: 1.5rem; border: 1px solid var(--color-remata-stone); padding: .875rem 1rem; background: var(--color-remata-white); color: var(--color-remata-ink); font: 400 .875rem/1.6 system-ui, -apple-system, sans-serif; }
+.helper { color: var(--color-remata-stone); font-size: .875rem; }
+.badge { display: inline-flex; align-items: center; gap: .35rem; border-radius: 9999px; padding: .25rem .65rem; background: var(--color-remata-red-live); color: var(--color-remata-white); font-size: .68rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--color-remata-white); }
+.auction { overflow: hidden; border-radius: 1.25rem; background: var(--color-remata-white); border: 1px solid var(--color-remata-sand); }
+.image { position: relative; aspect-ratio: 4/3; background: var(--color-remata-sand); }
+.image svg { width: 100%; height: 100%; display: block; }
+.image .badge { position: absolute; top: 1rem; left: 1rem; }
+.card-body { padding: 1.25rem; }
+.condition { display: inline-block; padding: .25rem .65rem; border-radius: 9999px; background: var(--color-remata-sand); color: var(--color-remata-stone); font-size: .875rem; margin-bottom: 1rem; }
+.card-bottom { display: flex; justify-content: space-between; gap: 1rem; align-items: end; }
+.avatar { width: 3rem; height: 3rem; border-radius: 9999px; background: var(--color-remata-sand); color: var(--color-remata-amber-dark); display: grid; place-items: center; font: 700 1.25rem Georgia, serif; }
+.access { background: var(--color-remata-amber-soft); padding: 1.5rem; border-radius: 2rem; }
+.access li { margin-bottom: .5rem; }
+footer { color: var(--color-remata-stone); font-size: .875rem; padding: 1.5rem 0; }
+@media (max-width: 800px) { .hero,.columns,.component-layout { grid-template-columns: 1fr; } .swatches { grid-template-columns: repeat(2,minmax(0,1fr)); } main { padding: 1rem; } .masthead { padding: 1rem; } .shadows,.radius-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="board">
+<header class="masthead"><a class="brand" href="#inicio" aria-label="Remata, inicio del sistema visual">remata<span>.</span></a><div class="meta">SISTEMA VISUAL OBSERVADO<br>Santa Cruz de la Sierra · Bolivia</div></header>
+<main id="inicio">
+<div class="hero"><div><div class="kicker">Referencia de diseño · 1440 px</div><h1>Calidez editorial.<br>Claridad para pujar.</h1><p class="intro">La identidad actual de Remata, reunida antes de explorar nuevas interfaces y tipografías.</p></div><aside class="note"><h3>Una referencia, no un rediseño</h3><p>18 tokens existentes. Ningún cambio en la app.</p><p class="helper">Esta lámina usa Georgia y system-ui como simulación offline. La app declara Playfair Display y DM Sans. Los ejemplos no operan subastas reales.</p></aside></div>
+<section aria-labelledby="palette"><div class="section-head"><h2 id="palette">01 / Paleta cálida</h2><span>10 colores · valores originales</span></div>
+<div class="swatches">
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-orange)"></div><p><b>Orange · acción</b>#D4680A<br><small>--color-remata-orange</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-ink)"></div><p><b>Ink · texto</b>#1A1209<br><small>--color-remata-ink</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-canvas)"></div><p><b>Canvas · fondo</b>#FDF7EE<br><small>--color-remata-canvas</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-stone)"></div><p><b>Stone · apoyo</b>#6B5B44<br><small>--color-remata-stone</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-white)"></div><p><b>White · superficie</b>#FFFFFF<br><small>--color-remata-white</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-sand)"></div><p><b>Sand · etiquetas</b>#F5E5C8<br><small>--color-remata-sand</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-peach)"></div><p><b>Peach · superficie</b>#FBEEDC<br><small>--color-remata-peach</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-amber-dark)"></div><p><b>Amber dark · contraste</b>#7A3500<br><small>--color-remata-amber-dark</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-red-live)"></div><p><b>Red live · estado</b>#C13A1A<br><small>--color-remata-red-live</small></p></div>
+<div class="swatch"><div class="chip" style="--swatch:var(--color-remata-amber-soft)"></div><p><b>Amber soft · fondo</b>#FEF9F2<br><small>--color-remata-amber-soft</small></p></div>
+</div></section>
+<section aria-labelledby="type"><div class="section-head"><h2 id="type">02 / Voz editorial, lectura directa</h2><span>2 familias · simulación con fuentes del sistema</span></div><div class="columns"><div><div class="type-sample"><div class="type-large">Tu próxima gran compra.</div><span class="meta">Display · Georgia sustituye Playfair Display · peso 900</span></div><div class="type-sample"><div class="type-medium">Subastas que terminan hoy</div><span class="meta">Título de sección · peso 700</span></div><div class="type-sample"><div class="price">Bs 1.250</div><span class="meta">Precio · display 700 · ejemplo de formato local</span></div></div><div><div class="type-sample"><p>Encontrá algo especial. Revisá la condición del producto y elegí cuánto querés pujar.</p><span class="meta">Cuerpo · system-ui sustituye DM Sans · peso 400 · interlínea 1.6</span></div><div class="type-sample"><div class="kicker">Entrega coordinada entre ambas partes</div><span class="meta">Etiqueta · 0.72rem · tracking 0.14em · color amber-dark para AA</span></div><p class="helper">Los tamaños de títulos de esta lámina organizan el muestrario; no son nuevos tokens. Consultá system.md para los estilos base exactos.</p></div></div></section>
+<section aria-labelledby="space"><div class="section-head"><h2 id="space">03 / Ritmo y superficies</h2><span>0 tokens de espacio · 1 radio · 3 sombras</span></div><div class="columns"><div><h3>Espaciados observados</h3><p class="helper">Valores literales de componentes, no una escala añadida.</p><div class="spacing"><div class="space-row"><span>0.5rem</span><div class="bar" style="--size:.5rem"></div></div><div class="space-row"><span>0.75rem</span><div class="bar" style="--size:.75rem"></div></div><div class="space-row"><span>1rem</span><div class="bar" style="--size:1rem"></div></div><div class="space-row"><span>1.25rem</span><div class="bar" style="--size:1.25rem"></div></div><div class="space-row"><span>1.5rem</span><div class="bar" style="--size:1.5rem"></div></div><div class="space-row"><span>2rem</span><div class="bar" style="--size:2rem"></div></div></div></div><div><h3>Radios con propósito</h3><div class="radius-grid"><div class="radius-sample" style="border-radius:1.25rem">Tarjeta<br>1.25rem</div><div class="radius-sample" style="border-radius:var(--radius-4xl)">4xl<br>2rem</div><div class="radius-sample" style="border-radius:9999px">Píldora<br>9999px</div></div><p class="helper">Solo 4xl es token. Contenedor: máximo 72rem; padding 1 / 1.5 / 2rem según viewport.</p></div></div><div class="shadows"><div class="shadow" style="box-shadow:var(--shadow-soft)"><h3>Soft</h3><span class="meta">--shadow-soft · panel</span></div><div class="shadow" style="box-shadow:var(--shadow-card)"><h3>Card</h3><span class="meta">--shadow-card · elevación</span></div><div class="shadow" style="box-shadow:var(--shadow-amber)"><h3>Amber</h3><span class="meta">--shadow-amber · acción</span></div></div></section>
+<section aria-labelledby="components"><div class="section-head"><h2 id="components">04 / Componentes esenciales</h2><span>Muestras estáticas · datos ficticios</span></div><div class="component-layout"><div class="panel"><h3>Acciones con contraste</h3><p class="helper">Combinaciones seguras de la paleta actual; no alteran el CSS de producción.</p><div class="actions"><button class="primary" type="button" aria-describedby="sample-note">Pujar Bs 1.300</button><button class="inverse" type="button" aria-describedby="sample-note">Confirmar propuesta</button><button class="secondary" type="button" aria-describedby="sample-note">Ver condiciones</button><button type="button" disabled>Subasta finalizada</button></div><p class="helper" id="sample-note">Botones de muestra, sin envío de datos. Navegá con Tab para ver el foco.</p></div><div class="panel"><h3>Una puja informada</h3><label for="bid">Tu puja en bolivianos</label><input id="bid" value="1.300" readonly aria-describedby="bid-help"><p class="helper" id="bid-help">Ejemplo no editable. Monto mínimo: Bs 1.300.</p><p>El precio de subasta es vinculante.</p><div class="note"><strong>Primero, coordiná la entrega.</strong><p class="helper">El pago viene después de acordar la entrega, nunca antes.</p></div><p class="helper">Label persistente y borde stone. No se depende de un placeholder de bajo contraste.</p></div><article class="auction" aria-labelledby="auction-title"><div class="image"><svg viewBox="0 0 400 300" role="img" aria-label="Ilustración de una cámara fotográfica"><path fill="var(--color-remata-peach)" d="M0 0h400v300H0z"/><ellipse cx="200" cy="245" rx="130" ry="15" fill="var(--color-remata-sand)"/><rect x="85" y="95" width="230" height="140" rx="20" fill="var(--color-remata-ink)"/><path fill="var(--color-remata-stone)" d="M140 95l18-25h84l18 25z"/><rect x="102" y="110" width="38" height="15" rx="4" fill="var(--color-remata-orange)"/><circle cx="212" cy="165" r="57" fill="var(--color-remata-stone)"/><circle cx="212" cy="165" r="43" fill="var(--color-remata-canvas)"/><circle cx="212" cy="165" r="32" fill="var(--color-remata-ink)"/><circle cx="222" cy="153" r="9" fill="var(--color-remata-sand)"/></svg><span class="badge">En vivo · ejemplo</span></div><div class="card-body"><p class="helper">Santa Cruz · 12 pujas · cierre de muestra 02:45</p><h3 id="auction-title">Cámara para tus próximas aventuras</h3><span class="condition">Usado · buen estado</span><div class="card-bottom"><div><div class="helper">Precio actual</div><div class="price">Bs 1.250</div></div><div class="avatar" aria-label="Avatar de muestra">SC</div></div></div></article></div></section>
+<section aria-labelledby="access"><div class="access"><div class="section-head"><h2 id="access">05 / Contraste antes de comparar</h2><span>Sin añadir colores</span></div><ul><li>Texto principal ink y secundario stone sobre canvas.</li><li>Acción ámbar con texto ink; acción oscura amber-dark con texto white.</li><li>Blanco sobre orange no alcanza 4.5:1: evitarlo en texto normal.</li><li>Estado en vivo: white sobre red-live y etiqueta explícita.</li><li>Foco ink separado del control; campos con borde stone sobre white.</li></ul><p class="helper">Dos easings existentes: fluid (0.3, 0, 0, 1) y snappy (0.2, 0, 0, 1). Esta lámina no anima. Contraste calculado no equivale a una auditoría completa de accesibilidad.</p></div></section>
+<footer>Fuente principal: apps/web/app/globals.css · Composición de tarjeta: apps/web/components/subastas/subasta-card.tsx<br>Inventario exacto y restricciones: design/system.md · Sin recursos externos · Sin cambios en producción</footer>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "title": "Subasta web · Alto contraste",
+  "brief": "Una dirección independiente: lectura clara sobre blanco, tipografía amplia y puja prioritaria en móvil. Sin naranja ni acciones reales.",
+  "artboards": [
+    {
+      "file": "01-blanco-y-tinta.html",
+      "title": "Blanco y tinta",
+      "tradeoff": "Prioriza lectura y decisión con tinta oscura, fondo blanco y textos de al menos 16px. Ocupa más altura; la ilustración aparece después de la puja en móvil.",
+      "width": 1440,
+      "height": 1200
+    }
+  ]
+}

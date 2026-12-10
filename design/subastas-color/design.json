@@ -1,0 +1,27 @@
+{
+  "title": "Remata · Paletas para Puja directa",
+  "brief": "Tres propuestas de color sobre el mismo catálogo móvil y detalle. Comparación de azul petróleo #154B70 y ámbar oscuro #7A3500; sin modificar la app ni afirmar mejoras de conversión.",
+  "artboards": [
+    {
+      "file": "01-azul-petroleo.html",
+      "title": "Azul petróleo",
+      "tradeoff": "Superficies neutras y acento azul: comparación directa con el ámbar; identidad más fría y menos contraste cromático entre marca y acción.",
+      "width": 1040,
+      "height": 1500
+    },
+    {
+      "file": "02-ambar-mineral.html",
+      "title": "Ámbar mineral",
+      "tradeoff": "Las mismas superficies y roles, con ámbar oscuro: calidez contenida sin crema ni naranja; la marca tiene menor presencia cromática.",
+      "width": 1040,
+      "height": 1500
+    },
+    {
+      "file": "03-petroleo-y-cobre.html",
+      "title": "Petróleo y cobre",
+      "tradeoff": "Cabeceras y resumen petróleo con CTA cobre delineado: identidad más marcada, a cambio de mayor peso visual del panel; misma posición de acción.",
+      "width": 1040,
+      "height": 1500
+    }
+  ]
+}

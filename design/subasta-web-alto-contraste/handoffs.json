@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-blanco-y-tinta.html",
+  "handoffs": {
+    "01-blanco-y-tinta.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-08T15:20:42.728Z",
+      "startedAt": "2026-12-08T15:23:04.714Z",
+      "implementedAt": "2026-12-08T15:35:14.466Z",
+      "note": "Ficha real adaptada: contrastes, recuadro azul hielo, tipografía y orden móvil. Vista local con datos de prueba; no se hicieron pujas reales.",
+      "previewUrl": "http://127.0.0.1:4317/subastas/mock-sub-001"
+    }
+  }
+}
