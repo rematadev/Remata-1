@@ -1,3 +1,4 @@
+import { Estrella } from '@/components/reputacion/estrella';
 import { INSIGNIA_CONFIG } from '@/lib/subastas/types';
 import type { InsigniaVendedor } from '@/lib/subastas/types';
 
@@ -95,16 +96,7 @@ export function ReputacionBadge({
           {[1, 2, 3, 4, 5].map((i) => {
             const llena = promedioCalificacion !== null && i <= Math.round(promedioCalificacion);
             return (
-              <svg
-                key={i}
-                viewBox="0 0 24 24"
-                fill={llena ? 'currentColor' : 'none'}
-                stroke="currentColor"
-                strokeWidth={llena ? 0 : 1.5}
-                className={`h-5 w-5 ${llena ? 'text-remata-accent' : 'text-remata-secondary'}`}
-              >
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
-              </svg>
+              <Estrella key={i} estado={llena ? 'llena' : 'vacia'} />
             );
           })}
         </div>

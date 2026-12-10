@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Estrella, type EstadoEstrella } from "@/components/reputacion/estrella";
 import { initialCalificarState } from "@/lib/subastas/action-state";
 import { calificarVendedor } from "@/lib/subastas/actions-calificar";
 
@@ -12,6 +13,14 @@ type CalificarFormProps = {
 };
 
 const STAR_LABELS = ["", "Malo", "Regular", "Bueno", "Muy bueno", "Excelente"];
+
+function estadoEstrella(valor: number, puntaje: number, hover: number): EstadoEstrella {
+	if (hover > 0) {
+		if (valor > hover) return "vacia";
+		return valor <= puntaje ? "llena" : "previa";
+	}
+	return valor <= puntaje ? "llena" : "vacia";
+}
 
 export function CalificarForm({
 	ordenId,
@@ -75,8 +84,8 @@ export function CalificarForm({
                 text-xl transition-all duration-200
                 ${
 									valor <= activo
-										? "scale-110 text-remata-accent"
-										: "text-remata-secondary hover:text-remata-accent"
+										? "scale-110"
+										: ""
 								}
                 ${isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}
               `}
@@ -84,15 +93,10 @@ export function CalificarForm({
 							onMouseEnter={() => setHover(valor)}
 							onMouseLeave={() => setHover(0)}
 						>
-							<svg
-								viewBox="0 0 24 24"
-								fill={valor <= activo ? "currentColor" : "none"}
-								stroke="currentColor"
-								strokeWidth={valor <= activo ? 0 : 1.5}
+							<Estrella
+								estado={estadoEstrella(valor, puntaje, hover)}
 								className="h-7 w-7"
-							>
-								<path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
-							</svg>
+							/>
 						</button>
 					))}
 				</div>

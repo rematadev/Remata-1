@@ -257,7 +257,7 @@ function Timeline({ estadoActual }: { estadoActual: EstadoOrden }) {
                     ? 'bg-emerald-700 text-white'
                     : activo
                       ? 'bg-remata-orange text-white ring-4 ring-remata-orange/20'
-                      : 'border-2 border-remata-sand bg-white text-remata-stone'
+                      : 'border-2 border-dashed border-remata-secondary bg-white text-remata-secondary'
                   }
                 `}
               >
@@ -267,23 +267,24 @@ function Timeline({ estadoActual }: { estadoActual: EstadoOrden }) {
                 <div
                   className={`
                     w-0.5 flex-1 min-h-6
-                    ${completado ? 'bg-emerald-500' : 'bg-remata-sand'}
+                    ${completado ? 'bg-emerald-500' : 'border-l-2 border-dashed border-remata-secondary/50'}
                   `}
                 />
               )}
             </div>
 
             {/* Contenido */}
-            <div className={`pb-5 ${futuro ? 'text-remata-secondary' : ''}`}>
+            <div data-estado={completado ? 'completado' : activo ? 'activo' : 'pendiente'} className={`pb-5 ${futuro ? 'text-remata-secondary' : ''}`}>
               <p
                 className={`
                   text-sm font-semibold
-                  ${activo ? 'text-remata-orange' : completado ? 'text-remata-ink' : 'text-remata-stone'}
+                  ${activo ? 'text-remata-orange' : completado ? 'text-remata-ink' : 'font-medium text-remata-secondary'}
                 `}
               >
                 {paso.label}
+                <span className="sr-only">{completado ? ' (completado)' : activo ? ' (paso actual)' : ' (pendiente)'}</span>
               </p>
-              <p className="mt-0.5 text-xs text-remata-stone">
+              <p className={`mt-0.5 text-xs ${futuro ? 'text-remata-secondary' : 'text-remata-stone'}`}>
                 {paso.descripcion}
               </p>
             </div>

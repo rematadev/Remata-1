@@ -40,11 +40,20 @@ const CALIFICACIONES = [
 function Estrellas({ cantidad, max = 5 }: { cantidad: number; max?: number }) {
   return (
     <span className="inline-flex gap-0.5">
-      {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < cantidad ? 'text-remata-accent' : 'text-remata-secondary'}>
-          ★
-        </span>
-      ))}
+      <span className="sr-only">{`${cantidad} de ${max} estrellas`}</span>
+      {Array.from({ length: max }, (_, i) => {
+        const llena = i < cantidad;
+        return (
+          <span
+            key={i}
+            aria-hidden="true"
+            data-estado={llena ? 'llena' : 'vacia'}
+            className={llena ? 'text-remata-accent' : 'text-remata-secondary'}
+          >
+            {llena ? '★' : '☆'}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -172,7 +181,7 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
             className={`
               flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm font-medium transition-all duration-200
               ${calificacionActiva === cal.valor
-                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-white'
+                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-white [&_[data-estado=vacia]]:opacity-60'
                 : 'text-remata-stone hover:bg-remata-sand hover:text-remata-ink'
               }
             `}
