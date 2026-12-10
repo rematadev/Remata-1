@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion } from '@/lib/subastas/queries';
+import { Estrella } from '@/components/reputacion/estrella';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 import { CalificacionesList } from '@/components/reputacion/calificaciones-list';
@@ -207,9 +208,7 @@ function ResenasTab({ reputacion }: { reputacion: ReputacionResumen }) {
               {[1, 2, 3, 4, 5].map((i) => {
                 const llena = reputacion.promedioCalificacion !== null && i <= Math.round(reputacion.promedioCalificacion);
                 return (
-                  <svg key={i} viewBox="0 0 24 24" fill={llena ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={llena ? 0 : 1.5} className={`h-5 w-5 ${llena ? 'text-amber-400' : 'text-remata-sand'}`}>
-                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
-                  </svg>
+                  <Estrella key={i} estado={llena ? 'llena' : 'vacia'} />
                 );
               })}
             </div>
@@ -243,13 +242,13 @@ function ResenasTab({ reputacion }: { reputacion: ReputacionResumen }) {
                 return (
                   <div key={estrella} className="flex items-center gap-2">
                     <span className="w-3 text-right text-[10px] font-bold text-remata-stone">{estrella}</span>
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-amber-400">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-remata-accent">
                       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
                     </svg>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-remata-sand/60">
-                      <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${porcentaje}%` }} />
+                      <div className="h-full rounded-full bg-remata-accent transition-all" style={{ width: `${porcentaje}%` }} />
                     </div>
-                    <span className="w-6 text-right text-[10px] text-remata-stone">{count}</span>
+                    <span className="w-6 text-right text-xs text-remata-stone">{count}</span>
                   </div>
                 );
               })}

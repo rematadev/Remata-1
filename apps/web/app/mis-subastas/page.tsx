@@ -55,7 +55,7 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
-              Mis subastas
+              Mis publicaciones
             </h1>
             <p className="mt-1 text-sm text-remata-stone">
               Gestioná todas las subastas que publicaste.

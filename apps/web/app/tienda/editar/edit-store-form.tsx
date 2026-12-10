@@ -90,16 +90,16 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 	const slugStatusIcon = {
 		idle: null,
 		checking: <span className="text-remata-stone">...</span>,
-		available: <span className="text-emerald-600">✓</span>,
+		available: <span className="text-emerald-700">✓</span>,
 		taken: <span className="text-red-600">✗</span>,
 		invalid: <span className="text-red-600">!</span>,
-		error: <span className="text-amber-600">⚠</span>,
+		error: <span className="text-remata-red-live">⚠</span>,
 	}[slugCheck.status];
 
 	return (
 		<form action={formAction} className="flex flex-col gap-5">
 			{/* Nombre: datos personales, se editan en /perfil */}
-			<p className="text-xs text-remata-stone">
+			<p className="text-sm text-remata-stone">
 				Tu nombre, apellido y datos de contacto se editan en{" "}
 				<Link href="/perfil" className="font-semibold text-remata-orange hover:underline">
 					Mi perfil
@@ -109,10 +109,10 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 
 			{/* Slug de la tienda */}
 			<div>
-				<label htmlFor="slug" className="text-xs font-bold text-remata-ink">
+				<label htmlFor="slug" className="text-sm font-bold text-remata-ink">
 					URL de tu tienda
 				</label>
-				<p className="mt-0.5 text-[10px] text-remata-stone">
+				<p className="mt-0.5 text-sm text-remata-stone">
 					remata.bo/tiendas/
 					<span className="font-semibold text-remata-orange">
 						{normalizeStoreSlug(slugValue) || "tu-tienda"}
@@ -145,13 +145,13 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 					)}
 				</div>
 				{slugErrors && (
-					<p className="mt-1 text-xs text-red-600">{slugErrors[0]}</p>
+					<p className="mt-1 text-sm text-red-600">{slugErrors[0]}</p>
 				)}
 				{!slugErrors && slugCheck.message && slugCheck.status !== "idle" && (
 					<p
-						className={`mt-1 text-xs ${
+						className={`mt-1 text-sm ${
 							slugCheck.status === "available"
-								? "text-emerald-600"
+								? "text-emerald-700"
 								: slugCheck.status === "taken" || slugCheck.status === "invalid"
 									? "text-red-600"
 									: "text-remata-stone"
@@ -179,7 +179,7 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 						slugCheck.status === "taken" ||
 						slugCheck.status === "checking"
 					}
-					className="button-primary px-6 text-xs disabled:opacity-60"
+					className="button-primary px-6 text-sm disabled:opacity-60"
 				>
 					{isPending ? "Guardando..." : "Guardar cambios"}
 				</button>

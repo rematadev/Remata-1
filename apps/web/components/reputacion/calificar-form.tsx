@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Estrella, type EstadoEstrella } from "@/components/reputacion/estrella";
 import { initialCalificarState } from "@/lib/subastas/action-state";
 import { calificarVendedor } from "@/lib/subastas/actions-calificar";
 
@@ -12,6 +13,14 @@ type CalificarFormProps = {
 };
 
 const STAR_LABELS = ["", "Malo", "Regular", "Bueno", "Muy bueno", "Excelente"];
+
+function estadoEstrella(valor: number, puntaje: number, hover: number): EstadoEstrella {
+	if (hover > 0) {
+		if (valor > hover) return "vacia";
+		return valor <= puntaje ? "llena" : "previa";
+	}
+	return valor <= puntaje ? "llena" : "vacia";
+}
 
 export function CalificarForm({
 	ordenId,
@@ -35,7 +44,7 @@ export function CalificarForm({
 				<p className="mt-2 text-sm font-semibold text-emerald-800">
 					{state.message}
 				</p>
-				<p className="mt-1 text-xs text-emerald-600">
+				<p className="mt-1 text-sm text-emerald-700">
 					Tu calificación ayuda a otros compradores a tomar mejores decisiones.
 				</p>
 			</div>
@@ -56,7 +65,7 @@ export function CalificarForm({
 			<h3 className="text-sm font-bold text-remata-ink">
 				Calificá a {destinatarioNombre}
 			</h3>
-			<p className="mt-1 text-xs text-remata-stone">
+			<p className="mt-1 text-sm text-remata-stone">
 				Por la compra de {productoTitulo}
 			</p>
 
@@ -75,8 +84,8 @@ export function CalificarForm({
                 text-xl transition-all duration-200
                 ${
 									valor <= activo
-										? "scale-110 text-amber-400"
-										: "text-remata-sand hover:text-amber-300"
+										? "scale-110"
+										: ""
 								}
                 ${isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}
               `}
@@ -84,20 +93,15 @@ export function CalificarForm({
 							onMouseEnter={() => setHover(valor)}
 							onMouseLeave={() => setHover(0)}
 						>
-							<svg
-								viewBox="0 0 24 24"
-								fill={valor <= activo ? "currentColor" : "none"}
-								stroke="currentColor"
-								strokeWidth={valor <= activo ? 0 : 1.5}
+							<Estrella
+								estado={estadoEstrella(valor, puntaje, hover)}
 								className="h-7 w-7"
-							>
-								<path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z" />
-							</svg>
+							/>
 						</button>
 					))}
 				</div>
 				{activo > 0 && (
-					<span className="text-xs font-semibold text-amber-600">
+					<span className="text-sm font-semibold text-remata-accent">
 						{STAR_LABELS[activo]}
 					</span>
 				)}
@@ -107,10 +111,10 @@ export function CalificarForm({
 			<div className="mt-4">
 				<label
 					htmlFor="comentario"
-					className="block text-xs font-medium text-remata-stone"
+					className="block text-sm font-medium text-remata-stone"
 				>
 					Comentario{" "}
-					<span className="text-remata-stone/50">(opcional, max 500)</span>
+					<span className="text-remata-secondary">(opcional, max 500)</span>
 				</label>
 				<textarea
 					id="comentario"
@@ -121,16 +125,16 @@ export function CalificarForm({
 					value={comentario}
 					onChange={(e) => setComentario(e.target.value)}
 					disabled={isPending}
-					className="mt-1.5 w-full resize-none rounded-xl border border-black/[0.08] bg-remata-canvas/50 px-3 py-2.5 text-sm text-remata-ink placeholder:text-remata-stone/40 focus:border-remata-orange/40 focus:outline-none focus:ring-2 focus:ring-remata-orange/10 disabled:opacity-50"
+					className="mt-1.5 w-full resize-none rounded-xl border border-remata-control-outline bg-remata-canvas/50 px-3 py-2.5 text-sm text-remata-ink placeholder:text-remata-secondary focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2 focus:ring-2 focus:ring-remata-orange/10 disabled:opacity-50"
 				/>
-				<p className="mt-1 text-right text-[10px] text-remata-stone/50">
+				<p className="mt-1 text-right text-xs text-remata-secondary">
 					{comentario.length}/500
 				</p>
 			</div>
 
 			{/* Error */}
 			{state?.status === "error" && (
-				<div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+				<div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
 					{state.message}
 				</div>
 			)}
@@ -139,7 +143,7 @@ export function CalificarForm({
 			<button
 				type="submit"
 				disabled={isPending || puntaje === 0}
-				className="button-primary mt-4 w-full text-xs disabled:cursor-not-allowed disabled:opacity-50"
+				className="button-primary mt-4 w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
 			>
 				{isPending ? "Enviando..." : "Enviar calificación"}
 			</button>

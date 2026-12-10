@@ -1,0 +1,20 @@
+{
+  "title": "Remata · interfaz y tipografía",
+  "brief": "Comparar dos direcciones móviles con los mismos lotes ficticios, precios en Bs y tiempos fijos. Catálogo y detalle navegables sin conexión; ninguna puja real.",
+  "artboards": [
+    {
+      "file": "01-editorial.html",
+      "title": "Editorial cálida",
+      "tradeoff": "Más espacio para descubrir el producto y su historia; requiere más desplazamiento para comparar.",
+      "width": 1440,
+      "height": 1440
+    },
+    {
+      "file": "02-directa.html",
+      "title": "Puja directa",
+      "tradeoff": "Comparación rápida y decisión más inmediata; las imágenes y la narrativa tienen menos protagonismo.",
+      "width": 1440,
+      "height": 1440
+    }
+  ]
+}

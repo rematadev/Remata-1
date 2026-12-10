@@ -68,6 +68,7 @@ function formulario(): FormData {
 	datos.set("titulo", "Bicicleta de montaña");
 	datos.set("descripcion", "Rodado 29, poco uso, frenos recién cambiados.");
 	datos.set("categoriaId", "deportes");
+	datos.set("subcategoriaId", "deportes-bicicletas");
 	datos.set("condicion", "buen_estado");
 	datos.set("precioBase", "1000");
 	datos.set("incrementoMinimo", "50");
@@ -154,5 +155,38 @@ describe("publicarProducto", () => {
 		expect(estado.status).toBe("error");
 		expect(estado.message).toBe("Hay campos que necesitan revisión.");
 		expect(cliente.inserts).toEqual([]);
+	});
+
+	it("persists the subcategory in the product insert", async () => {
+		const cliente = new ClienteFalso(null);
+		createClientMock.mockResolvedValue(cliente);
+
+		const estado = await publicarProducto(initialPublicarActionState, formulario());
+
+		expect(estado.status).toBe("success");
+		expect(productoInsertado(cliente)).toMatchObject({
+			categoria_id: "deportes",
+			subcategoria_id: "deportes-bicicletas",
+		});
+	});
+
+	it("rejects a subcategory from another category without inserting", async () => {
+		const cliente = new ClienteFalso(null);
+		createClientMock.mockResolvedValue(cliente);
+
+		const datos = formulario();
+		datos.set("subcategoriaId", "electronica-celulares");
+		const estado = await publicarProducto(initialPublicarActionState, datos);
+
+		expect(estado).toEqual({
+			status: "error",
+			message: "Hay campos que necesitan revisión.",
+			fieldErrors: {
+				subcategoriaId: ["La subcategoría no corresponde a la categoría elegida."],
+			},
+			subastaId: null,
+		});
+		expect(cliente.inserts).toEqual([]);
+		expect(cliente.borrados).toEqual([]);
 	});
 });

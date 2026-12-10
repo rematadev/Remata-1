@@ -12,8 +12,8 @@ insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000004c1', '00000000-0000-0000-0000-0000000004a1', 'tienda-incremento');
 
 -- subastas.producto_id es único: un producto por subasta, con el mismo id que la subasta.
-insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base)
-select ('00000000-0000-0000-0000-000000000' || sufijo)::uuid, '00000000-0000-0000-0000-0000000004c1', '00000000-0000-0000-0000-0000000004a1', 'otros', 'Producto incremento ' || sufijo, 'buen_estado', 'en_subasta', 100
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base)
+select ('00000000-0000-0000-0000-000000000' || sufijo)::uuid, '00000000-0000-0000-0000-0000000004c1', '00000000-0000-0000-0000-0000000004a1', 'otros', 'otros-otros', 'Producto incremento ' || sufijo, 'buen_estado', 'en_subasta', 100
 from unnest(array['415', '405', '410', '450', '499']) as sufijo;
 
 create function pg_temp.insertar_subasta(p_id uuid, p_incremento numeric)

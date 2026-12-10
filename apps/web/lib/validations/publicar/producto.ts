@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import type { CondicionProducto } from '@/lib/supabase/types';
+import {
+  CATEGORIA_IDS,
+  SUBCATEGORIA_IDS,
+  esSubcategoriaDe,
+} from '@/lib/categorias/catalogo';
 
 const CONDICIONES_VALIDAS: CondicionProducto[] = [
   'nuevo_con_etiqueta',
@@ -9,19 +14,6 @@ const CONDICIONES_VALIDAS: CondicionProducto[] = [
   'aceptable',
   'para_reparar',
 ];
-
-const CATEGORIAS_VALIDAS = [
-  'electronica',
-  'vehiculos',
-  'hogar',
-  'ropa',
-  'deportes',
-  'herramientas',
-  'juguetes',
-  'libros',
-  'mascotas',
-  'otros',
-] as const;
 
 const DURACIONES_SUBASTA = [
   '1h',
@@ -49,41 +41,54 @@ export function duracionAMs(duracion: DuracionSubasta): number {
   return mapa[duracion];
 }
 
-export const publicarProductoSchema = z.object({
-  titulo: z
-    .string()
-    .trim()
-    .min(5, 'El título necesita al menos 5 caracteres.')
-    .max(120, 'El título no puede pasar de 120 caracteres.'),
-  descripcion: z
-    .string()
-    .trim()
-    .min(10, 'Describí el producto en al menos 10 caracteres.')
-    .max(2000, 'La descripción no puede pasar de 2000 caracteres.'),
-  categoriaId: z.enum(CATEGORIAS_VALIDAS as unknown as [string, ...string[]], {
-    errorMap: () => ({ message: 'Elegí una categoría.' }),
-  }),
-  condicion: z.enum(CONDICIONES_VALIDAS as unknown as [string, ...string[]], {
-    errorMap: () => ({ message: 'Elegí la condición del producto.' }),
-  }),
-  precioBase: z
-    .number({ coerce: true, invalid_type_error: 'Ingresá un precio válido.' })
-    .min(1, 'El precio base debe ser al menos Bs 1.')
-    .max(999999, 'El precio no puede superar Bs 999.999.'),
-  incrementoMinimo: z
-    .number({ coerce: true, invalid_type_error: 'Ingresá un incremento válido.' })
-    .min(10, 'El incremento mínimo es Bs 10.')
-    .max(10000, 'El incremento no puede superar Bs 10.000.')
-    // Debajo de Bs 10 ya aplica el mensaje de mínimo; no sumar un segundo error.
-    .refine(
-      (valor) => valor < 10 || valor % 10 === 0,
-      'El incremento tiene que ser múltiplo de Bs 10.',
-    ),
-  duracion: z.enum(DURACIONES_SUBASTA as unknown as [string, ...string[]], {
-    errorMap: () => ({ message: 'Elegí la duración de la subasta.' }),
-  }),
-});
+export const publicarProductoSchema = z
+  .object({
+    titulo: z
+      .string()
+      .trim()
+      .min(5, 'El título necesita al menos 5 caracteres.')
+      .max(120, 'El título no puede pasar de 120 caracteres.'),
+    descripcion: z
+      .string()
+      .trim()
+      .min(10, 'Describí el producto en al menos 10 caracteres.')
+      .max(2000, 'La descripción no puede pasar de 2000 caracteres.'),
+    categoriaId: z.enum(CATEGORIA_IDS, {
+      errorMap: () => ({ message: 'Elegí una categoría.' }),
+    }),
+    subcategoriaId: z.enum(SUBCATEGORIA_IDS, {
+      errorMap: () => ({ message: 'Elegí una subcategoría.' }),
+    }),
+    condicion: z.enum(CONDICIONES_VALIDAS as unknown as [string, ...string[]], {
+      errorMap: () => ({ message: 'Elegí la condición del producto.' }),
+    }),
+    precioBase: z
+      .number({ coerce: true, invalid_type_error: 'Ingresá un precio válido.' })
+      .min(1, 'El precio base debe ser al menos Bs 1.')
+      .max(999999, 'El precio no puede superar Bs 999.999.'),
+    incrementoMinimo: z
+      .number({ coerce: true, invalid_type_error: 'Ingresá un incremento válido.' })
+      .min(10, 'El incremento mínimo es Bs 10.')
+      .max(10000, 'El incremento no puede superar Bs 10.000.')
+      // Debajo de Bs 10 ya aplica el mensaje de mínimo; no sumar un segundo error.
+      .refine(
+        (valor) => valor < 10 || valor % 10 === 0,
+        'El incremento tiene que ser múltiplo de Bs 10.',
+      ),
+    duracion: z.enum(DURACIONES_SUBASTA as unknown as [string, ...string[]], {
+      errorMap: () => ({ message: 'Elegí la duración de la subasta.' }),
+    }),
+  })
+  .superRefine((datos, ctx) => {
+    if (!esSubcategoriaDe(datos.categoriaId, datos.subcategoriaId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['subcategoriaId'],
+        message: 'La subcategoría no corresponde a la categoría elegida.',
+      });
+    }
+  });
 
 export type PublicarProductoInput = z.infer<typeof publicarProductoSchema>;
 
-export { CONDICIONES_VALIDAS, CATEGORIAS_VALIDAS, DURACIONES_SUBASTA };
+export { CONDICIONES_VALIDAS, DURACIONES_SUBASTA };

@@ -42,7 +42,7 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
 
         {/* Badge de pujas */}
         {subasta.totalPujas > 0 && (
-          <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-remata-ink/75 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
+          <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-remata-ink px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
             <span className="text-remata-orange">🔥</span>
             {subasta.totalPujas} {subasta.totalPujas === 1 ? 'puja' : 'pujas'}
           </div>
@@ -57,14 +57,14 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
         </h3>
 
         {/* Condición */}
-        <span className="inline-flex w-fit rounded-full bg-remata-sand px-2.5 py-0.5 text-[10px] font-medium text-remata-stone">
+        <span className="inline-flex w-fit rounded-full bg-remata-sand px-2.5 py-0.5 text-xs font-medium text-remata-stone">
           {CONDICION_LABELS[producto.condicion]}
         </span>
 
         {/* Precio + vendedor */}
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-2 rounded-lg bg-remata-surface-ice p-2">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-wider text-remata-stone">
+            <p className="text-xs font-medium uppercase tracking-wider text-remata-stone">
               Precio actual
             </p>
             <p
@@ -75,7 +75,7 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-0.5">
+          <div className="flex min-w-0 max-w-full flex-col items-end gap-0.5">
             {vendedor.reputacion && (
               <ReputacionBadge
                 insignia={vendedor.reputacion.insignia}
@@ -85,7 +85,7 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
                 variante="compacta"
               />
             )}
-            <p className="truncate text-[10px] text-remata-stone">
+            <p className="max-w-full truncate text-xs text-remata-stone">
               {vendedor.tiendaSlug ? `@${vendedor.tiendaSlug}` : vendedor.nombreCompleto}
             </p>
           </div>

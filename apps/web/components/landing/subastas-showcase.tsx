@@ -34,7 +34,7 @@ export function SubastasShowcase({
         {/* Header de sección */}
         <div className="flex items-end justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-remata-ink px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-remata-ink px-3 py-1 text-sm font-bold text-white">
               {badge}
             </span>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-remata-ink sm:text-3xl">
@@ -47,7 +47,7 @@ export function SubastasShowcase({
 
           <Link
             href={verTodasHref as Route}
-            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-remata-ink transition-all hover:border-remata-orange/40 hover:text-remata-orange sm:inline-flex"
+            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-sm font-semibold text-remata-ink transition-all hover:border-remata-orange/40 hover:text-remata-orange sm:inline-flex"
           >
             {verTodasLabel}
             <span aria-hidden="true">&rarr;</span>

@@ -110,15 +110,15 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
           <div className="hidden shrink-0 gap-4 sm:flex">
             <div className="text-center">
               <p className="text-lg font-extrabold text-remata-ink">{stats.subastasActivas}</p>
-              <p className="text-[10px] text-remata-stone">Activas</p>
+              <p className="text-xs text-remata-stone">Activas</p>
             </div>
             <div className="text-center">
               <p className="text-lg font-extrabold text-remata-ink">{stats.subastasFinalizadas}</p>
-              <p className="text-[10px] text-remata-stone">Vendidas</p>
+              <p className="text-xs text-remata-stone">Vendidas</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-extrabold text-emerald-600">{formatPrecio(stats.ingresosTotales)}</p>
-              <p className="text-[10px] text-remata-stone">Ingresos</p>
+              <p className="text-lg font-extrabold text-emerald-700">{formatPrecio(stats.ingresosTotales)}</p>
+              <p className="text-xs text-remata-stone">Ingresos</p>
             </div>
           </div>
         </section>
@@ -154,7 +154,7 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
         {/* Danger zone */}
         <section className="mt-4 rounded-2xl border border-red-200/60 bg-red-50/40 p-5">
           <h2 className="text-sm font-bold text-red-800">Zona peligrosa</h2>
-          <p className="mt-1 text-xs text-red-600/80">
+          <p className="mt-1 text-xs text-red-700">
             Desactivar tu tienda oculta todos tus productos del feed y las búsquedas.
           </p>
           <button
@@ -164,7 +164,7 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
           >
             Desactivar tienda
           </button>
-          <p className="mt-1 text-[10px] text-remata-stone">Próximamente</p>
+          <p className="mt-1 text-xs text-remata-stone">Próximamente</p>
         </section>
       </div>
     </main>

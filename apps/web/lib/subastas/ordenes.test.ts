@@ -42,6 +42,7 @@ const producto: Tables['productos']['Row'] = {
   tienda_id: 'tienda-1',
   vendedor_id: 'vend-1',
   categoria_id: 'electronica',
+  subcategoria_id: 'electronica-consolas',
   titulo: 'Switch OLED',
   descripcion: 'Con 3 juegos',
   condicion: 'como_nuevo',

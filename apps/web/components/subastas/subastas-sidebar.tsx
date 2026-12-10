@@ -40,11 +40,20 @@ const CALIFICACIONES = [
 function Estrellas({ cantidad, max = 5 }: { cantidad: number; max?: number }) {
   return (
     <span className="inline-flex gap-0.5">
-      {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < cantidad ? 'text-amber-400' : 'text-remata-stone/20'}>
-          ★
-        </span>
-      ))}
+      <span className="sr-only">{`${cantidad} de ${max} estrellas`}</span>
+      {Array.from({ length: max }, (_, i) => {
+        const llena = i < cantidad;
+        return (
+          <span
+            key={i}
+            aria-hidden="true"
+            data-estado={llena ? 'llena' : 'vacia'}
+            className={llena ? 'text-remata-accent' : 'text-remata-secondary'}
+          >
+            {llena ? '★' : '☆'}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -75,7 +84,13 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
     setFiltro(clave, actual === valor ? null : valor);
   }
 
-  const tieneAlgunFiltro = condicionActiva || duracionActiva || precioActivo || calificacionActiva || searchParams.get('categoria');
+  const tieneAlgunFiltro =
+    condicionActiva ||
+    duracionActiva ||
+    precioActivo ||
+    calificacionActiva ||
+    searchParams.get('categoria') ||
+    searchParams.get('subcategoria');
 
   function limpiarTodo() {
     const params = new URLSearchParams();
@@ -94,6 +109,7 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
         </div>
         {tieneAlgunFiltro && (
           <button
+            type="button"
             onClick={limpiarTodo}
             className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-remata-orange transition-colors hover:bg-remata-peach/60"
           >
@@ -172,7 +188,7 @@ export function SubastasSidebar({ categorias }: SubastasSidebarProps) {
             className={`
               flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm font-medium transition-all duration-200
               ${calificacionActiva === cal.valor
-                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-amber-300'
+                ? 'bg-remata-ink text-white shadow-sm [&_span]:text-white [&_[data-estado=vacia]]:opacity-60'
                 : 'text-remata-stone hover:bg-remata-sand hover:text-remata-ink'
               }
             `}

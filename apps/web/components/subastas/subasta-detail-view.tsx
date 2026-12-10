@@ -10,6 +10,7 @@ import type { SubastaDetalle, PujaItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
 import { PujaForm } from './puja-form';
 import { PujasHistorial } from './pujas-historial';
+import styles from './subasta-detail-view.module.css';
 
 type SubastaDetailViewProps = {
   subasta: SubastaDetalle;
@@ -60,140 +61,104 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
   const esMiSubasta = userId === vendedor.id;
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+    <div className={styles.detail}>
+      <header className={styles.intro}>
+        <h1>{producto.titulo}</h1>
+        <p className={styles.condition}>{CONDICION_LABELS[producto.condicion]}</p>
+      </header>
 
-      {/* ── Columna izquierda: foto + detalles ── */}
-      <div className="flex-1">
-        {/* Galería */}
-        <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-remata-sand">
+      <section className={styles.decision} aria-label="La subasta">
+        <h2>La subasta</h2>
+        <p className={styles.secondary}>Precio actual</p>
+        <p className={styles.price}>{formatPrecio(precioActual)}</p>
+        <p className={styles.count}>{totalPujas} {totalPujas === 1 ? 'puja' : 'pujas'}</p>
+
+        <div className={styles.closing}>
+          <p>Tiempo restante</p>
+          <CountdownTimer finalizaEn={finalizaEn} />
+        </div>
+
+        <div className={styles.facts}>
+          <p>Precio base: {formatPrecio(producto.precioBase)}</p>
+          <p>Incremento mínimo: {formatPrecio(initial.incrementoMinimo)}</p>
+        </div>
+
+        {esActiva && !esMiSubasta && userId && (
+          <div className={styles.bidForm}>
+            <PujaForm
+              subastaId={initial.id}
+              precioActual={precioActual}
+              incrementoMinimo={initial.incrementoMinimo}
+            />
+          </div>
+        )}
+
+        {esActiva && esMiSubasta && (
+          <p className={styles.notice}>No podés pujar en tu propia subasta.</p>
+        )}
+
+        {esActiva && !userId && (
+          <Link href={`/auth?redirect=/subastas/${initial.id}`} className={styles.action}>
+            Ingresá para pujar
+          </Link>
+        )}
+
+        {!esActiva && (
+          <p className={styles.notice}>Esta subasta terminó</p>
+        )}
+      </section>
+
+      <section className={styles.gallery} aria-label="Fotos del producto">
+        <div className={styles.photo}>
           {producto.fotos[0] ? (
             <Image
               src={producto.fotos[0]}
               alt={producto.titulo}
               fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
+              sizes="(max-width: 760px) 100vw, 55vw"
               className="object-cover"
               priority
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-6xl text-remata-stone/20">
-              📦
-            </div>
+            <div className={styles.photoFallback}>Sin foto</div>
           )}
         </div>
+      </section>
 
-        {/* Info del producto */}
-        <div className="mt-5 flex flex-col gap-3">
-          <h1 className="text-2xl font-bold leading-tight text-remata-ink sm:text-3xl">
-            {producto.titulo}
-          </h1>
+      <section className={styles.description} aria-label="Detalles del producto">
+        <h2>Detalles del producto</h2>
+        {producto.descripcion && <p>{producto.descripcion}</p>}
+      </section>
 
-          <span className="inline-flex w-fit rounded-full bg-remata-sand px-3 py-1 text-xs font-medium text-remata-stone">
-            {CONDICION_LABELS[producto.condicion]}
-          </span>
-
-          {producto.descripcion && (
-            <p className="text-sm leading-relaxed text-remata-stone">
-              {producto.descripcion}
-            </p>
-          )}
-
-          {/* Vendedor */}
-          {vendedor.tiendaSlug ? (
-            <Link
-              href={`/tiendas/${vendedor.tiendaSlug}`}
-              className="mt-2 flex items-center gap-3 rounded-2xl bg-remata-sand/50 px-4 py-3 transition-colors hover:bg-remata-sand border border-remata-stone/10"
-            >
-              <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
-                {vendedor.nombreCompleto.charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-remata-ink">{vendedor.nombreCompleto}</p>
-                <p className="text-xs text-remata-stone">@{vendedor.tiendaSlug}</p>
-              </div>
-              <span className="text-xs text-remata-orange">Ver tienda →</span>
-            </Link>
-          ) : (
-            <div className="mt-2 flex items-center gap-3 rounded-2xl bg-remata-sand/50 px-4 py-3 border border-remata-stone/10">
-              <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
-                {vendedor.nombreCompleto.charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-remata-ink">{vendedor.nombreCompleto}</p>
-                <p className="text-xs text-remata-stone">Vendedor</p>
-              </div>
+      <section className={styles.seller} aria-label="Vendedor">
+        <h2>Vendedor</h2>
+        {vendedor.tiendaSlug ? (
+          <Link href={`/tiendas/${vendedor.tiendaSlug}`} className={styles.sellerCard}>
+            <span className={styles.avatar} aria-hidden="true">
+              {vendedor.nombreCompleto.charAt(0).toUpperCase()}
+            </span>
+            <div className={styles.sellerIdentity}>
+              <p className={styles.sellerName}>{vendedor.nombreCompleto}</p>
+              <p className={styles.secondary}>@{vendedor.tiendaSlug}</p>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Columna derecha: puja + historial ── */}
-      <div className="w-full shrink-0 lg:w-[380px]">
-        <div className="sticky top-4 flex flex-col gap-4">
-
-          {/* Panel de precio y timer */}
-          <div className="rounded-2xl border border-remata-stone/10 bg-white p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-remata-stone">
-                  Precio actual
-                </p>
-                <p
-                  className="mt-1 text-4xl font-bold tracking-tight text-remata-orange"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {formatPrecio(precioActual)}
-                </p>
-              </div>
-              <CountdownTimer finalizaEn={finalizaEn} />
+            <span className={styles.storeLink}>Ver tienda →</span>
+          </Link>
+        ) : (
+          <div className={styles.sellerCard}>
+            <span className={styles.avatar} aria-hidden="true">
+              {vendedor.nombreCompleto.charAt(0).toUpperCase()}
+            </span>
+            <div className={styles.sellerIdentity}>
+              <p className={styles.sellerName}>{vendedor.nombreCompleto}</p>
+              <p className={styles.secondary}>Vendedor</p>
             </div>
-
-            <div className="mt-4 flex flex-wrap gap-4 border-t border-remata-stone/8 pt-4 text-xs text-remata-stone">
-              <span className="flex items-center gap-1">
-                <span className="text-remata-orange">🔥</span>
-                {totalPujas} {totalPujas === 1 ? 'puja' : 'pujas'}
-              </span>
-              <span>Base: {formatPrecio(producto.precioBase)}</span>
-              <span>Mín +{formatPrecio(initial.incrementoMinimo)}</span>
-            </div>
-
-            {/* Formulario de puja */}
-            {esActiva && !esMiSubasta && userId && (
-              <div className="mt-5">
-                <PujaForm
-                  subastaId={initial.id}
-                  precioActual={precioActual}
-                  incrementoMinimo={initial.incrementoMinimo}
-                />
-              </div>
-            )}
-
-            {esActiva && esMiSubasta && (
-              <p className="mt-4 rounded-xl bg-remata-sand px-4 py-2.5 text-xs text-remata-stone">
-                No podés pujar en tu propia subasta.
-              </p>
-            )}
-
-            {esActiva && !userId && (
-              <Link
-                href={`/auth?redirect=/subastas/${initial.id}`}
-                className="button-primary mt-5 w-full justify-center"
-              >
-                Ingresá para pujar
-              </Link>
-            )}
-
-            {!esActiva && (
-              <p className="mt-4 rounded-xl bg-remata-sand px-4 py-2.5 text-center text-xs font-medium text-remata-stone">
-                Esta subasta terminó
-              </p>
-            )}
           </div>
+        )}
+      </section>
 
-          {/* Historial de pujas */}
-          <PujasHistorial pujas={pujas} userId={userId} />
-        </div>
-      </div>
+      <section className={styles.history} aria-label="Actividad de pujas">
+        <PujasHistorial pujas={pujas} userId={userId} />
+      </section>
     </div>
   );
 }

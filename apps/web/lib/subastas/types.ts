@@ -26,6 +26,8 @@ export type SubastaFeedItem = {
     condicion: CondicionProducto;
     fotos: string[];
     categoriaId: string;
+    /** Siempre pertenece a `categoriaId` (FK compuesta en productos). */
+    subcategoriaId: string;
   };
   vendedor: {
     id: string;

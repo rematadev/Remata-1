@@ -26,6 +26,7 @@ export async function publicarProducto(
 		titulo: formData.get("titulo"),
 		descripcion: formData.get("descripcion"),
 		categoriaId: formData.get("categoriaId"),
+		subcategoriaId: formData.get("subcategoriaId"),
 		condicion: formData.get("condicion"),
 		precioBase: formData.get("precioBase"),
 		incrementoMinimo: formData.get("incrementoMinimo"),
@@ -38,6 +39,10 @@ export async function publicarProducto(
 			typeof rawInput.descripcion === "string" ? rawInput.descripcion : "",
 		categoriaId:
 			typeof rawInput.categoriaId === "string" ? rawInput.categoriaId : "",
+		subcategoriaId:
+			typeof rawInput.subcategoriaId === "string"
+				? rawInput.subcategoriaId
+				: "",
 		condicion: typeof rawInput.condicion === "string" ? rawInput.condicion : "",
 		precioBase:
 			typeof rawInput.precioBase === "string" ? rawInput.precioBase : "",
@@ -106,6 +111,7 @@ export async function publicarProducto(
 		tienda_id: tienda?.id ?? null,
 		vendedor_id: user.id,
 		categoria_id: parsed.data.categoriaId,
+		subcategoria_id: parsed.data.subcategoriaId,
 		titulo: parsed.data.titulo,
 		descripcion: parsed.data.descripcion,
 		condicion: parsed.data.condicion as CondicionProducto,

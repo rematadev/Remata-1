@@ -1,0 +1,20 @@
+{
+  "title": "Subasta web · borgoña frente a petróleo",
+  "brief": "Comparación controlada de un detalle de subasta de escritorio: solo cambia el fondo del panel de Puja directa. Sin naranja; mismo sillón, ilustraciones, contenido, botón blanco y demostración local.",
+  "artboards": [
+    {
+      "file": "01-rojo-borgona.html",
+      "title": "Rojo borgoña · foco en la puja",
+      "tradeoff": "El borgoña aporta un carácter más expresivo al panel; puede competir con el aviso frambuesa de cierre. Misma composición y CTA que petróleo.",
+      "width": 1440,
+      "height": 1100
+    },
+    {
+      "file": "02-azul-petroleo.html",
+      "title": "Azul petróleo · continuidad de marca",
+      "tradeoff": "El petróleo conecta el panel con la marca y el cojín; resulta más uniforme, aunque distingue menos la puja del resto de la página.",
+      "width": 1440,
+      "height": 1100
+    }
+  ]
+}

@@ -48,7 +48,7 @@ export function PorQueRemata() {
       <div className="container-shell relative">
         {/* Header */}
         <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow mx-auto w-fit">La diferencia</div>
+          <div className="eyebrow mx-auto w-fit text-sm">La diferencia</div>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-remata-ink sm:text-4xl">
             Esto no es otro Marketplace
           </h2>
@@ -62,7 +62,7 @@ export function PorQueRemata() {
           {DIFERENCIADORES.map((item) => (
             <div
               key={item.titulo}
-              className="group rounded-2xl border border-black/[0.06] bg-white p-6 transition-all duration-300 hover:border-remata-orange/30 hover:shadow-[0_12px_40px_rgba(255,92,26,0.08)]"
+              className="group rounded-2xl border border-black/[0.06] bg-white p-6 transition-all duration-300 hover:border-remata-orange/30 hover:shadow-card"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-remata-peach text-remata-orange transition-colors group-hover:bg-remata-orange group-hover:text-white">
                 <item.icono size={20} strokeWidth={2.5} />
@@ -78,7 +78,7 @@ export function PorQueRemata() {
 
               {/* Comparación directa */}
               <div className="mt-3 rounded-lg bg-remata-sand/60 px-3 py-2">
-                <p className="text-xs text-remata-stone/80">
+                <p className="text-sm text-remata-secondary">
                   <span className="font-semibold text-remata-stone">vs.</span>{' '}
                   {item.vs}
                 </p>

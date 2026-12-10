@@ -48,7 +48,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
         {/* Breadcrumb */}
         <nav className="mb-4 flex items-center gap-2 text-xs text-remata-stone">
           <Link href="/mis-ordenes" className="hover:text-remata-orange">
-            Mis ordenes
+            Mis pujas
           </Link>
           <span>&rsaquo;</span>
           <span className="text-remata-ink font-medium">Orden</span>
@@ -104,7 +104,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
 
               <div className="mt-4 flex items-end justify-between border-t border-black/[0.04] pt-4">
                 <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-remata-stone">
+                  <p className="text-xs font-medium text-remata-stone">
                     Precio final
                   </p>
                   <p className="text-2xl font-extrabold tracking-tight text-remata-ink">
@@ -188,7 +188,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
                       {formatPrecio(orden.precioFinal)}
                     </dd>
                   </div>
-                  <p className="mt-1 text-[10px] text-remata-stone">
+                  <p className="mt-1 text-xs text-remata-stone">
                     + costo de delivery al coordinar
                   </p>
                 </div>
@@ -254,10 +254,10 @@ function Timeline({ estadoActual }: { estadoActual: EstadoOrden }) {
                 className={`
                   flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all
                   ${completado
-                    ? 'bg-emerald-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : activo
                       ? 'bg-remata-orange text-white ring-4 ring-remata-orange/20'
-                      : 'border-2 border-remata-sand bg-white text-remata-stone'
+                      : 'border-2 border-dashed border-remata-secondary bg-white text-remata-secondary'
                   }
                 `}
               >
@@ -267,23 +267,24 @@ function Timeline({ estadoActual }: { estadoActual: EstadoOrden }) {
                 <div
                   className={`
                     w-0.5 flex-1 min-h-6
-                    ${completado ? 'bg-emerald-500' : 'bg-remata-sand'}
+                    ${completado ? 'bg-emerald-500' : 'border-l-2 border-dashed border-remata-secondary/50'}
                   `}
                 />
               )}
             </div>
 
             {/* Contenido */}
-            <div className={`pb-5 ${futuro ? 'opacity-40' : ''}`}>
+            <div data-estado={completado ? 'completado' : activo ? 'activo' : 'pendiente'} className={`pb-5 ${futuro ? 'text-remata-secondary' : ''}`}>
               <p
                 className={`
                   text-sm font-semibold
-                  ${activo ? 'text-remata-orange' : completado ? 'text-remata-ink' : 'text-remata-stone'}
+                  ${activo ? 'text-remata-orange' : completado ? 'text-remata-ink' : 'font-medium text-remata-secondary'}
                 `}
               >
                 {paso.label}
+                <span className="sr-only">{completado ? ' (completado)' : activo ? ' (paso actual)' : ' (pendiente)'}</span>
               </p>
-              <p className="mt-0.5 text-xs text-remata-stone">
+              <p className={`mt-0.5 text-xs ${futuro ? 'text-remata-secondary' : 'text-remata-stone'}`}>
                 {paso.descripcion}
               </p>
             </div>
@@ -342,7 +343,7 @@ function ProximoPaso({ estado }: { estado: EstadoOrden }) {
 
   return (
     <div className="mt-2">
-      <p className="text-xs leading-relaxed text-remata-stone">
+      <p className="text-sm leading-relaxed text-remata-stone">
         {accion.texto}
       </p>
       {accion.ctaLabel && (
@@ -355,7 +356,7 @@ function ProximoPaso({ estado }: { estado: EstadoOrden }) {
         </button>
       )}
       {accion.ctaLabel && (
-        <p className="mt-1 text-center text-[10px] text-remata-stone">
+        <p className="mt-1 text-center text-xs text-remata-stone">
           Próximamente
         </p>
       )}
@@ -365,9 +366,9 @@ function ProximoPaso({ estado }: { estado: EstadoOrden }) {
 
 function EstadoBadgeLarge({ estado }: { estado: EstadoOrden }) {
   const config: Record<string, { bg: string; text: string; label: string }> = {
-    pendiente_coordinacion: { bg: 'bg-amber-100', text: 'text-amber-700', label: 'Pendiente de coordinación' },
+    pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Pendiente de coordinación' },
     coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Coordinando' },
-    pago_pendiente: { bg: 'bg-orange-100', text: 'text-orange-700', label: 'Pago pendiente' },
+    pago_pendiente: { bg: 'bg-remata-surface-ice', text: 'text-remata-accent', label: 'Pago pendiente' },
     pago_confirmado: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Pago confirmado' },
     en_camino: { bg: 'bg-purple-100', text: 'text-purple-700', label: 'En camino' },
     entregado: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Entregado' },

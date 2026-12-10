@@ -19,11 +19,11 @@ insert into public.usuarios (id, telefono, nombre_completo, es_vendedor) values
 insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'tienda-test');
 
-insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto con ganador', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto sin pujas', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto bajo reserva', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto todavia activo', 'buen_estado', 'en_subasta', 100);
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto con ganador', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto sin pujas', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto bajo reserva', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto todavia activo', 'buen_estado', 'en_subasta', 100);
 
 insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, precio_reserva, total_pujas, ganador_id, inicia_en, finaliza_en) values
   -- Expired with a winner, no reserve: order expected.
@@ -85,11 +85,11 @@ select is((select estado::text from public.productos where id = '00000000-0000-0
 
 -- Hardening fixtures: a poison row, a healthy row, an auction that already has
 -- an order, and a price exactly at the reserve, all expired in the same run.
-insert into public.productos (id, tienda_id, vendedor_id, categoria_id, titulo, condicion, estado, precio_base) values
-  ('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto envenenado', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000106', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto sano', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto con orden previa', 'buen_estado', 'en_subasta', 100),
-  ('00000000-0000-0000-0000-000000000108', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'Producto en la reserva', 'buen_estado', 'en_subasta', 100);
+insert into public.productos (id, tienda_id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
+  ('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto envenenado', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000106', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto sano', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto con orden previa', 'buen_estado', 'en_subasta', 100),
+  ('00000000-0000-0000-0000-000000000108', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'otros', 'otros-otros', 'Producto en la reserva', 'buen_estado', 'en_subasta', 100);
 
 insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, precio_reserva, total_pujas, ganador_id, inicia_en, finaliza_en) values
   -- Winner equals seller: the order insert violates ordenes_partes_chk.

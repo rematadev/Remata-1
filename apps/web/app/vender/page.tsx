@@ -79,7 +79,7 @@ export default async function VenderPage() {
           <h2 className="text-base font-bold text-remata-ink">Acciones rápidas</h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <QuickAction href="/publicar"              icono="📦" label="Publicar" />
-            <QuickAction href="/mis-subastas"          icono="📋" label="Mis subastas" />
+            <QuickAction href="/mis-subastas"          icono="📋" label="Mis publicaciones" />
             {storeSlug ? (
               <QuickAction href={`/tiendas/${storeSlug}`} icono="🏪" label="Ver tienda" />
             ) : (

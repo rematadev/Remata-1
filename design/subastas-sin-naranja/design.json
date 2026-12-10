@@ -1,0 +1,27 @@
+{
+  "title": "Remata · Subastas sin naranja",
+  "brief": "Tres hipótesis de paleta sobre Puja directa: azul petróleo, petróleo y esmeralda, petróleo y violeta. Mismos lotes, geometría y demostración offline; sin naranja ni tonos cálidos afines. No son evidencia de ventas o conversión ni cambios de producción.",
+  "artboards": [
+    {
+      "file": "01-azul-petroleo.html",
+      "title": "Azul petróleo",
+      "tradeoff": "Hipótesis: acción y marca petróleo con neutros fríos discretos; menor separación cromática entre identidad y acción.",
+      "width": 1040,
+      "height": 1500
+    },
+    {
+      "file": "02-petroleo-y-esmeralda.html",
+      "title": "Petróleo y esmeralda",
+      "tradeoff": "Hipótesis: marca petróleo contenida y CTA esmeralda profundo sobre superficies frías verdosas; separación cromática sutil, sin cambiar la jerarquía.",
+      "width": 1040,
+      "height": 1500
+    },
+    {
+      "file": "03-petroleo-y-violeta.html",
+      "title": "Petróleo y violeta",
+      "tradeoff": "Hipótesis: cabeceras y resumen petróleo con CTA violeta delineado en blanco; mayor presencia de marca y peso visual, sin mover la acción.",
+      "width": 1040,
+      "height": 1500
+    }
+  ]
+}

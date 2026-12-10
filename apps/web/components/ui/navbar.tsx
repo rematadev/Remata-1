@@ -30,8 +30,8 @@ export async function Navbar() {
           {/* Links centrales — hidden en mobile */}
           <nav className="hidden items-center gap-1 sm:flex">
             <NavLink href="/subastas">Subastas</NavLink>
-            {isAuth && <NavLink href="/mis-subastas">Mis subastas</NavLink>}
-            {isAuth && <NavLink href="/mis-ordenes">Mis órdenes</NavLink>}
+            {isAuth && <NavLink href="/mis-subastas">Mis publicaciones</NavLink>}
+            {isAuth && <NavLink href="/mis-ordenes">Mis pujas</NavLink>}
             {isAuth && <NavLink href="/tienda/editar">Mi tienda</NavLink>}
           </nav>
 
@@ -40,7 +40,7 @@ export async function Navbar() {
             {isAuth && (
               <Link
                 href="/publicar"
-                className="hidden items-center gap-1.5 rounded-full bg-remata-orange px-4 py-2 text-xs font-medium text-white shadow-[var(--shadow-amber)] transition-all hover:bg-remata-amber-dark hover:-translate-y-0.5 sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full bg-remata-orange px-4 py-2 text-sm font-medium text-white shadow-[var(--shadow-amber)] transition-all hover:bg-remata-amber-dark hover:-translate-y-0.5 sm:inline-flex"
               >
                 + Publicar
               </Link>
@@ -57,7 +57,7 @@ export async function Navbar() {
             ) : (
               <Link
                 href="/auth"
-                className="rounded-full border border-remata-ink/15 bg-white px-4 py-2 text-xs font-medium text-remata-ink transition-all hover:border-remata-orange hover:text-remata-orange"
+                className="rounded-full border border-remata-control-outline bg-white px-4 py-2 text-sm font-medium text-remata-ink transition-all hover:border-remata-orange hover:text-remata-orange"
               >
                 Ingresar
               </Link>

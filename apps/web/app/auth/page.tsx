@@ -17,10 +17,9 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
         <div
-          className="absolute -top-1/4 left-1/2 -translate-x-1/2 rounded-full"
+          className="absolute -top-1/4 left-1/2 -translate-x-1/2 rounded-full border-[60px] border-remata-surface-soft"
           style={{
             width: '60vw', height: '60vw',
-            border: '60px solid rgba(212,104,10,0.06)',
           }}
         />
       </div>
@@ -45,21 +44,21 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
           <LoginForm redirect={redirect} />
         </div>
 
-        <p className="mt-4 text-center text-xs text-remata-stone">
+        <p className="mt-4 text-center text-sm text-remata-stone">
           ¿No tenés cuenta?{' '}
           <a href={buildAuthPath('/auth/registro', redirect)} className="font-semibold text-remata-orange hover:underline">
             Creá una
           </a>
         </p>
 
-        <p className="mt-3 text-center text-[11px] text-remata-stone">
+        <p className="mt-3 text-center text-sm text-remata-stone">
           <a href={buildAuthPath('/auth/celular', redirect)} className="underline hover:text-remata-ink">
             Entrar con código por SMS (cuentas anteriores)
           </a>
         </p>
 
         {/* Nota legal */}
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-remata-stone/55">
+        <p className="mt-4 text-center text-sm leading-relaxed text-remata-secondary">
           Al continuar, aceptás nuestros Términos de Servicio y Política de Privacidad.
           No compartimos tu número con terceros.
         </p>

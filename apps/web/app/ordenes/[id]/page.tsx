@@ -110,7 +110,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
         {/* Breadcrumb */}
         <nav className="mb-5 flex items-center gap-2 text-xs text-remata-stone">
           <Link href={esVendedor ? '/mis-subastas' : '/mis-ordenes'} className="hover:text-remata-orange transition-colors">
-            {esVendedor ? 'Mis subastas' : 'Mis órdenes'}
+            {esVendedor ? 'Mis publicaciones' : 'Mis pujas'}
           </Link>
           <span>›</span>
           <span className="font-medium text-remata-ink">Coordinación</span>
