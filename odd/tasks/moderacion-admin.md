@@ -11,8 +11,8 @@ Delivery: local implementation and reviewable commits; no push, hosted migration
 - S6: “hacelo” (approval of the proposed suspended-buyer settlement rule quoted in L11).
 
 ## Tasks
-- T1 · S1–S3 · Database authority, reversible moderation state, and audit foundation · parent/security · done, foundation work-unit commit
-- T2 · S2–S3, S6 · Enforce suspension, auction visibility, and the settlement hold · parent/security and concurrency · commit pending · in_progress
+- T1 · S1–S3 · Database authority, reversible moderation state, and audit foundation · parent/security · done · `fdcfc0a`
+- T2 · S2–S3, S6 · Enforce suspension, auction visibility, and the settlement hold · parent/security and concurrency · in_progress: settlement subunit verified, account enforcement and listing visibility pending
 - T3 · S4–S5 · Seller recovery actions: archive or create a new auction · route after evidence · commit pending · pending
 - T4 · S1–S3 · Private admin interface for moderation and audit · route after evidence · commit pending · pending
 
@@ -33,3 +33,7 @@ Delivery: local implementation and reviewable commits; no push, hosted migration
 - L14 (T1 review): Candidate shown in `remata-moderacion-permisos`, two added files. Independent task `mxnoxf32-c-3v8m` was denied reads by the temporary-path guard and executed zero SQL tests.
 - L15 (user): “segui”. Applied the two approved candidate files byte-for-byte to the local branch. Independent task `mxnp2hqi-d-q4a0` found no blockers for T1 in repository paths, but did not execute SQL.
 - L16 (T1 verification): Ran all file-based migrations plus pgTAP on PostgreSQL 17 with Auth fixture setup and without pg_cron installation. Candidate job-27: 429 assertions passed (10 T1). Baseline job-28: 419 passed; identical TAP for legacy suites and two identical environment errors (00 and 11, missing `cron.job`, both runs exit 1). The pg_cron checks were not verified; no remote state was touched.
+- L17 (T2 settlement evidence): Isolated baseline RED (5 of 10 assertions fail, exit 1); candidate GREEN (10 passed, exit 0). Before the candidate, a two-connection test finds the closer does not wait for the concurrent restriction transaction. After the candidate, the concurrent test proves it waits (expected SQLSTATE 55P03 under test-only lock timeout) and creates no order after the restriction commits. Full job-29: 439 passing assertions and the same two baseline-only `cron.job` errors as job-27 (429 passes); identical TAP for all prior suites. Still unverified: production Supabase Auth/runtime, notifications, and broader account and listing enforcement.
+- L18 (T2 review): Settlement subunit shown in `remata-adjudicacion-moderada`.
+- L19 (user): “segui”. The approved settlement migration and tests were incorporated into the local feature branch for verification.
+- L20 (settlement correction): Independent verifier `mxnpj6k9-e-kehj` found that a bid transaction with an older timestamp could ignore the private hold. New deterministic checks reproduced three failures. The closer now also versions the locked auction row on the first hold; bidding checks the unresolved hold after locking, before changing the winner, price, bid history, or deadline. All 15 assertions and the real two-connection READ COMMITTED regression passed. Job-30: 444 passes and identical previous TAP, with the same two `cron.job` fixture failures. Independent recheck `mxnppfdx-g-59ql` found the blocker resolved on source inspection; it ran zero SQL tests. No changes to production.
