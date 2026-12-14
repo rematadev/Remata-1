@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
-import { resolveAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
+import { redirectAfterAuth } from '@/lib/auth/redirect-after-auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { CompletarDatosForm } from './completar-datos-form';
 
@@ -20,7 +20,7 @@ export default async function CompletarDatosPage({ searchParams }: CompletarDato
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    redirect(resolveAuthRedirect(destino));
+    redirectAfterAuth(destino);
   }
 
   const {
@@ -43,7 +43,7 @@ export default async function CompletarDatosPage({ searchParams }: CompletarDato
   }
 
   if (perfil?.nombre && perfil.apellido && perfil.email) {
-    redirect(resolveAuthRedirect(destino));
+    redirectAfterAuth(destino);
   }
 
   return (

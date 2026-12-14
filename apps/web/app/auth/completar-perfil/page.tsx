@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { redirectAfterAuth } from '@/lib/auth/redirect-after-auth';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getNombreUsuarioRegistro } from '@/lib/auth/queries/get-nombre-usuario-registro';
 import { CompleteProfileForm } from './complete-profile-form';
@@ -20,7 +21,7 @@ export default async function CompletarPerfilPage({ searchParams }: CompletarPer
 
   // Si ya tiene perfil completo, ir al destino
   if (currentUser.user.profile) {
-    redirect(params.redirect ?? '/subastas');
+    redirectAfterAuth(params.redirect);
   }
 
   const nombreUsuarioRegistro = await getNombreUsuarioRegistro();

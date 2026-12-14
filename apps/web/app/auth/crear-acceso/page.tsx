@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { sesionTieneCodigoReciente } from '@/lib/auth/codigo-reciente';
-import { resolveAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
+import { redirectAfterAuth } from '@/lib/auth/redirect-after-auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { CrearAccesoForm } from './crear-acceso-form';
 
@@ -22,7 +22,7 @@ export default async function CrearAccesoPage({ searchParams }: CrearAccesoPageP
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    redirect(resolveAuthRedirect(destino));
+    redirectAfterAuth(destino);
   }
 
   const {
