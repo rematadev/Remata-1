@@ -6,6 +6,7 @@ as $$
     select 1 from public.subastas s
     join moderacion.cuentas c on c.usuario_id = s.vendedor_id
     where (s.id = p_subasta or s.producto_id = p_producto)
+      and c.estado in ('en_revision', 'baneada')
       and s.estado in ('activa', 'programada')
       and not exists (select 1 from public.ordenes o where o.subasta_id = s.id)
   );
