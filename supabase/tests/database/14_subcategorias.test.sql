@@ -69,11 +69,14 @@ select is(
   0, 'existing products were backfilled to <categoria>-otros'
 );
 
--- Public read
+-- Public read. Use a signed-in identity without a completed app profile.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000014a2', 'lector-14@test.local');
 set local role anon;
 select is((select count(*)::int from public.subcategorias), 63, 'anon can read every subcategory');
 reset role;
 set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000014a2","role":"authenticated"}', true);
 select is((select count(*)::int from public.subcategorias), 63, 'authenticated can read every subcategory');
 select throws_ok(
   $$insert into public.subcategorias (id, categoria_id, nombre) values ('otros-x', 'otros', 'X')$$,
