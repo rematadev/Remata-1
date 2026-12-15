@@ -467,6 +467,11 @@ export type Database = {
         };
         Returns: number;
       };
+      /** Live moderation check for the calling account; does not require a completed profile. */
+      mi_cuenta_remata_habilitada: {
+        Args: Record<never, never>;
+        Returns: boolean;
+      };
       nombre_usuario_disponible: {
         Args: {
           p_nombre_usuario: string;

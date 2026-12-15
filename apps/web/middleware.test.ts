@@ -33,12 +33,19 @@ const COLUMNAS = "nombre_usuario, nombre, apellido, email, debe_cambiar_contrase
 
 class ClienteFalso {
 	consultas: unknown[] = [];
+	rpcs: string[] = [];
+	restriccion: { data: boolean | null; error: Error | null } = { data: true, error: null };
 	usuario: { id: string } | null = { id: "user-1" };
 	perfil: Perfil | null = { ...COMPLETO, nombre_usuario: null };
 
 	auth = {
 		getUser: () => Promise.resolve({ data: { user: this.usuario }, error: null }),
 	};
+
+	rpc(nombre: string) {
+		this.rpcs.push(nombre);
+		return Promise.resolve(this.restriccion);
+	}
 
 	schema() {
 		return this;
@@ -216,6 +223,52 @@ describe("middleware gate for accounts without a username", () => {
 		const respuesta = await pedir("/subastas/abc");
 
 		expect(respuesta.headers.get("location")).toBeNull();
+		expect(cliente.consultas).toEqual([]);
+	});
+});
+
+
+describe("middleware account restriction", () => {
+	it("returns a private 403 before any profile lookup or account redirect for a suspended session", async () => {
+		const cliente = preparar();
+		cliente.restriccion = { data: false, error: null };
+		cliente.perfil = { ...COMPLETO, debe_cambiar_contrasena: true, nombre_usuario: null };
+
+		const respuesta = await pedir("/mis-ordenes/abc?tab=ganadas");
+
+		expect(respuesta.status).toBe(403);
+		expect(respuesta.headers.get("cache-control")).toBe("private, no-store");
+		expect(respuesta.headers.get("location")).toBeNull();
+		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
+		expect(await respuesta.text()).toBe("Tu cuenta está suspendida.");
+		expect(cliente.rpcs).toEqual(["mi_cuenta_remata_habilitada"]);
+		expect(cliente.consultas).toEqual([]);
+	});
+
+	it("fails closed without treating a service error as suspension or onboarding", async () => {
+		const cliente = preparar();
+		cliente.restriccion = { data: null, error: new Error("unavailable") };
+
+		const respuesta = await pedir("/publicar");
+
+		expect(respuesta.status).toBe(503);
+		expect(respuesta.headers.get("cache-control")).toBe("private, no-store");
+		expect(respuesta.headers.get("location")).toBeNull();
+		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
+		expect(await respuesta.text()).toBe("No pudimos verificar tu cuenta. Intentá de nuevo.");
+		expect(cliente.rpcs).toEqual(["mi_cuenta_remata_habilitada"]);
+		expect(cliente.consultas).toEqual([]);
+	});
+
+	it("preserves anonymous routes without attempting a private account lookup", async () => {
+		const cliente = preparar();
+		cliente.restriccion = { data: false, error: null };
+
+		const respuesta = await pedir("/subastas");
+
+		expect(respuesta.status).toBe(200);
+		expect(respuesta.headers.get("x-middleware-next")).toBe("1");
+		expect(cliente.rpcs).toEqual([]);
 		expect(cliente.consultas).toEqual([]);
 	});
 });

@@ -38,6 +38,7 @@ export async function middleware(request: NextRequest) {
 
   const {
     hasSession,
+    estadoCuenta,
     nombreUsuarioPendiente,
     datosCuentaPendientes,
     debeCambiarContrasena,
@@ -53,7 +54,22 @@ export async function middleware(request: NextRequest) {
     return redirectWithAuthCookies(request, '/auth', authResponse);
   }
 
-  // A password that fails the current rule is replaced before anything else (L3).
+  if (isProtected && estadoCuenta) {
+    const suspendida = estadoCuenta === 'suspendida';
+    const blockedResponse = new NextResponse(
+      suspendida ? 'Tu cuenta está suspendida.' : 'No pudimos verificar tu cuenta. Intentá de nuevo.',
+      {
+        status: suspendida ? 403 : 503,
+        headers: { 'cache-control': 'private, no-store', 'content-type': 'text/plain; charset=utf-8' }
+      }
+    );
+    for (const cookie of authResponse.cookies.getAll()) {
+      blockedResponse.cookies.set(cookie);
+    }
+    return blockedResponse;
+  }
+
+  // For an enabled account, replace a password that fails the current rule before onboarding (L3).
   if (isProtected && debeCambiarContrasena) {
     return redirectWithAuthCookies(request, '/auth/actualizar-contrasena', authResponse);
   }

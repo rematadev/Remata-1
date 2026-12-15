@@ -5,6 +5,7 @@ import { hasSupabaseEnv, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/
 
 type MiddlewareAuthResult = {
   hasSession: boolean;
+  estadoCuenta?: 'suspendida' | 'no_verificada';
   /** Signed-in account whose usuarios row has no nombre_usuario yet (S4). */
   nombreUsuarioPendiente: boolean;
   /** Signed-in account whose usuarios row lacks nombre, apellido or email (S7). */
@@ -15,7 +16,7 @@ type MiddlewareAuthResult = {
 };
 
 type RefreshAuthSessionOptions = {
-  /** Look up nombre_usuario, nombre, apellido, email and debe_cambiar_contrasena (one query); only for protected routes. */
+  /** Check moderation and account setup on protected routes only. */
   revisarNombreUsuario?: boolean;
 };
 
@@ -59,6 +60,18 @@ export async function refreshAuthSession(
   if (!user || !revisarNombreUsuario) {
     return {
       hasSession: Boolean(user),
+      nombreUsuarioPendiente: false,
+      datosCuentaPendientes: false,
+      debeCambiarContrasena: false,
+      response
+    };
+  }
+
+  const { data: habilitada, error: errorModeracion } = await supabase.rpc('mi_cuenta_remata_habilitada');
+  if (errorModeracion || habilitada !== true) {
+    return {
+      hasSession: true,
+      estadoCuenta: !errorModeracion && habilitada === false ? 'suspendida' : 'no_verificada',
       nombreUsuarioPendiente: false,
       datosCuentaPendientes: false,
       debeCambiarContrasena: false,
