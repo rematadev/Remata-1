@@ -11,7 +11,7 @@ export default async function AdminPage({ searchParams }: Props) {
   const admin = await consultasAdmin();
   if (!admin) redirect('/perfil');
   const { q } = await searchParams;
-  const texto = typeof q === 'string' ? q.trim().slice(0, 120) : '';
+  const texto = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 120) ?? '';
   const [cuentas, historial] = await Promise.all([admin.cuentas(texto), admin.historial()]);
   const fila = 'break-words border-b border-remata-stone/20 py-4';
 
