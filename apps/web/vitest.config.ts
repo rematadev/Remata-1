@@ -11,6 +11,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      'server-only': 'next/dist/compiled/server-only/index.js',
       '@': path.resolve(__dirname)
     }
   }

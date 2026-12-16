@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { refreshAuthSession } from '@/lib/supabase/middleware';
 
-const protectedPrefixes = ['/perfil', '/mis-subastas', '/mis-ordenes', '/publicar', '/vender', '/tienda/editar', '/ordenes'] as const;
+const protectedPrefixes = ['/admin', '/perfil', '/mis-subastas', '/mis-ordenes', '/publicar', '/vender', '/tienda/editar', '/ordenes'] as const;
 const publicExactRoutes = new Set(['/', '/subastas']);
 const publicDynamicPrefixes = ['/subastas/', '/tiendas/', '/producto/'];
 
