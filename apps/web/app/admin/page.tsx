@@ -11,7 +11,10 @@ export default async function AdminPage({ searchParams }: Props) {
   const admin = await consultasAdmin();
   if (!admin) redirect('/perfil');
   const { q } = await searchParams;
-  const texto = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 120) ?? '';
+  const texto = (Array.isArray(q) ? q.find(valor => valor.trim()) : q)?.trim().slice(0, 120) ?? '';
+  if (Array.isArray(q) && !texto) {
+    return <main className="container-shell py-8"><p role="alert">Los filtros están vacíos.</p><Link href="/admin">Volver a Administración</Link></main>;
+  }
   const [cuentas, historial] = await Promise.all([admin.cuentas(texto), admin.historial()]);
   const fila = 'break-words border-b border-remata-stone/20 py-4';
 
@@ -28,6 +31,7 @@ export default async function AdminPage({ searchParams }: Props) {
             placeholder="Nombre, usuario o ID" className="min-w-0 flex-1 rounded-xl border border-remata-stone/30 bg-white px-3 py-3" />
           <button className="rounded-xl bg-remata-ink px-5 py-3 font-bold text-white">Buscar</button>
         </form>
+        {Array.isArray(q) && <p role="status">Se usó el primer término no vacío y se ignoraron los demás.</p>}
         {cuentas.error ? <p role="alert">No pudimos cargar las cuentas.</p> : (
           <>
             <p>{cuentas.data?.length ? 'Se muestran hasta 50 resultados.' : 'No encontramos cuentas.'}</p>
