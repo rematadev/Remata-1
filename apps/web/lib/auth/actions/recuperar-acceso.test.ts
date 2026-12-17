@@ -61,6 +61,12 @@ class AdminFalso {
 }
 
 class ServidorFalso {
+	cuenta = { data: true, error: null as { message: string } | null };
+	rpc(fn: string) {
+		if (fn !== "mi_cuenta_remata_habilitada") throw new Error(fn);
+		return Promise.resolve(this.cuenta);
+	}
+
 	llamadasOtp: unknown[] = [];
 	llamadasVerify: unknown[] = [];
 	llamadasUpdate: unknown[] = [];
@@ -70,6 +76,7 @@ class ServidorFalso {
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "otp", timestamp: ahoraSegundos() - 10 }]);
 	auth = {
+    signOut: vi.fn().mockResolvedValue({error:null}),
 		signInWithOtp: (args: unknown) => {
 			this.llamadasOtp.push(args);
 			return Promise.resolve({ data: {}, error: this.errorOtp });
@@ -281,6 +288,13 @@ describe("solicitarRecuperacion", () => {
 });
 
 describe("verificarCodigoRecuperacion", () => {
+  it('ends the OTP session if suspension occurs during recovery', async () => {
+    const {servidor} = preparar();
+    servidor.cuenta.data=false;
+    const estado = await verificarCodigoRecuperacion(initialVerificarCodigoRecuperacionActionState,formulario({usuario:'Diego_Scz',code:'123456'}));
+    expect(estado).toEqual({status:'error',message:'Tu cuenta está suspendida.',fieldErrors:{},nextStepHref:null});
+    expect(servidor.auth.signOut).toHaveBeenCalledWith({scope:'local'});
+  });
 	it("resolves the phone on the server, verifies the code and goes to nueva-contrasena", async () => {
 		const { admin, servidor } = preparar();
 

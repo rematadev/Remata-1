@@ -45,6 +45,7 @@ const DATOS = { nombre: "Diego", apellido: "Suárez", email: "diego@example.com"
 const COLUMNAS = "nombre_usuario, nombre, apellido, email";
 
 class ServidorFalso {
+	cuenta = { data: true, error: null as { message: string } | null };
 	pasos: unknown[] = [];
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "otp", timestamp: ahora() - 10 }]);

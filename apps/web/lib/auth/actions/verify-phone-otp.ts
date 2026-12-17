@@ -1,5 +1,6 @@
 "use server";
 
+import { comprobarCuentaParaCredenciales } from '../comprobar-cuenta-para-credenciales';
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -72,6 +73,13 @@ export async function verifyPhoneOtp(
 			requiresProfileCompletion: false,
 		};
 	}
+
+  const bloqueo = await comprobarCuentaParaCredenciales(supabase);
+  if (bloqueo) {
+    const cierre = await supabase.auth.signOut({scope:'local'});
+    if (cierre.error) console.error('No se pudo cerrar la sesión SMS restringida.');
+    return {status:'error',message:bloqueo,fieldErrors:{},redirectTo:null,requiresProfileCompletion:false};
+  }
 
 	const {
 		data: { user },

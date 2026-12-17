@@ -1,5 +1,6 @@
 "use server";
 
+import { comprobarCuentaParaCredenciales } from '../comprobar-cuenta-para-credenciales';
 import type { VerificarCodigoRecuperacionActionState } from "@/lib/auth/actions/recuperar-acceso-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
@@ -70,6 +71,13 @@ export async function verificarCodigoRecuperacion(
 	if (otpError || !data.session) {
 		return error(CODIGO_INVALIDO);
 	}
+
+  const bloqueo = await comprobarCuentaParaCredenciales(supabase);
+  if (bloqueo) {
+    const cierre = await supabase.auth.signOut({scope:'local'});
+    if (cierre.error) console.error('No se pudo cerrar la sesión SMS restringida.');
+    return error(bloqueo);
+  }
 
 	return {
 		status: "success",

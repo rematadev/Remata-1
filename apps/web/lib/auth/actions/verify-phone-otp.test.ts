@@ -14,7 +14,9 @@ class ClienteFalso {
 	errorVerify: { message: string } | null = null;
 	perfil: { id: string; nombre_usuario: string | null } | null = null;
 
-	auth = {
+	rpc = vi.fn().mockResolvedValue({data:true,error:null});
+  auth = {
+    signOut: vi.fn().mockResolvedValue({error:null}),
 		verifyOtp: (args: unknown) => {
 			this.llamadasVerify.push(args);
 			return Promise.resolve({ data: {}, error: this.errorVerify });
@@ -144,4 +146,12 @@ describe("verifyPhoneOtp without mode (login with code, unchanged)", () => {
 		expect(estado.status).toBe("success");
 		expect(estado.redirectTo).toBe("/publicar");
 	});
+});
+it('revokes a restricted SMS session before profile resolution', async () => {
+  const cliente = new ClienteFalso();
+  cliente.rpc.mockResolvedValue({data:false,error:null});
+  createClientMock.mockResolvedValue(cliente);
+  const estado = await verifyPhoneOtp(initialVerifyOtpActionState,formulario({phone:'72222299',code:'123456'}));
+  expect(estado).toEqual({status:'error',message:'Tu cuenta está suspendida.',fieldErrors:{},redirectTo:null,requiresProfileCompletion:false});
+  expect(cliente.auth.signOut).toHaveBeenCalledWith({scope:'local'});
 });

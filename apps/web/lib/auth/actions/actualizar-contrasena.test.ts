@@ -36,6 +36,12 @@ function tokenConAmr(amr: { method: string; timestamp: number }[]) {
 const ahora = () => Math.floor(Date.now() / 1000);
 
 class ServidorFalso {
+	cuenta = { data: true, error: null as { message: string } | null };
+	rpc(fn: string) {
+		if (fn !== "mi_cuenta_remata_habilitada") throw new Error(fn);
+		return Promise.resolve(this.cuenta);
+	}
+
 	pasos: unknown[] = [];
 	usuario: { id: string } | null = { id: "user-1" };
 	accessToken = tokenConAmr([{ method: "password", timestamp: ahora() - 10 }]);
