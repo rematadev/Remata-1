@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasPorVendedor } from '@/lib/subastas/queries';
 import { SubastaCard } from '@/components/subastas/subasta-card';
@@ -28,6 +29,11 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   }
 
   const todasLasSubastas = await getSubastasPorVendedor(currentUser.user.id);
+
+  const db = await createServerSupabaseClient();
+  type Aviso = { id: string; titulo: string };
+  const consultar = db?.rpc.bind(db) as ((nombre: 'mis_resultados_retenidos') => PromiseLike<{ data: Aviso[] | null; error: object | null }>) | undefined;
+  const avisos = await consultar?.('mis_resultados_retenidos');
 
   // Tab activo
   const tabActivo: TabKey = TABS.some((t) => t.key === params.tab)
@@ -65,6 +71,14 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
             + Nueva subasta
           </Link>
         </div>
+
+        {avisos?.error ? (
+          <p role="alert">No pudimos consultar las adjudicaciones en revisión.</p>
+        ) : avisos?.data?.map((aviso) => (
+          <p key={aviso.id} role="status" className="mt-4 rounded-xl bg-remata-sand p-4">
+            <strong>{aviso.titulo}</strong> · Adjudicación en revisión. No solicites el pago ni coordines la entrega.
+          </p>
+        ))}
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">

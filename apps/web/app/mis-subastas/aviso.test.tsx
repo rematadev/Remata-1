@@ -1,0 +1,12 @@
+import { it, expect, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import MisSubastasPage from './page';
+vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'seller' } }) }));
+vi.mock('@/lib/subastas/queries', () => ({ getSubastasPorVendedor: async () => [] }));
+vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => ({ rpc: async (name: string) => ({ data: name === 'mis_resultados_retenidos' ? [{ id: '1', titulo: 'Bicicleta' }] : [] }) }) }));
+it('informa al vendedor sin pedir pago ni entrega', async () => {
+  vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+  const html = renderToStaticMarkup(await MisSubastasPage({ searchParams: Promise.resolve({}) }));
+  expect(html).toContain('Bicicleta');
+  expect(html).toContain('Adjudicación en revisión. No solicites el pago ni coordines la entrega.');
+});

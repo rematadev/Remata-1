@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(13);
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000002001'), ('00000000-0000-0000-0000-000000002002');
 insert into public.usuarios(id, telefono, nombre_completo) values
   ('00000000-0000-0000-0000-000000002001','71002001','Seller Test'),
@@ -27,6 +27,15 @@ values ('00000000-0000-0000-0000-000000002006','00000000-0000-0000-0000-00000000
   'activa',200,1,'00000000-0000-0000-0000-000000002002',now()-interval '1 hour',now()-interval '1 minute');
 insert into moderacion.cuentas(usuario_id,estado) values ('00000000-0000-0000-0000-000000002002','en_revision');
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000002006'),0,'buyer review holds sale');
+set local role anon;
+select is((select count(*)::int from public.subastas where id='00000000-0000-0000-0000-000000002006'),0,'held result stays private');
+reset role;
+set local role authenticated;
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002001"}';
+select is((select count(*)::int from public.mis_resultados_retenidos() where id='00000000-0000-0000-0000-000000002006'),1,'seller receives hold notice');
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002002"}';
+select is((select count(*)::int from public.mis_resultados_retenidos()),0,'buyer cannot read seller notices');
+reset role;
 insert into moderacion.cuentas(usuario_id,estado) values ('00000000-0000-0000-0000-000000002001','baneada');
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000002006'),1,'seller ban overrides buyer review');
 select is((select estado::text from public.productos where id='00000000-0000-0000-0000-000000002005'),'archivado','archive product');
