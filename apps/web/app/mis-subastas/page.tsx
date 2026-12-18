@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import Pausas from './pausas';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasPorVendedor } from '@/lib/subastas/queries';
@@ -17,7 +18,7 @@ const TABS = [
 type TabKey = typeof TABS[number]['key'];
 
 type MisSubastasPageProps = {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; pausa?: string }>;
 };
 
 export default async function MisSubastasPage({ searchParams }: MisSubastasPageProps) {
@@ -79,6 +80,10 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
             <strong>{aviso.titulo}</strong> · Adjudicación en revisión. No solicites el pago ni coordines la entrega.
           </p>
         ))}
+
+        {params.pausa === 'error' && <p role="alert">No pudimos completar la acción. Revisá si la subasta sigue pausada.</p>}
+        {params.pausa === 'archivada' && <p role="status">Subasta archivada.</p>}
+        {await Pausas()}
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">

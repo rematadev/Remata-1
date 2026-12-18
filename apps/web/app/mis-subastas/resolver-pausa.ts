@@ -1,0 +1,29 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+
+type Resolver = (nombre: 'resolver_pausa', args: {
+  p_subasta_id: string; p_accion: 'reiniciar' | 'archivar'; p_horas: number | null;
+}) => PromiseLike<{ data: string | null; error: object | null }>;
+
+export async function resolverPausa(form: FormData) {
+  const id = form.get('id');
+  const accion = form.get('accion');
+  const horas = accion === 'reiniciar' ? Number(form.get('horas')) : null;
+  const fallo = '/mis-subastas?pausa=error';
+  if (typeof id !== 'string' || (accion !== 'archivar' && accion !== 'reiniciar') ||
+      (horas !== null && ![1,3,6,12,24,72,168].includes(horas))) redirect(fallo);
+  const db = await createServerSupabaseClient();
+  if (!db) redirect(fallo);
+  const resolver = db.rpc.bind(db) as Resolver;
+  const { data, error } = await resolver('resolver_pausa', {
+    p_subasta_id: id, p_accion: accion, p_horas: horas,
+  });
+  if (error || !data) redirect(fallo);
+  revalidatePath('/mis-subastas');
+  if (accion === 'archivar') redirect('/mis-subastas?pausa=archivada');
+  revalidatePath('/subastas');
+  redirect(`/subastas/${data}`);
+}
