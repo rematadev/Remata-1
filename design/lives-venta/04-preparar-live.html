@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es-BO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Estudio · Preparar live</title><style>
+:root{
+  --color-remata-ink:#0F172A;--color-remata-secondary:#334155;--color-remata-white:#FFFFFF;
+  --color-remata-accent:#761B36;--color-remata-accent-hover:#59142A;--color-remata-surface-ice:#E1EBF5;
+  --color-remata-surface-muted:#F4F6F7;--color-remata-surface-soft:#E9EEF1;--color-remata-line:#DCE3E7;
+  --color-remata-red-live:#A31D48;--ease-fluid:cubic-bezier(.3,0,0,1);
+  --font-display:'Playfair Display',Georgia,serif;
+  --font-body:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --velo:rgba(15,23,42,.78);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:400 1rem/1.45 var(--font-body);color:var(--color-remata-ink);background:var(--color-remata-ink)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--color-remata-white);outline-offset:2px;box-shadow:0 0 0 6px var(--color-remata-ink)}
+dialog :focus-visible,.claro :focus-visible{outline-color:var(--color-remata-ink);box-shadow:none}
+h1,h2,h3{line-height:1.2;font-weight:700;letter-spacing:-.015em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app{position:relative;width:100%;max-width:30rem;height:100dvh;min-height:36rem;margin:0 auto;overflow:hidden;background:var(--color-remata-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.6rem 1.1rem;border-radius:9999px;font-weight:650;text-align:center}
+.pri{background:var(--color-remata-accent);color:var(--color-remata-white)}
+.pri:hover{background:var(--color-remata-accent-hover)}
+.sec{background:var(--color-remata-white);color:var(--color-remata-ink);border:1.5px solid var(--color-remata-secondary)}
+.sec:hover{background:var(--color-remata-surface-muted)}
+.btn[disabled]{background:var(--color-remata-surface-soft);color:var(--color-remata-secondary);cursor:not-allowed}
+.ico{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--velo);color:var(--color-remata-white);flex:none}
+.ico svg,.btn svg{width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vivo{display:inline-flex;white-space:nowrap;align-items:center;gap:.4rem;padding:.2rem .6rem;border-radius:9999px;background:var(--color-remata-red-live);color:var(--color-remata-white);font-size:.875rem;font-weight:700}
+.vivo::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:currentColor}
+.pill{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:9999px;background:var(--velo);color:var(--color-remata-white);font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
+.avatar{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:var(--color-remata-surface-ice);color:var(--color-remata-ink);font-weight:700;flex:none}
+.thumb{display:block;width:3.75rem;height:3.75rem;border-radius:.75rem;background:var(--color-remata-surface-soft);flex:none;overflow:hidden}
+.thumb svg{width:100%;height:100%;display:block}
+.precio{font-weight:750;font-variant-numeric:tabular-nums}
+.meta{color:var(--color-remata-secondary);font-size:.9rem}
+.estado{font-size:.875rem;font-weight:650;color:var(--color-remata-accent)}
+.escena{position:absolute;inset:0;width:100%;height:100%}
+dialog{border:0;padding:0;color:var(--color-remata-ink);background:var(--color-remata-white);width:100%;max-width:30rem;max-height:82dvh;margin:auto auto 0;border-radius:1.25rem 1.25rem 0 0;overflow:auto}
+dialog::backdrop{background:rgba(15,23,42,.55)}
+dialog[open]{animation:sube .28s var(--ease-fluid)}
+@keyframes sube{from{transform:translateY(40%)}to{transform:none}}
+.hoja{padding:1.25rem;display:grid;gap:1rem}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.cerrar{width:2.75rem;height:2.75rem;border-radius:50%;background:var(--color-remata-surface-muted);display:grid;place-items:center;flex:none}
+.cerrar svg{width:1.25rem;height:1.25rem;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+.lista{list-style:none;padding:0;display:grid}
+.lista>li{display:grid;grid-template-columns:auto 1fr auto;gap:.85rem;align-items:center;padding:.8rem 0;border-top:1px solid var(--color-remata-line)}
+.lista>li:first-child{border-top:0}
+.campo{display:grid;gap:.35rem;font-weight:600}
+.campo input,.campo select{width:100%;min-height:3rem;padding:.6rem .9rem;border:1.5px solid var(--color-remata-secondary);border-radius:.85rem;background:var(--color-remata-white);font-weight:400}
+.aviso{padding:.85rem 1rem;border-radius:.85rem;background:var(--color-remata-surface-ice)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+body{background:var(--color-remata-surface-muted)}.app{height:auto;min-height:100dvh;overflow:visible;background:var(--color-remata-white);display:grid;gap:1.25rem;align-content:start;padding:1rem 1rem 7rem}
+h1{font-size:1.75rem}.vista{position:relative;height:15rem;border-radius:1.25rem;overflow:hidden}.vista .escena{height:auto;top:-9rem}.vista .ico{position:absolute;right:.75rem;bottom:.75rem}
+.lista>li{padding:0}.lista label{grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr;gap:.85rem;align-items:center;padding:.75rem 0;cursor:pointer}
+.lista input{width:1.5rem;height:1.5rem;accent-color:var(--color-remata-accent)}
+.pie{position:fixed;inset:auto 0 0;max-width:30rem;margin:0 auto;padding:.85rem 1rem max(.85rem,env(safe-area-inset-bottom));background:var(--color-remata-white);border-top:1px solid var(--color-remata-line)}.pie .btn{width:100%;min-height:3.5rem}</style></head><body><main class="app claro"><h1>Preparar live</h1><div class="vista"><svg class="escena" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Ilustración de muestra: vista previa de tu cámara">
+<rect width="390" height="844" fill="#64748B"/><rect y="600" width="390" height="244" fill="#334155"/>
+<g opacity=".55"><rect x="22" y="150" width="112" height="9" fill="#0F172A"/><rect x="36" y="104" width="20" height="46" fill="#E1EBF5"/><rect x="60" y="116" width="15" height="34" fill="#761B36"/><rect x="80" y="110" width="24" height="40" fill="#DCE3E7"/><rect x="280" y="120" width="86" height="112" rx="4" fill="#E9EEF1"/><path d="M280 206l30-34 22 22 14-12 20 24v26h-86z" fill="#154B70"/></g>
+<path d="M88 640q-6-206 62-240 45-20 90 0 68 34 62 240z" fill="#E1EBF5"/>
+<rect x="172" y="330" width="46" height="70" rx="20" fill="#B97A56"/>
+<path d="M128 300q-8-102 67-102t67 102q2 60-14 78-8-60-22-82-40 6-72-8-8 44-14 90-14-26-12-78z" fill="#2A1A14"/>
+<ellipse cx="195" cy="290" rx="47" ry="58" fill="#C98B66"/><path d="M148 276q10-50 50-50t46 50q-30 4-50-18-14 18-46 18z" fill="#2A1A14"/>
+<circle cx="177" cy="292" r="4.5" fill="#0F172A"/><circle cx="213" cy="292" r="4.5" fill="#0F172A"/><path d="M178 318q17 14 34 0" stroke="#0F172A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<svg x="85" y="405" width="220" height="220" viewBox="0 0 100 100"><path d="M22 46V30q0-12 12-12h32q12 0 12 12v16" fill="#154B70"/><rect x="12" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="72" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="24" y="52" width="52" height="22" rx="6" fill="#1E5F8C"/><path d="M26 76v10M74 76v10" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/></svg>
+<ellipse cx="96" cy="530" rx="20" ry="16" fill="#C98B66"/><ellipse cx="294" cy="530" rx="20" ry="16" fill="#C98B66"/></svg><button class="ico" aria-label="Cambiar de cámara"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button></div>
+<label class="campo">Título del live<input value="Muebles para el living" maxlength="80"></label>
+<section aria-labelledby="pt" style="display:grid;gap:.5rem"><div class="cab"><h2 id="pt" style="font-size:1.25rem">Productos</h2><button class="btn sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Carga rápida</button></div><p class="meta">Elegí los que vas a mostrar. Podés agregar más durante el live.</p>
+<ul class="lista"><li><label><input type="checkbox" checked><span class="thumb" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M22 46V30q0-12 12-12h32q12 0 12 12v16" fill="#154B70"/><rect x="12" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="72" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="24" y="52" width="52" height="22" rx="6" fill="#1E5F8C"/><path d="M26 76v10M74 76v10" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/></svg></span><span><b>Sillón tapizado azul</b><br><span class="precio">Bs 650</span><br><span class="estado">En subasta: Bs 480</span></span></label></li><li><label><input type="checkbox" checked><span class="thumb" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M34 16h32l12 30H22z" fill="#E1EBF5" stroke="#334155" stroke-width="2"/><path d="M50 46v34" stroke="#334155" stroke-width="5"/><ellipse cx="50" cy="84" rx="20" ry="6" fill="#334155"/></svg></span><span><b>Lámpara de mesa</b><br><span class="precio">Bs 120</span></span></label></li><li><label><input type="checkbox" checked><span class="thumb" aria-hidden="true"><svg viewBox="0 0 100 100"><rect x="10" y="36" width="80" height="11" rx="4" fill="#59142A"/><path d="M20 47v36M80 47v36M20 66h60" stroke="#59142A" stroke-width="6" stroke-linecap="round"/></svg></span><span><b>Mesa de comedor</b><br><span class="precio">Bs 900</span><br><span class="estado">En subasta: Bs 720</span></span></label></li><li><label><input type="checkbox" ><span class="thumb" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 8v44" stroke="#334155" stroke-width="7"/><rect x="43" y="4" width="14" height="12" rx="3" fill="#0F172A"/><path d="M50 44c-16 0-17 12-13 20-14 6-10 30 13 30s27-24 13-30c4-8 3-20-13-20z" fill="#761B36"/><circle cx="50" cy="66" r="7" fill="#0F172A"/></svg></span><span><b>Guitarra criolla</b><br><span class="precio">Bs 420</span></span></label></li></ul></section>
+<div class="pie"><button class="btn pri" id="ir">Salir en vivo con 3 productos</button></div></main><script>
+const cs=[...document.querySelectorAll('[type=checkbox]')],b=document.querySelector('#ir');
+cs.forEach(c=>c.addEventListener('change',()=>{const n=cs.filter(x=>x.checked).length;b.textContent=n?'Salir en vivo con '+n+(n===1?' producto':' productos'):'Salir en vivo sin productos'}));
+b.addEventListener('click',()=>{b.textContent='Conectando la cámara (muestra)';b.disabled=true});</script></body></html>

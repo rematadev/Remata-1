@@ -1,0 +1,35 @@
+{
+  "title": "Remata · Lives de venta",
+  "brief": "Lives verticales con swipe. El vendedor muestra productos y asigna la venta a un espectador, que acepta la compra. Sin pujas dentro del live.",
+  "feature": "odd/tasks/lives-venta.md",
+  "artboards": [
+    {
+      "file": "01-video-completo.html",
+      "title": "Espectador · Video completo",
+      "tradeoff": "Lo más parecido a TikTok: el video ocupa toda la pantalla. El chat y el producto tapan la parte de abajo.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-producto-a-la-vista.html",
+      "title": "Espectador · Producto a la vista",
+      "tradeoff": "Producto, precio y chat se leen siempre sobre blanco. El video pierde cerca de la mitad del alto.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-estudio-vendedor.html",
+      "title": "Vendedor · En vivo",
+      "tradeoff": "Vender a quien lo pidió queda a dos toques. La vista de la cámara es más chica.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "04-preparar-live.html",
+      "title": "Vendedor · Preparar live",
+      "tradeoff": "Todo en una sola pantalla antes de salir; con un catálogo largo hay que desplazarse.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
