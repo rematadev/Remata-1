@@ -17,10 +17,10 @@ export function calcularComision(monto: number): number {
   return Math.max(Math.round(monto * 7) / 100, 5);
 }
 
-export function mapearOrdenResumen(orden: OrdenRow): OrdenResumen {
+export function mapearOrdenResumen(orden: OrdenRow, subastaId: string): OrdenResumen {
   return {
     id: orden.id,
-    subastaId: orden.subasta_id,
+    subastaId,
     estado: orden.estado,
     monto: orden.monto,
     comision: orden.comision,
@@ -54,7 +54,7 @@ export function mapearOrdenDetalle(filas: {
     : [];
 
   return {
-    subastaId: orden.subasta_id,
+    subastaId: subasta.id,
     estado: orden.estado,
     precioFinal: orden.monto,
     comision: orden.comision,

@@ -38,6 +38,7 @@ export type EstadoProducto =
 export type EstadoSubasta =
   | 'programada'
   | 'activa'
+  | 'pausada'
   | 'finalizada'
   | 'cancelada';
 
@@ -52,6 +53,12 @@ export type EstadoOrden =
   | 'cancelada';
 
 export type ModalidadEntrega = 'delivery' | 'pickup';
+
+export type EstadoLive = 'preparando' | 'en_vivo' | 'finalizado';
+
+export type EstadoLiveProducto = 'disponible' | 'reservado' | 'vendido';
+
+export type EstadoReservaLive = 'abierta' | 'pagada' | 'liberada' | 'vencida' | 'cancelada';
 
 export type Database = {
   public: {
@@ -168,7 +175,9 @@ export type Database = {
       ordenes: {
         Row: {
           id: string;
-          subasta_id: string;
+          /** null en las órdenes de un live: hay subasta_id o live_reserva_id, nunca ambos. */
+          subasta_id: string | null;
+          live_reserva_id: string | null;
           producto_id: string;
           vendedor_id: string;
           comprador_id: string;
@@ -181,7 +190,8 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          subasta_id: string;
+          subasta_id?: string | null;
+          live_reserva_id?: string | null;
           producto_id: string;
           vendedor_id: string;
           comprador_id: string;
@@ -392,6 +402,243 @@ export type Database = {
         };
         Relationships: [];
       };
+      lives: {
+        Row: {
+          id: string;
+          vendedor_id: string;
+          titulo: string;
+          estado: EstadoLive;
+          playback_url: string | null;
+          producto_mostrado_id: string | null;
+          mensajes_ocultos: string[];
+          iniciado_en: string | null;
+          finalizado_en: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          vendedor_id: string;
+          titulo: string;
+          estado?: EstadoLive;
+          playback_url?: string | null;
+          producto_mostrado_id?: string | null;
+          mensajes_ocultos?: string[];
+          iniciado_en?: string | null;
+          finalizado_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          vendedor_id?: string;
+          titulo?: string;
+          estado?: EstadoLive;
+          playback_url?: string | null;
+          producto_mostrado_id?: string | null;
+          mensajes_ocultos?: string[];
+          iniciado_en?: string | null;
+          finalizado_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      /** Secretos del canal de video: solo service_role. */
+      live_canales: {
+        Row: {
+          live_id: string;
+          channel_arn: string;
+          stream_key: string;
+          ingest_endpoint: string;
+          created_at: string;
+        };
+        Insert: {
+          live_id: string;
+          channel_arn: string;
+          stream_key: string;
+          ingest_endpoint: string;
+          created_at?: string;
+        };
+        Update: {
+          live_id?: string;
+          channel_arn?: string;
+          stream_key?: string;
+          ingest_endpoint?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'live_canales_live_id_fkey';
+            columns: ['live_id'];
+            isOneToOne: true;
+            referencedRelation: 'lives';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      live_productos: {
+        Row: {
+          id: string;
+          live_id: string;
+          producto_id: string;
+          precio: number;
+          moneda: string;
+          estado: EstadoLiveProducto;
+          vence_en: string | null;
+          comprador_nombre: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          producto_id: string;
+          precio: number;
+          moneda?: string;
+          estado?: EstadoLiveProducto;
+          vence_en?: string | null;
+          comprador_nombre?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          producto_id?: string;
+          precio?: number;
+          moneda?: string;
+          estado?: EstadoLiveProducto;
+          vence_en?: string | null;
+          comprador_nombre?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      live_mensajes: {
+        Row: {
+          id: string;
+          live_id: string;
+          usuario_id: string;
+          autor_nombre: string;
+          texto: string;
+          oculto_en: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          usuario_id: string;
+          autor_nombre: string;
+          texto: string;
+          oculto_en?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          usuario_id?: string;
+          autor_nombre?: string;
+          texto?: string;
+          oculto_en?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      live_reservas: {
+        Row: {
+          id: string;
+          live_id: string;
+          live_producto_id: string;
+          producto_id: string;
+          subasta_id: string | null;
+          vendedor_id: string;
+          comprador_id: string;
+          precio: number;
+          moneda: string;
+          estado: EstadoReservaLive;
+          vence_en: string;
+          pago_reportado_en: string | null;
+          resuelta_en: string | null;
+          producto_estado_previo: EstadoProducto;
+          subasta_estado_previo: EstadoSubasta | null;
+          tiempo_restante: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          live_producto_id: string;
+          producto_id: string;
+          subasta_id?: string | null;
+          vendedor_id: string;
+          comprador_id: string;
+          precio: number;
+          moneda: string;
+          estado?: EstadoReservaLive;
+          vence_en: string;
+          pago_reportado_en?: string | null;
+          resuelta_en?: string | null;
+          producto_estado_previo: EstadoProducto;
+          subasta_estado_previo?: EstadoSubasta | null;
+          tiempo_restante?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          live_producto_id?: string;
+          producto_id?: string;
+          subasta_id?: string | null;
+          vendedor_id?: string;
+          comprador_id?: string;
+          precio?: number;
+          moneda?: string;
+          estado?: EstadoReservaLive;
+          vence_en?: string;
+          pago_reportado_en?: string | null;
+          resuelta_en?: string | null;
+          producto_estado_previo?: EstadoProducto;
+          subasta_estado_previo?: EstadoSubasta | null;
+          tiempo_restante?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      avisos_postores: {
+        Row: {
+          id: string;
+          usuario_id: string;
+          subasta_id: string;
+          producto_id: string;
+          mensaje: string;
+          leido_en: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          usuario_id: string;
+          subasta_id: string;
+          producto_id: string;
+          mensaje: string;
+          leido_en?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          usuario_id?: string;
+          subasta_id?: string;
+          producto_id?: string;
+          mensaje?: string;
+          leido_en?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       /** Perfil público de cualquier usuario, sin email (lee aunque el RLS de usuarios sea solo fila propia). */
@@ -551,6 +798,94 @@ export type Database = {
         };
         Returns: string | null;
       };
+      crear_live: {
+        Args: {
+          p_titulo: string;
+        };
+        Returns: Json;
+      };
+      iniciar_live: {
+        Args: {
+          p_live_id: string;
+        };
+        Returns: Json;
+      };
+      finalizar_live: {
+        Args: {
+          p_live_id: string;
+        };
+        Returns: Json;
+      };
+      agregar_producto_live: {
+        Args: {
+          p_live_id: string;
+          p_producto_id: string;
+          p_precio: number;
+        };
+        Returns: Json;
+      };
+      actualizar_precio_live: {
+        Args: {
+          p_live_producto_id: string;
+          p_precio: number;
+        };
+        Returns: Json;
+      };
+      mostrar_producto_live: {
+        Args: {
+          p_live_id: string;
+          p_live_producto_id: string | null;
+        };
+        Returns: Json;
+      };
+      enviar_mensaje_live: {
+        Args: {
+          p_live_id: string;
+          p_texto: string;
+        };
+        Returns: Json;
+      };
+      ocultar_mensaje_live: {
+        Args: {
+          p_mensaje_id: string;
+        };
+        Returns: Json;
+      };
+      reservar_producto_live: {
+        Args: {
+          p_live_producto_id: string;
+          p_precio_visto: number;
+        };
+        Returns: Json;
+      };
+      reportar_pago_reserva: {
+        Args: {
+          p_reserva_id: string;
+        };
+        Returns: Json;
+      };
+      liberar_reserva: {
+        Args: {
+          p_reserva_id: string;
+        };
+        Returns: Json;
+      };
+      confirmar_pago_reserva: {
+        Args: {
+          p_reserva_id: string;
+        };
+        Returns: Json;
+      };
+      vencer_reservas_live: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      marcar_aviso_leido: {
+        Args: {
+          p_aviso_id: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       condicion_producto: CondicionProducto;
@@ -558,6 +893,9 @@ export type Database = {
       estado_subasta: EstadoSubasta;
       estado_orden: EstadoOrden;
       modalidad_entrega: ModalidadEntrega;
+      estado_live: EstadoLive;
+      estado_live_producto: EstadoLiveProducto;
+      estado_reserva_live: EstadoReservaLive;
     };
     CompositeTypes: Record<string, never>;
   };

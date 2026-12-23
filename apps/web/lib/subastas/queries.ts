@@ -497,7 +497,7 @@ export async function getOrdenPorSubasta(subastaId: string): Promise<OrdenResume
   }
 
   const orden = await leerOrdenPorSubasta(supabase, subastaId);
-  return orden ? mapearOrdenResumen(orden) : null;
+  return orden ? mapearOrdenResumen(orden, subastaId) : null;
 }
 
 /**

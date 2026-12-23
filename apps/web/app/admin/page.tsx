@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { consultasAdmin } from '@/lib/admin/consultas';
+import { limpiarCanalesFinalizados } from '@/lib/lives/canales';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Administración | Remata', robots: { index: false, follow: false } };
@@ -10,6 +12,8 @@ type Props = { searchParams: Promise<{ q?: string | string[] }> };
 export default async function AdminPage({ searchParams }: Props) {
   const admin = await consultasAdmin();
   if (!admin) redirect('/perfil');
+  // Las restricciones se aplican fuera de la web: aquí se cortan los streams que dejaron.
+  after(() => limpiarCanalesFinalizados());
   const { q } = await searchParams;
   const texto = (Array.isArray(q) ? q.find(valor => valor.trim()) : q)?.trim().slice(0, 120) ?? '';
   if (Array.isArray(q) && !texto) {

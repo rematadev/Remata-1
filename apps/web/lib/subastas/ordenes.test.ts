@@ -8,6 +8,7 @@ type Tables = Database['public']['Tables'];
 const orden: Tables['ordenes']['Row'] = {
   id: 'ord-1',
   subasta_id: 'sub-1',
+  live_reserva_id: null,
   producto_id: 'prod-1',
   vendedor_id: 'vend-1',
   comprador_id: 'comp-1',
@@ -135,7 +136,7 @@ describe('mapearOrdenDetalle', () => {
 
 describe('mapearOrdenResumen', () => {
   it('expone los datos guardados de la orden', () => {
-    expect(mapearOrdenResumen(orden)).toEqual({
+    expect(mapearOrdenResumen(orden, 'sub-1')).toEqual({
       id: 'ord-1',
       subastaId: 'sub-1',
       estado: 'pago_pendiente',
