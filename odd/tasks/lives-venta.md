@@ -15,7 +15,7 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 
 ## Tasks
 - T1 · S1, S3-S6, S8-S9 · Design artboards in `design/lives-venta/` · parent · artboards ready, viewer direction awaiting the user
-- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · pending
+- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · fixed and verified locally, not applied to the hosted database
 - T3 · S3-S8 · Database: lives, live products, chat, direct-sale offers, orders without a winning bid, bidder notices, pgTAP · own commit · pending
 - T4 · S2, S7 · Video provider adapter (mock + IVS), server-only keys, stream end on restriction · own commit · pending
 - T5 · S1, S3-S6 · Viewer feed `/lives` with chat, catalogue sheet and offer acceptance · pending
@@ -32,3 +32,6 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 - L7 (default, agent; user may change): an offer expires 2 minutes after it is sent; one pending offer per product.
 - L8 (T1 design): `design/lives-venta/` holds `01-video-completo.html` and `02-producto-a-la-vista.html` (viewer alternatives), `03-estudio-vendedor.html` and `04-preparar-live.html` (seller). Checked in headless Edge at 390 and 320 px: swipe snap, catalogue, request, offer, reopen, accept, and price below the highest bid rejected. Not checked on a real phone, nor with real video. Tokens come from `globals.css`; the token section of `design/system.md` is outdated.
 - L9 (proposal, agent; awaiting the user): a “Lo quiero” button posts the request to the chat and lists the viewer in the seller's studio, so the seller can assign the sale from that list.
+- L10 (T2, confirmed): a seller could directly update price, bids, winner, state and closing of their auction, and insert forged ones. `20261222120000_proteger_columnas_subasta.sql` blocks it with triggers. Independent verification on a temporary stack: 24 files, 627 pgTAP tests pass; without the migration, test 24 fails 17 of 26. No bypass found for existing auctions. The hosted database stays exposed until the migration is applied there, which needs the user's authorization.
+- L11 (open, not fixed): a client insert may still set any `inicia_en`/`finaliza_en` (even `infinity`), `precio_reserva` and `moneda` on a new auction. From code reading only: `precio_base` and title stay editable during an auction. `productos` has no DELETE policy, so the publish rollback leaves an orphan product.
+- L12 (T3 note): client flows that change `subastas` or `productos.estado` must go through `SECURITY DEFINER` functions. Port 54322 is used by the user's `Seminario` project; run database tests on a temporary copy with other ports and leave `Seminario` alone.
