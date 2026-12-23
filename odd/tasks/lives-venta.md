@@ -6,20 +6,20 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 - S1: “Quiero que los lives sean scroleables como son los shorts en youtube o los en vivo en tiktok.” Vertical, full-screen, one live per screen.
 - S2: “vamos a usar Amazon IVS”. IVS Low-Latency channels (see L6), behind a provider adapter with a mock, so it runs without an AWS account.
 - S3: “en realidad no quiero que se conecten ya que el vendedor va mostrando sus productos, lo que hay que hacer es que si el vendedor los vende, se registren como comprados en Buy now y se acabe esa subasta.” / “El live ya no va con la subasta”. No bidding inside the live.
-- S4: “El vendedor lo asigna a un espectador” — “Se acuerda por chat y el vendedor marca a quién se lo vendió; esa persona tiene que aceptar”. The order exists only after acceptance.
-- S5: “Sí, si el precio supera la puja más alta” — “La subasta se cancela y se avisa a los postores”. The price is strictly greater than the highest bid, checked again when the buyer accepts.
-- S6: “El vendedor, editable durante el live” — “quien compra paga el precio que vio al confirmar”. A price edit never changes an offer already sent.
+- S4: “el vendedor no escoge a quien vender lo tiene que comprar el primero” — “ellos muestran el producto y el primero que dice se lo lleva y tiene 15 minutos para pagarlos o vuelve a estar en venta”. The first verified viewer to tap buy reserves the product; the server decides who was first. The clock stops only when the seller confirms the payment (“Que el vendedor confirme el pago”). In lives the buyer pays first and delivery is coordinated afterwards.
+- S5: “Sí, si el precio supera la puja más alta” — the price is strictly greater than the highest bid when the product is reserved. During the reservation the auction is paused (“Nadie puja mientras tanto; si paga, se cancela y se avisa; si no paga, sigue con el tiempo que le quedaba”). “La subasta se cancela y se avisa a los postores” on confirmed payment.
+- S6: “El vendedor, editable durante el live” — “quien compra paga el precio que vio al confirmar”. The reservation fixes the price the buyer saw; if the price changed before the tap reached the server, nothing is reserved and the new price is shown.
 - S7: “Cualquier usuario verificado” can go live; restricted accounts (`en_revision`, `baneada`) cannot stream, chat, sell or buy, and restricting a seller ends their live.
 - S8: “Catálogo y carga rápida” — “Elige productos ya cargados o crea uno en el momento con foto, título y precio base”.
 - S9: “Diseña la interfaz del stream”, including how it integrates with “el catalogo del vendendor”.
 
 ## Tasks
-- T1 · S1, S3-S6, S8-S9 · Design artboards in `design/lives-venta/` · parent · artboards ready, viewer direction awaiting the user
-- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · fixed and verified locally, not applied to the hosted database
-- T3 · S3-S8 · Database: lives, live products, chat, direct-sale offers, orders without a winning bid, bidder notices, pgTAP · own commit · pending
+- T1 · S1, S3-S6, S8-S9 · Design artboards in `design/lives-venta/` · parent · done in headless Edge; not checked on a real phone
+- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · done (12c8ccb, review-4a380cfa77e289e2 approved); not applied to the hosted database
+- T3 · S3-S8 · Database: lives, live products, chat, 15-minute reservations, paused auctions, orders without a winning bid, bidder notices, pgTAP · own commit · in progress
 - T4 · S2, S7 · Video provider adapter (mock + IVS), server-only keys, stream end on restriction · own commit · pending
-- T5 · S1, S3-S6 · Viewer feed `/lives` with chat, catalogue sheet and offer acceptance · pending
-- T6 · S4-S8 · Seller studio: prepare, broadcast, show product, edit price, assign sale, quick add with photo · pending
+- T5 · S1, S3-S6 · Viewer feed `/lives` with chat, catalogue sheet, reservation and payment countdown · pending
+- T6 · S4-S8 · Seller studio: prepare, broadcast, show product, edit price, confirm payment, quick add with photo · pending
 - T7 · all · Docs: CLAUDE.md (scope V3 → now, exception to rule 1, env vars), PRD, BACKLOG, DECISIONS · pending
 
 ## Log
@@ -35,3 +35,9 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 - L10 (T2, confirmed): a seller could directly update price, bids, winner, state and closing of their auction, and insert forged ones. `20261222120000_proteger_columnas_subasta.sql` blocks it with triggers. Independent verification on a temporary stack: 24 files, 627 pgTAP tests pass; without the migration, test 24 fails 17 of 26. No bypass found for existing auctions. The hosted database stays exposed until the migration is applied there, which needs the user's authorization.
 - L11 (open, not fixed): a client insert may still set any `inicia_en`/`finaliza_en` (even `infinity`), `precio_reserva` and `moneda` on a new auction. From code reading only: `precio_base` and title stay editable during an auction. `productos` has no DELETE policy, so the publish rollback leaves an orphan product.
 - L12 (T3 note): client flows that change `subastas` or `productos.estado` must go through `SECURITY DEFINER` functions. Port 54322 is used by the user's `Seminario` project; run database tests on a temporary copy with other ports and leave `Seminario` alone.
+- L13 (user): “el vendedor no escoge a quien vender lo tiene que comprar el primero, por ejemplo quiero que funcione parecido a como funciona tiktok, que ellos muestran el producto y el primero que dice se lo lleva y tiene 15 minutos para pagarlos o vuelve a estar en venta.” Supersedes the seller assignment in L4, the 2-minute offer in L7 and the proposal in L9.
+- L14 (user selection): “Que el vendedor confirme el pago”; “Sí, pagar primero (recomendado)”, an exception to CLAUDE.md rule 2 for lives only; auction “Se pausa (recomendado)”; viewer screen “1. Video completo (recomendado)”.
+- L15 (risk of L14): the buyer can pay in time and still lose the product if the seller does not confirm within 15 minutes. The app does not process payments, so any refund would be between the parties. Mitigations to design: buyer's “Ya pagué” notice to the seller, and visible remaining time for both.
+- L16 (T1 update): `01-video-completo.html` and `03-estudio-vendedor.html` now follow S4-S6; `02` was removed (see `eff75b5`). Checked in headless Edge at 390 and 320 px: reserve, release, “Ya pagué”, seller confirmation, expiry returning the product to sale, product reserved by someone else, no horizontal overflow. The QR is a drawing.
+- L17 (defaults, agent; user may change): one tap on “Comprar” reserves, a chat message does not; the buyer can release the product before reporting payment; reservations outlive the end of the live; a viewer whose reservation expired cannot reserve that same product again in that live, so nobody can keep an auction paused; the order is created when the seller confirms the payment.
+- L18 (open question, user): which QR the buyer pays with. The app has no QR or payment provider, and CLAUDE.md rule 6 forbids the seller's generic QR.
