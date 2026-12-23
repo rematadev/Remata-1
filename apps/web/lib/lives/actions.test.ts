@@ -56,6 +56,25 @@ describe('prepararCanalLive', () => {
     expect(live()?.playback_url).toBe(`https://mock.playback.invalid/mock-canal-${ID}-1.m3u8`);
   });
 
+  it('si no se puede borrar el duplicado, igual devuelve el canal guardado y lo registra', async () => {
+    vi.spyOn(provider, 'eliminarCanal').mockRejectedValue(new LiveVideoError('IVS: DeleteChannel falló (X).'));
+    const [a, b] = await Promise.all([prepararCanalLive(ID), prepararCanalLive(ID)]);
+    expect(a).toEqual(CREDENCIALES);
+    expect(b).toEqual(CREDENCIALES);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain(`remata-live-${ID}`);
+  });
+
+  it('si finalizarLive corre mientras se crea el canal, no queda canal', async () => {
+    const crear = provider.crearCanal.bind(provider);
+    vi.spyOn(provider, 'crearCanal').mockImplementation(async (id) => {
+      const canal = await crear(id);
+      await finalizarLive(ID);
+      return canal;
+    });
+    expect(await prepararCanalLive(ID)).toEqual({ ok: false, error: 'Este live ya finalizó.' });
+    expect(canales()).toEqual([]);
+  });
+
   it('una segunda llamada devuelve el mismo canal sin crear otro', async () => {
     const crear = vi.spyOn(provider, 'crearCanal');
     await prepararCanalLive(ID);

@@ -1,6 +1,6 @@
 // Doble en memoria del cliente Supabase para los tests de lives.
 export type FilaLive = { id: string; vendedor_id: string; estado: string; playback_url: string | null };
-export type FilaCanal = { live_id: string; channel_arn: string; stream_key: string; ingest_endpoint: string };
+export type FilaCanal = { live_id: string; channel_arn: string; stream_key: string; ingest_endpoint: string; limpieza_fallida_en?: string | null };
 
 type Respuesta = { data: unknown; error: { code?: string; message: string } | null };
 
@@ -18,6 +18,7 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
     let columnas = '';
     let limite = Infinity;
     let unica = false;
+    let orden: string | null = null;
     const filtros: ((fila: Record<string, unknown>) => boolean)[] = [];
     const estadoDelLive = (fila: Record<string, unknown>) =>
       tablas.lives?.find((l) => l.id === fila.live_id)?.estado;
@@ -32,7 +33,11 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
         filas.push({ ...cambios });
         return { data: null, error: null };
       }
-      const elegidas = filas.filter((f) => filtros.every((p) => p(f))).slice(0, limite);
+      const elegidas = filas.filter((f) => filtros.every((p) => p(f)));
+      const campo = orden;
+      // Ascendente con nulos primero, el único orden que usa el código.
+      if (campo) elegidas.sort((a, b) => String(a[campo] ?? '').localeCompare(String(b[campo] ?? '')));
+      elegidas.splice(limite);
       if (operacion === 'update') elegidas.forEach((f) => Object.assign(f, cambios));
       if (operacion === 'delete') tablas[tabla] = filas.filter((f) => !elegidas.includes(f));
       const data = elegidas.map((f) =>
@@ -51,7 +56,7 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
         return consulta;
       },
       neq(campo: string, valor: unknown) { filtros.push((f) => f[campo] !== valor); return consulta; },
-      order() { return consulta; },
+      order(campo: string) { orden = campo; return consulta; },
       limit(n: number) { limite = n; return consulta; },
       maybeSingle() { unica = true; return consulta; },
       then<T>(resolver: (r: Respuesta) => T) { return Promise.resolve(ejecutar()).then(resolver); },

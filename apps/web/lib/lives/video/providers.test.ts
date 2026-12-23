@@ -81,6 +81,11 @@ describe('IvsLiveVideoProvider', () => {
     expect(comandos()[1]).toBeInstanceOf(DeleteChannelCommand);
   });
 
+  it('si tampoco puede eliminar el canal incompleto, avisa cuál borrar', async () => {
+    const { provider } = ivsFalso({ channel: { arn: ARN } }, errorAws('AccessDeniedException'));
+    await expect(provider.crearCanal('l1')).rejects.toThrow(/respuesta incompleta\. Borrar a mano remata-live-l1\.$/);
+  });
+
   it('un fallo de AWS no expone sus valores', async () => {
     const { provider } = ivsFalso(errorAws('AccessDeniedException'));
     const error = await provider.crearCanal('l1').catch((e: Error) => e);

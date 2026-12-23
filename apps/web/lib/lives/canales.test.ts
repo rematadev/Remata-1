@@ -13,7 +13,7 @@ vi.mock('./video', () => ({ getLiveVideoProvider: mocks.provider }));
 const live = (id: string, estado: string): FilaLive => ({ id, vendedor_id: 'v1', estado, playback_url: null });
 const canal = (liveId: string): FilaCanal => ({
   live_id: liveId,
-  channel_arn: `arn-${liveId}`,
+  channel_arn: `mock-canal-${liveId}`,
   stream_key: 'sk',
   ingest_endpoint: 'ingest',
 });
@@ -40,8 +40,8 @@ describe('limpiarCanalesFinalizados', () => {
     const detener = vi.spyOn(provider, 'detenerStream');
     const eliminar = vi.spyOn(provider, 'eliminarCanal');
     expect(await limpiarCanalesFinalizados()).toEqual({ ok: true, limpiados: 2, pendientes: 0 });
-    expect(detener.mock.calls).toEqual([['arn-l1'], ['arn-l3']]);
-    expect(eliminar.mock.calls).toEqual([['arn-l1'], ['arn-l3']]);
+    expect(detener.mock.calls).toEqual([['mock-canal-l1'], ['mock-canal-l3']]);
+    expect(eliminar.mock.calls).toEqual([['mock-canal-l1'], ['mock-canal-l3']]);
     expect(restantes()).toEqual(['l2']);
   });
 
@@ -57,6 +57,23 @@ describe('limpiarCanalesFinalizados', () => {
     expect(restantes()).toEqual(['l1', 'l2']);
     expect(await limpiarCanalesFinalizados()).toEqual({ ok: true, limpiados: 1, pendientes: 0 });
     expect(restantes()).toEqual(['l2']);
+  });
+
+  it('los que fallan no bloquean a los demás aunque llenen el lote', async () => {
+    const eliminar = provider.eliminarCanal;
+    vi.spyOn(provider, 'eliminarCanal').mockImplementation(async (arn) => {
+      if (arn === 'mock-canal-l1') throw new LiveVideoError('IVS: DeleteChannel falló (X).');
+      await eliminar(arn);
+    });
+    expect(await limpiarCanalesFinalizados({ limite: 1 })).toEqual({ ok: true, limpiados: 0, pendientes: 1 });
+    expect(await limpiarCanalesFinalizados({ limite: 1 })).toEqual({ ok: true, limpiados: 1, pendientes: 0 });
+    expect(restantes()).toEqual(['l1', 'l2']);
+  });
+
+  it('el proveedor simulado no da por borrado un canal real', async () => {
+    db.tablas.live_canales = [{ ...canal('l1'), channel_arn: 'arn:aws:ivs:us-east-1:1:channel/x' }];
+    expect(await limpiarCanalesFinalizados()).toEqual({ ok: true, limpiados: 0, pendientes: 1 });
+    expect(restantes()).toEqual(['l1']);
   });
 
   it('si falla detener, igual intenta eliminar', async () => {

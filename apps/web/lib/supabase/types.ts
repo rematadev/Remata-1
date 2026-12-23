@@ -451,6 +451,7 @@ export type Database = {
           channel_arn: string;
           stream_key: string;
           ingest_endpoint: string;
+          limpieza_fallida_en: string | null;
           created_at: string;
         };
         Insert: {
@@ -458,6 +459,7 @@ export type Database = {
           channel_arn: string;
           stream_key: string;
           ingest_endpoint: string;
+          limpieza_fallida_en?: string | null;
           created_at?: string;
         };
         Update: {
@@ -465,6 +467,7 @@ export type Database = {
           channel_arn?: string;
           stream_key?: string;
           ingest_endpoint?: string;
+          limpieza_fallida_en?: string | null;
           created_at?: string;
         };
         Relationships: [

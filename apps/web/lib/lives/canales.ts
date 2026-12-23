@@ -26,7 +26,10 @@ export async function limpiarCanalesFinalizados(
       .select('live_id, channel_arn, lives!inner(estado)')
       .eq('lives.estado', 'finalizado');
     if (liveId) consulta = consulta.eq('live_id', liveId);
-    const { data, error } = await consulta.limit(limite);
+    // Los que ya fallaron van al final: así no bloquean a los demás.
+    const { data, error } = await consulta
+      .order('limpieza_fallida_en', { ascending: true, nullsFirst: true })
+      .limit(limite);
     if (error) {
       registrarError('buscar canales pendientes', new Error(error.message));
       return resultado;
@@ -48,6 +51,11 @@ export async function limpiarCanalesFinalizados(
       } catch (e) {
         registrarError('limpiar canal', e);
         resultado.pendientes += 1;
+        const marcado = await admin
+          .from('live_canales')
+          .update({ limpieza_fallida_en: new Date().toISOString() })
+          .eq('live_id', canal.live_id);
+        if (marcado.error) registrarError('marcar limpieza fallida', new Error(marcado.error.message));
       }
     }
   } catch (e) {

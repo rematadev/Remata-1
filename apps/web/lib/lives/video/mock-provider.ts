@@ -1,4 +1,4 @@
-import type { CanalCreado, LiveVideoProvider } from './types';
+import { LiveVideoError, type CanalCreado, type LiveVideoProvider } from './types';
 
 const playback = (channelArn: string) => `https://mock.playback.invalid/${channelArn}.m3u8`;
 
@@ -25,5 +25,8 @@ export class MockLiveVideoProvider implements LiveVideoProvider {
 
   readonly detenerStream: LiveVideoProvider['detenerStream'] = async () => {};
 
-  readonly eliminarCanal: LiveVideoProvider['eliminarCanal'] = async () => {};
+  readonly eliminarCanal: LiveVideoProvider['eliminarCanal'] = async (channelArn) => {
+    // En desarrollo contra una base real, darlo por borrado dejaría el canal emitiendo en AWS.
+    if (channelArn.startsWith('arn:')) throw new LiveVideoError('El proveedor simulado no puede borrar un canal de IVS.');
+  };
 }

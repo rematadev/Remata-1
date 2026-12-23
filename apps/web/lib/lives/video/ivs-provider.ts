@@ -39,8 +39,10 @@ export class IvsLiveVideoProvider implements LiveVideoProvider {
     const streamKey = salida.streamKey?.value;
 
     if (!arn || !ingestEndpoint || !playbackUrl || !streamKey) {
-      if (arn) await this.eliminarCanal(arn);
-      throw new LiveVideoError('IVS: CreateChannel devolvió una respuesta incompleta.');
+      const borrado = !arn || (await this.eliminarCanal(arn).then(() => true, () => false));
+      throw new LiveVideoError(
+        `IVS: CreateChannel devolvió una respuesta incompleta.${borrado ? '' : ` Borrar a mano remata-live-${liveId}.`}`,
+      );
     }
 
     return { channelArn: arn, ingestEndpoint, streamKey, playbackUrl };

@@ -8,6 +8,7 @@ import type { FinalizarLiveResult, PrepararCanalResult } from './action-state';
 import { limpiarCanalesFinalizados } from './canales';
 import { registrarError } from './log';
 import { getLiveVideoProvider, type LiveVideoProvider } from './video';
+import { LiveVideoError } from './video/types';
 
 const NO_ENCONTRADO = 'Live no encontrado.';
 const FINALIZADO = 'Este live ya finalizó.';
@@ -55,7 +56,11 @@ async function asegurarCanal(admin: SupabaseAdminClient, provider: LiveVideoProv
   const { error } = await admin.from('live_canales').insert({ live_id: liveId, ...canal });
   if (!error) return { canal, playbackUrl: creado.playbackUrl };
 
-  await provider.eliminarCanal(creado.channelArn);
+  // Que falle el borrado no impide usar el canal guardado; sin fila propia, el log es el único rastro.
+  await provider.eliminarCanal(creado.channelArn).catch((e: unknown) => {
+    registrarError('eliminar canal duplicado', e);
+    registrarError('borrar a mano en IVS', new LiveVideoError(`remata-live-${liveId} (el que no figura en live_canales)`));
+  });
   const ganador = error.code === '23505' ? await leerCanal(admin, liveId) : null;
   if (!ganador) throw new Error(error.message);
   return { canal: ganador, playbackUrl: null };
