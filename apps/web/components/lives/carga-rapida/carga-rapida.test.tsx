@@ -256,6 +256,50 @@ describe('guardar', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('no se duplica');
   });
 
+  it('si la subida no llega a terminar no dice que quizás se guardó', async () => {
+    servicios.subir.mockRejectedValueOnce(new Error('sin red'));
+    montar();
+    await llenar();
+    await tocar('Guardar');
+    expect(screen.getByRole('alert')).toHaveTextContent('No se guardó');
+    expect(servicios.crear).not.toHaveBeenCalled();
+  });
+
+  it('mientras guarda no cambia la condición', async () => {
+    servicios.crear.mockReturnValueOnce(new Promise(() => {}));
+    montar();
+    await llenar();
+    await tocar('Guardar');
+    fireEvent.change(condicion(), { target: { value: 'nuevo' } });
+    expect(condicion()).toHaveValue('buen_estado');
+  });
+
+  it.each([
+    ['falla', () => Promise.reject(new Error('x'))],
+    ['no termina', () => new Promise(() => {})],
+  ])('si preparar la foto %s lo dice y deja elegir otra', async (_caso, preparar) => {
+    vi.useFakeTimers();
+    imagen.prepararArchivo.mockImplementationOnce(preparar);
+    montar();
+    await llenar();
+    await act(async () => void vi.advanceTimersByTime(30_000));
+    expect(screen.getByRole('alert')).toHaveTextContent('No pudimos preparar la foto');
+    await elegir();
+    await tocar('Guardar');
+    expect(servicios.crear).toHaveBeenCalledTimes(1);
+  });
+
+  it('el pedido de esperar la foto se va cuando está lista', async () => {
+    let listo!: (v: unknown) => void;
+    imagen.prepararArchivo.mockReturnValueOnce(new Promise((r) => { listo = r; }));
+    montar();
+    await llenar();
+    await tocar('Guardar');
+    expect(screen.getByRole('alert')).toHaveTextContent('Esperá un momento');
+    await act(async () => listo({ ok: true, foto: PROCESADA }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('cambiar la foto sube a una ruta nueva', async () => {
     servicios.crear.mockResolvedValueOnce({ ok: false, codigo: 'ERROR', error: 'x' });
     montar();

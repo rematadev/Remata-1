@@ -518,7 +518,7 @@ describe('foco al aire', () => {
     await abrirLive(fuente);
     const vista = montar(fuente);
     await screen.findByRole('button', { name: 'Retomar transmisión' });
-    expect(menu).toHaveAttribute('inert');
+    await waitFor(() => expect(menu).toHaveAttribute('inert'));
     vista.unmount();
     expect(menu).not.toHaveAttribute('inert');
     menu.remove();

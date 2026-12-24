@@ -58,7 +58,15 @@ export async function prepararLive(
     }
   }
 
-  const armado = await fuente.obtener(liveId);
+  let armado = await fuente.obtener(liveId);
+  // Lo que quedó de un intento anterior puede tener otro precio que el de ahora.
+  for (const { productoId, precio } of elegidos) {
+    const puesto = armado?.productos.find((p) => p.productoId === productoId && p.estado === 'disponible');
+    if (!puesto || puesto.precio === Number(precio)) continue;
+    const salida = await fuente.actualizarPrecio(puesto.id, Number(precio));
+    if (!salida.ok) return { ok: false, error: `${nombre(productoId)}: ${salida.error}` };
+    armado = await fuente.obtener(liveId);
+  }
   const primero = armado?.productos.find((p) => p.estado === 'disponible');
   if (armado && !armado.productoMostradoId && primero) {
     const salida = await fuente.mostrar(liveId, primero.id);

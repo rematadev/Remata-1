@@ -2,13 +2,16 @@ import type { ReservaVencida, ReservaVendedor } from './types';
 
 const CLAVE = 'remata-estudio-avisos';
 const MAXIMO = 100;
+// Los avisos cubren las últimas 24 h: pasado eso el nombre no se guarda más.
+const VIGENCIA_MS = 25 * 3_600_000;
 
-type Memoria = { nombres: Record<string, string>; quitados: string[] };
+type Memoria = { nombres: Record<string, { nombre: string; visto: number }>; quitados: string[] };
 
 function leer(): Memoria {
   try {
     const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Partial<Memoria>;
-    return { nombres: guardado.nombres ?? {}, quitados: guardado.quitados ?? [] };
+    const vigentes = Object.entries(guardado.nombres ?? {}).filter(([, n]) => Date.now() - n.visto < VIGENCIA_MS);
+    return { nombres: Object.fromEntries(vigentes), quitados: guardado.quitados ?? [] };
   } catch (error) {
     console.warn('estudio: no se pudo leer lo guardado', error instanceof Error ? error.name : error);
     return { nombres: {}, quitados: [] };
@@ -27,15 +30,17 @@ function guardar(memoria: Memoria) {
 export function recordarNombres(abiertas: ReservaVendedor[]) {
   if (!abiertas.length) return;
   const memoria = leer();
-  abiertas.forEach((r) => (memoria.nombres[r.id] = r.compradorNombre));
+  abiertas.forEach((r) => (memoria.nombres[r.id] = { nombre: r.compradorNombre, visto: Date.now() }));
   guardar({ ...memoria, nombres: Object.fromEntries(Object.entries(memoria.nombres).slice(-MAXIMO)) });
 }
 
 export function sinQuitar(vencidas: ReservaVencida[]): ReservaVencida[] {
-  const { nombres, quitados } = leer();
+  const memoria = leer();
+  const { nombres, quitados } = memoria;
+  guardar(memoria);
   return vencidas
     .filter((r) => !quitados.includes(r.id))
-    .map((r) => ({ ...r, compradorNombre: r.compradorNombre ?? nombres[r.id] ?? null }));
+    .map((r) => ({ ...r, compradorNombre: r.compradorNombre ?? nombres[r.id]?.nombre ?? null }));
 }
 
 export function quitarAviso(id: string) {

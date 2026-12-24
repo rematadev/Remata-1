@@ -38,6 +38,9 @@ type Fase =
 
 const LIMITE_SUBIDA_MS = 60_000;
 const LIMITE_CREAR_MS = 25_000;
+const LIMITE_FOTO_MS = 20_000;
+const ESPERAR_FOTO = 'Esperá un momento: estamos preparando la foto.';
+const SIN_GUARDAR = 'No se guardó: se cortó la conexión antes de terminar. Tocá Guardar para intentar de nuevo.';
 const INCIERTO =
   'No sabemos si se guardó. Tocá Guardar otra vez: no se duplica. Si preferís cerrar, revisá los productos del live antes de cargarlo de nuevo.';
 const CAMPO_DE_CODIGO: Record<string, Campo> = {
@@ -81,6 +84,8 @@ function Formulario({
   const subida = useRef<{ ruta: string; hecha: boolean } | null>(null);
   const ocupado = useRef(false);
   const turnoFoto = useRef(0);
+  /** Ya se pidió crear el producto alguna vez: sin respuesta, puede haber quedado guardado. */
+  const pedido = useRef(false);
 
   const contenido = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -163,9 +168,16 @@ function Formulario({
     const turno = ++turnoFoto.current;
     setProcesando(true);
     corregir('foto');
-    const salida = await preparar();
+    let salida: FotoPreparada;
+    try {
+      salida = await conLimite(preparar(), LIMITE_FOTO_MS);
+    } catch (e) {
+      console.error('carga rápida: no se pudo preparar la foto', e);
+      salida = { ok: false, error: 'No pudimos preparar la foto. Probá de nuevo o elegí otra.' };
+    }
     if (turno !== turnoFoto.current) return;
     setProcesando(false);
+    setMensaje((m) => (m === ESPERAR_FOTO ? '' : m));
     if (!salida.ok) return setErrores((e) => ({ ...e, foto: salida.error }));
     subida.current = null;
     setFoto(salida.foto);
@@ -203,7 +215,7 @@ function Formulario({
       listo = await hacer();
     } catch (e) {
       console.error('carga rápida: no se pudo guardar', e);
-      setMensaje(INCIERTO);
+      setMensaje(pedido.current ? INCIERTO : SIN_GUARDAR);
     }
     setEnviando(false);
     if (listo) return onCerrar();
@@ -212,7 +224,7 @@ function Formulario({
 
   function guardar(mostrarlo: boolean) {
     if (ocupado.current) return;
-    if (procesando) return setMensaje('Esperá un momento: estamos preparando la foto.');
+    if (procesando) return setMensaje(ESPERAR_FOTO);
     const revisado = validarFormulario({ titulo, precio, condicion, hayFoto: foto !== null });
     if (!revisado.ok) return marcar(revisado.errores);
     if (!foto) return;
@@ -242,6 +254,7 @@ function Formulario({
         }
         subida.current.hecha = true;
       }
+      pedido.current = true;
       const salida = await conLimite(
         servicios.crear({ liveId, solicitudId, ...revisado.datos, fotoRuta: ruta }),
         LIMITE_CREAR_MS,
@@ -401,7 +414,7 @@ function Formulario({
             <div className={styles.bloque}>
               <label className={styles.campo}>
                 Condición
-                <select ref={condicionRef} value={condicion} {...aria('condicion')} onChange={(e) => { setCondicion(e.target.value); corregir('condicion'); }}>
+                <select ref={condicionRef} value={condicion} aria-disabled={enviando} {...aria('condicion')} onChange={(e) => { if (enviando) return; setCondicion(e.target.value); corregir('condicion'); }}>
                   <option value="" disabled>Elegí una</option>
                   {Object.entries(CONDICION_LABELS).map(([valor, etiqueta]) => (
                     <option key={valor} value={valor}>{etiqueta}</option>

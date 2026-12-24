@@ -41,14 +41,18 @@ export function useAlAire(activo: boolean, alQuererSalir: () => void) {
       e.preventDefault();
       e.returnValue = '';
     };
-    // Atrás no recarga la página: se guarda una entrada extra para poder preguntar.
+    // Atrás no recarga la página: se guarda una sola entrada extra para poder preguntar.
+    const guardarEntrada = () => {
+      if (window.history.state?.estudioAlAire) return;
+      window.history.pushState({ estudioAlAire: true }, '', window.location.href);
+    };
     const atras = () => {
-      window.history.pushState(null, '', window.location.href);
+      guardarEntrada();
       salir.current();
     };
 
     void despertar();
-    window.history.pushState(null, '', window.location.href);
+    guardarEntrada();
     document.addEventListener('visibilitychange', visibilidad);
     window.addEventListener('beforeunload', antes);
     window.addEventListener('popstate', atras);
