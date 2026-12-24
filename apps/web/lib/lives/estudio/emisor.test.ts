@@ -91,6 +91,24 @@ describe('emisor IVS', () => {
     expect(alCaerOtro).not.toHaveBeenCalled();
   });
 
+  it('no emite si lo destruyen mientras agrega la cámara', async () => {
+    const { sdk, cliente } = sdkFalso();
+    const emisor = crearEmisorIvs(async () => sdk)(() => {});
+    cliente.addVideoInputDevice.mockImplementationOnce(async () => emisor.destruir());
+    await expect(emisor.iniciar(credenciales, medios)).rejects.toThrow();
+    expect(cliente.startBroadcast).not.toHaveBeenCalled();
+  });
+
+  it('falla si la conexión se cae antes de terminar de conectar', async () => {
+    const { sdk, cliente, emitir } = sdkFalso();
+    cliente.startBroadcast.mockImplementationOnce(async () => {
+      emitir('connected');
+      emitir('disconnected');
+      return undefined;
+    });
+    await expect(crearEmisorIvs(async () => sdk)(() => {}).iniciar(credenciales, medios)).rejects.toThrow();
+  });
+
   it('no emite si el navegador no está soportado', async () => {
     const { sdk } = sdkFalso({ soportado: false });
     await expect(crearEmisorIvs(async () => sdk)(() => {}).iniciar(credenciales, medios)).rejects.toBeInstanceOf(NavegadorNoSoportado);

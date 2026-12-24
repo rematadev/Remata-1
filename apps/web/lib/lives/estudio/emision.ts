@@ -36,6 +36,8 @@ export function crearEmision({ liveId, fuente, crearEmisor, medios, alCambiar, e
   let espera: ReturnType<typeof setTimeout> | undefined;
   let alAire = false;
   let ocupada = false;
+  // El emisor avisa una sola vez: una caída antes de estar al aire se recuerda acá.
+  let caido = false;
 
   function soltar() {
     emisor?.destruir();
@@ -55,8 +57,11 @@ export function crearEmision({ liveId, fuente, crearEmisor, medios, alCambiar, e
       if (!entrada) return { error: 'Activá la cámara y el micrófono para transmitir.' };
 
       soltar();
+      caido = false;
       const nuevo = crearEmisor(() => {
-        if (emisor === nuevo && alAire) void reconectar();
+        if (emisor !== nuevo) return;
+        if (alAire) void reconectar();
+        else caido = true;
       });
       emisor = nuevo;
       await nuevo.iniciar({ ingestEndpoint: canal.ingestEndpoint, streamKey: canal.streamKey }, entrada);
@@ -71,6 +76,7 @@ export function crearEmision({ liveId, fuente, crearEmisor, medios, alCambiar, e
       }
       return 'ok';
     } catch (error) {
+      if (mia !== vuelta) return 'cancelado';
       if (error instanceof NavegadorNoSoportado) return { error: error.message };
       console.error('estudio: no se pudo conectar la emisión', error instanceof Error ? error.name : 'desconocido');
       return { error: SIN_CONEXION };
@@ -82,6 +88,7 @@ export function crearEmision({ liveId, fuente, crearEmisor, medios, alCambiar, e
     alAire = resultado === 'ok';
     if (resultado === 'ok') {
       alCambiar({ fase: 'al_aire' });
+      if (caido) void reconectar();
       return true;
     }
     soltar();

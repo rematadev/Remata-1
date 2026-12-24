@@ -6,7 +6,7 @@ import type { Live } from './types';
 const medios = { video: {}, audio: {}, ancho: 480, alto: 852 } as Medios;
 const live = (estado: Live['estado']) => ({ id: 'l1', estado }) as Live;
 
-function armar({ estado = 'preparando' as Live['estado'], conexiones = [] as boolean[] } = {}) {
+function armar({ estado = 'preparando' as Live['estado'], conexiones = [] as (boolean | Promise<void>)[] } = {}) {
   const fases: EstadoEmision[] = [];
   const orden: string[] = [];
   let actual = estado;
@@ -16,7 +16,9 @@ function armar({ estado = 'preparando' as Live['estado'], conexiones = [] as boo
     caer = alCaer;
     const emisor = {
       iniciar: vi.fn(async () => {
-        if (conexiones.shift() === false) throw new Error('sin red');
+        const conexion = conexiones.shift();
+        if (conexion === false) throw new Error('sin red');
+        await conexion;
         orden.push('video conectado');
       }),
       cambiarMedios: vi.fn(async () => {}),
@@ -122,6 +124,34 @@ describe('emisión', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(t.emisores).toHaveLength(1);
     expect(t.fases.at(-1)?.fase).toBe('inactiva');
+  });
+
+  it('si la conexión se cae mientras el live sale al aire, reconecta', async () => {
+    vi.useFakeTimers();
+    const t = armar();
+    const iniciar = t.fuente.iniciar.getMockImplementation()!;
+    t.fuente.iniciar.mockImplementationOnce(async () => {
+      t.caer();
+      return iniciar();
+    });
+    expect(await t.emision.comenzar()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(t.nombres()).toEqual(['conectando', 'al_aire', 'reconectando', 'al_aire']);
+    expect(t.emisores).toHaveLength(2);
+    expect(t.emisores[1].destruir).not.toHaveBeenCalled();
+  });
+
+  it('un intento detenido que falla tarde no corta la transmisión nueva', async () => {
+    let rechazar!: (e: Error) => void;
+    const t = armar({ conexiones: [new Promise<void>((_r, reject) => { rechazar = reject; })] });
+    const vieja = t.emision.comenzar();
+    await vi.waitFor(() => expect(t.emisores).toHaveLength(1));
+    t.emision.detener();
+    expect(await t.emision.comenzar()).toBe(true);
+    rechazar(new Error('sin red'));
+    expect(await vieja).toBe(false);
+    expect(t.emisores[1].destruir).not.toHaveBeenCalled();
+    expect(t.fases.at(-1)?.fase).toBe('al_aire');
   });
 
   it('detener mientras conecta no deja el live al aire', async () => {

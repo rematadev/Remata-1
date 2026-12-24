@@ -111,10 +111,12 @@ export function crearEmisorIvs(cargar: () => Promise<SdkEmision> = cargarSdk, li
         });
         try {
           await poner(medios);
+          if (destruido) throw new Error('Emisión cancelada.');
           const fallo = await nuevo.startBroadcast(streamKey);
           // El error del SDK puede citar la clave: no se propaga ni se registra.
           if (fallo) throw new Error('IVS rechazó la emisión.');
           if (!CONECTADO.includes(nuevo.getConnectionState())) await conLimite(conexion, limiteMs);
+          if (CAIDO.includes(nuevo.getConnectionState())) throw new Error('Conexión perdida.');
           conectado = true;
         } catch {
           destruir();
