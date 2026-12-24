@@ -12,7 +12,8 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { CatalogoHoja } from './catalogo-hoja';
 import { LiveSlide } from './live-slide';
 import { PagoHoja } from './pago-hoja';
-import { PagosPendientes } from './pagos-pendientes';
+import { ListaPagos, PagosPendientes } from './pagos-pendientes';
+import { SesionCerrada } from './sesion-cerrada';
 import { useFeed } from './use-feed';
 import styles from './lives-feed.module.css';
 
@@ -55,6 +56,8 @@ export function LivesFeed({
   const feed = useFeed(fuente, reloj, primeroId, userId);
   const [conSonido, setConSonido] = useState(false);
   const [catalogoId, setCatalogoId] = useState<string | null>(null);
+  const [listaPagos, setListaPagos] = useState(false);
+  const principal = useRef<HTMLButtonElement>(null);
   const contenedor = useRef<HTMLDivElement>(null);
   const finScroll = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abridorPago = useRef<HTMLElement | null>(null);
@@ -130,6 +133,10 @@ export function LivesFeed({
 
   const catalogo = lives?.find((l) => l.id === catalogoId);
   const pago = feed.reservas.find((r) => r.id === feed.pagoId && r.estado === 'abierta');
+  const hayPendientes = feed.reservas.some((r) => r.estado === 'abierta');
+  useEffect(() => {
+    if (!hayPendientes) setListaPagos(false);
+  }, [hayPendientes]);
 
   // Se anota antes de que el botón se deshabilite o desaparezca.
   const recordarAbridor = () => {
@@ -139,18 +146,25 @@ export function LivesFeed({
     recordarAbridor();
     feed.setPagoId(reservaId);
   };
-  const botonDePago = (reservaId: string) =>
-    document.querySelector<HTMLElement>(`section:not([inert]) [data-pago="${reservaId}"]`) ??
-    document.querySelector<HTMLElement>(`[data-pago="${reservaId}"]`) ??
-    contenedor.current;
+  const verPagos = () => {
+    recordarAbridor();
+    setListaPagos(true);
+  };
+  // La pantalla sin lives no tiene feed: ahí el foco va a su botón principal.
+  const botonDePago = (reservaId?: string) =>
+    document.querySelector<HTMLElement>(`section:not([inert]) [data-pago~="${reservaId}"]`) ??
+    document.querySelector<HTMLElement>(`[data-pago~="${reservaId}"]`) ??
+    contenedor.current ??
+    principal.current;
 
   const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar) => (
     <div className={styles.vacio}>
       <h2>{titulo}</h2>
       <p>{texto}</p>
+      {feed.sesionPerdida && <SesionCerrada destino="/lives" />}
       {aviso && <p className={styles.toast} role="status">{aviso}</p>}
-      <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} />
-      <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
+      <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} onVerTodos={verPagos} />
+      <button ref={principal} type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
       <Link className={`${styles.btn} ${styles.sec}`} href={'/subastas' as Route}>Ver subastas</Link>
     </div>
   );
@@ -187,7 +201,9 @@ export function LivesFeed({
                 activo={live.id === activo?.id}
                 primero={i === 0}
                 ultimo={i === total - 1}
-                userId={userId}
+                userId={feed.usuario}
+                sesionPerdida={feed.sesionPerdida}
+                onVerPagos={verPagos}
                 propios={feed.propios}
                 ahora={ahora}
                 mensajes={feed.mensajes[live.id] ?? []}
@@ -214,7 +230,7 @@ export function LivesFeed({
         {catalogo && !pago && (
           <CatalogoHoja
             live={catalogo}
-            userId={userId}
+            userId={feed.usuario}
             reservas={feed.reservas}
             ocupados={feed.ocupados}
             bloqueados={feed.bloqueados}
@@ -229,6 +245,19 @@ export function LivesFeed({
               setCatalogoId(null);
               verPago(id);
             }}
+          />
+        )}
+        {listaPagos && hayPendientes && !pago && (
+          <ListaPagos
+            reservas={feed.reservas}
+            ahora={ahora}
+            onCerrar={() => setListaPagos(false)}
+            onVerPago={(id) => {
+              setListaPagos(false);
+              feed.setPagoId(id);
+            }}
+            abridor={abridorPago.current}
+            alternativa={() => botonDePago()}
           />
         )}
         {pago && fuente && (

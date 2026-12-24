@@ -1,7 +1,7 @@
 import type { Live, ProductoLive, Reserva } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
 import { BotonCompra } from './boton-compra';
-import { estadoItem } from './estado-item';
+import { estadoItem, subastaCerrada } from './estado-item';
 import { Hoja } from './hoja';
 import styles from './lives-feed.module.css';
 
@@ -42,7 +42,7 @@ export function CatalogoHoja(props: Props) {
                   {[
                     item.id === live.productoMostradoId ? 'Mostrando ahora' : null,
                     tipo === 'no_disponible' ? 'No disponible' : ETIQUETAS[item.estado],
-                    item.pujaMasAlta && item.estado !== 'vendido' ? `En subasta: ${formatPrecio(item.pujaMasAlta, item.moneda)}` : null,
+                    item.pujaMasAlta && item.estado !== 'vendido' && !subastaCerrada(item, props.ahora) ? `En subasta: ${formatPrecio(item.pujaMasAlta, item.moneda)}` : null,
                   ].filter(Boolean).join(' · ')}
                 </p>
               </div>

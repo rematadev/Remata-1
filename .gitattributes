@@ -1,0 +1,2 @@
+# Los tests comparan estos archivos byte a byte con los del paquete instalado.
+apps/web/public/ivs/* -text

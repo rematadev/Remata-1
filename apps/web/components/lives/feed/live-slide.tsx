@@ -9,8 +9,9 @@ import type { Live, Mensaje, ProductoLive, Reserva } from '@/lib/lives/feed/type
 import { formatPrecio } from '@/lib/subastas/format';
 import { BotonCompra } from './boton-compra';
 import { FormChat, ListaChat } from './chat';
-import { estadoItem } from './estado-item';
+import { estadoItem, subastaCerrada } from './estado-item';
 import { PagosPendientes } from './pagos-pendientes';
+import { SesionCerrada } from './sesion-cerrada';
 import { Video } from './video';
 import styles from './lives-feed.module.css';
 
@@ -34,6 +35,8 @@ export type SlideProps = {
   onCompartir(): void;
   onComprar(item: ProductoLive): void;
   onVerPago(reservaId: string): void;
+  onVerPagos(): void;
+  sesionPerdida: boolean;
   onCatalogo(): void;
   onEnviar(texto: string): Promise<boolean>;
 };
@@ -54,6 +57,7 @@ export function LiveSlide(props: SlideProps) {
       const resta = item.venceEn ? `: ${formatoCuenta(Date.parse(item.venceEn) - ahora)}` : '';
       return `${item.compradorNombre ?? 'Otra persona'} lo está pagando${resta}`;
     }
+    if (subastaCerrada(item, ahora)) return item.pujaMasAlta ? 'La subasta ya terminó' : 'Ya no está disponible';
     if (estado.tipo === 'no_disponible') return 'No podés reservarlo en este live';
     return item.pujaMasAlta ? `En subasta, puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}` : item.detalle;
   };
@@ -116,8 +120,9 @@ export function LiveSlide(props: SlideProps) {
 
       <div className={styles.pie}>
         <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} />
+        {activo && props.sesionPerdida && <SesionCerrada destino={`/lives/${live.id}`} />}
         {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}
-        <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} />
+        <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} onVerTodos={props.onVerPagos} />
         {item && estado ? (
           <div className={styles.prod}>
             {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}

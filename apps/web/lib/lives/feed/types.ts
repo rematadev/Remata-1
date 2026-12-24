@@ -13,6 +13,10 @@ export type ProductoLive = {
   venceEn: string | null;
   compradorNombre: string | null;
   pujaMasAlta: number | null;
+  /** Disponible en el live, pero el producto ya no se puede reservar. */
+  noDisponible?: boolean;
+  /** Cierre de su subasta activa: desde ese momento tampoco se puede reservar. */
+  subastaCierraEn?: string | null;
 };
 
 export type Live = {
@@ -53,6 +57,9 @@ export type Reserva = {
   foto: string | null;
   vendedorNombre: string;
 };
+
+/** La sesión se cerró, venció, se revocó o ahora es de otra persona. */
+export class SesionPerdida extends Error {}
 
 export type Fallo = { ok: false; codigo: string | null; error: string; precio?: number };
 export type Respuesta = { ok: true; reservaId?: string; venceEn?: string; mensajeId?: string } | Fallo;

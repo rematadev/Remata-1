@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import type { Live, Mensaje } from '@/lib/lives/feed/types';
@@ -11,12 +11,44 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
   const lista = useRef<HTMLUListElement>(null);
   const visibles = mensajes.filter((m) => !live.mensajesOcultos.includes(m.id));
 
-  useEffect(() => {
-    if (lista.current) lista.current.scrollTop = lista.current.scrollHeight;
-  }, [visibles.length]);
+  const siguiendo = useRef(true);
+  const seguido = useRef<string>(undefined);
+  // Por identidad: con la lista llena la cantidad ya no cambia.
+  const ultimo = visibles.at(-1)?.id;
+  const enviado = propios.at(-1);
+  const propio = visibles.some((m) => m.id === enviado) ? enviado : undefined;
+
+  const bajar = () => {
+    if (siguiendo.current && lista.current) lista.current.scrollTop = lista.current.scrollHeight;
+  };
+
+  useLayoutEffect(() => {
+    if (propio && propio !== seguido.current) {
+      seguido.current = propio;
+      siguiendo.current = true;
+    }
+    bajar();
+  }, [ultimo, propio]);
+
+  // El pie puede achicar el chat sin que llegue nada.
+  useLayoutEffect(() => {
+    if (!lista.current || typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(bajar);
+    observador.observe(lista.current);
+    return () => observador.disconnect();
+  }, []);
 
   return (
-    <ul ref={lista} className={styles.chat} aria-label="Chat" tabIndex={activo && visibles.length > 0 ? 0 : -1}>
+    <ul
+      ref={lista}
+      className={styles.chat}
+      aria-label="Chat"
+      tabIndex={activo && visibles.length > 0 ? 0 : -1}
+      onScroll={(e) => {
+        const caja = e.currentTarget;
+        siguiendo.current = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 24;
+      }}
+    >
       {visibles.map((m) => (
         <li key={m.id}>
           <b>

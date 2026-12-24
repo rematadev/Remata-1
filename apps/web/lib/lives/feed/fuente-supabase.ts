@@ -1,6 +1,10 @@
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Database, Json } from '@/lib/supabase/types';
-import type { CambioLive, CambioProducto, FuenteLives, Live, Mensaje, ProductoLive, Reserva, Respuesta } from './types';
+import {
+  SesionPerdida,
+  type CambioLive, type CambioProducto, type FuenteLives, type Live, type Mensaje, type ProductoLive, type Reserva,
+  type Respuesta,
+} from './types';
 
 type Tablas = Database['public']['Tables'];
 type FilaLive = Tablas['lives']['Row'];
@@ -8,9 +12,13 @@ type FilaItem = Tablas['live_productos']['Row'];
 // usuario_id no es legible: es dato privado.
 type FilaMensaje = { id: string; autor_nombre: string; texto: string; es_vendedor: boolean; created_at: string };
 type FilaReserva = Tablas['live_reservas']['Row'];
-type FilaProducto = { id: string; titulo: string; fotos: string[] | null; condicion: CondicionProducto };
+type FilaProducto = { id: string; titulo: string; fotos: string[] | null; condicion: CondicionProducto; estado: string };
 type FilaPerfil = { id: string; nombre_completo: string; zona: string | null };
-type FilaSubasta = { producto_id: string; precio_actual: number | string; total_pujas: number };
+type FilaSubasta = {
+  producto_id: string; precio_actual: number | string; total_pujas: number; estado: string; finaliza_en: string;
+};
+/** Los estados del producto que reservar_producto_live acepta. */
+const RESERVABLES = ['borrador', 'activo_precio_fijo', 'en_subasta'];
 
 type Resultado = { data: unknown; error: { message: string } | null };
 type Consulta = PromiseLike<Resultado> & {
@@ -38,7 +46,8 @@ export type ClienteLives = {
   removeChannel(canal: Canal): unknown;
   realtime: { setAuth(token?: string): Promise<void> };
   auth: {
-    onAuthStateChange(fn: (evento: string, sesion: { access_token: string } | null) => void): {
+    getUser(): PromiseLike<{ data: { user: { id: string } | null }; error: { name: string; status?: number } | null }>;
+    onAuthStateChange(fn: (evento: string, sesion: { access_token: string; user?: { id: string } } | null) => void): {
       data: { subscription: { unsubscribe(): void } };
     };
   };
@@ -93,9 +102,19 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
 
   async function productos(ids: string[]) {
     const filas = ids.length
-      ? await leer<FilaProducto>(cliente.from('productos').select('id, titulo, fotos, condicion').in('id', ids))
+      ? await leer<FilaProducto>(cliente.from('productos').select('id, titulo, fotos, condicion, estado').in('id', ids))
       : [];
     return new Map(filas.map((f) => [f.id, f]));
+  }
+
+  // Una falla de red o del servicio no es una sesión perdida: ahí decide la consulta.
+  async function exigirSesion() {
+    const { data, error } = await cliente.auth.getUser();
+    if (data.user) {
+      if (data.user.id !== userId) throw new SesionPerdida('La sesión es de otra cuenta.');
+    } else if (!error || error.name === 'AuthSessionMissingError' || [400, 401, 403, 404].includes(error.status ?? 0)) {
+      throw new SesionPerdida('La sesión se cerró.');
+    }
   }
 
   async function componer(lives: FilaLive[]): Promise<Live[]> {
@@ -112,9 +131,10 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       productos(ids),
       perfiles(unicos(lives.map((l) => l.vendedor_id))),
       ids.length
-        ? leer<FilaSubasta>(cliente.from('subastas').select('producto_id, precio_actual, total_pujas').in('producto_id', ids))
+        ? leer<FilaSubasta>(cliente.from('subastas').select('producto_id, precio_actual, total_pujas, estado, finaliza_en').in('producto_id', ids))
         : Promise.resolve([]),
     ]);
+    const cierres = new Map(subastas.filter((s) => s.estado === 'activa').map((s) => [s.producto_id, s.finaliza_en]));
     const puja = new Map<string, number>();
     for (const s of subastas) {
       if (s.total_pujas > 0) puja.set(s.producto_id, Math.max(puja.get(s.producto_id) ?? 0, Number(s.precio_actual)));
@@ -134,6 +154,8 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
             foto: producto?.fotos?.[0] ?? null,
             detalle: producto ? CONDICION_LABELS[producto.condicion] : '',
             pujaMasAlta: puja.get(i.producto_id) ?? null,
+            noDisponible: i.estado === 'disponible' && producto !== undefined && !RESERVABLES.includes(producto.estado),
+            subastaCierraEn: cierres.get(i.producto_id) ?? null,
           };
         });
       const vendedor = porVendedor.get(live.vendedor_id);
@@ -248,6 +270,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     },
     async reservas() {
       if (!userId) return [];
+      await exigirSesion();
       const filas = await leer<FilaReserva>(
         cliente
           .from('live_reservas')
@@ -298,7 +321,12 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     suscribirReservas(alCambiar) {
       if (!userId) return () => {};
       const { data } = cliente.auth.onAuthStateChange((evento, sesion) => {
-        if (sesion && (evento === 'TOKEN_REFRESHED' || evento === 'SIGNED_IN')) void cliente.realtime.setAuth(sesion.access_token);
+        if (evento === 'SIGNED_OUT' || (evento === 'SIGNED_IN' && sesion?.user && sesion.user.id !== userId)) {
+          // Fuera del callback: consultar dentro puede trabar el candado de auth.
+          setTimeout(alCambiar, 0);
+        } else if (sesion && (evento === 'TOKEN_REFRESHED' || evento === 'SIGNED_IN')) {
+          void cliente.realtime.setAuth(sesion.access_token);
+        }
       });
       const salir = suscribir(
         'reservas',

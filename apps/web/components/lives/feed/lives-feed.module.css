@@ -13,6 +13,7 @@
 .btn:disabled { background: var(--color-remata-surface-soft); color: var(--color-remata-secondary); cursor: not-allowed; }
 .grande { min-height: 3.5rem; }
 .pendiente { min-width: 0; overflow-wrap: anywhere; }
+.pendiente > .cifras { flex: none; white-space: nowrap; }
 .ico { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: var(--velo); color: var(--color-remata-white); flex: none; cursor: pointer; }
 .ico:disabled { opacity: 0.4; cursor: default; }
 .vivo, .pill { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; padding: 0.2rem 0.6rem; border-radius: 9999px; background: var(--velo); color: var(--color-remata-white); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -35,12 +36,18 @@
 .quien p { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lado { position: absolute; z-index: 2; right: max(0.75rem, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 4.75rem); display: grid; gap: 0.5rem; }
 
-.pie { position: absolute; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
+/* Empieza debajo de los controles: el chat cede alto y los huecos dejan pasar el toque. */
+.pie { position: absolute; z-index: 2; inset: calc(env(safe-area-inset-top) + 21rem) 0 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.6rem; pointer-events: none; overflow: hidden; padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
+.pie > * { flex: none; pointer-events: auto; }
+.pie > .chat { flex: 0 1 auto; min-height: 2rem; }
 .chat { display: grid; align-content: start; gap: 0.35rem; max-width: 80%; max-height: min(9.5rem, 18dvh); margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
 .chat li { justify-self: start; min-width: 0; padding: 0.35rem 0.75rem; border-radius: 0.9rem; background: var(--velo); font-size: 0.95rem; overflow-wrap: anywhere; }
 .toast { padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 600; }
+.enlace { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem; font-weight: 750; text-decoration: underline; }
 .prod { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.65rem; align-items: center; padding: 0.65rem; border-radius: 1.1rem; background: var(--color-remata-white); color: var(--color-remata-ink); }
 .prod h3 { font-size: 1rem; overflow-wrap: anywhere; }
+/* Un título largo no puede agrandar el pie; el completo está en Productos. */
+.prod h3, .recorte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .prod .precio { font-size: 1.3rem; line-height: 1.2; }
 .prod .btn { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .thumb { display: block; width: 3.75rem; height: 3.75rem; border-radius: 0.75rem; background: var(--color-remata-surface-soft); object-fit: cover; flex: none; }
@@ -91,7 +98,12 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
 }
 @media (max-height: 640px) {
   .chat { max-height: 4.5rem; }
-  .lado { gap: 0.25rem; top: calc(env(safe-area-inset-top) + 4rem); }
+}
+/* En pantallas bajas los controles van en fila para dejarle alto al pie. */
+@media (max-height: 700px) {
+  .lado { grid-auto-flow: column; gap: 0.25rem; top: calc(env(safe-area-inset-top) + 4rem); }
+  .pie { top: calc(env(safe-area-inset-top) + 7rem); }
+  .estadoVideo { inset: calc(env(safe-area-inset-top) + 7.25rem) 1rem auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app, .app * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

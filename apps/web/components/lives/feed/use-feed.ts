@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { conLimite } from '@/lib/lives/feed/con-limite';
 import { crearCompra } from '@/lib/lives/feed/compra';
 import type { Reloj } from '@/lib/lives/feed/reloj';
-import type { FuenteLives, Live, Mensaje, ProductoLive, Reserva, Respuesta } from '@/lib/lives/feed/types';
+import { SesionPerdida, type FuenteLives, type Live, type Mensaje, type ProductoLive, type Reserva, type Respuesta } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
 
 const PAUSA_VENCER_MS = 5000;
@@ -19,6 +19,7 @@ function unir(consultados: Mensaje[], llegados: Mensaje[]) {
 }
 
 const PAUSA_RELEER_MS = 15_000;
+const PAUSA_SUBASTA_MS = 60_000;
 
 export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: string | undefined, userId: string | null) {
   const [lives, setLives] = useState<Live[] | null>(null);
@@ -34,10 +35,14 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const [restringida, setRestringida] = useState(false);
   const [propios, setPropios] = useState<string[]>([]);
   const [, setTic] = useState(0);
+  const [perdidaDe, setPerdidaDe] = useState<string | null>(null);
+  const sesionPerdida = userId !== null && perdidaDe === userId;
+  const usuario = sesionPerdida ? null : userId;
 
   const previas = useRef(new Map<string, Reserva['estado']>());
   const versiones = useRef(new Map<string, number>());
   const ultimoVencer = useRef(Number.NEGATIVE_INFINITY);
+  const cierresLeidos = useRef(new Map<string, number>());
   const pedidas = useRef(0);
   const aplicada = useRef(0);
   const livesRef = useRef(lives);
@@ -85,7 +90,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   );
 
   const cargarReservas = useCallback(async () => {
-    if (!fuente || !userId) return;
+    if (!fuente || !usuario) return;
     const pedido = (pedidas.current += 1);
     try {
       const nuevas = await conLimite(fuente.reservas());
@@ -110,9 +115,21 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       setReservas(nuevas);
       if (resuelta && activoRef.current) void refrescar(activoRef.current);
     } catch (error) {
-      console.error('feed: no se pudieron cargar las reservas', error);
+      if (!(error instanceof SesionPerdida)) {
+        console.error('feed: no se pudieron cargar las reservas', error);
+        return;
+      }
+      if (pedido <= aplicada.current) return;
+      aplicada.current = pedidas.current;
+      previas.current.clear();
+      setReservas([]);
+      setPagoId(null);
+      setPropios([]);
+      setBloqueados([]);
+      setAviso('');
+      setPerdidaDe(userId);
     }
-  }, [fuente, userId, refrescar]);
+  }, [fuente, userId, usuario, refrescar]);
 
   useEffect(() => {
     if (!fuente) return;
@@ -145,26 +162,31 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   }, [fuente, primeroId, userId, intento]);
 
   useEffect(() => {
-    if (!fuente || !userId) return;
+    if (!fuente || !usuario) return;
     void cargarReservas();
     return fuente.suscribirReservas(() => void cargarReservas());
-  }, [fuente, userId, cargarReservas]);
+  }, [fuente, usuario, cargarReservas]);
 
   // Red de seguridad sin Realtime: quien tiene algo por pagar no puede quedarse con un estado viejo.
   const hayAbierta = reservas.some((r) => r.estado === 'abierta');
   useEffect(() => {
     if (!hayAbierta) return;
+    const intervalo = setInterval(() => void cargarReservas(), PAUSA_RELEER_MS);
+    return () => clearInterval(intervalo);
+  }, [hayAbierta, cargarReservas]);
+
+  // Cerrar sesión en otra pestaña no avisa: se comprueba al volver.
+  useEffect(() => {
+    if (!usuario) return;
     const releer = () => void cargarReservas();
     const alVolver = () => document.visibilityState === 'visible' && releer();
-    const intervalo = setInterval(releer, PAUSA_RELEER_MS);
     window.addEventListener('focus', releer);
     document.addEventListener('visibilitychange', alVolver);
     return () => {
-      clearInterval(intervalo);
       window.removeEventListener('focus', releer);
       document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [hayAbierta, cargarReservas]);
+  }, [usuario, cargarReservas]);
 
   useEffect(() => {
     if (pagoId) void cargarReservas();
@@ -190,7 +212,8 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         const previo = livesRef.current?.find((l) => l.id === activoId)?.productos.find((p) => p.id === cambio.id);
         cambiarItem(activoId, cambio);
         // Un producto nuevo o un precio nuevo necesitan los datos completos.
-        if (!previo || previo.precio !== cambio.precio) void refrescar(activoId);
+        // Al soltarse una reserva también cambia la subasta.
+        if (!previo || previo.precio !== cambio.precio || previo.estado !== cambio.estado) void refrescar(activoId);
       },
       onMensaje(mensaje) {
         setMensajes((m) => {
@@ -223,6 +246,15 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
     if (!fuente) return;
     const intervalo = setInterval(() => {
       setTic((t) => t + 1);
+      // Al llegar el cierre de una subasta se relee: puede haberse extendido.
+      for (const p of activoRef.current ? (livesRef.current?.find((l) => l.id === activoRef.current)?.productos ?? []) : []) {
+        const ahora = reloj.ahora();
+        if (p.estado !== 'disponible' || !p.subastaCierraEn || Date.parse(p.subastaCierraEn) > ahora) continue;
+        const cierre = `${p.id}:${p.subastaCierraEn}`;
+        if (ahora - (cierresLeidos.current.get(cierre) ?? Number.NEGATIVE_INFINITY) < PAUSA_SUBASTA_MS) continue;
+        cierresLeidos.current.set(cierre, ahora);
+        void refrescar(activoRef.current!);
+      }
       if (!porVencer.current() || reloj.ahora() - ultimoVencer.current < PAUSA_VENCER_MS) return;
       ultimoVencer.current = reloj.ahora();
       conLimite(fuente.vencer())
@@ -266,6 +298,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         return;
       }
       setAviso(resultado.mensaje);
+      void cargarReservas();
       if (resultado.tipo === 'precio') cambiarItem(live.id, { id: item.id, precio: resultado.precio });
       if (resultado.tipo === 'no_disponible') setBloqueados((b) => [...b, item.id]);
       void refrescar(live.id);
@@ -296,6 +329,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         const respuesta = await conLimite(fuente.enviarMensaje(liveId, texto));
         if (!respuesta.ok) {
           setAviso(respuesta.error);
+          void cargarReservas();
           return false;
         }
         const { mensajeId } = respuesta;
@@ -309,10 +343,11 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         return false;
       }
     },
-    [fuente, refrescar],
+    [fuente, refrescar, cargarReservas],
   );
 
   return {
+    usuario, sesionPerdida,
     lives, errorCarga, indice, setIndice, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
     reintentar: () => setIntento((i) => i + 1),
