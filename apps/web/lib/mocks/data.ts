@@ -8,7 +8,7 @@
 import type {
   SubastaFeedItem, SubastaDetalle, PujaItem, TiendaPublica,
   VendedorStats, OrdenDetalle, ReputacionResumen, CalificacionItem,
-  ReputacionCompacta,
+  ReputacionCompacta, OrdenLive, AvisoPostor,
 } from '@/lib/subastas/types';
 import { calcularInsignia } from '@/lib/subastas/types';
 import { calcularComision } from '@/lib/subastas/ordenes';
@@ -59,7 +59,8 @@ function crearSubasta(overrides: {
   fotoSeed: number;
   descripcion?: string;
   ganadorId?: string | null;
-}): SubastaFeedItem & { _detalle: { descripcion: string; precioBase: number; ganadorId: string | null; precioReserva: number | null } } {
+  vendidaEnLive?: boolean;
+}): SubastaFeedItem & { _detalle: { descripcion: string; precioBase: number; ganadorId: string | null; precioReserva: number | null; vendidaEnLive?: boolean } } {
   return {
     id: overrides.id,
     estado: overrides.estado,
@@ -85,6 +86,7 @@ function crearSubasta(overrides: {
       precioBase: overrides.precioBase ?? Math.round(overrides.precioActual * 0.6),
       ganadorId: overrides.ganadorId ?? null,
       precioReserva: null,
+      vendidaEnLive: overrides.vendidaEnLive,
     },
   };
 }
@@ -335,6 +337,35 @@ const MOCK_SUBASTAS_RAW = [
     fotoSeed: 61,
     ganadorId: 'mock-comprador-001',
   }),
+
+  // ── Ventas en lives ────────────────────────────────
+  crearSubasta({
+    id: 'mock-sub-016',
+    titulo: 'Cámara Canon EOS M50 con lente 15-45mm',
+    condicion: 'como_nuevo',
+    categoriaId: 'electronica',
+    subcategoriaId: 'electronica-audio',
+    precioActual: 2900,
+    totalPujas: 5,
+    estado: 'pausada',
+    finalizaEnHoras: 2,
+    vendedor: VENDEDORES.carlos,
+    fotoSeed: 71,
+  }),
+  crearSubasta({
+    id: 'mock-sub-017',
+    titulo: 'Campera de cuero talle M',
+    condicion: 'buen_estado',
+    categoriaId: 'ropa',
+    subcategoriaId: 'ropa-calzado',
+    precioActual: 420,
+    totalPujas: 4,
+    estado: 'cancelada',
+    finalizaEnHoras: 4,
+    vendedor: VENDEDORES.lucia,
+    fotoSeed: 81,
+    vendidaEnLive: true,
+  }),
 ];
 
 // ─── Reputación compacta por vendedor (para badges en cards) ────────────────
@@ -374,6 +405,7 @@ export function getMockSubastaDetalle(id: string): SubastaDetalle | null {
     },
     ganadorId: _detalle.ganadorId,
     precioReserva: _detalle.precioReserva,
+    vendidaEnLive: _detalle.vendidaEnLive,
   };
 }
 
@@ -442,7 +474,7 @@ export const MOCK_COMPRADOR_ID = 'mock-comprador-001';
 /** Stats del vendedor mock para /vender */
 export function getMockVendedorStats(vendedorId: string): VendedorStats {
   const subastas = MOCK_SUBASTAS.filter((s) => s.vendedor.id === vendedorId);
-  const activas = subastas.filter((s) => s.estado === 'activa');
+  const activas = subastas.filter((s) => s.estado === 'activa' || s.estado === 'pausada');
   const finalizadas = subastas.filter((s) => s.estado === 'finalizada');
 
   return {
@@ -556,3 +588,42 @@ export function getMockOrdenDetalle(subastaId: string, compradorId: string): Ord
     },
   };
 }
+
+// ─── Ventas en lives ────────────────────────────────────────────────────────
+
+function crearOrdenLive(
+  id: string,
+  titulo: string,
+  monto: number,
+  vendedor: OrdenLive['vendedor'],
+  comprador: OrdenLive['comprador'],
+): OrdenLive {
+  return {
+    id,
+    estado: 'pendiente_coordinacion',
+    monto,
+    comision: calcularComision(monto),
+    moneda: 'BOB',
+    creadaEn: horasAtras(3),
+    producto: { titulo, descripcion: 'Vendido en un live.', condicion: 'buen_estado', foto: foto(91) },
+    vendedor,
+    comprador,
+  };
+}
+
+/** Una compra y una venta del usuario mock, para ver ambos lados. */
+export const MOCK_ORDENES_LIVE: OrdenLive[] = [
+  crearOrdenLive('mock-orden-live-001', 'Bolso de cuero artesanal', 350, VENDEDORES.lucia,
+    { id: VENDEDORES.carlos.id, nombreCompleto: VENDEDORES.carlos.nombreCompleto }),
+  crearOrdenLive('mock-orden-live-002', 'Parlante JBL Charge 5', 650, VENDEDORES.carlos,
+    { id: MOCK_COMPRADOR_ID, nombreCompleto: 'María López' }),
+];
+
+export const MOCK_AVISOS: (AvisoPostor & { usuarioId: string })[] = [
+  {
+    id: 'mock-aviso-001',
+    usuarioId: VENDEDORES.carlos.id,
+    subastaId: 'mock-sub-017',
+    mensaje: 'La subasta de "Campera de cuero talle M" se canceló porque el producto se vendió en un live.',
+  },
+];

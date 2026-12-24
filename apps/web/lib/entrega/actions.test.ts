@@ -233,3 +233,15 @@ describe('confirmarEntrega', () => {
     expect(estado).toEqual({ status: 'error', message: 'No hay conexión con Supabase en este entorno.' });
   });
 });
+
+describe('órdenes de live (sin subasta)', () => {
+  it('proponer y confirmar revalidan la página de la orden por su id', async () => {
+    createClientMock.mockResolvedValue(new ClienteFalso());
+    const campos: Record<string, string> = { ...propuestaValida };
+    delete campos.subastaId;
+
+    expect((await proponerEntrega(initialEntregaActionState, formulario(campos))).status).toBe('success');
+    expect((await confirmarEntrega(initialEntregaActionState, formulario({ ordenId: ORDEN_ID, revision: '1' }))).status).toBe('success');
+    expect(revalidatePathMock.mock.calls).toEqual([[`/ordenes/live/${ORDEN_ID}`], [`/ordenes/live/${ORDEN_ID}`]]);
+  });
+});

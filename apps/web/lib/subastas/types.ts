@@ -46,7 +46,24 @@ export type SubastaDetalle = SubastaFeedItem & {
   };
   ganadorId: string | null;
   precioReserva: number | null;
+  /** Cancelada porque el producto se vendió en un live. */
+  vendidaEnLive?: boolean;
 };
+
+/** Orden de una venta en un live: nace pagada y se abre por su id. */
+export type OrdenLive = {
+  id: string;
+  estado: EstadoOrden;
+  monto: number;
+  comision: number;
+  moneda: string;
+  creadaEn: string;
+  producto: { titulo: string; descripcion: string; condicion: CondicionProducto | null; foto: string | null };
+  vendedor: { id: string; nombreCompleto: string; tiendaSlug: string | null };
+  comprador: { id: string; nombreCompleto: string };
+};
+
+export type AvisoPostor = { id: string; subastaId: string; mensaje: string };
 
 /** Puja individual para el historial */
 export type PujaItem = {

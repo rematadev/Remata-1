@@ -197,6 +197,6 @@ describe('lecturas de perfiles de otros usuarios', () => {
 
     const feed = await getSubastasActivas();
 
-    expect(feed.length).toBe(MOCK_SUBASTAS.filter((s) => s.estado === 'activa').length);
+    expect(feed.length).toBe(MOCK_SUBASTAS.filter((s) => s.estado === 'activa' || s.estado === 'pausada').length);
   });
 });

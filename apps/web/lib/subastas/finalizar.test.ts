@@ -6,7 +6,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: createClientMock,
 }));
 
-import { finalizarSubastaSiVencio } from './finalizar';
+import { finalizarSubastaSiVencio, vencerReservasLive } from './finalizar';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -75,5 +75,18 @@ describe('finalizarSubastaSiVencio', () => {
 
     expect(createClientMock).toHaveBeenCalledTimes(1);
     expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+describe('vencerReservasLive', () => {
+  it('pide vencer las reservas y nunca lanza', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 0, error: null });
+    createClientMock.mockResolvedValue({ rpc });
+    await vencerReservasLive();
+    expect(rpc).toHaveBeenCalledWith('vencer_reservas_live');
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    createClientMock.mockRejectedValue(new Error('sin red'));
+    await expect(vencerReservasLive()).resolves.toBeUndefined();
   });
 });

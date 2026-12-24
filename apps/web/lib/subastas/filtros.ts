@@ -35,7 +35,7 @@ function filtrarPorDuracion(subastas: SubastaFeedItem[], duracion: string): Suba
 
   return subastas.filter((s) => {
     const restante = new Date(s.finalizaEn).getTime() - ahora;
-    return restante > 0 && restante <= limite;
+    return s.estado === 'activa' && restante > 0 && restante <= limite;
   });
 }
 

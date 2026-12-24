@@ -18,7 +18,11 @@ function campo(formData: FormData, nombre: string): string | undefined {
   return typeof valor === 'string' && valor !== '' ? valor : undefined;
 }
 
-function revalidarOrden(subastaId: string) {
+function revalidarOrden(ordenId: string, subastaId: string | undefined) {
+  if (!subastaId) {
+    revalidatePath(`/ordenes/live/${ordenId}`);
+    return;
+  }
   revalidatePath(`/ordenes/${subastaId}`);
   revalidatePath(`/mis-ordenes/${subastaId}`);
 }
@@ -33,7 +37,7 @@ export async function proponerEntrega(
 
   const parsed = proponerEntregaSchema.safeParse({
     ordenId: campo(formData, 'ordenId') ?? '',
-    subastaId: campo(formData, 'subastaId') ?? '',
+    subastaId: campo(formData, 'subastaId'),
     modalidad: campo(formData, 'modalidad'),
     direccion: campo(formData, 'direccion'),
     horario: campo(formData, 'horario') ?? '',
@@ -65,7 +69,7 @@ export async function proponerEntrega(
   const resultado = interpretarRespuestaEntrega(data, error, 'No pudimos guardar la propuesta. Intentá de nuevo.');
   if (!resultado.ok) return { status: 'error', message: resultado.message };
 
-  revalidarOrden(subastaId);
+  revalidarOrden(ordenId, subastaId);
   return { status: 'success', message: 'Propuesta enviada. Falta que la otra parte confirme.' };
 }
 
@@ -79,7 +83,7 @@ export async function confirmarEntrega(
 
   const parsed = confirmarEntregaSchema.safeParse({
     ordenId: campo(formData, 'ordenId') ?? '',
-    subastaId: campo(formData, 'subastaId') ?? '',
+    subastaId: campo(formData, 'subastaId'),
     revision: campo(formData, 'revision'),
   });
 
@@ -103,6 +107,6 @@ export async function confirmarEntrega(
   const resultado = interpretarRespuestaEntrega(data, error, 'No pudimos confirmar el horario. Intentá de nuevo.');
   if (!resultado.ok) return { status: 'error', message: resultado.message };
 
-  revalidarOrden(parsed.data.subastaId);
+  revalidarOrden(parsed.data.ordenId, parsed.data.subastaId);
   return { status: 'success', message: 'Horario confirmado por ambas partes.' };
 }

@@ -2,16 +2,18 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReputacionResumen, TiendaPublica } from "@/lib/subastas/types";
 
-const { getTiendaPorSlugMock } = vi.hoisted(() => ({ getTiendaPorSlugMock: vi.fn() }));
+const { getTiendaPorSlugMock, getSubastasMock } = vi.hoisted(() => ({ getTiendaPorSlugMock: vi.fn(), getSubastasMock: vi.fn(async (): Promise<unknown[]> => []) }));
 
 vi.mock("next/navigation", () => ({
+	useRouter: () => ({ refresh: vi.fn() }),
 	notFound: () => {
 		throw new Error("NEXT_NOT_FOUND");
 	},
 }));
+vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock("@/lib/subastas/queries", () => ({
 	getTiendaPorSlug: getTiendaPorSlugMock,
-	getSubastasPorVendedor: () => Promise.resolve([]),
+	getSubastasPorVendedor: getSubastasMock,
 	getReputacion: (usuarioId: string): Promise<ReputacionResumen> =>
 		Promise.resolve({
 			usuarioId,
@@ -26,6 +28,7 @@ vi.mock("@/lib/subastas/queries", () => ({
 }));
 
 import TiendaPage from "./page";
+import { MOCK_SUBASTAS } from "@/lib/mocks/data";
 
 const TIENDA: TiendaPublica = {
 	slug: "carla-tech",
@@ -94,5 +97,15 @@ describe("/tiendas/[slug] — contacto del vendedor", () => {
 
 		expect(container.textContent).not.toMatch(/@[^ ]+\.[a-z]{2,}/);
 		expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+	});
+});
+
+describe("/tiendas/[slug] — subastas en pausa", () => {
+	it("keeps a paused auction in the live tab, marked as En pausa", async () => {
+		getSubastasMock.mockResolvedValueOnce([{ ...MOCK_SUBASTAS[0], estado: "pausada" }]);
+		await pagina(TIENDA);
+
+		expect(screen.getByText("En pausa")).toBeTruthy();
+		expect(screen.getByRole("link", { name: /En vivo/ }).textContent).toContain("1");
 	});
 });

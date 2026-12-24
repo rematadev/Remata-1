@@ -29,7 +29,7 @@ export default async function SubastasPage({
 
 			{/* Header + Buscador */}
 			<div className="flex flex-col gap-4">
-				<FeedHeader totalActivas={subastasFiltradas.length} />
+				<FeedHeader totalActivas={subastasFiltradas.filter((s) => s.estado === "activa").length} />
 
 				<Suspense fallback={null}>
 					<SearchBar />

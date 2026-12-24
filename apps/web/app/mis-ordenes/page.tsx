@@ -5,6 +5,11 @@ import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasGanadas, getSubastasDondePuje } from '@/lib/subastas/queries';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
+import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
+import { getAvisosSinLeer } from '@/lib/subastas/avisos';
+import { AvisosPostor } from '@/components/ordenes/avisos-postor';
+import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
+import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
 import type { Route } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +22,7 @@ const TABS = [
 type TabKey = typeof TABS[number]['key'];
 
 type MisOrdenesPageProps = {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; aviso?: string }>;
 };
 
 export default async function MisOrdenesPage({ searchParams }: MisOrdenesPageProps) {
@@ -30,9 +35,11 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
   const userId = currentUser.user.id;
 
-  const [pujando, ganadas] = await Promise.all([
+  const [pujando, ganadas, ordenesLive, avisos] = await Promise.all([
     getSubastasDondePuje(userId),
     getSubastasGanadas(userId),
+    getOrdenesLive(userId, 'comprador'),
+    getAvisosSinLeer(userId),
   ]);
 
   // Tab activo
@@ -44,11 +51,13 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
   const contadores = {
     pujando: pujando.length,
-    ganadas: ganadas.length,
+    ganadas: ganadas.length + ordenesLive.length,
   };
+  const vacio = contadores[tabActivo] === 0;
 
   return (
     <main className="container-shell py-6 sm:py-8">
+      <FeedRealtimeRefresher />
       <div className="mx-auto max-w-5xl">
         {/* Header */}
         <div>
@@ -56,9 +65,16 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
             Mis pujas
           </h1>
           <p className="mt-1 text-sm text-remata-stone">
-            Subastas donde participaste o ganaste.
+            Subastas donde participaste o ganaste, y tus compras en lives.
           </p>
         </div>
+
+        {params.aviso === 'error' && (
+          <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            No pudimos marcar el aviso. Intentá de nuevo.
+          </p>
+        )}
+        <AvisosPostor avisos={avisos} />
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
@@ -67,7 +83,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
               key={tab.key}
               href={`/mis-ordenes?tab=${tab.key}` as Route}
               className={`
-                flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
+                flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
                 ${tabActivo === tab.key
                   ? 'bg-white text-remata-ink shadow-sm'
                   : 'text-remata-stone hover:text-remata-ink'
@@ -99,12 +115,19 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
           </div>
         )}
 
-        {tabActivo === 'ganadas' && subastasMostradas.length > 0 && (
+        {tabActivo === 'ganadas' && !vacio && (
           <div className="mt-6 flex flex-col gap-3">
+            {ordenesLive.map((orden) => (
+              <OrdenLiveFila
+                key={orden.id}
+                orden={orden}
+                contraparte={`Vendedor: ${orden.vendedor.tiendaSlug ? `@${orden.vendedor.tiendaSlug}` : orden.vendedor.nombreCompleto}`}
+              />
+            ))}
             {subastasMostradas.map((subasta) => (
               <div
                 key={subasta.id}
-                className="flex items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 transition-all hover:border-remata-orange/20 hover:shadow-sm"
+                className="flex flex-wrap items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 transition-all hover:border-remata-orange/20 hover:shadow-sm"
               >
                 {/* Thumbnail */}
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-remata-sand">
@@ -124,10 +147,10 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                 </div>
 
                 {/* Info */}
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <Link
                     href={`/mis-ordenes/${subasta.id}` as Route}
-                    className="truncate text-sm font-semibold text-remata-ink hover:text-remata-orange"
+                    className="flex min-h-11 items-center break-words text-sm font-semibold text-remata-ink hover:text-remata-orange"
                   >
                     {subasta.producto.titulo}
                   </Link>
@@ -154,7 +177,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
         )}
 
         {/* Estado vacío */}
-        {subastasMostradas.length === 0 && (
+        {vacio && (
           <div className="mt-12 text-center">
             <p className="text-4xl">
               {tabActivo === 'pujando' ? '🔨' : '🏆'}

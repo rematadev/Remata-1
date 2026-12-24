@@ -21,7 +21,7 @@ const direccionSchema = z
 export const proponerEntregaSchema = z
   .object({
     ordenId: z.string().uuid('Orden inválida.'),
-    subastaId: z.string().min(1, 'Orden inválida.'),
+    subastaId: z.string().min(1, 'Orden inválida.').optional(),
     modalidad: z.enum(MODALIDADES_ENTREGA, { errorMap: () => ({ message: MENSAJE_MODALIDAD }) }).optional(),
     direccion: direccionSchema.optional(),
     horario: z.string().datetime({ offset: true, message: MENSAJE_FECHA }),
@@ -39,7 +39,7 @@ export type ProponerEntregaInput = z.infer<typeof proponerEntregaSchema>;
 
 export const confirmarEntregaSchema = z.object({
   ordenId: z.string().uuid('Orden inválida.'),
-  subastaId: z.string().min(1, 'Orden inválida.'),
+  subastaId: z.string().min(1, 'Orden inválida.').optional(),
   revision: z.coerce.number().int().positive('Propuesta inválida.'),
 });
 

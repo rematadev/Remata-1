@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastaById, getOrdenPorSubasta, getReputacion, yaCalificoOrden } from '@/lib/subastas/queries';
+import { EXPLICACION_PAUSA } from '@/lib/subastas/pausa';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -61,9 +62,13 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
       <main className="container-shell py-12">
         <div className="mx-auto max-w-md text-center">
           <p className="text-5xl">⏳</p>
-          <h1 className="mt-5 text-3xl font-bold text-remata-ink">Subasta todavía activa</h1>
+          <h1 className="mt-5 text-3xl font-bold text-remata-ink">{subasta.estado === 'pausada' ? 'Subasta en pausa' : subasta.estado === 'cancelada' ? 'Subasta cancelada' : 'Subasta todavía activa'}</h1>
           <p className="mt-2 text-sm text-remata-stone">
-            La coordinación se habilita cuando la subasta finaliza.
+            {subasta.estado === 'pausada'
+              ? EXPLICACION_PAUSA
+              : subasta.estado === 'cancelada'
+                ? 'No se generó una orden para esta subasta.'
+                : 'La coordinación se habilita cuando la subasta finaliza.'}
           </p>
           <Link href={`/subastas/${id}` as Route} className="button-primary mt-6 inline-flex text-sm">
             Ver subasta

@@ -16,7 +16,10 @@ import type { EstadoOrden } from '@/lib/supabase/types';
 type CoordinacionEntregaPanelProps = {
   /** null en mock mode: las acciones devuelven un error claro. */
   ordenId: string | null;
-  subastaId: string;
+  /** Ausente en las órdenes de un live. */
+  subastaId?: string;
+  /** La orden ya está pagada: no se habla de pago. */
+  pagada?: boolean;
   usuarioId: string;
   esComprador: boolean;
   estado: EstadoOrden;
@@ -30,13 +33,14 @@ export function CoordinacionEntregaPanel({
   esComprador,
   estado,
   coordinacion,
+  pagada = false,
 }: CoordinacionEntregaPanelProps) {
   const accion = derivarAccionCoordinacion({ estado, coordinacion, usuarioId, esComprador });
 
   return (
     <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
       <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
-      <p className="mt-2 text-sm leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador)}</p>
+      <p className="mt-2 text-sm leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador, pagada)}</p>
 
       {coordinacion && (
         <PropuestaActual coordinacion={coordinacion} usuarioId={usuarioId} esComprador={esComprador} />
@@ -59,7 +63,7 @@ export function CoordinacionEntregaPanel({
   );
 }
 
-function textoSiguientePaso(accion: ReturnType<typeof derivarAccionCoordinacion>, esComprador: boolean): string {
+function textoSiguientePaso(accion: ReturnType<typeof derivarAccionCoordinacion>, esComprador: boolean, pagada: boolean): string {
   switch (accion) {
     case 'proponer':
       return 'Elegí si querés delivery o pickup y proponé una fecha y hora de entrega.';
@@ -72,7 +76,9 @@ function textoSiguientePaso(accion: ReturnType<typeof derivarAccionCoordinacion>
     case 'esperar_confirmacion':
       return 'Tu propuesta está enviada. Falta que la otra parte la confirme.';
     case 'confirmada':
-      return 'Ambas partes confirmaron el horario. El siguiente paso es el pago.';
+      return pagada
+        ? 'Ambas partes confirmaron el horario. Ya está pagada: solo falta la entrega.'
+        : 'Ambas partes confirmaron el horario. El siguiente paso es el pago.';
     case 'cerrada':
       return 'Esta orden ya no está en coordinación.';
   }
@@ -146,7 +152,7 @@ function ConfirmarHorarioForm({
   revision,
 }: {
   ordenId: string | null;
-  subastaId: string;
+  subastaId?: string;
   revision: number;
 }) {
   const [state, formAction, isPending] = useActionState(confirmarEntrega, initialEntregaActionState);
@@ -154,7 +160,7 @@ function ConfirmarHorarioForm({
   return (
     <form action={formAction} className="mt-3">
       <input type="hidden" name="ordenId" value={ordenId ?? ''} />
-      <input type="hidden" name="subastaId" value={subastaId} />
+      {subastaId && <input type="hidden" name="subastaId" value={subastaId} />}
       {/* La propuesta mostrada: si cambió, la RPC rechaza la confirmación. */}
       <input type="hidden" name="revision" value={revision} />
       <button type="submit" disabled={isPending} className="button-primary w-full text-sm disabled:cursor-not-allowed disabled:opacity-60">
@@ -192,7 +198,7 @@ function PropuestaForm({
   titulo,
 }: {
   ordenId: string | null;
-  subastaId: string;
+  subastaId?: string;
   esComprador: boolean;
   coordinacion: CoordinacionEntrega | null;
   titulo: string;
@@ -218,7 +224,7 @@ function PropuestaForm({
   const enviar = handleSubmit((valores) => {
     const datos = new FormData();
     datos.set('ordenId', ordenId ?? '');
-    datos.set('subastaId', subastaId);
+    if (subastaId) datos.set('subastaId', subastaId);
     // El vendedor no envía modalidad ni dirección: la RPC conserva las del comprador y rechaza si las recibe.
     if (esComprador) {
       datos.set('modalidad', valores.modalidad);
@@ -239,7 +245,7 @@ function PropuestaForm({
             {(['delivery', 'pickup'] as const).map((opcion) => (
               <label
                 key={opcion}
-                className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm ${
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm ${
                   modalidad === opcion ? 'border-remata-orange text-remata-ink' : 'border-remata-control-outline text-remata-stone'
                 }`}
               >
@@ -262,7 +268,7 @@ function PropuestaForm({
             placeholder="Barrio, calle, número y referencia"
             {...register('direccion')}
             disabled={isPending}
-            className="rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
+            className="min-h-11 min-w-0 rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
           />
           {errors.direccion && <p className="text-sm text-red-600">{errors.direccion.message}</p>}
         </div>
@@ -275,7 +281,7 @@ function PropuestaForm({
           type="datetime-local"
           {...register('horario')}
           disabled={isPending}
-          className="rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
+          className="min-h-11 min-w-0 rounded-xl border border-remata-control-outline bg-white px-3 py-2 text-sm text-remata-ink focus:border-remata-accent focus:outline-2 focus:outline-remata-ink focus:outline-offset-2"
         />
         {errors.horario && <p className="text-sm text-red-600">{errors.horario.message}</p>}
       </div>

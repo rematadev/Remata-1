@@ -5,6 +5,10 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasPorVendedor } from '@/lib/subastas/queries';
 import { SubastaCard } from '@/components/subastas/subasta-card';
+import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
+import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
+import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
+import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
 import type { Route } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +33,10 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
     redirect('/auth?redirect=/mis-subastas');
   }
 
-  const todasLasSubastas = await getSubastasPorVendedor(currentUser.user.id);
+  const [todasLasSubastas, ventasLive] = await Promise.all([
+    getSubastasPorVendedor(currentUser.user.id),
+    getOrdenesLive(currentUser.user.id, 'vendedor'),
+  ]);
 
   const db = await createServerSupabaseClient();
   type Aviso = { id: string; titulo: string };
@@ -44,19 +51,22 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   const tabConfig = TABS.find((t) => t.key === tabActivo)!;
 
   // Filtrar por estado
-  const subastasFiltradas = tabConfig.filtro
-    ? todasLasSubastas.filter((s) => s.estado === tabConfig.filtro)
-    : todasLasSubastas;
+  const subastasFiltradas = tabConfig.filtro === 'activa'
+    ? pausadasAlFinal(todasLasSubastas.filter((s) => estaEnJuego(s.estado)))
+    : tabConfig.filtro
+      ? todasLasSubastas.filter((s) => s.estado === tabConfig.filtro)
+      : todasLasSubastas;
 
   // Contadores para badges
   const contadores: Record<TabKey, number> = {
-    activas: todasLasSubastas.filter((s) => s.estado === 'activa').length,
+    activas: todasLasSubastas.filter((s) => estaEnJuego(s.estado)).length,
     finalizadas: todasLasSubastas.filter((s) => s.estado === 'finalizada').length,
     todas: todasLasSubastas.length,
   };
 
   return (
     <main className="container-shell py-6 sm:py-8">
+      <FeedRealtimeRefresher />
       <div className="mx-auto max-w-5xl">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -85,6 +95,17 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         {params.pausa === 'archivada' && <p role="status">Subasta archivada.</p>}
         {await Pausas()}
 
+        {ventasLive.length > 0 && (
+          <section aria-labelledby="ventas-live-titulo" className="mt-6">
+            <h2 id="ventas-live-titulo" className="text-sm font-bold text-remata-ink">Ventas en lives</h2>
+            <div className="mt-2 flex flex-col gap-3">
+              {ventasLive.map((orden) => (
+                <OrdenLiveFila key={orden.id} orden={orden} contraparte={`Comprador: ${orden.comprador.nombreCompleto}`} />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
           {TABS.map((tab) => (
@@ -92,7 +113,7 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
               key={tab.key}
               href={`/mis-subastas?tab=${tab.key}` as Route}
               className={`
-                flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
+                flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
                 ${tabActivo === tab.key
                   ? 'bg-white text-remata-ink shadow-sm'
                   : 'text-remata-stone hover:text-remata-ink'

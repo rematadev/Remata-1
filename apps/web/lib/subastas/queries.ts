@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
 import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, TiendaPublica, VendedorStats, OrdenDetalle, OrdenResumen, ReputacionResumen } from './types';
+import { ESTADOS_EN_JUEGO, estaEnJuego, pausadasAlFinal } from './pausa';
 import { CATEGORIAS } from '@/lib/categorias/catalogo';
 import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
@@ -114,21 +115,21 @@ export async function getSubastasActivas(): Promise<SubastaFeedItem[]> {
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    return MOCK_SUBASTAS.filter((s) => s.estado === 'activa')
-      .sort((a, b) => new Date(a.finalizaEn).getTime() - new Date(b.finalizaEn).getTime());
+    return pausadasAlFinal(MOCK_SUBASTAS.filter((s) => estaEnJuego(s.estado))
+      .sort((a, b) => new Date(a.finalizaEn).getTime() - new Date(b.finalizaEn).getTime()));
   }
 
   const { data: subastas, error: subastasError } = await supabase
     .from('subastas')
     .select('*')
-    .eq('estado', 'activa')
+    .in('estado', ESTADOS_EN_JUEGO)
     .order('finaliza_en', { ascending: true });
 
   if (subastasError || !subastas || subastas.length === 0) {
     return [];
   }
 
-  return hidratarSubastas(supabase, subastas as SubastaRow[]);
+  return pausadasAlFinal(await hidratarSubastas(supabase, subastas as SubastaRow[]));
 }
 
 /**
@@ -274,6 +275,7 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
     finalizaEn: subasta.finaliza_en,
     ganadorId: subasta.ganador_id,
     precioReserva: subasta.precio_reserva,
+    vendidaEnLive: subasta.estado === 'cancelada' && producto.estado === 'vendido',
     producto: {
       id: producto.id,
       titulo: producto.titulo,
@@ -344,21 +346,21 @@ export async function getSubastasActivasPorVendedor(vendedorId: string): Promise
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    return MOCK_SUBASTAS.filter((s) => s.vendedor.id === vendedorId && s.estado === 'activa');
+    return pausadasAlFinal(MOCK_SUBASTAS.filter((s) => s.vendedor.id === vendedorId && estaEnJuego(s.estado)));
   }
 
   const { data, error } = await supabase
     .from('subastas')
     .select('*')
     .eq('vendedor_id', vendedorId)
-    .eq('estado', 'activa')
+    .in('estado', ESTADOS_EN_JUEGO)
     .order('finaliza_en', { ascending: true });
 
   if (error || !data || data.length === 0) {
     return [];
   }
 
-  return hidratarSubastas(supabase, data as SubastaRow[]);
+  return pausadasAlFinal(await hidratarSubastas(supabase, data as SubastaRow[]));
 }
 
 /**
@@ -399,7 +401,11 @@ export async function getSubastasDondePuje(compradorId: string): Promise<Subasta
   if (!supabase) {
     if (compradorId === MOCK_COMPRADOR_ID) {
       // Simular que el comprador pujó en las primeras 4 activas
-      return MOCK_SUBASTAS.filter((s) => s.estado === 'activa').slice(0, 4);
+      // Simular que también pujó en la que está en pausa
+      return pausadasAlFinal([
+        ...MOCK_SUBASTAS.filter((s) => s.estado === 'activa').slice(0, 4),
+        ...MOCK_SUBASTAS.filter((s) => s.estado === 'pausada'),
+      ]);
     }
     return [];
   }
@@ -423,14 +429,14 @@ export async function getSubastasDondePuje(compradorId: string): Promise<Subasta
     .from('subastas')
     .select('*')
     .in('id', subastaIds)
-    .eq('estado', 'activa')
+    .in('estado', ESTADOS_EN_JUEGO)
     .order('finaliza_en', { ascending: true });
 
   if (error || !data || data.length === 0) {
     return [];
   }
 
-  return hidratarSubastas(supabase, data as SubastaRow[]);
+  return pausadasAlFinal(await hidratarSubastas(supabase, data as SubastaRow[]));
 }
 
 /**
@@ -455,7 +461,7 @@ export async function getVendedorStats(vendedorId: string): Promise<VendedorStat
 
   const rows = data as SubastaRow[];
 
-  const activas = rows.filter((s) => s.estado === 'activa');
+  const activas = rows.filter((s) => estaEnJuego(s.estado));
   const finalizadas = rows.filter((s) => s.estado === 'finalizada');
   const canceladas = rows.filter((s) => s.estado === 'cancelada');
 

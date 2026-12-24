@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion } from '@/lib/subastas/queries';
+import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
+import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
 import { Estrella } from '@/components/reputacion/estrella';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
@@ -52,13 +54,13 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
   const tabActivo: TabKey = TABS.some((t) => t.key === tab) ? (tab as TabKey) : 'activas';
 
   const subastasFiltradas = tabActivo === 'activas'
-    ? todasSubastas.filter((s) => s.estado === 'activa')
+    ? pausadasAlFinal(todasSubastas.filter((s) => estaEnJuego(s.estado)))
     : tabActivo === 'finalizadas'
       ? todasSubastas.filter((s) => s.estado === 'finalizada')
       : [];
 
   const contadores = {
-    activas:     todasSubastas.filter((s) => s.estado === 'activa').length,
+    activas:     todasSubastas.filter((s) => estaEnJuego(s.estado)).length,
     finalizadas: todasSubastas.filter((s) => s.estado === 'finalizada').length,
     resenas:     reputacion.totalCalificaciones,
   };
@@ -69,6 +71,7 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
 
   return (
     <main className="container-shell py-8 sm:py-10">
+      <FeedRealtimeRefresher />
       <div className="mx-auto max-w-5xl">
 
         {/* Header de tienda */}
@@ -108,7 +111,7 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
               key={t.key}
               href={`/tiendas/${slug}?tab=${t.key}` as Route}
               className={`
-                flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition-all
+                flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition-all
                 ${tabActivo === t.key
                   ? 'bg-white text-remata-ink shadow-sm'
                   : 'text-remata-stone hover:text-remata-ink'

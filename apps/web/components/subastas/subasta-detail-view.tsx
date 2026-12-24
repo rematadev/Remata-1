@@ -8,6 +8,8 @@ import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { SubastaDetalle, PujaItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
+import { EstadoBadge } from './estado-badge';
+import { EXPLICACION_PAUSA } from '@/lib/subastas/pausa';
 import { PujaForm } from './puja-form';
 import { PujasHistorial } from './pujas-historial';
 import styles from './subasta-detail-view.module.css';
@@ -22,6 +24,8 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
   const [precioActual, setPrecioActual] = useState(initial.precioActual);
   const [totalPujas, setTotalPujas] = useState(initial.totalPujas);
   const [finalizaEn, setFinalizaEn] = useState(initial.finalizaEn);
+  const [estado, setEstado] = useState(initial.estado);
+  const [vendidaEnLive, setVendidaEnLive] = useState(initial.vendidaEnLive ?? false);
   const [pujas, setPujas] = useState<PujaItem[]>(pujasIniciales);
 
   useEffect(() => {
@@ -34,7 +38,15 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'subastas', filter: `id=eq.${initial.id}` },
         (payload) => {
-          const updated = payload.new as { precio_actual: number; total_pujas: number; finaliza_en: string };
+          const updated = payload.new as { precio_actual: number; total_pujas: number; finaliza_en: string; estado?: SubastaDetalle['estado'] };
+          const nuevoEstado = updated.estado;
+          if (nuevoEstado) {
+            // Desde la pausa solo se cancela cuando el live vendió el producto.
+            setEstado((previo) => {
+              if (previo === 'pausada' && nuevoEstado === 'cancelada') setVendidaEnLive(true);
+              return nuevoEstado;
+            });
+          }
           setPrecioActual(updated.precio_actual);
           setTotalPujas(updated.total_pujas);
           setFinalizaEn(updated.finaliza_en);
@@ -57,7 +69,8 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
   }, [initial.id]);
 
   const { producto, vendedor } = initial;
-  const esActiva = initial.estado === 'activa';
+  const esActiva = estado === 'activa';
+  const sinReloj = estado === 'pausada' || estado === 'cancelada';
   const esMiSubasta = userId === vendedor.id;
 
   return (
@@ -73,10 +86,16 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
         <p className={styles.price}>{formatPrecio(precioActual)}</p>
         <p className={styles.count}>{totalPujas} {totalPujas === 1 ? 'puja' : 'pujas'}</p>
 
-        <div className={styles.closing}>
-          <p>Tiempo restante</p>
-          <CountdownTimer finalizaEn={finalizaEn} />
-        </div>
+        {sinReloj ? (
+          <div className={styles.closing}>
+            <EstadoBadge estado={estado} />
+          </div>
+        ) : (
+          <div className={styles.closing}>
+            <p>Tiempo restante</p>
+            <CountdownTimer finalizaEn={finalizaEn} />
+          </div>
+        )}
 
         <div className={styles.facts}>
           <p>Precio base: {formatPrecio(producto.precioBase)}</p>
@@ -103,7 +122,17 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
           </Link>
         )}
 
-        {!esActiva && (
+        {estado === 'pausada' && (
+          <p className={styles.notice} role="status">{EXPLICACION_PAUSA}</p>
+        )}
+
+        {estado === 'cancelada' && (
+          <p className={styles.notice} role="status">
+            {vendidaEnLive ? 'Esta subasta se canceló porque el producto se vendió en un live.' : 'Esta subasta se canceló.'}
+          </p>
+        )}
+
+        {!esActiva && !sinReloj && (
           <p className={styles.notice}>Esta subasta terminó</p>
         )}
       </section>

@@ -1,5 +1,22 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
+/** Respaldo de pg_cron: libera reservas de live vencidas, que reanudan su subasta. Nunca lanza. */
+export async function vencerReservasLive(): Promise<void> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) return;
+
+    const rpcCall = supabase.rpc.bind(supabase) as unknown as (
+      fn: string,
+    ) => Promise<{ error: { message: string } | null }>;
+
+    const { error } = await rpcCall('vencer_reservas_live');
+    if (error) console.error('vencer_reservas_live falló', { error: error.message });
+  } catch (error) {
+    console.error('vencer_reservas_live falló', { error });
+  }
+}
+
 /**
  * Respaldo del cierre por pg_cron: al abrir una subasta u orden se intenta
  * cerrar esa subasta si ya venció. La RPC es idempotente.

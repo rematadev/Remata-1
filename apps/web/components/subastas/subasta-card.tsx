@@ -4,6 +4,7 @@ import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { SubastaFeedItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
+import { EstadoBadge } from './estado-badge';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 
 type SubastaCardProps = {
@@ -37,7 +38,11 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
 
         {/* Timer flotante */}
         <div className="absolute right-2 top-2">
-          <CountdownTimer finalizaEn={subasta.finalizaEn} />
+          {subasta.estado === 'pausada' || subasta.estado === 'cancelada' ? (
+            <EstadoBadge estado={subasta.estado} />
+          ) : (
+            <CountdownTimer finalizaEn={subasta.finalizaEn} />
+          )}
         </div>
 
         {/* Badge de pujas */}
