@@ -838,6 +838,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      crear_producto_live: {
+        Args: {
+          p_live_id: string;
+          p_producto_id: string;
+          p_titulo: string;
+          p_precio: number;
+          p_condicion: CondicionProducto;
+          p_foto_path: string;
+        };
+        Returns: Json;
+      };
+      fotos_producto_huerfanas: {
+        Args: {
+          p_limite?: number;
+        };
+        Returns: string[];
+      };
       mostrar_producto_live: {
         Args: {
           p_live_id: string;

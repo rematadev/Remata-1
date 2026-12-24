@@ -1,0 +1,55 @@
+'use server';
+
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import type { Database, Json } from '@/lib/supabase/types';
+import { registrarError } from '../log';
+import type { CrearProductoLiveResult } from './action-state';
+import { cargaRapidaSchema } from './schema';
+
+const FALLO = { ok: false, codigo: 'ERROR', error: 'No pudimos guardar el producto. Intentá de nuevo.' } as const;
+
+type CrearRpc = (
+  fn: 'crear_producto_live',
+  args: Database['public']['Functions']['crear_producto_live']['Args'],
+) => PromiseLike<{ data: Json | null; error: { code?: string; message: string } | null }>;
+
+/**
+ * Server Action: crea un producto y lo agrega al live propio. La foto ya tiene que estar subida
+ * (ver rutaDeFoto). Recibe un CargaRapidaInput. Reintentar con el mismo solicitudId no duplica el producto.
+ */
+export async function crearProductoLive(input: unknown): Promise<CrearProductoLiveResult> {
+  const parsed = cargaRapidaSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, codigo: 'DATOS_INVALIDOS', error: parsed.error.issues[0].message };
+  }
+  const datos = parsed.data;
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) return FALLO;
+    const { data: sesion, error: errorSesion } = await supabase.auth.getUser();
+    if (errorSesion || !sesion.user) return { ok: false, codigo: 'SIN_SESION', error: 'Necesitás iniciar sesión.' };
+
+    const rpc = supabase.rpc.bind(supabase) as CrearRpc;
+    const { data, error } = await rpc('crear_producto_live', {
+      p_live_id: datos.liveId,
+      p_producto_id: datos.solicitudId,
+      p_titulo: datos.titulo,
+      p_precio: datos.precio,
+      p_condicion: datos.condicion,
+      p_foto_path: datos.fotoRuta,
+    });
+    if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+      registrarError('crear_producto_live', error);
+      return FALLO;
+    }
+    if (data.ok === true && typeof data.producto_id === 'string' && typeof data.live_producto_id === 'string') {
+      return { ok: true, productoId: data.producto_id, liveProductoId: data.live_producto_id };
+    }
+    if (typeof data.codigo !== 'string' || typeof data.error !== 'string') return FALLO;
+    return { ok: false, codigo: data.codigo, error: data.error };
+  } catch (e) {
+    registrarError('carga rápida', e);
+    return FALLO;
+  }
+}
