@@ -9,7 +9,8 @@ import { middleware } from '@/middleware';
 import * as route from './route';
 
 vi.mock('server-only', () => ({}));
-const mocks = vi.hoisted(() => ({ admin: vi.fn(), provider: vi.fn(), server: vi.fn(), sesion: vi.fn() }));
+const mocks = vi.hoisted(() => ({ admin: vi.fn(), provider: vi.fn(), server: vi.fn(), sesion: vi.fn(), fotos: vi.fn() }));
+vi.mock('@/lib/lives/carga-rapida/limpieza', () => ({ limpiarFotosHuerfanas: mocks.fotos }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminSupabaseClient: mocks.admin }));
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: mocks.server }));
 vi.mock('@/lib/lives/video', () => ({ getLiveVideoProvider: mocks.provider }));
@@ -34,6 +35,7 @@ beforeEach(() => {
   provider = new MockLiveVideoProvider();
   mocks.admin.mockReturnValue(db);
   mocks.provider.mockReturnValue(provider);
+  mocks.fotos.mockReset().mockResolvedValue({ ok: true, borradas: 3 });
   vi.stubEnv('LIVES_LIMPIEZA_SECRET', SECRETO);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -97,6 +99,34 @@ describe('POST /api/lives/limpieza', () => {
     expect(canales()).toHaveLength(1);
     await pedir(`Bearer ${SECRETO}`);
     expect(canales()).toEqual([]);
+  });
+
+  const pedirFotos = (body: string, authorization = `Bearer ${SECRETO}`) =>
+    route.POST(new Request(URL_LIMPIEZA, { method: 'POST', body, headers: { authorization, 'content-type': 'application/json' } }));
+
+  it('con tarea fotos limpia solo fotos y responde solo el conteo', async () => {
+    const respuesta = await pedirFotos('{"tarea":"fotos"}');
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get('cache-control')).toBe('no-store');
+    expect(await respuesta.json()).toEqual({ borradas: 3 });
+    expect(canales()).toHaveLength(1);
+  });
+
+  it('si las fotos fallan responde 503', async () => {
+    mocks.fotos.mockResolvedValue({ ok: false });
+    const respuesta = await pedirFotos('{"tarea":"fotos"}');
+    expect(respuesta.status).toBe(503);
+    expect(await respuesta.json()).toEqual({ borradas: 0 });
+  });
+
+  it('las fotos exigen el mismo secreto', async () => {
+    expect((await pedirFotos('{"tarea":"fotos"}', 'Bearer otro')).status).toBe(401);
+    expect(mocks.fotos).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '{}', 'no es json', 'null', '{"tarea":"otra"}'])('con el cuerpo %o corta el video y no toca fotos', async (body) => {
+    expect(await (await pedirFotos(body)).json()).toEqual({ limpiados: 1, pendientes: 0 });
+    expect(mocks.fotos).not.toHaveBeenCalled();
   });
 
   it('el middleware deja pasar el pedido sin sesión y sin redirigir', async () => {

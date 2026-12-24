@@ -1,6 +1,6 @@
 -- crear_producto_live: producto y alta en el live, todo o nada, repetible.
 begin;
-select plan(33);
+select plan(37);
 
 -- 3501 vende (con tienda), 3502 otro vendedor con live, 3503 restringido.
 insert into auth.users(id, phone_confirmed_at)
@@ -71,6 +71,7 @@ select is(pg_temp.crear(3541, null)->>'codigo', 'TITULO_INVALIDO', 'sin título'
 select is(pg_temp.crear(3541, precio => 0.99)->>'codigo', 'PRECIO_INVALIDO', 'precio menor que 1');
 select is(pg_temp.crear(3541, precio => 'NaN')->>'codigo', 'PRECIO_INVALIDO', 'NaN');
 select is(pg_temp.crear(3541, precio => 10000000000)->>'codigo', 'PRECIO_INVALIDO', 'precio enorme');
+select is(pg_temp.crear(3541, precio => 999999.01)->>'codigo', 'PRECIO_INVALIDO', 'más que el tope de publicar');
 select is(pg_temp.crear(3541, condicion => null)->>'codigo', 'CONDICION_INVALIDA', 'la condición es obligatoria');
 select is(pg_temp.crear(3541, condicion => 'roto')->>'codigo', 'CONDICION_INVALIDA', 'condición inexistente');
 select is(pg_temp.crear(3541, ruta => null)->>'codigo', 'FOTO_INVALIDA', 'sin foto');
@@ -103,6 +104,29 @@ set local request.jwt.claims='{}';
 select is(pg_temp.crear(3543)->>'codigo', 'SIN_SESION', 'sin sesión');
 set local role anon;
 select throws_ok($$select pg_temp.crear(3543)$$, '42501', null, 'anon no ejecuta');
+
+-- Otro vendedor inserta el mismo id entre la consulta y el alta: código propio, no 23505.
+reset role;
+update public.lives set estado = 'en_vivo' where id = pg_temp.uid(3530);
+create function pg_temp.adelantarse() returns trigger language plpgsql as $$
+begin
+  if pg_trigger_depth() = 1 and new.id = pg_temp.uid(3544) then
+    insert into public.productos(id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, precio_base)
+    values (new.id, pg_temp.uid(3502), 'otros', 'otros-otros', 'Producto ajeno', 'buen_estado', 10);
+  end if;
+  return new;
+end;
+$$;
+create trigger adelantarse before insert on public.productos for each row execute function pg_temp.adelantarse();
+set local role authenticated;
+select pg_temp.como(3501);
+select is(pg_temp.crear(3544, precio => 999999)->>'codigo', 'SOLICITUD_REUSADA', 'id tomado al mismo tiempo');
+reset role;
+drop trigger adelantarse on public.productos;
+set local role authenticated;
+select pg_temp.como(3501);
+select is(pg_temp.crear(3545, precio => 999999)->>'ok', 'true', 'el tope es válido');
+select is(pg_temp.crear(3546, repeat('🎈', 61))->>'ok', 'true', '61 emoji son 61 caracteres');
 
 select * from finish();
 rollback;
