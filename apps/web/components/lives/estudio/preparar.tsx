@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Plus, RefreshCw } from 'lucide-react';
 import type { Eleccion } from '@/lib/lives/estudio/salir';
 import type { Live, ProductoCatalogo } from '@/lib/lives/estudio/types';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
@@ -19,6 +19,7 @@ type Props = {
   error: string;
   onSalir(titulo: string, elegidos: Eleccion[]): void;
   onDescartar(): void;
+  onCargar(tituloLive: string): void;
 };
 
 function Selector({ etiqueta, lista, valor, onElegir }: {
@@ -42,8 +43,11 @@ function Selector({ etiqueta, lista, valor, onElegir }: {
   );
 }
 
-export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir, onDescartar }: Props) {
-  const [titulo, setTitulo] = useState(live?.titulo ?? '');
+export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir, onDescartar, onCargar }: Props) {
+  const [escrito, setTitulo] = useState('');
+  const titulo = live?.titulo ?? escrito;
+  const [faltaTitulo, setFaltaTitulo] = useState(false);
+  const campoTitulo = useRef<HTMLInputElement>(null);
   // Solo lo tocado: el resto sale del live que se retoma o del catálogo.
   const [marcas, setMarcas] = useState<Record<string, boolean>>({});
   const [precios, setPrecios] = useState<Record<string, string>>({});
@@ -75,6 +79,13 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
     };
   }, []);
 
+  // La carga rápida puede crear el live, y el título después no se cambia.
+  function cargar() {
+    if (live || titulo.trim()) return onCargar(titulo);
+    setFaltaTitulo(true);
+    campoTitulo.current?.focus();
+  }
+
   return (
     <form
       className={styles.pagina}
@@ -101,19 +112,39 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
         <div className={styles.bloque}>
           <label className={styles.campo}>
             Título del live
-            <input value={titulo} maxLength={80} readOnly={live !== null} onChange={(e) => setTitulo(e.target.value)} />
+            <input
+              ref={campoTitulo}
+              value={titulo}
+              maxLength={80}
+              readOnly={live !== null}
+              aria-invalid={faltaTitulo || undefined}
+              aria-describedby={faltaTitulo ? 'falta-titulo' : undefined}
+              onChange={(e) => {
+                setTitulo(e.target.value);
+                setFaltaTitulo(false);
+              }}
+            />
           </label>
+          {faltaTitulo && (
+            <p id="falta-titulo" role="alert" className={styles.error}>
+              Antes de cargar un producto, poné el título del live: después no se puede cambiar.
+            </p>
+          )}
           {live && (
             <>
-              <p className={styles.meta}>Retomás el live que dejaste preparado.</p>
+              <p className={styles.meta}>Tu live ya está preparado con este título.</p>
               <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={ocupado} onClick={onDescartar}>
                 Descartar este live
               </button>
             </>
           )}
           <section className={styles.bloque} aria-labelledby="productos">
-            {/* Carga rápida (crear un producto en el momento) se monta junto a este título. */}
-            <h2 id="productos">Productos</h2>
+            <div className={styles.encabezado}>
+              <h2 id="productos">Productos</h2>
+              <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={ocupado} onClick={cargar}>
+                <Plus aria-hidden="true" size={18} /> Cargar un producto nuevo
+              </button>
+            </div>
             <p className={styles.meta}>Elegí los que vas a mostrar y su precio en el live. Podés agregar más durante el live.</p>
             {!filas.length && <p>Todavía no tenés productos para vender.</p>}
             <ul className={styles.lista}>

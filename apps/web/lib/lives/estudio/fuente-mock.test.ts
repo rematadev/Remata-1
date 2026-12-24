@@ -73,3 +73,26 @@ describe('estudio de muestra, vencidas', () => {
     expect(await fuente.vencidas()).toMatchObject([{ compradorNombre: 'Rodrigo G.', precio: 650, pagoReportado: true }]);
   });
 });
+
+describe('estudio de muestra, carga rápida', () => {
+  const entrada = { solicitudId: 'sol-1', titulo: 'Florero de cerámica', precio: 80, condicion: 'buen_estado' as const, fotoRuta: 'muestra/a.jpg' };
+
+  it('deja el producto en el live y en el catálogo, sin duplicar al reintentar', async () => {
+    const fuente = crearFuenteEstudioMock({ almacen: memoria(), demoraMs: 0 });
+    const creado = await fuente.crearLive('Muebles');
+    const liveId = creado.ok ? creado.id! : '';
+    const primera = await fuente.serviciosCarga!.crear({ ...entrada, liveId });
+    expect(await fuente.serviciosCarga!.crear({ ...entrada, liveId })).toEqual(primera);
+    const { productos } = (await fuente.obtener(liveId))!;
+    expect(productos).toMatchObject([{ productoId: 'sol-1', titulo: 'Florero de cerámica', precio: 80, estado: 'disponible' }]);
+    expect(primera).toMatchObject({ ok: true, productoId: 'sol-1', liveProductoId: productos[0].id });
+    expect((await fuente.catalogo())[0]).toMatchObject({ id: 'sol-1', precioBase: 80, enSubasta: false });
+    expect((await fuente.mostrar(liveId, productos[0].id)).ok).toBe(true);
+  });
+
+  it('sin live no crea nada', async () => {
+    const fuente = crearFuenteEstudioMock({ almacen: memoria(), demoraMs: 0 });
+    expect(await fuente.serviciosCarga!.crear({ ...entrada, liveId: 'otro' })).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
+    expect(await fuente.catalogo()).toHaveLength(4);
+  });
+});

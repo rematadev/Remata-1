@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
 import { aislar } from '@/lib/lives/estudio/aislar';
 import { MENSAJES_CAMARA } from '@/lib/lives/estudio/camara';
@@ -45,7 +46,7 @@ export function Estudio({ userId, fuente: fuenteDada, ...resto }: EstudioProps) 
   if (fuente === null) {
     return <Aviso alerta>No pudimos abrir el estudio en este momento. Probá de nuevo en un rato.</Aviso>;
   }
-  return <Sala fuente={fuente} {...resto} />;
+  return <Sala fuente={fuente} userId={userId} {...resto} />;
 }
 
 function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta?: boolean }) {
@@ -60,6 +61,8 @@ function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta
 type Dialogo =
   | { tipo: 'pago'; reserva: ReservaVendedor }
   | { tipo: 'precio'; producto: ProductoLive }
+  /** tituloLive: el que tendrá el live si la carga rápida tiene que crearlo. */
+  | { tipo: 'carga'; tituloLive: string }
   | { tipo: 'agregar' | 'terminar' | 'descartar' };
 
 const PERDIDA = {
@@ -68,7 +71,7 @@ const PERDIDA = {
   todo: { que: 'Se perdieron la cámara y el micrófono.', efecto: 'Los compradores no te ven ni te escuchan.', boton: 'Recuperar cámara y micrófono' },
 };
 
-function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDado }: Omit<EstudioProps, 'userId' | 'fuente'> & { fuente: FuenteEstudio }) {
+function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: relojDado }: Omit<EstudioProps, 'fuente'> & { fuente: FuenteEstudio }) {
   const [reloj] = useState(() => {
     const propio = relojDado ?? crearReloj();
     if (!relojDado) propio.ajustar(ahoraServidor);
@@ -91,6 +94,8 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   const descartado = useRef<string | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const [desplazada, setDesplazada] = useState(false);
+  // Cambia al descartar un live: el formulario de preparar empieza vacío.
+  const [preparacion, setPreparacion] = useState(0);
 
   const medios = useCallback((): Medios | null => {
     const actual = stream.current;
@@ -158,7 +163,8 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   }, [habilitada, cerrado, terminado, soltar]);
 
   const transmitiendo = ['conectando', 'al_aire', 'reconectando'].includes(emision.fase);
-  const alAire = useAlAire(transmitiendo, () => setDialogo({ tipo: 'terminar' }));
+  // Atrás no reemplaza la carga rápida: se perdería lo escrito.
+  const alAire = useAlAire(transmitiendo, () => setDialogo((d) => (d?.tipo === 'carga' ? d : { tipo: 'terminar' })));
 
   const { otraEmite, tomar } = usePestanas(live && !cerrado ? live.id : null, transmitiendo, () => {
     transmision.current?.detener();
@@ -169,6 +175,18 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   useEffect(() => {
     if (alAireEnPantalla && raiz.current) return aislar(raiz.current);
   }, [alAireEnPantalla]);
+
+  // Si lo que abrió la carga rápida ya no está, el foco queda en la pantalla y no en el body.
+  const cargando = dialogo?.tipo === 'carga';
+  const estabaCargando = useRef(false);
+  useEffect(() => {
+    const cerrada = estabaCargando.current && !cargando;
+    estabaCargando.current = cargando;
+    const principal = raiz.current?.querySelector('main');
+    if (!cerrada || !principal || document.activeElement !== document.body) return;
+    principal.tabIndex = -1;
+    principal.focus();
+  }, [cargando]);
 
   async function transmitir(liveId: string) {
     transmision.current?.detener();
@@ -258,6 +276,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
     setDialogo(null);
     setError('');
     setEmision({ fase: 'inactiva' });
+    setPreparacion((n) => n + 1);
     estudio.olvidar();
     return salida;
   }
@@ -354,6 +373,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
         onMostrar={(id) => void avisar(() => fuente.mostrar(live.id, id))}
         onPrecio={(producto) => setDialogo({ tipo: 'precio', producto })}
         onAgregar={() => setDialogo({ tipo: 'agregar' })}
+        onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
         onOcultar={(id) => void avisar(() => fuente.ocultarMensaje(id))}
       >
         {avisos}
@@ -375,7 +395,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
           {cobros}
         </div>
         <Preparar
-          key={live?.id ?? 'nuevo'}
+          key={preparacion}
           live={live}
           catalogo={estudio.catalogo}
           camara={camara}
@@ -384,6 +404,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
           error={error}
           onSalir={(titulo, elegidos) => void salir(titulo, elegidos)}
           onDescartar={() => setDialogo({ tipo: 'descartar' })}
+          onCargar={(tituloLive) => setDialogo({ tipo: 'carga', tituloLive })}
         />
       </main>
     );
@@ -421,6 +442,30 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
         <AgregarProducto
           disponibles={estudio.catalogo.filter((p) => !enLive.has(p.id))}
           agregar={(id, precio) => accion(() => fuente.agregarProducto(live.id, id, precio))}
+          onCerrar={() => setDialogo(null)}
+          onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
+        />
+      )}
+      {dialogo?.tipo === 'carga' && (
+        <CargaRapida
+          userId={userId}
+          alAire={live?.estado === 'en_vivo'}
+          stream={camara.falta.video ? null : camara.stream}
+          girarCamara={camara.camaras.length > 1 ? camara.girar : undefined}
+          servicios={fuente.serviciosCarga}
+          obtenerLiveId={async () => {
+            if (live) return { ok: true, id: live.id };
+            const abierto = await fuente.liveAbierto();
+            const salida = abierto ? { ok: true as const, id: abierto.id } : await fuente.crearLive(dialogo.tituloLive.trim());
+            if (salida.ok) void releer();
+            return salida;
+          }}
+          mostrar={async (liveId, itemId) => {
+            const salida = await fuente.mostrar(liveId, itemId);
+            if (salida.ok) void releer();
+            return salida;
+          }}
+          onCreado={() => void releer()}
           onCerrar={() => setDialogo(null)}
         />
       )}

@@ -4,6 +4,7 @@
 .pagina h2, .panel h2 { font-size: 1.1rem; font-weight: 700; }
 .columnas { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
 .bloque { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
+.encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .meta { display: block; color: var(--color-remata-secondary); font-size: 0.875rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

@@ -1,3 +1,4 @@
+import type { ServiciosCarga } from '@/lib/lives/carga-rapida/servicios';
 import type { CambioLive, EventosLive, Live, Mensaje } from '@/lib/lives/feed/types';
 import type { PrepararCanalResult } from '@/lib/lives/action-state';
 
@@ -62,4 +63,6 @@ export interface FuenteEstudio {
   confirmarPago(reservaId: string): Promise<Resultado>;
   ocultarMensaje(mensajeId: string): Promise<Resultado>;
   vencer(): Promise<void>;
+  /** Solo la fuente de muestra: la carga rápida guarda en ella y no en Supabase. */
+  serviciosCarga?: ServiciosCarga;
 }

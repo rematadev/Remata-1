@@ -25,7 +25,7 @@ const CATALOGO: ProductoCatalogo[] = [
   pujaMasAlta: puja as number | null,
 }));
 
-type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[] };
+type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[]; creados?: ProductoCatalogo[] };
 
 const no = (codigo: string, error: string): Resultado => ({ ok: false, codigo, error });
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
@@ -40,6 +40,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
   const guardar = () => almacen?.setItem(CLAVE, JSON.stringify(estado));
   const propio = (liveId: string) => (estado.live?.id === liveId ? estado.live : null);
   const item = (id: string) => estado.live?.productos.find((p) => p.id === id);
+  const todos = () => [...(estado.creados ?? []), ...CATALOGO];
 
   function avisar() {
     guardar();
@@ -98,7 +99,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     }, demoraMs);
   }
 
-  return {
+  const fuente: FuenteEstudio = {
     async habilitada() {
       return true;
     },
@@ -118,7 +119,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
       return () => void oyentes.delete(oyente);
     },
     async catalogo() {
-      return copia(CATALOGO.filter((p) => !estado.vendidos.includes(p.id)));
+      return copia(todos().filter((p) => !estado.vendidos.includes(p.id)));
     },
     async reservas() {
       return copia(estado.reservas);
@@ -154,7 +155,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     },
     async agregarProducto(liveId, productoId, precio) {
       const live = propio(liveId);
-      const producto = CATALOGO.find((p) => p.id === productoId);
+      const producto = todos().find((p) => p.id === productoId);
       if (!live || !producto) return no('PRODUCTO_NO_ENCONTRADO', 'Producto no encontrado.');
       if (live.productos.some((p) => p.productoId === productoId)) return no('PRODUCTO_REPETIDO', 'El producto ya está en este live.');
       if (producto.pujaMasAlta !== null && precio <= producto.pujaMasAlta) {
@@ -238,5 +239,31 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
       lista.forEach(vencerUna);
       avisar();
     },
+    serviciosCarga: {
+      async subir() {
+        return { ok: true };
+      },
+      async crear({ liveId, solicitudId, titulo, precio }) {
+        const live = propio(liveId);
+        if (!live) return { ok: false, codigo: 'LIVE_NO_ENCONTRADO', error: 'Live no encontrado.' };
+        if (!todos().some((p) => p.id === solicitudId)) {
+          (estado.creados ??= []).unshift({
+            id: solicitudId,
+            titulo,
+            foto: null,
+            detalle: 'Usado, buen estado',
+            precioBase: precio,
+            moneda: 'BOB',
+            enSubasta: false,
+            pujaMasAlta: null,
+          });
+        }
+        // Repetirlo responde PRODUCTO_REPETIDO y deja el que ya estaba.
+        await fuente.agregarProducto(liveId, solicitudId, precio);
+        const puesto = live.productos.find((p) => p.productoId === solicitudId)!;
+        return { ok: true, productoId: solicitudId, liveProductoId: puesto.id };
+      },
+    },
   };
+  return fuente;
 }

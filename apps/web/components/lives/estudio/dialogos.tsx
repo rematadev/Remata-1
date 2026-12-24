@@ -55,10 +55,11 @@ export function CambiarPrecio({ producto, guardar, onCerrar }: {
   );
 }
 
-export function AgregarProducto({ disponibles, agregar, onCerrar }: {
+export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
   disponibles: ProductoCatalogo[];
   agregar(productoId: string, precio: number): Promise<Resultado>;
   onCerrar(): void;
+  onCargar(): void;
 }) {
   const [precios, setPrecios] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -77,7 +78,9 @@ export function AgregarProducto({ disponibles, agregar, onCerrar }: {
 
   return (
     <Hoja titulo="Agregar de tu catálogo" etiquetaCerrar="Cerrar" onCerrar={onCerrar}>
-      {/* Carga rápida (crear un producto en el momento) se monta acá, sobre la lista. */}
+      <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={enviando} onClick={onCargar}>
+        Cargar un producto nuevo
+      </button>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!disponibles.length && <p className={styles.meta}>No quedan productos de tu catálogo para agregar.</p>}
       <ul className={styles.lista}>

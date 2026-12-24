@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { EyeOff, Mic, MicOff, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { EyeOff, ImagePlus, Mic, MicOff, Pencil, Plus, RefreshCw } from 'lucide-react';
 import type { EstadoEmision } from '@/lib/lives/estudio/emision';
 import type { Live, Mensaje } from '@/lib/lives/estudio/types';
 import type { ProductoLive } from '@/lib/lives/feed/types';
@@ -26,6 +26,7 @@ type Props = {
   onMostrar(liveProductoId: string | null): void;
   onPrecio(producto: ProductoLive): void;
   onAgregar(): void;
+  onCargar(): void;
   onOcultar(mensajeId: string): void;
 };
 
@@ -145,7 +146,6 @@ export function EnVivo(props: Props) {
           )}
         </section>
         <section className={styles.bloque} aria-labelledby="tira">
-          {/* Carga rápida se monta junto a "Agregar". */}
           <h2 id="tira">Productos del live</h2>
           <ul className={styles.tira}>
             {live.productos.map((p) => (
@@ -167,6 +167,12 @@ export function EnVivo(props: Props) {
               <button type="button" onClick={props.onAgregar}>
                 <Plus aria-hidden="true" size={24} />
                 <span>Agregar</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={props.onCargar}>
+                <ImagePlus aria-hidden="true" size={24} />
+                <span>Cargar nuevo</span>
               </button>
             </li>
           </ul>
