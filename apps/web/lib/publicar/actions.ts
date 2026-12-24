@@ -12,15 +12,18 @@ import type {
 	EstadoProducto,
 	EstadoSubasta,
 	Database,
+	Json,
 } from "@/lib/supabase/types";
 
 type ProductoInsert = Database["public"]["Tables"]["productos"]["Insert"];
 type SubastaInsert = Database["public"]["Tables"]["subastas"]["Insert"];
 
-export async function publicarProducto(
-	_previousState: PublicarActionState,
-	formData: FormData,
-): Promise<PublicarActionState> {
+type PublicarBorradorRpc = (
+	fn: "publicar_borrador",
+	args: Database["public"]["Functions"]["publicar_borrador"]["Args"],
+) => PromiseLike<{ data: Json | null; error: { code?: string } | null }>;
+
+function validarFormulario(formData: FormData) {
 	// Extraer campos del form
 	const rawInput = {
 		titulo: formData.get("titulo"),
@@ -33,7 +36,7 @@ export async function publicarProducto(
 		duracion: formData.get("duracion"),
 	};
 
-	const parsed = publicarProductoSchema.safeParse({
+	return publicarProductoSchema.safeParse({
 		titulo: typeof rawInput.titulo === "string" ? rawInput.titulo : "",
 		descripcion:
 			typeof rawInput.descripcion === "string" ? rawInput.descripcion : "",
@@ -52,6 +55,13 @@ export async function publicarProducto(
 				: "",
 		duracion: typeof rawInput.duracion === "string" ? rawInput.duracion : "",
 	});
+}
+
+export async function publicarProducto(
+	_previousState: PublicarActionState,
+	formData: FormData,
+): Promise<PublicarActionState> {
+	const parsed = validarFormulario(formData);
 
 	if (!parsed.success) {
 		return {
@@ -173,5 +183,62 @@ export async function publicarProducto(
 		message: "¡Tu subasta está en vivo!",
 		fieldErrors: {},
 		subastaId: subasta.id,
+	};
+}
+
+const fallo = (message: string): PublicarActionState => ({
+	status: "error",
+	message,
+	fieldErrors: {},
+	subastaId: null,
+});
+
+/** Subasta un borrador propio; la base valida todo y pone las fechas. */
+export async function publicarBorrador(
+	_previousState: PublicarActionState,
+	formData: FormData,
+): Promise<PublicarActionState> {
+	const parsed = validarFormulario(formData);
+	if (!parsed.success) {
+		return {
+			...fallo("Hay campos que necesitan revisión."),
+			fieldErrors: parsed.error.flatten().fieldErrors,
+		};
+	}
+	const productoId = formData.get("productoId");
+
+	const supabase = await createServerSupabaseClient();
+	if (!supabase) return fallo("No hay conexión con Supabase en este entorno.");
+	const {
+		data: { user },
+		error: userError,
+	} = await supabase.auth.getUser();
+	if (userError || !user) return fallo("Necesitás iniciar sesión para publicar.");
+
+	const publicar = supabase.rpc.bind(supabase) as PublicarBorradorRpc;
+	const { data, error } = await publicar("publicar_borrador", {
+		p_producto_id: typeof productoId === "string" ? productoId : "",
+		p_titulo: parsed.data.titulo,
+		p_descripcion: parsed.data.descripcion,
+		p_categoria_id: parsed.data.categoriaId,
+		p_subcategoria_id: parsed.data.subcategoriaId,
+		p_condicion: parsed.data.condicion as CondicionProducto,
+		p_precio: parsed.data.precioBase,
+		p_incremento: parsed.data.incrementoMinimo,
+		p_duracion: parsed.data.duracion as DuracionSubasta,
+	});
+	const sinRespuesta = "No pudimos publicar el producto. Intentá de nuevo.";
+	if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+		console.error("publicarBorrador: falló publicar_borrador", error?.code);
+		return fallo(sinRespuesta);
+	}
+	if (data.ok !== true || typeof data.subasta_id !== "string") {
+		return fallo(typeof data.error === "string" ? data.error : sinRespuesta);
+	}
+	return {
+		status: "success",
+		message: "¡Tu subasta está en vivo!",
+		fieldErrors: {},
+		subastaId: data.subasta_id,
 	};
 }

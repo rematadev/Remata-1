@@ -5,8 +5,11 @@ vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: vi.fn() }),
 }));
 
+const { publicarBorradorMock } = vi.hoisted(() => ({ publicarBorradorMock: vi.fn() }));
+
 vi.mock("@/lib/publicar/actions", () => ({
 	publicarProducto: vi.fn(),
+	publicarBorrador: publicarBorradorMock,
 }));
 
 import { PublicarForm } from "./publicar-form";
@@ -80,5 +83,64 @@ describe("PublicarForm", () => {
 				"No se permiten animales, plantas ni nada vivo. Autos y motos todavía no.",
 			),
 		).toBeTruthy();
+	});
+});
+const borrador = {
+	id: "p1",
+	titulo: "Florero rápido",
+	descripcion: "",
+	categoriaId: "otros",
+	subcategoriaId: "otros-otros",
+	condicion: "buen_estado" as const,
+	precioBase: 80,
+	foto: "https://picsum.photos/f.jpg",
+};
+
+describe("PublicarForm with a draft", () => {
+	it("starts with the product's data", () => {
+		const { container } = render(<PublicarForm borrador={borrador} />);
+		const valor = (nombre: string) =>
+			container.querySelector<HTMLInputElement>(`[name="${nombre}"]`)?.value;
+
+		expect(valor("productoId")).toBe("p1");
+		expect(valor("titulo")).toBe("Florero rápido");
+		expect(valor("descripcion")).toBe("");
+		expect(valor("categoriaId")).toBe("otros");
+		expect(valor("subcategoriaId")).toBe("otros-otros");
+		expect(valor("condicion")).toBe("buen_estado");
+		expect(valor("precioBase")).toBe("80");
+		expect(valor("incrementoMinimo")).toBe("10");
+		expect(valor("duracion")).toBe("1d");
+		expect(screen.getByRole("img", { name: "Florero rápido" })).toBeTruthy();
+	});
+
+	it("publishes through the draft action and keeps what was typed after an error", async () => {
+		publicarBorradorMock.mockResolvedValue({
+			status: "error",
+			message: "El producto está en un live.",
+			fieldErrors: {},
+			subastaId: null,
+		});
+		const { container } = render(<PublicarForm borrador={borrador} />);
+		const descripcion = screen.getByLabelText<HTMLTextAreaElement>("Descripción");
+		const categoria = screen.getByLabelText<HTMLSelectElement>("Categoría");
+		fireEvent.change(descripcion, { target: { value: "Sin golpes ni rajaduras." } });
+		fireEvent.change(categoria, { target: { value: "hogar" } });
+
+		fireEvent.submit(container.querySelector("form")!);
+
+		await screen.findByText("El producto está en un live.");
+		const enviado = publicarBorradorMock.mock.calls[0]![1] as FormData;
+		expect(enviado.get("productoId")).toBe("p1");
+		expect(enviado.get("descripcion")).toBe("Sin golpes ni rajaduras.");
+		expect(descripcion.value).toBe("Sin golpes ni rajaduras.");
+		expect(categoria.value).toBe("hogar");
+	});
+
+	it("has no hidden product id in the normal flow", () => {
+		const { container } = render(<PublicarForm />);
+
+		expect(container.querySelector('[name="productoId"]')).toBeNull();
+		expect(screen.queryByRole("img")).toBeNull();
 	});
 });

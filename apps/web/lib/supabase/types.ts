@@ -823,6 +823,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      publicar_borrador: {
+        Args: {
+          p_producto_id: string;
+          p_titulo: string;
+          p_descripcion: string;
+          p_categoria_id: string;
+          p_subcategoria_id: string;
+          p_condicion: CondicionProducto;
+          p_precio: number;
+          p_incremento: number;
+          p_duracion: '1h' | '3h' | '6h' | '12h' | '1d' | '3d' | '7d';
+        };
+        Returns: Json;
+      };
       agregar_producto_live: {
         Args: {
           p_live_id: string;

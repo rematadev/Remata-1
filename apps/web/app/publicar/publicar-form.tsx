@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
 	Package,
@@ -13,9 +14,10 @@ import {
 	ListTree,
 } from "lucide-react";
 import { CATEGORIAS, getSubcategorias } from "@/lib/categorias/catalogo";
-import { publicarProducto } from "@/lib/publicar/actions";
+import { publicarBorrador, publicarProducto } from "@/lib/publicar/actions";
 import { initialPublicarActionState } from "@/lib/publicar/action-state";
 import { CONDICION_LABELS } from "@/lib/subastas/types";
+import type { Borrador } from "@/lib/publicar/borradores";
 import type { CondicionProducto } from "@/lib/supabase/types";
 import type { Route } from "next";
 
@@ -38,11 +40,16 @@ const DURACIONES = [
 	{ value: "7d", label: "7 días" },
 ] as const;
 
-export function PublicarForm() {
+type BorradorFormulario = Pick<
+	Borrador,
+	"id" | "titulo" | "descripcion" | "categoriaId" | "subcategoriaId" | "condicion" | "precioBase" | "foto"
+>;
+
+export function PublicarForm({ borrador }: { borrador?: BorradorFormulario }) {
 	const router = useRouter();
 
 	const [state, formAction, isPending] = useActionState(
-		publicarProducto,
+		borrador ? publicarBorrador : publicarProducto,
 		initialPublicarActionState,
 	);
 
@@ -56,13 +63,35 @@ export function PublicarForm() {
 	const errors = state?.fieldErrors ?? {};
 
 	// La subcategoría depende de la categoría: cambiar la categoría la limpia.
-	const [categoriaId, setCategoriaId] = useState("");
-	const [subcategoriaId, setSubcategoriaId] = useState("");
+	const [categoriaId, setCategoriaId] = useState(borrador?.categoriaId ?? "");
+	const [subcategoriaId, setSubcategoriaId] = useState(borrador?.subcategoriaId ?? "");
 	const subcategorias = getSubcategorias(categoriaId);
 	const sinCategoria = subcategorias.length === 0;
 
+	// React vacía el formulario tras la acción; con un producto ya cargado se conserva lo escrito.
+	const enviarSinVaciar = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const datos = new FormData(event.currentTarget);
+		startTransition(() => formAction(datos));
+	};
+
 	return (
-		<form action={formAction} className="flex flex-col gap-5">
+		<form
+			action={formAction}
+			onSubmit={borrador ? enviarSinVaciar : undefined}
+			className="flex flex-col gap-5"
+		>
+			{borrador && (
+				<>
+					<input type="hidden" name="productoId" value={borrador.id} />
+					{borrador.foto && (
+						<div className="relative mx-auto aspect-square w-40 overflow-hidden rounded-2xl bg-remata-sand">
+							<Image src={borrador.foto} alt={borrador.titulo} fill sizes="160px" className="object-cover" />
+						</div>
+					)}
+				</>
+			)}
+
 			{/* Título */}
 			<div>
 				<label
@@ -80,6 +109,7 @@ export function PublicarForm() {
 						id="pub-titulo"
 						name="titulo"
 						type="text"
+						defaultValue={borrador?.titulo}
 						placeholder="iPhone 14 Pro Max 256GB"
 						maxLength={120}
 						aria-invalid={!!errors.titulo}
@@ -108,6 +138,7 @@ export function PublicarForm() {
 						id="pub-desc"
 						name="descripcion"
 						rows={4}
+						defaultValue={borrador?.descripcion}
 						placeholder="Describí el estado, lo que incluye, cuánto tiempo de uso tiene..."
 						maxLength={2000}
 						aria-invalid={!!errors.descripcion}
@@ -229,7 +260,7 @@ export function PublicarForm() {
 						name="condicion"
 						aria-invalid={!!errors.condicion}
 						className="field-shell appearance-none pl-10 pr-8"
-						defaultValue=""
+						defaultValue={borrador?.condicion ?? ""}
 					>
 						<option value="" disabled>
 							Elegir...
@@ -267,6 +298,7 @@ export function PublicarForm() {
 							min={1}
 							step={1}
 							placeholder="150"
+							defaultValue={borrador?.precioBase}
 							aria-invalid={!!errors.precioBase}
 							className="field-shell pl-10 tabular-nums"
 						/>

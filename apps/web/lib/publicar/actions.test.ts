@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createClientMock,
 }));
 
-import { publicarProducto } from "./actions";
+import { publicarBorrador, publicarProducto } from "./actions";
 import { initialPublicarActionState } from "./action-state";
 
 type Respuesta = { data: unknown; error: { message: string } | null };
@@ -188,5 +188,91 @@ describe("publicarProducto", () => {
 		});
 		expect(cliente.inserts).toEqual([]);
 		expect(cliente.borrados).toEqual([]);
+	});
+});
+function clienteRpc(respuesta: { data: unknown; error: { code: string } | null }, user: object | null = { id: "user-1" }) {
+	const rpc = vi.fn(() => Promise.resolve(respuesta));
+	createClientMock.mockResolvedValue({
+		auth: { getUser: () => Promise.resolve({ data: { user }, error: null }) },
+		rpc,
+	});
+	return rpc;
+}
+
+function formularioBorrador(): FormData {
+	const datos = formulario();
+	datos.set("productoId", "prod-9");
+	return datos;
+}
+
+const error = (message: string) => ({ status: "error", message, fieldErrors: {}, subastaId: null });
+
+describe("publicarBorrador", () => {
+	it("publishes through the database function, sending no dates", async () => {
+		const rpc = clienteRpc({ data: { ok: true, subasta_id: "sub-9" }, error: null });
+
+		const estado = await publicarBorrador(initialPublicarActionState, formularioBorrador());
+
+		expect(estado).toEqual({
+			status: "success",
+			message: "¡Tu subasta está en vivo!",
+			fieldErrors: {},
+			subastaId: "sub-9",
+		});
+		expect(rpc).toHaveBeenCalledWith("publicar_borrador", {
+			p_producto_id: "prod-9",
+			p_titulo: "Bicicleta de montaña",
+			p_descripcion: "Rodado 29, poco uso, frenos recién cambiados.",
+			p_categoria_id: "deportes",
+			p_subcategoria_id: "deportes-bicicletas",
+			p_condicion: "buen_estado",
+			p_precio: 1000,
+			p_incremento: 50,
+			p_duracion: "1d",
+		});
+	});
+
+	it("validates the form like the normal flow, without calling the database", async () => {
+		const rpc = clienteRpc({ data: null, error: null });
+		const datos = formularioBorrador();
+		datos.set("titulo", "");
+
+		const estado = await publicarBorrador(initialPublicarActionState, datos);
+
+		expect(estado.message).toBe("Hay campos que necesitan revisión.");
+		expect(estado.fieldErrors.titulo).toBeTruthy();
+		expect(rpc).not.toHaveBeenCalled();
+	});
+
+	it("shows the database refusal", async () => {
+		clienteRpc({ data: { ok: false, codigo: "PRODUCTO_EN_LIVE", error: "El producto está en un live." }, error: null });
+
+		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
+			error("El producto está en un live."),
+		);
+	});
+
+	it("does not leak a failed call", async () => {
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		clienteRpc({ data: null, error: { code: "XX000" } });
+
+		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
+			error("No pudimos publicar el producto. Intentá de nuevo."),
+		);
+		expect(log).toHaveBeenCalledWith("publicarBorrador: falló publicar_borrador", "XX000");
+		log.mockRestore();
+	});
+
+	it("requires a session and Supabase", async () => {
+		const rpc = clienteRpc({ data: null, error: null }, null);
+		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
+			error("Necesitás iniciar sesión para publicar."),
+		);
+		expect(rpc).not.toHaveBeenCalled();
+
+		createClientMock.mockResolvedValue(null);
+		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
+			error("No hay conexión con Supabase en este entorno."),
+		);
 	});
 });
