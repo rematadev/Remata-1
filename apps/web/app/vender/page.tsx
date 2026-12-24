@@ -5,7 +5,10 @@ import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getVendedorStats, getSubastasPorVendedor } from '@/lib/subastas/queries';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
+import { EstadoBadge as EstadoFueraDeCurso } from '@/components/subastas/estado-badge';
+import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
 import type { Route } from 'next';
+import type { EstadoSubasta } from '@/lib/supabase/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +32,8 @@ export default async function VenderPage() {
     getSubastasPorVendedor(vendedorId),
   ]);
 
-  const subastasActivas   = todasSubastas.filter((s) => s.estado === 'activa').slice(0, 4);
+  const vigentes          = pausadasAlFinal(todasSubastas.filter((s) => estaEnJuego(s.estado)));
+  const subastasActivas   = vigentes.slice(0, 4);
   const subastasRecientes = todasSubastas.slice(0, 6);
 
   return (
@@ -61,9 +65,14 @@ export default async function VenderPage() {
               )}
             </div>
           </div>
-          <Link href="/publicar" className="button-primary shrink-0 px-6">
-            + Publicar subasta
-          </Link>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Link href={'/lives/estudio' as Route} className="button-primary px-6">
+              Transmitir en vivo
+            </Link>
+            <Link href="/publicar" className="button-primary px-6">
+              + Publicar subasta
+            </Link>
+          </div>
         </div>
 
         {/* Stats cards */}
@@ -96,7 +105,7 @@ export default async function VenderPage() {
               <h2 className="text-xl font-bold text-remata-ink flex items-center gap-2">
                 Subastas en vivo
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-remata-orange text-[10px] font-bold text-white">
-                  {stats.subastasActivas}
+                  {vigentes.length}
                 </span>
               </h2>
               <Link href={'/mis-subastas?tab=activas' as Route} className="text-xs font-medium text-remata-orange hover:underline">
@@ -202,11 +211,12 @@ function QuickAction({ href, icono, label }: { href: string; icono: string; labe
   );
 }
 
-function EstadoBadge({ estado }: { estado: string }) {
+function EstadoBadge({ estado }: { estado: EstadoSubasta }) {
+  if (estado === 'pausada' || estado === 'cancelada') return <EstadoFueraDeCurso estado={estado} />;
+
   const config: Record<string, { bg: string; text: string; label: string }> = {
     activa:     { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'En vivo' },
     finalizada: { bg: 'bg-remata-sand', text: 'text-remata-stone', label: 'Finalizada' },
-    cancelada:  { bg: 'bg-red-100',     text: 'text-red-700',     label: 'Cancelada' },
     programada: { bg: 'bg-remata-peach',text: 'text-remata-orange',label: 'Programada' },
   };
   const { bg, text, label } = config[estado] ?? config.programada;

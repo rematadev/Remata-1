@@ -1,0 +1,142 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { RefreshCw } from 'lucide-react';
+import type { Eleccion } from '@/lib/lives/estudio/salir';
+import type { Live, ProductoCatalogo } from '@/lib/lives/estudio/types';
+import { formatPrecioCentavos } from '@/lib/subastas/format';
+import { ayudaSubasta } from './dialogos';
+import { Foto } from './foto';
+import type { Camara } from './use-camara';
+import styles from './estudio.module.css';
+
+type Props = {
+  live: Live | null;
+  catalogo: ProductoCatalogo[];
+  camara: Camara;
+  vista: ReactNode;
+  ocupado: boolean;
+  error: string;
+  onSalir(titulo: string, elegidos: Eleccion[]): void;
+};
+
+function Selector({ etiqueta, lista, valor, onElegir }: {
+  etiqueta: string;
+  lista: MediaDeviceInfo[];
+  valor?: string;
+  onElegir(id: string): void;
+}) {
+  if (!lista.length) return null;
+  return (
+    <label className={styles.campo}>
+      {etiqueta}
+      <select value={valor ?? lista[0].deviceId} onChange={(e) => onElegir(e.target.value)}>
+        {lista.map((d, i) => (
+          <option key={d.deviceId} value={d.deviceId}>
+            {d.label || `${etiqueta} ${i + 1}`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir }: Props) {
+  const [titulo, setTitulo] = useState(live?.titulo ?? '');
+  // Solo lo tocado: el resto sale del live que se retoma o del catálogo.
+  const [marcas, setMarcas] = useState<Record<string, boolean>>({});
+  const [precios, setPrecios] = useState<Record<string, string>>({});
+
+  const yaPuestos = live?.productos ?? [];
+  const filas = [
+    ...yaPuestos.map((p) => ({ id: p.productoId, titulo: p.titulo, foto: p.foto, precio: String(p.precio), puja: p.pujaMasAlta, subasta: p.pujaMasAlta !== null, fijo: true })),
+    ...catalogo
+      .filter((p) => !yaPuestos.some((i) => i.productoId === p.id))
+      .map((p) => ({ id: p.id, titulo: p.titulo, foto: p.foto, precio: String(p.precioBase), puja: p.pujaMasAlta, subasta: p.enSubasta, fijo: false })),
+  ];
+  const elegidos = filas
+    .filter((f) => f.fijo || marcas[f.id])
+    .map((f): Eleccion => ({ productoId: f.id, precio: precios[f.id] ?? f.precio }));
+  const cantidad = elegidos.length;
+
+  return (
+    <form
+      className={styles.pagina}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ocupado && camara.stream) onSalir(titulo, elegidos);
+      }}
+    >
+      <h1>Preparar live</h1>
+      <div className={styles.columnas}>
+        <div className={styles.bloque}>
+          <div className={styles.previa}>
+            {vista}
+            {camara.camaras.length > 1 && (
+              <button type="button" className={`${styles.ico} ${styles.girar}`} aria-label="Cambiar de cámara" onClick={camara.girar}>
+                <RefreshCw aria-hidden="true" size={20} />
+              </button>
+            )}
+          </div>
+          <Selector etiqueta="Cámara" lista={camara.camaras} valor={camara.eleccion.camaraId} onElegir={(camaraId) => void camara.abrir({ camaraId })} />
+          <Selector etiqueta="Micrófono" lista={camara.microfonos} valor={camara.eleccion.microfonoId} onElegir={(microfonoId) => void camara.abrir({ microfonoId })} />
+        </div>
+        <div className={styles.bloque}>
+          <label className={styles.campo}>
+            Título del live
+            <input value={titulo} maxLength={80} readOnly={live !== null} onChange={(e) => setTitulo(e.target.value)} />
+          </label>
+          {live && <p className={styles.meta}>Retomás el live que dejaste preparado.</p>}
+          <section className={styles.bloque} aria-labelledby="productos">
+            {/* Carga rápida (crear un producto en el momento) se monta junto a este título. */}
+            <h2 id="productos">Productos</h2>
+            <p className={styles.meta}>Elegí los que vas a mostrar y su precio en el live. Podés agregar más durante el live.</p>
+            {!filas.length && <p>Todavía no tenés productos para vender.</p>}
+            <ul className={styles.lista}>
+              {filas.map((f) => {
+                const marcado = f.fijo || Boolean(marcas[f.id]);
+                return (
+                  <li key={f.id} className={styles.producto}>
+                    <label className={styles.casilla}>
+                      <input type="checkbox" checked={marcado} disabled={f.fijo} onChange={(e) => setMarcas((v) => ({ ...v, [f.id]: e.target.checked }))} />
+                      <Foto src={f.foto} />
+                      <span>
+                        <b>{f.titulo}</b>
+                        <span className={styles.meta}>Publicado a {formatPrecioCentavos(Number(f.precio))}</span>
+                      </span>
+                    </label>
+                    {marcado && (
+                      <label className={styles.campo}>
+                        <span>Precio en el live (Bs)</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          aria-label={`Precio en el live de ${f.titulo}`}
+                          value={precios[f.id] ?? f.precio}
+                          onChange={(e) => setPrecios((v) => ({ ...v, [f.id]: e.target.value }))}
+                        />
+                      </label>
+                    )}
+                    {f.subasta && <p className={styles.meta}>{ayudaSubasta(f.puja)}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      </div>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <div className={styles.pie}>
+        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={!camara.stream || ocupado}>
+          {ocupado
+            ? 'Conectando el video…'
+            : cantidad
+              ? `Salir en vivo con ${cantidad} ${cantidad === 1 ? 'producto' : 'productos'}`
+              : 'Salir en vivo sin productos'}
+        </button>
+      </div>
+    </form>
+  );
+}
