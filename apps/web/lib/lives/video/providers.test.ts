@@ -5,8 +5,10 @@ import {
   GetChannelCommand,
   StopStreamCommand,
 } from '@aws-sdk/client-ivs';
-import { describe, expect, it, vi } from 'vitest';
-import { getLiveVideoProvider } from './index';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getLiveVideoProvider, LIMITES_IVS } from './index';
 import { IvsLiveVideoProvider } from './ivs-provider';
 import { MockLiveVideoProvider } from './mock-provider';
 
@@ -137,6 +139,33 @@ describe('IvsLiveVideoProvider', () => {
   it('otro fallo al detener se informa', async () => {
     const { provider } = ivsFalso(errorAws('ThrottlingException'));
     await expect(provider.detenerStream(ARN)).rejects.toThrow('IVS: StopStream falló (ThrottlingException).');
+  });
+});
+
+describe('límites de tiempo del cliente IVS', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each<[string, (respuesta: ServerResponse) => void]>([
+    ['no responde', () => {}],
+    ['deja la respuesta a medias', (r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.write('{'); }],
+  ])('si IVS %s, la llamada falla en vez de colgarse', async (_nombre, responder) => {
+    const servidor = createServer((_req, res) => responder(res));
+    await new Promise<void>((listo) => servidor.listen(0, '127.0.0.1', listo));
+    vi.stubEnv('AWS_ENDPOINT_URL_IVS', `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`);
+    const provider = getLiveVideoProvider(
+      { LIVE_VIDEO_PROVIDER: 'ivs', ...IVS_ENV },
+      { connectionTimeout: 200, requestTimeout: 200, socketTimeout: 200 },
+    );
+    try {
+      await expect(provider.detenerStream(ARN)).rejects.toThrow(/^IVS: StopStream falló/);
+    } finally {
+      servidor.closeAllConnections();
+      servidor.close();
+    }
+  }, 4000);
+
+  it('por defecto corta la conexión a los 3 s y el pedido a los 8 s', () => {
+    expect(LIMITES_IVS).toEqual({ connectionTimeout: 3000, requestTimeout: 8000, socketTimeout: 8000 });
   });
 });
 

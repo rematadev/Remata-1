@@ -1,6 +1,6 @@
 -- Reserva "primero gana", pausa de la subasta, liberación y vencimiento.
 begin;
-select plan(58);
+select plan(64);
 
 -- 2801 vendedor, 2802 y 2803 compradores, 2804 postor, 2805 sin verificar, 2806 restringido.
 insert into auth.users(id, phone_confirmed_at)
@@ -169,6 +169,38 @@ select is(public.crear_live('Otro')->>'ok', 'true', 'nuevo live');
 select is(public.agregar_producto_live((select id from public.lives where estado='preparando'),'00000000-0000-0000-0000-000000002812',50)->>'codigo',
   'PRODUCTO_NO_DISPONIBLE', 'un reservado no entra a otro live');
 
+-- Subasta programada: se pausa y vuelve a programada con sus horarios, aunque el inicio pase en la pausa.
+reset role;
+insert into public.productos(id,vendedor_id,categoria_id,subcategoria_id,titulo,condicion,estado,precio_base)
+values ('00000000-0000-0000-0000-000000002813','00000000-0000-0000-0000-000000002801','otros','otros-otros','Producto 2813','buen_estado','en_subasta',100);
+insert into public.subastas(id,producto_id,vendedor_id,estado,precio_actual,inicia_en,finaliza_en)
+values ('00000000-0000-0000-0000-000000002823','00000000-0000-0000-0000-000000002813','00000000-0000-0000-0000-000000002801',
+  'programada',100,now()+interval '1 hour',now()+interval '2 hours');
+update public.lives set estado='en_vivo' where estado='preparando' and vendedor_id='00000000-0000-0000-0000-000000002801';
+insert into public.live_productos(id,live_id,producto_id,precio)
+select '00000000-0000-0000-0000-000000002843', id, '00000000-0000-0000-0000-000000002813', 70
+  from public.lives where estado='en_vivo' and vendedor_id='00000000-0000-0000-0000-000000002801';
+set local role authenticated;
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002802"}';
+select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002843',70)->>'ok', 'true', 'reserva con subasta programada');
+reset role;
+select is((select estado::text from public.subastas where id='00000000-0000-0000-0000-000000002823'), 'pausada', 'la programada se pausa');
+set local role authenticated;
+select public.liberar_reserva((select id from public.live_reservas where estado='abierta' and producto_id='00000000-0000-0000-0000-000000002813'));
+reset role;
+select results_eq($$select estado::text, inicia_en, finaliza_en from public.subastas where id='00000000-0000-0000-0000-000000002823'$$,
+  $$values ('programada'::text, now()+interval '1 hour', now()+interval '2 hours')$$, 'vuelve a programada sin mover horarios');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002803"}';
+select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002843',70)->>'ok', 'true', 'reserva otra persona');
+reset role;
+update public.subastas set inicia_en=now()-interval '1 minute' where id='00000000-0000-0000-0000-000000002823';
+update public.live_reservas set vence_en=clock_timestamp()-interval '1 second' where estado='abierta' and producto_id='00000000-0000-0000-0000-000000002813';
+select public.vencer_reservas_live();
+select results_eq($$select estado::text, inicia_en, finaliza_en from public.subastas where id='00000000-0000-0000-0000-000000002823'$$,
+  $$values ('programada'::text, now()-interval '1 minute', now()+interval '2 hours')$$, 'con el inicio pasado en la pausa, vuelve a programada');
+select results_eq($$select p.estado::text, lp.estado::text from public.productos p join public.live_productos lp on lp.producto_id=p.id where p.id='00000000-0000-0000-0000-000000002813'$$,
+  $$values ('en_subasta'::text,'disponible'::text)$$, 'el producto vuelve a la venta');
 reset role;
 select is((select count(*)::int from pg_publication_tables where pubname='supabase_realtime' and tablename='live_reservas'), 1, 'reservas en realtime');
 select * from finish();

@@ -131,6 +131,28 @@ describe('prepararCanalLive', () => {
     expect(eliminar).toHaveBeenCalledWith(`mock-canal-${ID}-1`);
   });
 
+  it('si el insert se guardó pero la respuesta se perdió, usa ese canal y no lo elimina', async () => {
+    db.respuestasPerdidas.add('live_canales.insert');
+    const eliminar = vi.spyOn(provider, 'eliminarCanal');
+    expect(await prepararCanalLive(ID)).toEqual(CREDENCIALES);
+    expect(eliminar).not.toHaveBeenCalled();
+    expect(canales()).toHaveLength(1);
+    expect(live()?.playback_url).toBe(`https://mock.playback.invalid/mock-canal-${ID}-1.m3u8`);
+  });
+
+  it('si tampoco puede releer la fila, no elimina el canal y avisa cuál revisar', async () => {
+    const crear = provider.crearCanal.bind(provider);
+    vi.spyOn(provider, 'crearCanal').mockImplementation(async (id) => {
+      db.respuestasPerdidas.add('live_canales.insert');
+      db.fallos.add('live_canales.select');
+      return crear(id);
+    });
+    const eliminar = vi.spyOn(provider, 'eliminarCanal');
+    expect(await prepararCanalLive(ID)).toEqual({ ok: false, error: 'No pudimos preparar la transmisión. Intentá de nuevo.' });
+    expect(eliminar).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith('[lives] revisar a mano en IVS:', `remata-live-${ID}`);
+  });
+
   it('sin configuración de video devuelve un error sin detalles', async () => {
     mocks.provider.mockImplementation(() => { throw new LiveVideoError('Configuración de IVS incompleta.'); });
     expect(await prepararCanalLive(ID)).toEqual({ ok: false, error: 'No pudimos preparar la transmisión. Intentá de nuevo.' });
@@ -174,6 +196,12 @@ describe('finalizarLive', () => {
     expect(await finalizarLive(ID)).toEqual({ ok: false, error });
     expect(detener).not.toHaveBeenCalled();
     expect(canales()).toHaveLength(1);
+  });
+
+  it('de un error de la base registra solo el código', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '57014', message: 'detalle interno' } });
+    await finalizarLive(ID);
+    expect(console.error).toHaveBeenCalledWith('[lives] finalizar_live:', 'Error 57014');
   });
 
   it('sin sesión o con id inválido no llama a la RPC', async () => {

@@ -526,6 +526,8 @@ export type Database = {
           usuario_id: string;
           autor_nombre: string;
           texto: string;
+          /** anon y authenticated no pueden leer usuario_id: usar es_vendedor. */
+          es_vendedor: boolean;
           oculto_en: string | null;
           created_at: string;
         };
@@ -535,6 +537,7 @@ export type Database = {
           usuario_id: string;
           autor_nombre: string;
           texto: string;
+          es_vendedor?: boolean;
           oculto_en?: string | null;
           created_at?: string;
         };
@@ -544,6 +547,7 @@ export type Database = {
           usuario_id?: string;
           autor_nombre?: string;
           texto?: string;
+          es_vendedor?: boolean;
           oculto_en?: string | null;
           created_at?: string;
         };

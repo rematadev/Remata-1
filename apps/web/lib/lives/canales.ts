@@ -31,7 +31,7 @@ export async function limpiarCanalesFinalizados(
       .order('limpieza_fallida_en', { ascending: true, nullsFirst: true })
       .limit(limite);
     if (error) {
-      registrarError('buscar canales pendientes', new Error(error.message));
+      registrarError('buscar canales pendientes', error);
       return resultado;
     }
 
@@ -46,7 +46,7 @@ export async function limpiarCanalesFinalizados(
           .delete()
           .eq('live_id', canal.live_id)
           .eq('channel_arn', canal.channel_arn);
-        if (borrado.error) throw new Error(borrado.error.message);
+        if (borrado.error) throw borrado.error;
         resultado.limpiados += 1;
       } catch (e) {
         registrarError('limpiar canal', e);
@@ -55,7 +55,7 @@ export async function limpiarCanalesFinalizados(
           .from('live_canales')
           .update({ limpieza_fallida_en: new Date().toISOString() })
           .eq('live_id', canal.live_id);
-        if (marcado.error) registrarError('marcar limpieza fallida', new Error(marcado.error.message));
+        if (marcado.error) registrarError('marcar limpieza fallida', marcado.error);
       }
     }
   } catch (e) {

@@ -11,6 +11,8 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
   };
   /** 'tabla.operacion' que devuelve error. */
   const fallos = new Set<string>();
+  /** 'tabla.operacion' que se guarda pero responde con error, como una conexión cortada. */
+  const respuestasPerdidas = new Set<string>();
 
   function from(tabla: string) {
     let operacion = 'select';
@@ -31,7 +33,8 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
           return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
         filas.push({ ...cambios });
-        return { data: null, error: null };
+        const perdida = respuestasPerdidas.has(`${tabla}.insert`);
+        return { data: null, error: perdida ? { code: '', message: 'conexión cortada' } : null };
       }
       const elegidas = filas.filter((f) => filtros.every((p) => p(f)));
       const campo = orden;
@@ -64,5 +67,5 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
     return consulta;
   }
 
-  return { from, tablas, fallos };
+  return { from, tablas, fallos, respuestasPerdidas };
 }

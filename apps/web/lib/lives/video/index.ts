@@ -7,7 +7,10 @@ import { LiveVideoError, type LiveVideoProvider } from './types';
 
 export type LiveVideoEnv = Partial<Record<string, string | undefined>>;
 
-export function getLiveVideoProvider(env: LiveVideoEnv = process.env): LiveVideoProvider {
+/** Sin estos límites una llamada colgada a IVS frena la acción o la limpieza. */
+export const LIMITES_IVS = { connectionTimeout: 3000, requestTimeout: 8000, socketTimeout: 8000 };
+
+export function getLiveVideoProvider(env: LiveVideoEnv = process.env, limites = LIMITES_IVS): LiveVideoProvider {
   const produccion = env.NODE_ENV === 'production';
   const nombre = env.LIVE_VIDEO_PROVIDER || (produccion ? 'ivs' : 'mock');
 
@@ -27,7 +30,12 @@ export function getLiveVideoProvider(env: LiveVideoEnv = process.env): LiveVideo
   }
 
   return new IvsLiveVideoProvider(
-    new IvsClient({ region: env.IVS_REGION || 'us-east-1', credentials: { accessKeyId, secretAccessKey } }),
+    new IvsClient({
+      region: env.IVS_REGION || 'us-east-1',
+      credentials: { accessKeyId, secretAccessKey },
+      // Sin throwOnRequestTimeout el SDK solo avisa y sigue esperando.
+      requestHandler: { ...limites, throwOnRequestTimeout: true },
+    }),
   );
 }
 

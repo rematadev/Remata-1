@@ -23,7 +23,7 @@ const liveIdSchema = z.string().uuid();
 type FinalizarRpc = (
   fn: 'finalizar_live',
   args: Database['public']['Functions']['finalizar_live']['Args'],
-) => PromiseLike<{ data: Json | null; error: { message: string } | null }>;
+) => PromiseLike<{ data: Json | null; error: { code?: string; message: string } | null }>;
 
 async function sesion() {
   const supabase = await createServerSupabaseClient();
@@ -38,7 +38,7 @@ async function leerCanal(admin: SupabaseAdminClient, liveId: string) {
     .select('channel_arn, ingest_endpoint, stream_key')
     .eq('live_id', liveId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw error;
   return data;
 }
 
@@ -56,13 +56,25 @@ async function asegurarCanal(admin: SupabaseAdminClient, provider: LiveVideoProv
   const { error } = await admin.from('live_canales').insert({ live_id: liveId, ...canal });
   if (!error) return { canal, playbackUrl: creado.playbackUrl };
 
+  const revisarAMano = () =>
+    registrarError('revisar a mano en IVS', new LiveVideoError(`remata-live-${liveId}`));
+  // Sin 23505 la fila pudo guardarse igual: borrar el canal sin mirar dejaría el live sin video.
+  if (error.code !== '23505') {
+    const guardado = await leerCanal(admin, liveId).catch((e: unknown) => {
+      registrarError('releer canal', e);
+      revisarAMano();
+      throw error;
+    });
+    if (guardado?.channel_arn === canal.channel_arn) return { canal, playbackUrl: creado.playbackUrl };
+  }
+
   // Que falle el borrado no impide usar el canal guardado; sin fila propia, el log es el único rastro.
   await provider.eliminarCanal(creado.channelArn).catch((e: unknown) => {
     registrarError('eliminar canal duplicado', e);
     registrarError('borrar a mano en IVS', new LiveVideoError(`remata-live-${liveId} (el que no figura en live_canales)`));
   });
   const ganador = error.code === '23505' ? await leerCanal(admin, liveId) : null;
-  if (!ganador) throw new Error(error.message);
+  if (!ganador) throw error;
   return { canal: ganador, playbackUrl: null };
 }
 
@@ -84,7 +96,7 @@ export async function prepararCanalLive(liveId: string): Promise<PrepararCanalRe
         .select('vendedor_id, estado, playback_url')
         .eq('id', liveId)
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       // El cliente SSR no infiere las filas con los tipos manuales.
       const fila = data as Pick<LiveRow, 'vendedor_id' | 'estado' | 'playback_url'> | null;
       return fila?.vendedor_id === userId ? fila : null;
@@ -100,7 +112,7 @@ export async function prepararCanalLive(liveId: string): Promise<PrepararCanalRe
     if (!live.playback_url) {
       const url = playbackUrl ?? (await provider.obtenerPlaybackUrl(canal.channel_arn));
       const { error } = await admin.from('lives').update({ playback_url: url }).eq('id', liveId);
-      if (error) throw new Error(error.message);
+      if (error) throw error;
     }
 
     // El live pudo finalizar (o la cuenta restringirse) mientras se creaba el canal.
@@ -129,7 +141,7 @@ export async function finalizarLive(liveId: string): Promise<FinalizarLiveResult
     const rpc = actual.supabase.rpc.bind(actual.supabase) as FinalizarRpc;
     const { data, error } = await rpc('finalizar_live', { p_live_id: liveId });
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
-      registrarError('finalizar_live', new Error(error?.message));
+      registrarError('finalizar_live', error);
       return { ok: false, error: ERROR_FINALIZAR };
     }
     // ESTADO_LIVE: ya estaba finalizado y es del usuario, así que falta solo limpiar.
