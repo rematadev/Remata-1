@@ -7,6 +7,7 @@ import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
 import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
 import { getAvisosSinLeer } from '@/lib/subastas/avisos';
+import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
 import { AvisosPostor } from '@/components/ordenes/avisos-postor';
 import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
 import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
@@ -76,6 +77,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
             No pudimos marcar el aviso. Intentá de nuevo.
           </p>
         )}
+        {await ReservasPendientes({ userId, rol: 'comprador' })}
         <AvisosPostor avisos={avisos} tab={tabActivo} />
 
         {/* Tabs */}

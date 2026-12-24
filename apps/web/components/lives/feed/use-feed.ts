@@ -102,7 +102,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         if (previas.current.get(r.id) !== 'abierta' || r.estado === 'abierta') continue;
         resuelta = true;
         if (r.estado === 'pagada') {
-          setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis órdenes.`);
+          setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`);
         } else if (r.estado === 'vencida') {
           setAviso(`Se venció tu plazo. ${r.titulo} vuelve a estar en venta.`);
         } else if (r.estado === 'liberada') {

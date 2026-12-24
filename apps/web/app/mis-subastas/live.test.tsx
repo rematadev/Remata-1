@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/client', () => ({ createBrowserSupabaseClient: () => nul
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => null }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'vend-1' } }) }));
 vi.mock('@/lib/subastas/queries', () => ({
-  getSubastasPorVendedor: async () => [{ ...MOCK_SUBASTAS[0], estado: 'pausada' }],
+  getSubastasPorVendedor: async () => [{ ...MOCK_SUBASTAS[0], estado: 'pausada' }, { ...MOCK_SUBASTAS[1], estado: 'cancelada' }],
 }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
   getOrdenesLive: async () => [{
@@ -32,4 +32,15 @@ it('los productos sin subasta aparecen con el botón para subastarlos', async ()
   render(await MisSubastasPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByRole('heading', { name: 'Sin publicar' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Subastar Licuadora de vaso de vidrio' }).getAttribute('href')).toMatch(/^\/publicar\?producto=/);
+});
+
+it('cualquier vendedor puede ir al estudio desde acá', async () => {
+  render(await MisSubastasPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByRole('link', { name: 'Transmitir en vivo' }).getAttribute('href')).toBe('/lives/estudio');
+});
+
+it('la cancelada por una venta en vivo está en Finalizadas', async () => {
+  render(await MisSubastasPage({ searchParams: Promise.resolve({ tab: 'finalizadas' }) }));
+  expect(screen.getByText('Cancelada')).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Finalizadas/ }).textContent).toContain('1');
 });

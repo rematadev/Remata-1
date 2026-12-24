@@ -141,7 +141,7 @@ describe('feed de lives', () => {
     await within(dialogo).findByRole('button', { name: 'Aviso enviado' });
     expect(within(dialogo).queryByRole('button', { name: 'Ya no lo quiero' })).toBeNull();
     act(() => fuente.simular.confirmarPago('sillon'));
-    await screen.findByText(/confirmó tu pago de Bs 650\. Coordiná la entrega en Mis órdenes\./);
+    await screen.findByText(/confirmó tu pago de Bs 650\. Coordiná la entrega en Mis pujas\./);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import MisSubastasPage from './page';
 vi.mock('@/lib/publicar/borradores', () => ({ getBorradores: async () => ({ tipo: 'ok', borradores: [] }) }));
+vi.mock('@/components/lives/reservas-pendientes', () => ({ ReservasPendientes: async () => null }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({ getOrdenesLive: async () => [] }));
 vi.mock('@/components/subastas/feed-realtime-refresher', () => ({ FeedRealtimeRefresher: () => null }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'seller' } }) }));

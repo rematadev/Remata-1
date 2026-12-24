@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Pausas from './pausas';
+import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
 import { SinPublicar } from '@/components/publicar/sin-publicar';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
@@ -10,6 +11,7 @@ import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
 import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
 import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
 import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
+import type { EstadoSubasta } from '@/lib/supabase/types';
 import type { Route } from 'next';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +21,9 @@ const TABS = [
   { key: 'finalizadas', label: 'Finalizadas', filtro: 'finalizada' },
   { key: 'todas', label: 'Todas', filtro: null },
 ] as const;
+
+// Una cancelada también terminó: por ejemplo, cuando el producto se vendió en un live.
+const terminada = (s: { estado: EstadoSubasta }) => s.estado === 'finalizada' || s.estado === 'cancelada';
 
 type TabKey = typeof TABS[number]['key'];
 
@@ -55,13 +60,13 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   const subastasFiltradas = tabConfig.filtro === 'activa'
     ? pausadasAlFinal(todasLasSubastas.filter((s) => estaEnJuego(s.estado)))
     : tabConfig.filtro
-      ? todasLasSubastas.filter((s) => s.estado === tabConfig.filtro)
+      ? todasLasSubastas.filter(terminada)
       : todasLasSubastas;
 
   // Contadores para badges
   const contadores: Record<TabKey, number> = {
     activas: todasLasSubastas.filter((s) => estaEnJuego(s.estado)).length,
-    finalizadas: todasLasSubastas.filter((s) => s.estado === 'finalizada').length,
+    finalizadas: todasLasSubastas.filter(terminada).length,
     todas: todasLasSubastas.length,
   };
 
@@ -79,10 +84,17 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
               Gestioná todas las subastas que publicaste.
             </p>
           </div>
-          <Link href="/publicar" className="button-primary shrink-0 px-5">
-            + Nueva subasta
-          </Link>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Link href={'/lives/estudio' as Route} className="button-secondary px-5">
+              Transmitir en vivo
+            </Link>
+            <Link href="/publicar" className="button-primary px-5">
+              + Nueva subasta
+            </Link>
+          </div>
         </div>
+
+        {await ReservasPendientes({ userId: currentUser.user.id, rol: 'vendedor' })}
 
         {avisos?.error ? (
           <p role="alert">No pudimos consultar las adjudicaciones en revisión.</p>

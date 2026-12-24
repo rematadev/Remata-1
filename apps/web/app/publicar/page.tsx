@@ -44,6 +44,11 @@ export default async function PublicarPage({ searchParams }: PublicarPageProps) 
                 : 'Completá los datos y tu producto entra en subasta inmediatamente.'}
             </p>
           )}
+          {!borrador && (
+            <Link href={'/lives/estudio' as Route} className="button-secondary mt-4 w-full sm:w-auto">
+              Prefiero vender en vivo
+            </Link>
+          )}
         </div>
 
         {/* Formulario */}
