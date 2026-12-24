@@ -10,8 +10,9 @@ const allowedRedirectTargets: AuthRedirectTarget[] = [
 
 export const DEFAULT_AUTH_REDIRECT = '/subastas';
 
-// Exacto: un live no admite otros descendientes.
-const LIVES_PATH = /^\/lives(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+// Rutas exactas: no admiten otros descendientes.
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const EXACT_PATHS = new RegExp(`^/(lives(/estudio)?(/${UUID})?|ordenes/(live/)?${UUID})$`, 'i');
 
 function getRedirectPathname(value: string) {
   if (!value.startsWith('/') || value.startsWith('//')) {
@@ -28,7 +29,7 @@ export function isAllowedAuthRedirect(value: string) {
     return false;
   }
 
-  if (LIVES_PATH.test(pathname)) {
+  if (EXACT_PATHS.test(pathname)) {
     return true;
   }
 
