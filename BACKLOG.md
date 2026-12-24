@@ -113,11 +113,11 @@
 - [ ] Migraciones de lives en el remoto, corte automático y limpieza de fotos
 - [ ] Probar en teléfonos reales (Android y iPhone)
 - [x] El vendedor escribe en el chat desde el estudio
-- [ ] **Moderador del live** (pedido por el usuario): una o dos personas que el vendedor suma a su live para ayudarlo a marcar vendido y moderar el chat
-  - Moderar el chat: ocultar mensajes. Hoy `ocultar_mensaje_live` solo acepta al vendedor
-  - Marcar vendido: confirmar el pago de una reserva. Hoy `confirmar_pago_reserva` solo acepta al vendedor, crea la orden y no se deshace
-  - Por definir: cómo se lo invita y se lo quita, si vale para un live o para todos, cómo sabe el moderador que el pago llegó a la cuenta del vendedor, si ve los datos de la reserva, y registrar quién confirmó cada venta
-  - Propuesta: el moderador no puede comprar en ese live, ni cambiar precios, ni terminarlo
+- [ ] **Próximo, en este orden** (plan y decisiones pendientes en `odd/tasks/lives-lista-y-moderadores.md`):
+  1. Lista de productos del live: ordenada, con precio y descripción, pasar al siguiente y volver a mostrar uno anterior
+  2. Moderadores de chat
+  3. Moderadores de productos: agregar, quitar y modificar
+  4. Marcar vendido por un moderador, si se aprueba
 
 ### Deuda técnica encontrada al construir los lives
 - [ ] `obtener_reputacion` falla siempre (`uuid = text`) y no cuenta las ventas en lives
