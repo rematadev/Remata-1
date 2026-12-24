@@ -10,6 +10,12 @@ const reserva = (id: string, minutos: number, aviso = false): ReservaVendedor =>
   enSubasta: false, titulo: id, foto: null, compradorNombre: 'Rodrigo G.',
 });
 
+describe('mensaje de reserva vencida al confirmar', () => {
+  it('no duplica el punto de un nombre abreviado', () => {
+    expect(mensajeDeConfirmacion('RESERVA_VENCIDA', '', 'Diego R.')).toMatch(/devolvérsela a Diego R\.$/);
+  });
+});
+
 describe('reservas del vendedor', () => {
   it('primero las que avisaron el pago y después las que vencen antes, sin mutar la lista', () => {
     const lista = [reserva('a', 2), reserva('b', 10, true), reserva('c', 4, true), reserva('d', 1)];

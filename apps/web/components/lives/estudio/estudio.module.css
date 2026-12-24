@@ -40,7 +40,8 @@
 .error { color: var(--color-remata-red-live); font-weight: 600; }
 .aviso, .urgente { padding: 0.75rem; border-radius: 0.9rem; background: var(--color-remata-surface-ice); }
 .urgente { display: grid; gap: 0.5rem; border: 2px solid var(--color-remata-red-live); font-weight: 600; }
-.pie { position: sticky; bottom: 4rem; display: grid; padding: 0.75rem 0; background: var(--color-remata-white); }
+.raiz { display: contents; }
+.pie { position: sticky; bottom: var(--nav-inferior, 4.5rem); display: grid; padding: 0.75rem 0; background: var(--color-remata-white); }
 .form { display: grid; gap: 0.75rem; }
 .dos { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .dos > * { flex: 1 1 9rem; }
@@ -65,6 +66,9 @@
 .tira button { display: grid; justify-items: center; align-content: start; gap: 0.15rem; min-height: 2.75rem; padding: 0.5rem; border: 1.5px solid var(--color-remata-line); border-radius: 0.9rem; background: var(--color-remata-white); cursor: pointer; min-width: 0; }
 .tira button[aria-pressed='true'] { border: 2px solid var(--color-remata-accent); background: var(--color-remata-surface-muted); }
 .recorte { max-width: 6.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Un campo enfocado no queda detrás del botón fijo. */
+:global(html):has(.pie) { scroll-padding-bottom: calc(var(--nav-inferior, 4.5rem) + 4.75rem); }
 
 @media (min-width: 48rem) {
   .columnas { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); }

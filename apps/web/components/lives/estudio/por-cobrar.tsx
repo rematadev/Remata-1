@@ -2,7 +2,7 @@
 
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
 import { ordenar, urgentes } from '@/lib/lives/estudio/reservas';
-import type { ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
 import styles from './estudio.module.css';
 
@@ -18,6 +18,35 @@ export function AvisoUrgente({ reservas, ahora, onConfirmar }: Props) {
       </button>
     </div>
   ));
+}
+
+export function Vencidas({ vencidas, onQuitar }: { vencidas: ReservaVencida[]; onQuitar(id: string): void }) {
+  if (!vencidas.length) return null;
+  return (
+    <section className={styles.bloque} aria-label="Reservas vencidas">
+      {vencidas.map((r) => {
+        const monto = formatPrecioCentavos(r.precio, r.moneda);
+        return (
+          <div key={r.id} className={r.pagoReportado ? styles.urgente : styles.aviso}>
+            {r.pagoReportado ? (
+              <p role="alert">
+                {r.compradorNombre ?? 'Un comprador'} avisó que pagó {monto} por {r.titulo}, pero la reserva venció sin tu
+                confirmación. El producto volvió a estar en venta: revisá si te llegó la plata.
+              </p>
+            ) : (
+              <p role="status">
+                Venció la reserva de {r.compradorNombre ?? 'un comprador'} por {r.titulo} ({monto}). El producto volvió a estar
+                en venta.
+              </p>
+            )}
+            <button type="button" className={`${styles.btn} ${styles.sec}`} aria-label={`Entendido, quitar aviso de ${r.titulo}`} onClick={() => onQuitar(r.id)}>
+              Entendido
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {

@@ -2,7 +2,7 @@ import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-
 import type { FinalizarLiveResult, PrepararCanalResult } from '@/lib/lives/action-state';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Json } from '@/lib/supabase/types';
-import type { FuenteEstudio, ProductoCatalogo, ReservaVendedor, Resultado } from './types';
+import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from './types';
 
 export type AccionesLive = {
   prepararCanalLive(liveId: string): Promise<PrepararCanalResult>;
@@ -32,6 +32,8 @@ type FilaReserva = {
 };
 
 const VENDIBLES = ['borrador', 'activo_precio_fijo', 'en_subasta'];
+const AVISAR_VENCIDAS_MS = 24 * 60 * 60_000;
+const MAXIMO_VENCIDAS = 20;
 const SIN_RESPUESTA = 'No pudimos completar la acción. Intentá de nuevo.';
 
 async function leer<T>(consulta: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
@@ -137,6 +139,32 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
           compradorNombre: items.find((i) => i.id === f.live_producto_id)?.comprador_nombre ?? 'Comprador',
         };
       });
+    },
+    async vencidas() {
+      // 'vencida' y no 'liberada': una reserva que soltó el comprador no se avisa.
+      const ultimas = await leer<Pick<FilaReserva, 'id' | 'producto_id' | 'precio' | 'moneda' | 'pago_reportado_en'> & { resuelta_en: string }>(
+        cliente
+          .from('live_reservas')
+          .select('id, producto_id, precio, moneda, pago_reportado_en, resuelta_en')
+          .eq('vendedor_id', userId)
+          .eq('estado', 'vencida')
+          .order('resuelta_en', { ascending: false })
+          .limit(MAXIMO_VENCIDAS),
+      );
+      const desde = Date.now() - AVISAR_VENCIDAS_MS;
+      const filas = ultimas.filter((f) => Date.parse(f.resuelta_en) > desde);
+      if (!filas.length) return [];
+      const productos = await leer<Pick<FilaProducto, 'id' | 'titulo'>>(
+        cliente.from('productos').select('id, titulo').in('id', filas.map((f) => f.producto_id)),
+      );
+      return filas.map((f): ReservaVencida => ({
+        id: f.id,
+        titulo: productos.find((p) => p.id === f.producto_id)?.titulo ?? 'Producto',
+        precio: Number(f.precio),
+        moneda: f.moneda,
+        pagoReportado: f.pago_reportado_en !== null,
+        compradorNombre: null,
+      }));
     },
     suscribirReservas(alCambiar) {
       let cerrado = false;

@@ -16,10 +16,16 @@ const BLOQUEOS = {
     enlace: 'Iniciar sesión',
     href: buildAuthPath('/auth', '/lives/estudio'),
   },
-  no_verificado: {
-    mensaje: 'Verificá tu cuenta y tu celular para transmitir en vivo.',
+  sin_celular: {
+    mensaje: 'Verificá tu celular para transmitir en vivo.',
     enlace: 'Completar verificación',
-    href: buildAuthPath('/auth', '/lives/estudio'),
+    // Manda el código por SMS a una cuenta que ya existe y vuelve acá.
+    href: buildAuthPath('/auth/celular', '/lives/estudio'),
+  },
+  sin_perfil: {
+    mensaje: 'Completá tu perfil para transmitir en vivo.',
+    enlace: 'Completar perfil',
+    href: buildAuthPath('/auth/completar-perfil', '/lives/estudio'),
   },
   restringida: {
     mensaje: 'Tu cuenta está suspendida y por ahora no podés transmitir.',

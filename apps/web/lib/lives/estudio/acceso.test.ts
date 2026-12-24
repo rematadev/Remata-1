@@ -23,8 +23,9 @@ describe('acceso al estudio', () => {
     ['sin sesión', { user: null }, { tipo: 'sin_sesion' }],
     ['sesión ausente según Auth', { authError: { name: 'AuthSessionMissingError' } }, { tipo: 'sin_sesion' }],
     ['Auth caído', { authError: { name: 'AuthRetryableFetchError' } }, { tipo: 'error' }],
-    ['celular sin verificar', { user: { id: 'u' } }, { tipo: 'no_verificado' }],
-    ['sin perfil', { perfil: null }, { tipo: 'no_verificado' }],
+    ['celular sin verificar', { user: { id: 'u' } }, { tipo: 'sin_celular' }],
+    ['sin celular ni perfil', { user: { id: 'u' }, perfil: null }, { tipo: 'sin_celular' }],
+    ['sin perfil', { perfil: null }, { tipo: 'sin_perfil' }],
     ['cuenta restringida', { habilitada: false }, { tipo: 'restringida' }],
   ])('%s', async (_nombre, caso, esperado) => {
     conCliente(caso);

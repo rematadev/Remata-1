@@ -16,6 +16,9 @@ type Props = {
   emision: EstadoEmision;
   camara: Camara;
   vista: ReactNode;
+  /** Otra pestaña tomó la emisión de esta. */
+  desplazada: boolean;
+  otraEmite: boolean;
   /** Avisos y reservas: van arriba del producto. */
   children: ReactNode;
   onTerminar(): void;
@@ -38,11 +41,14 @@ const ROTULO: Record<EstadoEmision['fase'], string> = {
 };
 
 export function EnVivo(props: Props) {
-  const { live, mensajes, emision, camara, vista, children } = props;
+  const { live, mensajes, emision, camara, vista, desplazada, otraEmite, children } = props;
   const [chatOculto, setChatOculto] = useState(false);
   const mostrado = live.productos.find((p) => p.id === live.productoMostradoId) ?? null;
   const visibles = mensajes.filter((m) => !live.mensajesOcultos.includes(m.id));
   const sinEmitir = emision.fase === 'inactiva' || emision.fase === 'fallo';
+  const { falta } = camara;
+  const sinSenal = falta.video && falta.audio ? 'Sin imagen ni sonido' : falta.video ? 'Sin cámara' : falta.audio ? 'Sin micrófono' : null;
+  const rotulo = emision.fase === 'al_aire' && sinSenal ? sinSenal : ROTULO[emision.fase];
 
   return (
     <main className={styles.aire}>
@@ -50,8 +56,8 @@ export function EnVivo(props: Props) {
       <div className={styles.escenario}>
         {vista}
         <div className={styles.barra}>
-          <span className={emision.fase === 'al_aire' ? styles.vivo : styles.pill} role="status">
-            {ROTULO[emision.fase]}
+          <span className={rotulo === ROTULO.al_aire ? styles.vivo : styles.pill} role="status">
+            {rotulo}
           </span>
           <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={props.onTerminar}>
             Terminar
@@ -95,10 +101,16 @@ export function EnVivo(props: Props) {
         {sinEmitir && (
           <div className={styles.urgente}>
             <p role={emision.fase === 'fallo' ? 'alert' : undefined}>
-              {emision.fase === 'fallo' ? emision.error : 'Tu live sigue abierto y no estás transmitiendo.'}
+              {emision.fase === 'fallo'
+                ? emision.error
+                : desplazada && otraEmite
+                  ? 'Esta pestaña dejó de transmitir: ahora se transmite desde otra.'
+                  : otraEmite
+                    ? 'Estás transmitiendo desde otra pestaña. Si transmitís desde acá, la otra deja de emitir.'
+                    : 'Tu live sigue abierto y esta pantalla no está transmitiendo. Si lo estás transmitiendo en otra pestaña o en otro dispositivo, transmitir desde acá puede cortar esa emisión: dejá una sola abierta.'}
             </p>
-            <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={!camara.stream} onClick={props.onTransmitir}>
-              {emision.fase === 'fallo' ? 'Reintentar' : 'Retomar transmisión'}
+            <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={!camara.stream || sinSenal !== null} onClick={props.onTransmitir}>
+              {otraEmite ? 'Transmitir desde esta pestaña' : emision.fase === 'fallo' ? 'Reintentar' : 'Retomar transmisión'}
             </button>
           </div>
         )}

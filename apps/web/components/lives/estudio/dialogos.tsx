@@ -109,6 +109,34 @@ export function AgregarProducto({ disponibles, agregar, onCerrar }: {
   );
 }
 
+export function DescartarLive({ descartar, onCerrar }: { descartar(): Promise<Resultado>; onCerrar(): void }) {
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  return (
+    <Hoja titulo="¿Descartar este live?" etiquetaCerrar="Cerrar sin descartar" onCerrar={onCerrar}>
+      <p>No llegó a salir al aire. Tus productos siguen en tu catálogo y empezás uno nuevo.</p>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={onCerrar}>
+        Conservarlo
+      </button>
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.sec}`}
+        disabled={enviando}
+        onClick={async () => {
+          setEnviando(true);
+          const salida = await descartar();
+          if (salida.ok) return;
+          setError(salida.error);
+          setEnviando(false);
+        }}
+      >
+        {enviando ? 'Descartando…' : 'Descartar'}
+      </button>
+    </Hoja>
+  );
+}
+
 export function TerminarLive({ terminar, onCerrar }: { terminar(): Promise<Resultado>; onCerrar(): void }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);

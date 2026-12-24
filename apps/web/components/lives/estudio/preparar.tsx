@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { Eleccion } from '@/lib/lives/estudio/salir';
 import type { Live, ProductoCatalogo } from '@/lib/lives/estudio/types';
@@ -18,6 +18,7 @@ type Props = {
   ocupado: boolean;
   error: string;
   onSalir(titulo: string, elegidos: Eleccion[]): void;
+  onDescartar(): void;
 };
 
 function Selector({ etiqueta, lista, valor, onElegir }: {
@@ -41,7 +42,7 @@ function Selector({ etiqueta, lista, valor, onElegir }: {
   );
 }
 
-export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir }: Props) {
+export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir, onDescartar }: Props) {
   const [titulo, setTitulo] = useState(live?.titulo ?? '');
   // Solo lo tocado: el resto sale del live que se retoma o del catálogo.
   const [marcas, setMarcas] = useState<Record<string, boolean>>({});
@@ -58,6 +59,21 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
     .filter((f) => f.fijo || marcas[f.id])
     .map((f): Eleccion => ({ productoId: f.id, precio: precios[f.id] ?? f.precio }));
   const cantidad = elegidos.length;
+  const lista = camara.stream !== null && !camara.falta.video && !camara.falta.audio;
+
+  // El botón fijo queda arriba del menú inferior, cuyo alto cambia según el teléfono.
+  useEffect(() => {
+    const menu = document.querySelector<HTMLElement>('[data-bottomnav]');
+    if (!menu || typeof ResizeObserver === 'undefined') return;
+    const medir = () => document.documentElement.style.setProperty('--nav-inferior', `${menu.offsetHeight}px`);
+    const observador = new ResizeObserver(medir);
+    observador.observe(menu);
+    medir();
+    return () => {
+      observador.disconnect();
+      document.documentElement.style.removeProperty('--nav-inferior');
+    };
+  }, []);
 
   return (
     <form
@@ -65,7 +81,7 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!ocupado && camara.stream) onSalir(titulo, elegidos);
+        if (!ocupado && lista) onSalir(titulo, elegidos);
       }}
     >
       <h1>Preparar live</h1>
@@ -87,7 +103,14 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
             Título del live
             <input value={titulo} maxLength={80} readOnly={live !== null} onChange={(e) => setTitulo(e.target.value)} />
           </label>
-          {live && <p className={styles.meta}>Retomás el live que dejaste preparado.</p>}
+          {live && (
+            <>
+              <p className={styles.meta}>Retomás el live que dejaste preparado.</p>
+              <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={ocupado} onClick={onDescartar}>
+                Descartar este live
+              </button>
+            </>
+          )}
           <section className={styles.bloque} aria-labelledby="productos">
             {/* Carga rápida (crear un producto en el momento) se monta junto a este título. */}
             <h2 id="productos">Productos</h2>
@@ -129,7 +152,7 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.pie}>
-        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={!camara.stream || ocupado}>
+        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={!lista || ocupado}>
           {ocupado
             ? 'Conectando el video…'
             : cantidad

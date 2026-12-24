@@ -1,4 +1,4 @@
-import type { EventosLive, FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVendedor, Resultado } from './types';
+import type { EventosLive, FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from './types';
 
 export type OpcionesMock = {
   almacen?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -25,7 +25,7 @@ const CATALOGO: ProductoCatalogo[] = [
   pujaMasAlta: puja as number | null,
 }));
 
-type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number };
+type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[] };
 
 const no = (codigo: string, error: string): Resultado => ({ ok: false, codigo, error });
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
@@ -58,6 +58,11 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     const producto = item(reserva.liveProductoId);
     if (producto) Object.assign(producto, { estado: resultado, venceEn: null });
     if (resultado === 'vendido' && producto) estado.vendidos.push(producto.productoId);
+  }
+
+  function vencerUna({ id, titulo, precio, moneda, pagoReportadoEn, compradorNombre, ...resto }: ReservaVendedor) {
+    cerrar({ id, titulo, precio, moneda, pagoReportadoEn, compradorNombre, ...resto }, 'disponible');
+    (estado.vencidas ??= []).unshift({ id, titulo, precio, moneda, compradorNombre, pagoReportado: pagoReportadoEn !== null });
   }
 
   const vencidas = () => estado.reservas.filter((r) => Date.parse(r.venceEn) <= Date.now());
@@ -117,6 +122,9 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     },
     async reservas() {
       return copia(estado.reservas);
+    },
+    async vencidas() {
+      return copia(estado.vencidas ?? []);
     },
     suscribirReservas(alCambiar) {
       oyentesReservas.add(alCambiar);
@@ -211,7 +219,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
       const reserva = estado.reservas.find((r) => r.id === reservaId);
       if (!reserva) return no('RESERVA_CERRADA', 'La reserva ya está cerrada.');
       if (vencidas().includes(reserva)) {
-        cerrar(reserva, 'disponible');
+        vencerUna(reserva);
         avisar();
         return no('RESERVA_VENCIDA', 'La reserva venció.');
       }
@@ -227,7 +235,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     async vencer() {
       const lista = vencidas();
       if (!lista.length) return;
-      lista.forEach((r) => cerrar(r, 'disponible'));
+      lista.forEach(vencerUna);
       avisar();
     },
   };

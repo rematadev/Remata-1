@@ -29,6 +29,16 @@ export type ReservaVendedor = {
   compradorNombre: string;
 };
 
+/** Una reserva propia que venció sin que se confirmara el pago. */
+export type ReservaVencida = {
+  id: string;
+  titulo: string;
+  precio: number;
+  moneda: string;
+  pagoReportado: boolean;
+  compradorNombre: string | null;
+};
+
 export type Resultado = { ok: true; id?: string } | { ok: false; codigo: string | null; error: string };
 
 export interface FuenteEstudio {
@@ -40,6 +50,7 @@ export interface FuenteEstudio {
   suscribirLive(liveId: string, eventos: EventosLive): () => void;
   catalogo(): Promise<ProductoCatalogo[]>;
   reservas(): Promise<ReservaVendedor[]>;
+  vencidas(): Promise<ReservaVencida[]>;
   suscribirReservas(alCambiar: () => void): () => void;
   crearLive(titulo: string): Promise<Resultado>;
   agregarProducto(liveId: string, productoId: string, precio: number): Promise<Resultado>;

@@ -56,6 +56,23 @@ describe('fuente Supabase del estudio', () => {
     expect(filtros).toContain('productos.vendedor_id=yo');
   });
 
+  it('lista las reservas propias vencidas hace poco, sin las liberadas', async () => {
+    const fila = { producto_id: 'a', precio: '650', moneda: 'BOB', vendedor_id: 'yo' };
+    const reciente = new Date().toISOString();
+    const { cliente, filtros } = clienteFalso({
+      live_reservas: [
+        { ...fila, id: 'r1', estado: 'vencida', pago_reportado_en: 'P', resuelta_en: reciente },
+        { ...fila, id: 'r0', estado: 'vencida', pago_reportado_en: null, resuelta_en: '2020-01-01T00:00:00Z' },
+        { ...fila, id: 'r2', estado: 'liberada', pago_reportado_en: null },
+      ],
+      productos: [{ id: 'a', titulo: 'Sillón' }],
+    });
+    expect(await fuente(cliente).vencidas()).toEqual([
+      { id: 'r1', titulo: 'Sillón', precio: 650, moneda: 'BOB', pagoReportado: true, compradorNombre: null },
+    ]);
+    expect(filtros).toContain('live_reservas.vendedor_id=yo');
+  });
+
   it('lista solo las reservas abiertas como vendedor, con el nombre corto', async () => {
     const reserva = { id: 'r1', live_id: 'l', live_producto_id: 'lp', producto_id: 'a', subasta_id: 's', precio: '650', moneda: 'BOB', vence_en: 'V', pago_reportado_en: null, vendedor_id: 'yo', estado: 'abierta' };
     const { cliente } = clienteFalso({

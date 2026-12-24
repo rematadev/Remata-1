@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { conLimite } from '@/lib/lives/feed/con-limite';
+import { quitarAviso, recordarNombres, sinQuitar } from '@/lib/lives/estudio/avisos-vencidas';
 import type { Reloj } from '@/lib/lives/feed/reloj';
-import type { FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
 
 const PAUSA_RELEER_MS = 8000;
 const PAUSA_VENCER_MS = 5000;
@@ -17,10 +18,11 @@ export type Datos = {
   live: Live | null;
   catalogo: ProductoCatalogo[];
   reservas: ReservaVendedor[];
+  vencidas: ReservaVencida[];
   mensajes: Mensaje[];
 };
 
-const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, live: null, catalogo: [], reservas: [], mensajes: [] };
+const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, live: null, catalogo: [], reservas: [], vencidas: [], mensajes: [] };
 
 export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
   const [datos, setDatos] = useState<Datos>(INICIAL);
@@ -38,16 +40,19 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
         return;
       }
       const id = seguido.current;
-      const [live, catalogo, abiertas, mensajes] = await conLimite(
+      const [live, catalogo, abiertas, vencidas, mensajes] = await conLimite(
         Promise.all([
           id ? fuente.obtener(id) : fuente.liveAbierto(),
           fuente.catalogo(),
           fuente.reservas(),
+          fuente.vencidas(),
           id ? fuente.mensajes(id) : Promise.resolve([]),
         ]),
       );
       if (mio !== turno.current) return;
       if (live) seguido.current = live.id;
+      recordarNombres(abiertas);
+      const avisos = sinQuitar(vencidas);
       // Un live que se venía mirando y ya no se ve está cerrado.
       setDatos((d) => ({
         cargando: false,
@@ -56,6 +61,7 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
         live: live ?? (d.live ? { ...d.live, estado: 'finalizado' } : null),
         catalogo,
         reservas: abiertas,
+        vencidas: avisos,
         mensajes,
       }));
     } catch (error) {
@@ -125,5 +131,10 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
     void releer();
   }, [releer]);
 
-  return { ...datos, releer, olvidar };
+  const quitarVencida = useCallback((id: string) => {
+    quitarAviso(id);
+    setDatos((d) => ({ ...d, vencidas: d.vencidas.filter((r) => r.id !== id) }));
+  }, []);
+
+  return { ...datos, releer, olvidar, quitarVencida };
 }

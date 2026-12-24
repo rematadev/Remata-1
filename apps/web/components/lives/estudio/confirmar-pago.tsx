@@ -10,18 +10,30 @@ import styles from './estudio.module.css';
 type Props = {
   reserva: ReservaVendedor;
   vencida: boolean;
+  /** Ya no figura entre las reservas abiertas. */
+  cerrada: boolean;
   confirmar(reservaId: string): Promise<Resultado>;
   onVendido(reserva: ReservaVendedor): void;
   onCerrar(): void;
 };
 
-export function ConfirmarPago({ reserva, vencida, confirmar, onVendido, onCerrar }: Props) {
+const CERRADA = 'Esta reserva ya se cerró: el comprador la liberó o se resolvió desde otro lado. Desde acá no se registró ninguna venta.';
+
+export function ConfirmarPago({ reserva, vencida, cerrada, confirmar, onVendido, onCerrar }: Props) {
   const [recibida, setRecibida] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState<{ codigo: string | null; error: string } | null>(null);
   const monto = formatPrecioCentavos(reserva.precio, reserva.moneda);
-  const problema = fallo ?? (vencida && !enviando ? { codigo: 'RESERVA_VENCIDA', error: '' } : null);
-  const definitivo = problema?.codigo === 'RESERVA_VENCIDA' || problema?.codigo === 'RESERVA_CERRADA';
+  const esDefinitivo = (p: { codigo: string | null } | null) => p?.codigo === 'RESERVA_VENCIDA' || p?.codigo === 'RESERVA_CERRADA';
+  const porFuera = enviando
+    ? null
+    : vencida
+      ? { codigo: 'RESERVA_VENCIDA', error: '' }
+      : cerrada
+        ? { codigo: 'RESERVA_CERRADA', error: CERRADA }
+        : null;
+  const problema = esDefinitivo(fallo) ? fallo : (porFuera ?? fallo);
+  const definitivo = esDefinitivo(problema);
 
   async function enviar() {
     setEnviando(true);

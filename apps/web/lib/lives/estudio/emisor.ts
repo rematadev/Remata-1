@@ -2,7 +2,8 @@ import { conLimite } from '@/lib/lives/feed/con-limite';
 import { encuadrar } from './encuadre';
 
 export type Credenciales = { ingestEndpoint: string; streamKey: string };
-export type Medios = { video: MediaStream; audio: MediaStream; ancho: number; alto: number };
+/** null: se perdió esa fuente y se sigue con la otra. */
+export type Medios = { video: MediaStream | null; audio: MediaStream | null; ancho: number; alto: number };
 
 export type Emisor = {
   /** Resuelve recién cuando el video está conectado. */
@@ -56,10 +57,18 @@ export function crearEmisorIvs(cargar: () => Promise<SdkEmision> = cargarSdk, li
     let lienzo = { width: 480, height: 852 };
     let destruido = false;
     let conectado = false;
+    let conVideo = false;
+    let conAudio = false;
 
     async function poner(medios: Medios) {
-      await cliente?.addVideoInputDevice(medios.video, CAMARA, encuadrar(medios.ancho, medios.alto, lienzo));
-      await cliente?.addAudioInputDevice(medios.audio, MICROFONO);
+      if (medios.video) {
+        await cliente?.addVideoInputDevice(medios.video, CAMARA, encuadrar(medios.ancho, medios.alto, lienzo));
+        conVideo = true;
+      }
+      if (medios.audio) {
+        await cliente?.addAudioInputDevice(medios.audio, MICROFONO);
+        conAudio = true;
+      }
     }
 
     function destruir() {
@@ -113,12 +122,13 @@ export function crearEmisorIvs(cargar: () => Promise<SdkEmision> = cargarSdk, li
         }
       },
       async cambiarMedios(medios) {
-        cliente?.removeVideoInputDevice(CAMARA);
-        cliente?.removeAudioInputDevice(MICROFONO);
+        if (conVideo) cliente?.removeVideoInputDevice(CAMARA);
+        if (conAudio) cliente?.removeAudioInputDevice(MICROFONO);
+        conVideo = conAudio = false;
         await poner(medios);
       },
       encuadrar(ancho, alto) {
-        cliente?.updateVideoDeviceComposition(CAMARA, encuadrar(ancho, alto, lienzo));
+        if (conVideo) cliente?.updateVideoDeviceComposition(CAMARA, encuadrar(ancho, alto, lienzo));
       },
       destruir,
     };

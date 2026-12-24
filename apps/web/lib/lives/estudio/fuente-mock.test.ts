@@ -61,3 +61,15 @@ describe('estudio de muestra', () => {
     expect((await fuente.obtener(liveId))!.productos[0].estado).toBe('disponible');
   });
 });
+
+describe('estudio de muestra, vencidas', () => {
+  it('lista las que vencieron, con el aviso de pago', async () => {
+    vi.useFakeTimers();
+    const { fuente } = await alAire();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await fuente.vencidas()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await fuente.vencer();
+    expect(await fuente.vencidas()).toMatchObject([{ compradorNombre: 'Rodrigo G.', precio: 650, pagoReportado: true }]);
+  });
+});

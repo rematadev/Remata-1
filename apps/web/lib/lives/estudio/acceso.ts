@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 export type AccesoEstudio =
   /** userId null: datos de muestra en desarrollo, sin Supabase. */
   | { tipo: 'listo'; userId: string | null }
-  | { tipo: 'sin_sesion' | 'no_verificado' | 'restringida' | 'error' };
+  | { tipo: 'sin_sesion' | 'sin_celular' | 'sin_perfil' | 'restringida' | 'error' };
 
 const SIN_SESION = ['AuthSessionMissingError', 'AuthInvalidJwtError'];
 
@@ -25,6 +25,8 @@ export async function accesoEstudio(): Promise<AccesoEstudio> {
 
   const perfil = await supabase.from('usuarios').select('id').eq('id', user.id).maybeSingle();
   if (perfil.error) return { tipo: 'error' };
-  if (!user.phone_confirmed_at || !perfil.data) return { tipo: 'no_verificado' };
+  // El celular primero: completar el perfil no lo verifica.
+  if (!user.phone_confirmed_at) return { tipo: 'sin_celular' };
+  if (!perfil.data) return { tipo: 'sin_perfil' };
   return { tipo: 'listo', userId: user.id };
 }

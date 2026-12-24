@@ -97,6 +97,23 @@ describe('emisor IVS', () => {
     expect(sdk.create).not.toHaveBeenCalled();
   });
 
+  it('sigue con lo que quede si se pierde la cámara o el micrófono', async () => {
+    const { sdk, cliente } = sdkFalso();
+    const emisor = crearEmisorIvs(async () => sdk)(() => {});
+    await emisor.iniciar(credenciales, medios);
+    vi.clearAllMocks();
+    await emisor.cambiarMedios({ ...medios, video: null });
+    expect(cliente.removeVideoInputDevice).toHaveBeenCalledWith('camara');
+    expect(cliente.addVideoInputDevice).not.toHaveBeenCalled();
+    expect(cliente.addAudioInputDevice).toHaveBeenCalledWith(stream, 'microfono');
+    emisor.encuadrar(1280, 720);
+    expect(cliente.updateVideoDeviceComposition).not.toHaveBeenCalled();
+    await emisor.cambiarMedios({ ...medios, audio: null });
+    expect(cliente.removeVideoInputDevice).toHaveBeenCalledTimes(1);
+    expect(cliente.addVideoInputDevice).toHaveBeenCalled();
+    expect(cliente.stopBroadcast).not.toHaveBeenCalled();
+  });
+
   it('cambia de cámara y reencuadra sin cortar la emisión', async () => {
     const { sdk, cliente } = sdkFalso();
     const emisor = crearEmisorIvs(async () => sdk)(() => {});

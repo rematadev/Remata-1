@@ -3,17 +3,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Estudio } from './estudio';
 import type { CrearEmisor } from '@/lib/lives/estudio/emisor';
 import { crearFuenteEstudioMock } from '@/lib/lives/estudio/fuente-mock';
-import type { FuenteEstudio, ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { FuenteEstudio, ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
 
 vi.mock('@/lib/lives/actions', () => ({ prepararCanalLive: vi.fn(), finalizarLive: vi.fn() }));
 
-const pistas: { stop: ReturnType<typeof vi.fn>; enabled: boolean; kind: string }[] = [];
-function flujo() {
-  const nuevas = ['video', 'audio'].map((kind) => ({ kind, enabled: true, stop: vi.fn(), addEventListener() {}, getSettings: () => ({}) }));
-  pistas.push(...nuevas);
-  return { getTracks: () => nuevas, getVideoTracks: () => [nuevas[0]], getAudioTracks: () => [nuevas[1]] };
+type Pista = { kind: string; enabled: boolean; stop: ReturnType<typeof vi.fn>; alTerminar: () => void; addEventListener(e: string, fn: () => void): void; getSettings(): object };
+const pistas: Pista[] = [];
+class Flujo {
+  constructor(readonly t: Pista[]) {}
+  getTracks() { return this.t; }
+  getVideoTracks() { return this.t.filter((p) => p.kind === 'video'); }
+  getAudioTracks() { return this.t.filter((p) => p.kind === 'audio'); }
 }
-const getUserMedia = vi.fn(async () => flujo());
+function flujo(pedido?: MediaStreamConstraints) {
+  const nuevas = (['video', 'audio'] as const).filter((kind) => !pedido || pedido[kind]).map((kind): Pista => {
+    const pista: Pista = {
+      kind, enabled: true, stop: vi.fn(), alTerminar: () => {},
+      addEventListener: (_e, fn) => void (pista.alTerminar = fn),
+      getSettings: () => ({}),
+    };
+    return pista;
+  });
+  pistas.push(...nuevas);
+  return new Flujo(nuevas);
+}
+const getUserMedia = vi.fn(async (pedido?: MediaStreamConstraints) => flujo(pedido));
 
 let ordenLlamadas: string[] = [];
 const emisor = { iniciar: vi.fn(async () => void ordenLlamadas.push('video')), cambiarMedios: vi.fn(async () => {}), encuadrar: vi.fn(), destruir: vi.fn() };
@@ -56,7 +70,8 @@ beforeEach(() => {
   pistas.length = 0;
   ordenLlamadas = [];
   vi.clearAllMocks();
-  vi.stubGlobal('MediaStream', class { constructor(readonly t: unknown[]) {} });
+  vi.stubGlobal('MediaStream', Flujo);
+  localStorage.clear();
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -316,5 +331,202 @@ describe('en vivo', () => {
     visible.mockReturnValue('visible');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(screen.getByText(/estuvo en segundo plano/)).toBeInTheDocument();
+  });
+});
+
+const vencida = (cambios: Partial<ReservaVencida> = {}): ReservaVencida => ({
+  id: 'r1', titulo: 'Sillón tapizado azul', precio: 650, moneda: 'BOB', pagoReportado: false, compradorNombre: null, ...cambios,
+});
+
+/** Una fuente con reservas que el test mueve a mano; `avisar` hace releer como Realtime. */
+async function conReservas() {
+  const fuente = nuevaFuente();
+  const live = await abrirLive(fuente);
+  const datos = { abiertas: [] as ReservaVendedor[], vencidas: [] as ReservaVencida[] };
+  fuente.reservas = async () => datos.abiertas;
+  fuente.vencidas = async () => datos.vencidas;
+  const avisar = () => act(async () => void window.dispatchEvent(new Event('online')));
+  return { fuente, datos, avisar, ...live };
+}
+
+describe('reserva vencida', () => {
+  it('deja un aviso con comprador, producto y monto hasta que se descarta, también tras recargar', async () => {
+    const { fuente, datos, avisar } = await conReservas();
+    datos.abiertas = [reserva()];
+    const primera = montar(fuente);
+    await screen.findByRole('region', { name: /Por cobrar/ });
+    datos.abiertas = [];
+    datos.vencidas = [vencida()];
+    await avisar();
+    const aviso = await screen.findByRole('region', { name: 'Reservas vencidas' });
+    expect(aviso).toHaveTextContent('Venció la reserva de Rodrigo G. por Sillón tapizado azul (Bs 650). El producto volvió a estar en venta.');
+    expect(aviso).not.toHaveTextContent('Revisá si te llegó la plata');
+    primera.unmount();
+    const segunda = montar(fuente);
+    expect(await screen.findByRole('region', { name: 'Reservas vencidas' })).toHaveTextContent('Rodrigo G.');
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido, quitar aviso de Sillón tapizado azul' }));
+    expect(screen.queryByRole('region', { name: 'Reservas vencidas' })).toBeNull();
+    segunda.unmount();
+    montar(fuente);
+    await screen.findByRole('button', { name: 'Retomar transmisión' });
+    expect(screen.queryByRole('region', { name: 'Reservas vencidas' })).toBeNull();
+  });
+
+  it('es más fuerte si el comprador avisó que pagó, aunque venciera sin la pantalla abierta', async () => {
+    const { fuente, datos } = await conReservas();
+    datos.vencidas = [vencida({ pagoReportado: true })];
+    montar(fuente);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Un comprador avisó que pagó Bs 650 por Sillón tapizado azul, pero la reserva venció sin tu confirmación. El producto volvió a estar en venta: revisá si te llegó la plata.',
+    );
+  });
+
+  it('una reserva que soltó el comprador no se muestra como vencida', async () => {
+    const { fuente, datos, avisar } = await conReservas();
+    datos.abiertas = [reserva()];
+    montar(fuente);
+    await screen.findByRole('region', { name: /Por cobrar/ });
+    datos.abiertas = [];
+    await avisar();
+    await waitFor(() => expect(screen.queryByRole('region', { name: /Por cobrar/ })).toBeNull());
+    expect(screen.queryByText(/Venció la reserva/)).toBeNull();
+  });
+
+  it('el diálogo abierto dice que la reserva se cerró y deja de ofrecer la venta', async () => {
+    const { fuente, datos, avisar } = await conReservas();
+    datos.abiertas = [reserva()];
+    montar(fuente);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pago de Rodrigo G.' }));
+    datos.abiertas = [];
+    await avisar();
+    const dialogo = screen.getByRole('dialog', { name: '¿Te llegó la plata?' });
+    await waitFor(() => expect(dialogo).toHaveTextContent('Esta reserva ya se cerró'));
+    expect(within(dialogo).queryByRole('button', { name: 'Confirmar venta' })).toBeNull();
+  });
+});
+
+describe('cámara o micrófono perdidos', () => {
+  const perder = (kind: string) => act(async () => pistas.find((p) => p.kind === kind)!.alTerminar());
+
+  it.each([
+    ['video', 'audio', 'Sin cámara', /no te ven\./, 'Recuperar cámara'],
+    ['audio', 'video', 'Sin micrófono', /no te escuchan\./, 'Recuperar micrófono'],
+  ])('al perder %s lo dice, conserva %s y deja recuperarlo', async (perdido, otro, rotulo, mensaje, boton) => {
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    montar(fuente);
+    await retomar();
+    await perder(perdido);
+    expect(screen.queryByText('En vivo')).toBeNull();
+    expect(screen.getByText(rotulo)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(mensaje);
+    expect(pistas.find((p) => p.kind === otro)!.stop).not.toHaveBeenCalled();
+    expect((await fuente.liveAbierto())!.estado).toBe('en_vivo');
+    expect(screen.getByRole('button', { name: /^Mostrar Lámpara/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: boton }));
+    await waitFor(() => expect(screen.getByText('En vivo')).toBeInTheDocument());
+    expect(getUserMedia.mock.lastCall![0]).toMatchObject({ [otro]: false });
+    expect(pistas.find((p) => p.kind === otro)!.stop).not.toHaveBeenCalled();
+    expect(emisor.cambiarMedios).toHaveBeenCalled();
+  });
+
+  it('al perder los dos dice que no lo ven ni lo escuchan', async () => {
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    montar(fuente);
+    await retomar();
+    await perder('video');
+    await perder('audio');
+    expect(screen.getByRole('alert')).toHaveTextContent('no te ven ni te escuchan');
+    expect(screen.queryByText('En vivo')).toBeNull();
+    expect((await fuente.liveAbierto())!.estado).toBe('en_vivo');
+  });
+});
+
+describe('foco al aire', () => {
+  it('deja inerte lo de afuera del estudio y lo devuelve al salir', async () => {
+    const menu = document.body.appendChild(document.createElement('nav'));
+    menu.innerHTML = '<a href="/subastas">Subastas</a>';
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    const vista = montar(fuente);
+    await screen.findByRole('button', { name: 'Retomar transmisión' });
+    expect(menu).toHaveAttribute('inert');
+    vista.unmount();
+    expect(menu).not.toHaveAttribute('inert');
+    menu.remove();
+  });
+});
+
+describe('dos pestañas', () => {
+  const otra = () => new BroadcastChannel('remata-estudio');
+
+  it('avisa que retomar es tomar el control', async () => {
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    montar(fuente);
+    expect(await screen.findByText(/otra pestaña o en otro dispositivo/)).toBeInTheDocument();
+  });
+
+  it('avisa a las otras al tomar el control y deja de emitir si otra lo toma', async () => {
+    const fuente = nuevaFuente();
+    const { liveId } = await abrirLive(fuente);
+    const canal = otra();
+    const recibidos: unknown[] = [];
+    canal.onmessage = (e) => recibidos.push(e.data);
+    montar(fuente);
+    await retomar();
+    await waitFor(() => expect(recibidos).toContainEqual(expect.objectContaining({ tipo: 'tomo', liveId })));
+    canal.postMessage({ tipo: 'tomo', liveId });
+    expect(await screen.findByText(/Esta pestaña dejó de transmitir/)).toBeInTheDocument();
+    expect(screen.queryByText('En vivo')).toBeNull();
+    expect(emisor.destruir).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Transmitir desde esta pestaña' })).toBeEnabled();
+    canal.postMessage({ tipo: 'solte', liveId });
+    expect(await screen.findByRole('button', { name: 'Retomar transmisión' })).toBeInTheDocument();
+    expect(screen.queryByText(/Esta pestaña dejó de transmitir/)).toBeNull();
+    canal.close();
+  });
+
+  it('una pantalla de preparar atrasada no toma un live que ya está al aire', async () => {
+    const fuente = nuevaFuente();
+    const { liveId } = await abrirLive(fuente, false);
+    fuente.suscribirLive = () => () => {};
+    montar(fuente);
+    const salir = await screen.findByRole('button', { name: /Salir en vivo/ });
+    await waitFor(() => expect(salir).toBeEnabled());
+    await fuente.iniciar(liveId);
+    const preparar = vi.spyOn(fuente, 'prepararCanal');
+    fireEvent.click(salir);
+    expect(await screen.findByRole('button', { name: 'Retomar transmisión' })).toBeInTheDocument();
+    expect(preparar).not.toHaveBeenCalled();
+    expect(screen.queryByText('En vivo')).toBeNull();
+  });
+});
+
+describe('descartar un live preparado', () => {
+  it('pide confirmación, lo finaliza y deja empezar de cero', async () => {
+    const fuente = nuevaFuente();
+    const { liveId } = await abrirLive(fuente, false);
+    const finalizar = vi.spyOn(fuente, 'finalizar');
+    montar(fuente);
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar este live' }));
+    const dialogo = screen.getByRole('dialog', { name: '¿Descartar este live?' });
+    expect(finalizar).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(screen.getByLabelText('Título del live')).toHaveValue(''));
+    expect(finalizar).toHaveBeenCalledWith(liveId);
+    expect(screen.queryByRole('heading', { name: 'Tu live terminó' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /Sillón/ })).not.toBeChecked();
+    expect(await fuente.liveAbierto()).toBeNull();
+  });
+});
+
+describe('preparar, estructura', () => {
+  it('tiene una sola región principal que contiene el formulario', async () => {
+    montar(nuevaFuente());
+    const titulo = await screen.findByLabelText('Título del live');
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByRole('main')).toContainElement(titulo);
   });
 });

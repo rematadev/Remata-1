@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
+import { aislar } from '@/lib/lives/estudio/aislar';
 import { MENSAJES_CAMARA } from '@/lib/lives/estudio/camara';
 import { crearEmision, type Emision, type EstadoEmision } from '@/lib/lives/estudio/emision';
 import { crearEmisor as emisorReal, type CrearEmisor, type Medios } from '@/lib/lives/estudio/emisor';
@@ -13,13 +14,14 @@ import type { FuenteEstudio, ReservaVendedor, Resultado } from '@/lib/lives/estu
 import type { ProductoLive } from '@/lib/lives/feed/types';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { ConfirmarPago } from './confirmar-pago';
-import { AgregarProducto, CambiarPrecio, TerminarLive } from './dialogos';
+import { AgregarProducto, CambiarPrecio, DescartarLive, TerminarLive } from './dialogos';
 import { EnVivo } from './en-vivo';
-import { AvisoUrgente, PorCobrar } from './por-cobrar';
+import { AvisoUrgente, PorCobrar, Vencidas } from './por-cobrar';
 import { Preparar } from './preparar';
 import { useAlAire } from './use-al-aire';
 import { useCamara } from './use-camara';
 import { useEstudio } from './use-estudio';
+import { usePestanas } from './use-pestanas';
 import { VistaPrevia } from './vista-previa';
 import styles from './estudio.module.css';
 
@@ -58,7 +60,13 @@ function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta
 type Dialogo =
   | { tipo: 'pago'; reserva: ReservaVendedor }
   | { tipo: 'precio'; producto: ProductoLive }
-  | { tipo: 'agregar' | 'terminar' };
+  | { tipo: 'agregar' | 'terminar' | 'descartar' };
+
+const PERDIDA = {
+  video: { que: 'Se perdió la cámara.', efecto: 'Los compradores no te ven.', boton: 'Recuperar cámara' },
+  audio: { que: 'Se perdió el micrófono.', efecto: 'Los compradores no te escuchan.', boton: 'Recuperar micrófono' },
+  todo: { que: 'Se perdieron la cámara y el micrófono.', efecto: 'Los compradores no te ven ni te escuchan.', boton: 'Recuperar cámara y micrófono' },
+};
 
 function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDado }: Omit<EstudioProps, 'userId' | 'fuente'> & { fuente: FuenteEstudio }) {
   const [reloj] = useState(() => {
@@ -80,13 +88,19 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   const stream = useRef<MediaStream | null>(null);
   stream.current = camara.stream;
   const transmision = useRef<Emision | null>(null);
+  const descartado = useRef<string | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
+  const [desplazada, setDesplazada] = useState(false);
 
   const medios = useCallback((): Medios | null => {
     const actual = stream.current;
     if (!actual) return null;
+    const video = actual.getVideoTracks();
+    const audio = actual.getAudioTracks();
+    if (!video.length && !audio.length) return null;
     return {
-      video: new MediaStream(actual.getVideoTracks()),
-      audio: new MediaStream(actual.getAudioTracks()),
+      video: video.length ? new MediaStream(video) : null,
+      audio: audio.length ? new MediaStream(audio) : null,
       ...medidas.current,
     };
   }, []);
@@ -109,7 +123,8 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   }, [reloj, relojDado]);
 
   const { live, habilitada, releer } = estudio;
-  const cerrado = live?.estado === 'finalizado';
+  // Un live que se acaba de descartar acá no es un cierre ajeno.
+  const cerrado = live?.estado === 'finalizado' && live.id !== descartado.current;
   const sinCamara = !habilitada || terminado !== null || cerrado;
 
   const { abrir, apagar } = camara;
@@ -145,8 +160,21 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
   const transmitiendo = ['conectando', 'al_aire', 'reconectando'].includes(emision.fase);
   const alAire = useAlAire(transmitiendo, () => setDialogo({ tipo: 'terminar' }));
 
+  const { otraEmite, tomar } = usePestanas(live && !cerrado ? live.id : null, transmitiendo, () => {
+    transmision.current?.detener();
+    setDesplazada(true);
+  });
+
+  const alAireEnPantalla = habilitada && !terminado && live?.estado === 'en_vivo';
+  useEffect(() => {
+    if (alAireEnPantalla && raiz.current) return aislar(raiz.current);
+  }, [alAireEnPantalla]);
+
   async function transmitir(liveId: string) {
     transmision.current?.detener();
+    setDesplazada(false);
+    // Las otras pestañas tienen que soltar la emisión antes de que esta conecte.
+    tomar(liveId);
     transmision.current = crearEmision({
       liveId,
       fuente,
@@ -169,6 +197,9 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
       const armado = await prepararLive(fuente, { live, titulo, elegidos, catalogo: estudio.catalogo });
       if (!armado.ok) {
         setError(armado.error);
+        await releer();
+      } else if ((await fuente.obtener(armado.liveId))?.estado === 'en_vivo') {
+        // Se inició desde otro lado: tomar esa emisión se pide a propósito.
         await releer();
       } else {
         await transmitir(armado.liveId);
@@ -211,11 +242,32 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
     }
   }
 
+  async function descartar(liveId: string): Promise<Resultado> {
+    descartado.current = liveId;
+    let salida: Resultado;
+    try {
+      salida = await fuente.finalizar(liveId);
+    } catch (e) {
+      console.error('estudio: no se pudo descartar el live', e);
+      salida = { ok: false, codigo: null, error: 'No pudimos descartar el live. Intentá de nuevo.' };
+    }
+    if (!salida.ok) {
+      descartado.current = null;
+      return salida;
+    }
+    setDialogo(null);
+    setError('');
+    setEmision({ fase: 'inactiva' });
+    estudio.olvidar();
+    return salida;
+  }
+
   const ahora = reloj.ahora();
   const confirmar = (reserva: ReservaVendedor) => setDialogo({ tipo: 'pago', reserva });
   const cobros = (
     <>
       <p role="status" className={aviso ? styles.aviso : styles.sr}>{aviso}</p>
+      <Vencidas vencidas={estudio.vencidas} onQuitar={estudio.quitarVencida} />
       <AvisoUrgente reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
       <PorCobrar reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
     </>
@@ -229,11 +281,21 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
       }}
     />
   );
-  const falloCamara = camara.fallo && (
+  const { falta } = camara;
+  const perdido = (camara.stream ? falta.video || falta.audio : transmitiendo)
+    ? PERDIDA[falta.video && falta.audio ? 'todo' : falta.video ? 'video' : 'audio']
+    : null;
+  const falloCamara = (perdido || camara.fallo) && (
     <div className={styles.urgente}>
-      <p role="alert">{MENSAJES_CAMARA[camara.fallo]}</p>
-      <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={() => void camara.abrir()}>
-        Reintentar cámara
+      {perdido && (
+        <p role="alert">
+          {perdido.que}{' '}
+          {live?.estado === 'en_vivo' ? `${perdido.efecto} El live y las ventas siguen abiertos.` : 'Recuperala para salir en vivo.'}
+        </p>
+      )}
+      {camara.fallo && <p role={perdido ? undefined : 'alert'}>{MENSAJES_CAMARA[camara.fallo]}</p>}
+      <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={() => void camara.recuperar()}>
+        {perdido?.boton ?? 'Reintentar cámara'}
       </button>
     </div>
   );
@@ -285,6 +347,8 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
         emision={emision}
         camara={camara}
         vista={vista}
+        desplazada={desplazada}
+        otraEmite={otraEmite}
         onTerminar={() => setDialogo({ tipo: 'terminar' })}
         onTransmitir={() => void transmitir(live.id)}
         onMostrar={(id) => void avisar(() => fuente.mostrar(live.id, id))}
@@ -304,7 +368,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
     );
   } else {
     contenido = (
-      <>
+      <main>
         <div className={styles.pagina}>
           {avisos}
           {emision.fase === 'fallo' && <p role="alert" className={styles.error}>{emision.error}</p>}
@@ -319,19 +383,21 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
           ocupado={ocupado}
           error={error}
           onSalir={(titulo, elegidos) => void salir(titulo, elegidos)}
+          onDescartar={() => setDialogo({ tipo: 'descartar' })}
         />
-      </>
+      </main>
     );
   }
 
   const enLive = new Set(live?.productos.map((p) => p.productoId));
   return (
-    <>
+    <div ref={raiz} className={styles.raiz}>
       {contenido}
       {dialogo?.tipo === 'pago' && (
         <ConfirmarPago
           reserva={dialogo.reserva}
           vencida={Date.parse(dialogo.reserva.venceEn) <= ahora}
+          cerrada={!estudio.reservas.some((r) => r.id === dialogo.reserva.id)}
           confirmar={(id) => fuente.confirmarPago(id)}
           onVendido={(r) => {
             setDialogo(null);
@@ -359,6 +425,7 @@ function Sala({ fuente, ahoraServidor, crearEmisor = emisorReal, reloj: relojDad
         />
       )}
       {live && dialogo?.tipo === 'terminar' && <TerminarLive terminar={() => terminar(live.id)} onCerrar={() => setDialogo(null)} />}
-    </>
+      {live && dialogo?.tipo === 'descartar' && <DescartarLive descartar={() => descartar(live.id)} onCerrar={() => setDialogo(null)} />}
+    </div>
   );
 }

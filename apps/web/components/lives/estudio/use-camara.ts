@@ -10,7 +10,11 @@ export type Camara = {
   microfonos: MediaDeviceInfo[];
   eleccion: Eleccion;
   silenciado: boolean;
+  /** Lo que hoy no llega a la emisión. */
+  falta: { video: boolean; audio: boolean };
   abrir(cambio?: Eleccion): Promise<void>;
+  /** Vuelve a pedir solo lo que se perdió, sin cortar lo que sigue andando. */
+  recuperar(): Promise<void>;
   girar(): void;
   silenciar(valor: boolean): void;
   apagar(): void;
@@ -36,6 +40,19 @@ export function useCamara(): Camara {
     setStream(null);
   }, []);
 
+  // Perder una pista no apaga la otra: la emisión sigue con lo que quede.
+  const vigilar = useCallback((nuevo: MediaStream) => {
+    nuevo.getTracks().forEach((pista) =>
+      pista.addEventListener('ended', () => {
+        const puesto = actual.current;
+        if (!puesto?.getTracks().includes(pista)) return;
+        const resto = new MediaStream(puesto.getTracks().filter((t) => t !== pista));
+        actual.current = resto;
+        setStream(resto);
+      }),
+    );
+  }, []);
+
   const abrir = useCallback(async (cambio: Eleccion = {}) => {
     const mio = ++pedido.current;
     elegido.current = { ...elegido.current, ...cambio };
@@ -49,13 +66,7 @@ export function useCamara(): Camara {
       const nuevo = await navigator.mediaDevices.getUserMedia(restricciones(elegido.current));
       if (mio !== pedido.current) return parar(nuevo);
       nuevo.getAudioTracks().forEach((t) => (t.enabled = !mudo.current));
-      nuevo.getTracks().forEach((t) =>
-        t.addEventListener('ended', () => {
-          if (actual.current !== nuevo) return;
-          apagar();
-          setFallo('otro');
-        }),
-      );
+      vigilar(nuevo);
       actual.current = nuevo;
       setStream(nuevo);
       const lista = await navigator.mediaDevices.enumerateDevices();
@@ -65,7 +76,32 @@ export function useCamara(): Camara {
       setStream(null);
       setFallo(clasificarFalloCamara(error));
     }
-  }, [apagar]);
+  }, [vigilar]);
+
+  const recuperar = useCallback(async () => {
+    const puesto = actual.current;
+    if (!puesto?.getTracks().length) return abrir();
+    const video = !puesto.getVideoTracks().length;
+    const audio = !puesto.getAudioTracks().length;
+    if (!video && !audio) return;
+    const mio = ++pedido.current;
+    // El dispositivo elegido puede ser el que se desconectó.
+    elegido.current = { ...elegido.current, ...(video && { camaraId: undefined }), ...(audio && { microfonoId: undefined }) };
+    setEleccion(elegido.current);
+    setFallo(null);
+    try {
+      const pedir = restricciones(elegido.current);
+      const nuevo = await navigator.mediaDevices.getUserMedia({ video: video && pedir.video, audio: audio && pedir.audio });
+      if (mio !== pedido.current) return parar(nuevo);
+      nuevo.getAudioTracks().forEach((t) => (t.enabled = !mudo.current));
+      vigilar(nuevo);
+      const junto = new MediaStream([...(actual.current?.getTracks() ?? []), ...nuevo.getTracks()]);
+      actual.current = junto;
+      setStream(junto);
+    } catch (error) {
+      if (mio === pedido.current) setFallo(clasificarFalloCamara(error));
+    }
+  }, [abrir, vigilar]);
 
   useEffect(() => apagar, [apagar]);
 
@@ -78,7 +114,9 @@ export function useCamara(): Camara {
     microfonos: dispositivos.filter((d) => d.kind === 'audioinput' && d.deviceId),
     eleccion,
     silenciado,
+    falta: { video: !stream?.getVideoTracks().length, audio: !stream?.getAudioTracks().length },
     abrir,
+    recuperar,
     girar() {
       const puesta = elegido.current.camaraId ?? stream?.getVideoTracks()[0]?.getSettings().deviceId;
       const indice = camaras.findIndex((c) => c.deviceId === puesta);
