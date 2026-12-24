@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Estudio } from './estudio';
 import type { CrearEmisor } from '@/lib/lives/estudio/emisor';
 import { crearFuenteEstudioMock } from '@/lib/lives/estudio/fuente-mock';
-import type { FuenteEstudio, ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { FuenteEstudio, ReservaVencida, ReservaVendedor, Resultado } from '@/lib/lives/estudio/types';
 
 vi.mock('@/lib/lives/actions', () => ({ prepararCanalLive: vi.fn(), finalizarLive: vi.fn() }));
 vi.mock('@/lib/lives/carga-rapida/actions', () => ({ crearProductoLive: vi.fn() }));
@@ -408,6 +408,53 @@ describe('reserva vencida', () => {
     await waitFor(() => expect(dialogo).toHaveTextContent('Esta reserva ya se cerró'));
     expect(within(dialogo).queryByRole('button', { name: 'Confirmar venta' })).toBeNull();
   });
+
+  describe('si se pierde la respuesta de la confirmación', () => {
+    const sinRespuesta = { ok: false as const, codigo: null, error: 'Sin respuesta.' };
+    async function confirmarSinRespuesta(respuesta: () => Promise<Resultado>, cambios: Partial<ReservaVendedor> = {}) {
+      const t = await conReservas();
+      t.datos.abiertas = [reserva(cambios)];
+      t.fuente.confirmarPago = vi.fn(respuesta);
+      montar(t.fuente);
+      await abrirPago();
+      fireEvent.click(screen.getByRole('checkbox', { name: /ya recibí/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar venta' }));
+      return t;
+    }
+    const abrirPago = async () => fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pago de Rodrigo G.' }));
+
+    it.each([
+      ['lanza', async () => { throw new Error('sin red'); }],
+      ['no trae código', async () => sinRespuesta],
+    ])('%s y la reserva se cierra: no niega la venta', async (_caso, respuesta) => {
+      const { datos, avisar } = await confirmarSinRespuesta(respuesta);
+      await screen.findByRole('alert');
+      datos.abiertas = [];
+      await avisar();
+      const dialogo = screen.getByRole('dialog', { name: '¿Te llegó la plata?' });
+      await waitFor(() => expect(dialogo).toHaveTextContent('puede haber quedado registrada'));
+      expect(dialogo).toHaveTextContent('Ventas en lives');
+      expect(dialogo).not.toHaveTextContent(/no se registró|No quedó registrada/);
+    });
+
+    it('y reintentar encuentra la reserva cerrada, tampoco la niega', async () => {
+      const respuestas: Resultado[] = [sinRespuesta, { ok: false, codigo: 'RESERVA_CERRADA', error: 'La reserva ya está cerrada.' }];
+      await confirmarSinRespuesta(async () => respuestas.shift()!);
+      await screen.findByText('Sin respuesta.');
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar venta' }));
+      expect(await screen.findByText(/puede haber quedado registrada/)).toBeInTheDocument();
+    });
+
+    it('y se acaba el tiempo, deja reintentar, también al volver a abrir', async () => {
+      await confirmarSinRespuesta(async () => sinRespuesta, { venceEn: new Date(Date.now() + 1500).toISOString() });
+      await screen.findByText('Sin respuesta.');
+      fireEvent.click(screen.getByRole('button', { name: 'Todavía no' }));
+      await abrirPago();
+      await new Promise((r) => setTimeout(r, 2600));
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('No quedó registrada');
+      expect(screen.getByRole('button', { name: 'Confirmar venta' })).toBeInTheDocument();
+    });
+  });
 });
 
 describe('cámara o micrófono perdidos', () => {
@@ -445,6 +492,21 @@ describe('cámara o micrófono perdidos', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('no te ven ni te escuchan');
     expect(screen.queryByText('En vivo')).toBeNull();
     expect((await fuente.liveAbierto())!.estado).toBe('en_vivo');
+  });
+
+  it('al perder los dos no insiste con los dispositivos elegidos, que pueden estar desconectados', async () => {
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    montar(fuente);
+    await retomar();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar de cámara' }));
+    await waitFor(() => expect(getUserMedia.mock.lastCall![0]).toMatchObject({ video: { deviceId: { exact: 'c2' } } }));
+    const puestas = pistas.slice(-2);
+    await screen.findByText('En vivo');
+    for (const pista of puestas) await act(async () => pista.alTerminar());
+    fireEvent.click(screen.getByRole('button', { name: 'Recuperar cámara y micrófono' }));
+    await waitFor(() => expect(getUserMedia.mock.lastCall![0]).toMatchObject({ video: { facingMode: 'user' }, audio: true }));
+    expect(getUserMedia.mock.lastCall![0]!.video).not.toHaveProperty('deviceId');
   });
 });
 

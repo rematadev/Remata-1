@@ -81,6 +81,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const camara = useCamara();
   const [emision, setEmision] = useState<EstadoEmision>({ fase: 'inactiva' });
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
+  /** Reservas con una confirmación enviada de la que no sabemos el resultado. */
+  const [dudosas, setDudosas] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -419,6 +421,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           reserva={dialogo.reserva}
           vencida={Date.parse(dialogo.reserva.venceEn) <= ahora}
           cerrada={!estudio.reservas.some((r) => r.id === dialogo.reserva.id)}
+          dudosa={dudosas.includes(dialogo.reserva.id)}
+          onDuda={(id, hay) => setDudosas((lista) => [...lista.filter((x) => x !== id), ...(hay ? [id] : [])])}
           confirmar={(id) => fuente.confirmarPago(id)}
           onVendido={(r) => {
             setDialogo(null);

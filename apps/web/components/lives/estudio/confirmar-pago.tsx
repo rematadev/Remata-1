@@ -12,25 +12,32 @@ type Props = {
   vencida: boolean;
   /** Ya no figura entre las reservas abiertas. */
   cerrada: boolean;
+  /** Se envió una confirmación y no sabemos si la venta quedó registrada. */
+  dudosa: boolean;
+  onDuda(reservaId: string, hay: boolean): void;
   confirmar(reservaId: string): Promise<Resultado>;
   onVendido(reserva: ReservaVendedor): void;
   onCerrar(): void;
 };
 
 const CERRADA = 'Esta reserva ya se cerró: el comprador la liberó o se resolvió desde otro lado. Desde acá no se registró ninguna venta.';
+const DUDOSA =
+  'Esta reserva ya se cerró. Se cortó la conexión mientras confirmabas, así que la venta puede haber quedado registrada. Antes de devolver la plata o volver a ofrecer el producto, fijate en «Ventas en lives», en Mis publicaciones.';
 
-export function ConfirmarPago({ reserva, vencida, cerrada, confirmar, onVendido, onCerrar }: Props) {
+export function ConfirmarPago({ reserva, vencida, cerrada, dudosa, onDuda, confirmar, onVendido, onCerrar }: Props) {
   const [recibida, setRecibida] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState<{ codigo: string | null; error: string } | null>(null);
   const monto = formatPrecioCentavos(reserva.precio, reserva.moneda);
   const esDefinitivo = (p: { codigo: string | null } | null) => p?.codigo === 'RESERVA_VENCIDA' || p?.codigo === 'RESERVA_CERRADA';
+  // Con una confirmación sin respuesta solo el servidor puede decir que no hubo venta:
+  // el reloj no alcanza y se deja reintentar.
   const porFuera = enviando
     ? null
-    : vencida
+    : vencida && !dudosa
       ? { codigo: 'RESERVA_VENCIDA', error: '' }
       : cerrada
-        ? { codigo: 'RESERVA_CERRADA', error: CERRADA }
+        ? { codigo: 'RESERVA_CERRADA', error: dudosa ? DUDOSA : CERRADA }
         : null;
   const problema = esDefinitivo(fallo) ? fallo : (porFuera ?? fallo);
   const definitivo = esDefinitivo(problema);
@@ -38,10 +45,13 @@ export function ConfirmarPago({ reserva, vencida, cerrada, confirmar, onVendido,
   async function enviar() {
     setEnviando(true);
     setFallo(null);
+    onDuda(reserva.id, true);
     try {
       const salida = await confirmar(reserva.id);
       if (salida.ok) return onVendido(reserva);
-      setFallo(salida);
+      // Un rechazo con código aclara este intento, pero no uno anterior sin respuesta.
+      if (salida.codigo === 'RESERVA_VENCIDA' || (salida.codigo && !dudosa)) onDuda(reserva.id, false);
+      setFallo(dudosa && salida.codigo === 'RESERVA_CERRADA' ? { ...salida, error: DUDOSA } : salida);
     } catch (error) {
       console.error('estudio: no se pudo confirmar el pago', error);
       setFallo({ codigo: null, error: 'No pudimos confirmar. Revisá tu conexión e intentá de nuevo.' });

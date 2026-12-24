@@ -80,12 +80,12 @@ export function useCamara(): Camara {
 
   const recuperar = useCallback(async () => {
     const puesto = actual.current;
-    if (!puesto?.getTracks().length) return abrir();
+    // El dispositivo elegido puede ser el que se desconectó: se pide el que haya.
+    if (!puesto?.getTracks().length) return abrir({ camaraId: undefined, microfonoId: undefined });
     const video = !puesto.getVideoTracks().length;
     const audio = !puesto.getAudioTracks().length;
     if (!video && !audio) return;
     const mio = ++pedido.current;
-    // El dispositivo elegido puede ser el que se desconectó.
     elegido.current = { ...elegido.current, ...(video && { camaraId: undefined }), ...(audio && { microfonoId: undefined }) };
     setEleccion(elegido.current);
     setFallo(null);
