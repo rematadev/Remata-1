@@ -105,6 +105,22 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
   .pie { top: calc(env(safe-area-inset-top) + 7rem); }
   .estadoVideo { inset: calc(env(safe-area-inset-top) + 7.25rem) 1rem auto; }
 }
+/* Celular acostado: controles a la izquierda y compra a la derecha. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .app { max-width: 60rem; min-height: 0; }
+  .sombra { inset: 0 0 0 42%; background: linear-gradient(to right, transparent, rgba(15, 23, 42, 0.88) 30%); }
+  .top { right: 58%; padding-right: 0; }
+  .lado { right: auto; left: max(0.75rem, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 5rem); grid-template-columns: repeat(3, auto); grid-auto-flow: row; }
+  .estadoVideo { inset: auto 58% max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
+  .pie { top: 0; left: 42%; gap: 0.4rem; padding-top: max(0.75rem, env(safe-area-inset-top)); }
+  .pie > .chat { min-height: 0; }
+  .chat { max-height: none; }
+  .toast { padding-block: 0.4rem; font-size: 0.9rem; }
+  .thumb { width: 2.75rem; height: 2.75rem; }
+  .prod { padding: 0.5rem; }
+  .prod .meta { display: none; }
+  .pie > .btn { padding-block: 0.35rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .app, .app * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
