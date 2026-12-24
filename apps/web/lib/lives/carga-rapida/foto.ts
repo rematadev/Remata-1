@@ -7,7 +7,7 @@ export const MAX_BYTES_FOTO = 5 * 1024 * 1024;
 const EXTENSIONES = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp']]);
 
 // crypto.randomUUID no existe en HTTP sin TLS (probar desde el celular por la red local).
-function uuid() {
+export function uuid() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

@@ -1,0 +1,25 @@
+.carga, .form { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.bloque { display: grid; gap: 0.35rem; min-width: 0; }
+.campo { display: grid; gap: 0.25rem; font-weight: 600; min-width: 0; }
+.campo input, .campo select { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1.5px solid var(--color-remata-secondary); border-radius: 0.6rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-size: 1rem; font-weight: 400; scroll-margin-block: 1rem 9rem; }
+.campo input[aria-invalid], .campo select[aria-invalid] { border-color: var(--color-remata-red-live); }
+.meta { color: var(--color-remata-secondary); font-size: 0.875rem; }
+.meta:empty { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.error { color: var(--color-remata-red-live); font-weight: 600; overflow-wrap: anywhere; }
+.aviso { padding: 0.85rem 1rem; border-radius: 0.85rem; background: var(--color-remata-surface-ice); }
+.dos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dos > * { flex: 1 1 8rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: 9999px; font-weight: 650; text-align: center; cursor: pointer; }
+.btn svg { flex: none; }
+.pri { background: var(--color-remata-accent); color: var(--color-remata-white); }
+.pri:hover { background: var(--color-remata-accent-hover); }
+.sec { background: var(--color-remata-white); color: var(--color-remata-ink); border: 1.5px solid var(--color-remata-secondary); }
+.btn[aria-disabled='true'] { background: var(--color-remata-surface-soft); color: var(--color-remata-secondary); cursor: progress; }
+.previa, .visor { justify-self: center; max-width: 100%; border-radius: 0.85rem; background: var(--color-remata-surface-soft); }
+.previa { height: 9rem; object-fit: contain; }
+.visor { width: 100%; height: min(40dvh, 20rem); object-fit: contain; background: var(--color-remata-ink); }
+/* Los botones de guardar quedan a la vista aunque el formulario no entre. */
+.pie { position: sticky; bottom: 0; display: grid; gap: 0.35rem; padding: 0.5rem 0; background: var(--color-remata-white); }
+/* La hoja es del feed: acá va el foco visible, incluido el botón de cerrar. */
+:global(dialog):has(.carga) :focus-visible { outline: 3px solid var(--color-remata-ink); outline-offset: 2px; box-shadow: none; }
