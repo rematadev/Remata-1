@@ -15,12 +15,13 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 
 ## Tasks
 - T1 · S1, S3-S6, S8-S9 · Design artboards in `design/lives-venta/` · parent · done in headless Edge; not checked on a real phone
-- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · done (12c8ccb, review-4a380cfa77e289e2 approved); not applied to the hosted database
-- T3 · S3-S8 · Database: lives, live products, chat, 15-minute reservations, paused auctions, orders without a winning bid, bidder notices, pgTAP · own commit · in progress
-- T4 · S2, S7 · Video provider adapter (mock + IVS), server-only keys, stream end on restriction · own commit · pending
-- T5 · S1, S3-S6 · Viewer feed `/lives` with chat, catalogue sheet, reservation and payment countdown · pending
+- T2 · — · Check whether a seller can directly edit price, winner or closing of an auction; fix if confirmed · own commit · done (12c8ccb, review-4a380cfa77e289e2 approved); applied to the hosted database on 2026-12-22
+- T3 · S3-S8 · Database: lives, live products, chat, 15-minute reservations, paused auctions, orders without a winning bid, bidder notices, pgTAP · own commit · done (506994b, review-e5a5a8ed44b58c56 approved)
+- T4 · S2, S7 · Video provider adapter (mock + IVS), server-only keys, stream end on restriction · own commit · done (6ade0bd, 77f8b47, review-e5a5a8ed44b58c56 approved); real IVS untested
+- T5 · S1, S3-S6 · Viewer feed `/lives` with chat, catalogue sheet, reservation and payment countdown · built, uncommitted; fixing verification defects
 - T6 · S4-S8 · Seller studio: prepare, broadcast, show product, edit price, confirm payment, quick add with photo · pending
 - T7 · all · Docs: CLAUDE.md (scope V3 → now, exception to rule 1, env vars), PRD, BACKLOG, DECISIONS · pending
+- T8 · S2, S7 · Automatic stream cut when a live ends or a seller is restricted; caps against abuse; review advisories · own commit · in progress
 
 ## Log
 - L1 (user): “Quiero que comencemos a trabajar la parte para poder hacer lives para las ventas. anda armando toca la estructura completa, vamos a usar Amazon IVS, Diseña la interfaz del stream, ver como podemos integrarlo con el catalogo del vendendor y la puja en vivo. Quiero que los lives sean scroleables como son los shorts en youtube o los en vivo en tiktok. Entendiste?”
@@ -48,3 +49,5 @@ Delivery: local reviewable commits; no push, hosted migration, AWS provisioning 
 - L23: T3 verified independently (812 tests, 96k concurrent operations, 0 deadlocks, upgrade over existing data, cron firing). One blocker, fixed: a buyer could release and reserve again without limit and keep the auction paused; now a released or expired reservation blocks that buyer for that product in that live. Also: public names are shortened ("Juan P."), `live_canales` gains `ingest_endpoint` and `limpieza_fallida_en`, and a product whose auction closed returns `SUBASTA_TERMINADA`. Suite after the fixes: 31 files, 821 tests, PASS.
 - L24: pre-existing defect found, not fixed: `obtener_reputacion` fails on every call (`operator does not exist: uuid = text`), and its totals ignore live sales.
 - L25: T4 verified independently; three cleanup defects fixed test-first. A duplicate channel that IVS refuses to delete no longer blocks the seller and is logged by name; failed cleanups go to the back of the queue (`limpieza_fallida_en`); the mock refuses to "delete" real IVS ARNs. Still open: `next build` with a client-bundle secret check, real IVS, and cutting the stream when a seller is restricted.
+- L26: formal review of T3 and T4 approved with non-blocking advisories, taken into T8: scheduled channel cleanup, caps on open reservations and lives per user, chat author id hidden from the public, safe retry when saving a channel is ambiguous, IVS timeouts, database error codes in logs, and tests for a paused scheduled auction. Agent defaults: 3 open live reservations per buyer; 10 lives per seller per 24 h.
+- L27: independent verification of T5 against a real local stack found the buyer reservation channel joins Realtime without a token and never receives updates (high), busy chat discards refreshes, late responses overwrite newer ones, mock data shown in production without Supabase variables, and focus lost in the payment dialog. The database contract itself matches.
