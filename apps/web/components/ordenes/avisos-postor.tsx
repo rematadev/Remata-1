@@ -3,7 +3,14 @@ import type { Route } from 'next';
 import { marcarAvisoLeido } from '@/lib/subastas/actions-avisos';
 import type { AvisoPostor } from '@/lib/subastas/types';
 
-export function AvisosPostor({ avisos }: { avisos: AvisoPostor[] }) {
+export function AvisosPostor({ avisos, tab }: { avisos: AvisoPostor[] | null; tab: string }) {
+  if (!avisos) {
+    return (
+      <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+        No pudimos cargar tus avisos. Volvé a cargar la página.
+      </p>
+    );
+  }
   if (avisos.length === 0) return null;
 
   return (
@@ -16,6 +23,7 @@ export function AvisosPostor({ avisos }: { avisos: AvisoPostor[] }) {
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <form action={marcarAvisoLeido}>
                 <input type="hidden" name="avisoId" value={aviso.id} />
+                <input type="hidden" name="tab" value={tab} />
                 <button type="submit" className="button-secondary min-h-11 text-xs">Marcar como leído</button>
               </form>
               <Link href={`/subastas/${aviso.subastaId}` as Route} className="inline-flex min-h-11 items-center text-xs font-semibold text-remata-ink underline">

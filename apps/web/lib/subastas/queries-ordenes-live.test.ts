@@ -10,17 +10,21 @@ import {
 
 const ordenSubasta: Fila = { ...FILA_ORDEN_LIVE, id: 'ord-sub', subasta_id: 'sub-1', live_reserva_id: null };
 
-function usar(tablas: Record<string, Fila[]> = {}) {
+function usar(tablas: Record<string, Fila[]> = {}, fallan: string[] = []) {
   createClientMock.mockResolvedValue(crearSupabaseFalso({
     ordenes: [ordenSubasta, FILA_ORDEN_LIVE],
     productos: [FILA_PRODUCTO],
     perfiles_publicos: FILAS_PERFILES,
     tiendas: [{ usuario_id: 'vend-1', slug: 'carlos' }],
     ...tablas,
-  }));
+  }, undefined, fallan));
 }
 
-afterEach(() => createClientMock.mockReset());
+afterEach(() => {
+  createClientMock.mockReset();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe('getOrdenesLive', () => {
   it.each([['comprador', 'comp-1'], ['vendedor', 'vend-1']] as const)('lista solo las órdenes de live del %s', async (rol, usuario) => {
@@ -36,7 +40,7 @@ describe('getOrdenesLive', () => {
 
   it('no pierde la orden si el producto no se puede leer', async () => {
     usar({ productos: [] });
-    expect((await getOrdenesLive('comp-1', 'comprador'))[0]?.producto.titulo).toBe('Producto');
+    expect((await getOrdenesLive('comp-1', 'comprador'))?.[0]?.producto.titulo).toBe('Producto');
   });
 
   it('no devuelve órdenes ajenas', async () => {
@@ -65,6 +69,43 @@ describe('getOrdenLive', () => {
     createClientMock.mockResolvedValue(null);
     expect((await getOrdenLive('mock-orden-live-001', 'mock-vendedor-001'))?.comprador.id).toBe('mock-vendedor-001');
     expect(await getOrdenLive('mock-orden-live-001', 'otro')).toBeNull();
-    expect((await getOrdenesLive('mock-vendedor-001', 'vendedor')).map((o) => o.id)).toEqual(['mock-orden-live-002']);
+    expect((await getOrdenesLive('mock-vendedor-001', 'vendedor'))?.map((o) => o.id)).toEqual(['mock-orden-live-002']);
+  });
+});
+
+describe('lecturas que fallan', () => {
+  it('la lista devuelve null, no una lista vacía', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    usar({}, ['ordenes']);
+    expect(await getOrdenesLive('comp-1', 'comprador')).toBeNull();
+  });
+
+  it('una orden no se da por inexistente y no se muestra el mensaje de la base', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    usar({}, ['ordenes']);
+    await expect(getOrdenLive('ord-live', 'comp-1')).rejects.toThrow(/^No pudimos cargar la orden\.$/);
+  });
+
+  it('un id que no es un uuid sigue siendo "no encontrada"', async () => {
+    const consulta = { select: () => consulta, eq: () => consulta, maybeSingle: async () => ({ data: null, error: { code: '22P02' } }) };
+    createClientMock.mockResolvedValue({ from: () => consulta });
+    expect(await getOrdenLive('abc', 'comp-1')).toBeNull();
+  });
+});
+
+describe('sin variables de Supabase', () => {
+  it('en producción no inventa órdenes', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    createClientMock.mockResolvedValue(null);
+    expect(await getOrdenesLive('mock-vendedor-001', 'vendedor')).toBeNull();
+    await expect(getOrdenLive('mock-orden-live-001', 'mock-vendedor-001')).rejects.toThrow('No pudimos cargar la orden.');
+  });
+
+  it('con mock mode explícito sí las muestra, también en producción', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'true');
+    createClientMock.mockResolvedValue(null);
+    expect(await getOrdenesLive('mock-vendedor-001', 'vendedor')).toHaveLength(1);
   });
 });

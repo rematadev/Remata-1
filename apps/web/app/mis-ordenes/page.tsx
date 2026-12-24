@@ -51,9 +51,11 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
   const contadores = {
     pujando: pujando.length,
-    ganadas: ganadas.length + ordenesLive.length,
+    ganadas: ganadas.length + (ordenesLive?.length ?? 0),
   };
-  const vacio = contadores[tabActivo] === 0;
+  // Sin las compras en lives no sabemos cuántas ganadas hay.
+  const sinLives = ordenesLive === null;
+  const vacio = contadores[tabActivo] === 0 && !(sinLives && tabActivo === 'ganadas');
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -74,7 +76,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
             No pudimos marcar el aviso. Intentá de nuevo.
           </p>
         )}
-        <AvisosPostor avisos={avisos} />
+        <AvisosPostor avisos={avisos} tab={tabActivo} />
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
@@ -100,7 +102,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                   }
                 `}
               >
-                {contadores[tab.key]}
+                {tab.key === 'ganadas' && sinLives ? '–' : contadores[tab.key]}
               </span>
             </Link>
           ))}
@@ -117,7 +119,12 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
         {tabActivo === 'ganadas' && !vacio && (
           <div className="mt-6 flex flex-col gap-3">
-            {ordenesLive.map((orden) => (
+            {sinLives && (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                No pudimos cargar tus compras en lives. Volvé a cargar la página.
+              </p>
+            )}
+            {ordenesLive?.map((orden) => (
               <OrdenLiveFila
                 key={orden.id}
                 orden={orden}
@@ -150,9 +157,9 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                 <div className="min-w-0 flex-1 basis-40">
                   <Link
                     href={`/mis-ordenes/${subasta.id}` as Route}
-                    className="flex min-h-11 items-center break-words text-sm font-semibold text-remata-ink hover:text-remata-orange"
+                    className="flex min-h-11 items-center text-sm font-semibold text-remata-ink hover:text-remata-orange"
                   >
-                    {subasta.producto.titulo}
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{subasta.producto.titulo}</span>
                   </Link>
                   <p className="mt-0.5 text-xs text-remata-stone">
                     Vendedor: {subasta.vendedor.tiendaSlug ? `@${subasta.vendedor.tiendaSlug}` : subasta.vendedor.nombreCompleto}

@@ -15,8 +15,8 @@ export function OrdenLiveFila({ orden, contraparte }: { orden: OrdenLive; contra
         )}
       </div>
       <div className="min-w-0 flex-1 basis-40">
-        <Link href={`/ordenes/live/${orden.id}` as Route} className="flex min-h-11 items-center break-words text-sm font-semibold text-remata-ink underline-offset-2 hover:underline">
-          {orden.producto.titulo}
+        <Link href={`/ordenes/live/${orden.id}` as Route} className="flex min-h-11 items-center text-sm font-semibold text-remata-ink underline-offset-2 hover:underline">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{orden.producto.titulo}</span>
         </Link>
         <p className="break-words text-xs text-remata-stone">{contraparte}</p>
       </div>

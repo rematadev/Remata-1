@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { redirect, RedirectType } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export async function marcarAvisoLeido(formData: FormData): Promise<void> {
@@ -12,7 +12,14 @@ export async function marcarAvisoLeido(formData: FormData): Promise<void> {
 
   const respuesta = await rpcCall?.('marcar_aviso_leido', { p_aviso_id: String(formData.get('avisoId') ?? '') });
 
-  if (!respuesta || respuesta.error || !respuesta.data?.ok) redirect('/mis-ordenes?aviso=error');
+  const pestana = formData.get('tab');
+  const volver = pestana === 'ganadas' || pestana === 'pujando' ? pestana : null;
+
+  if (!respuesta || respuesta.error || !respuesta.data?.ok) {
+    redirect(`/mis-ordenes?${volver ? `tab=${volver}&` : ''}aviso=error`);
+  }
 
   revalidatePath('/mis-ordenes');
+  // Navegar también al acertar: así no queda el error de un intento anterior.
+  redirect(`/mis-ordenes?tab=${volver ?? 'pujando'}`, RedirectType.replace);
 }

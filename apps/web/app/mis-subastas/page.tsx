@@ -95,7 +95,13 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         {params.pausa === 'archivada' && <p role="status">Subasta archivada.</p>}
         {await Pausas()}
 
-        {ventasLive.length > 0 && (
+        {ventasLive === null && (
+          <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            No pudimos cargar tus ventas en lives. Volvé a cargar la página.
+          </p>
+        )}
+
+        {ventasLive && ventasLive.length > 0 && (
           <section aria-labelledby="ventas-live-titulo" className="mt-6">
             <h2 id="ventas-live-titulo" className="text-sm font-bold text-remata-ink">Ventas en lives</h2>
             <div className="mt-2 flex flex-col gap-3">
@@ -107,13 +113,13 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         )}
 
         {/* Tabs */}
-        <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
+        <div className="mt-6 flex flex-wrap gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
           {TABS.map((tab) => (
             <Link
               key={tab.key}
               href={`/mis-subastas?tab=${tab.key}` as Route}
               className={`
-                flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all
+                flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-all
                 ${tabActivo === tab.key
                   ? 'bg-white text-remata-ink shadow-sm'
                   : 'text-remata-stone hover:text-remata-ink'

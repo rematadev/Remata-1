@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/supabase/types';
 import { MOCK_ORDENES_LIVE } from '@/lib/mocks/data';
+import { mockPermitido } from './mock-permitido';
 import type { OrdenLive } from './types';
 
 type Tables = Database['public']['Tables'];
@@ -11,6 +12,8 @@ type TiendaRow = Tables['tiendas']['Row'];
 type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>;
 
 export type RolOrden = 'comprador' | 'vendedor';
+
+const ERROR_ORDEN = 'No pudimos cargar la orden.';
 
 // Una orden pagada no se oculta aunque el producto o un perfil ya no se puedan leer.
 async function hidratar(supabase: SupabaseClient, ordenes: OrdenRow[]): Promise<OrdenLive[]> {
@@ -57,10 +60,10 @@ async function hidratar(supabase: SupabaseClient, ordenes: OrdenRow[]): Promise<
   });
 }
 
-/** Órdenes de ventas en lives donde el usuario es comprador o vendedor. */
-export async function getOrdenesLive(usuarioId: string, rol: RolOrden): Promise<OrdenLive[]> {
+/** Órdenes de ventas en lives donde el usuario es comprador o vendedor; null si no se pudieron leer. */
+export async function getOrdenesLive(usuarioId: string, rol: RolOrden): Promise<OrdenLive[] | null> {
   const supabase = await createServerSupabaseClient();
-  if (!supabase) return MOCK_ORDENES_LIVE.filter((o) => o[rol].id === usuarioId);
+  if (!supabase) return mockPermitido() ? MOCK_ORDENES_LIVE.filter((o) => o[rol].id === usuarioId) : null;
 
   const { data, error } = await supabase
     .from('ordenes')
@@ -71,22 +74,28 @@ export async function getOrdenesLive(usuarioId: string, rol: RolOrden): Promise<
 
   if (error) {
     console.error('No se pudieron leer las órdenes de lives', { usuarioId, error });
-    return [];
+    return null;
   }
 
   return hidratar(supabase, (data ?? []) as OrdenRow[]);
 }
 
-/** Una orden de live por id; null si no existe o el usuario no es parte. */
+/** Una orden de live por id; null si no existe o el usuario no es parte. Lanza si no se pudo leer. */
 export async function getOrdenLive(ordenId: string, usuarioId: string): Promise<OrdenLive | null> {
   const esParte = (vendedorId: string, compradorId: string) => usuarioId === vendedorId || usuarioId === compradorId;
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
+    if (!mockPermitido()) throw new Error(ERROR_ORDEN);
     return MOCK_ORDENES_LIVE.find((o) => o.id === ordenId && esParte(o.vendedor.id, o.comprador.id)) ?? null;
   }
 
-  const { data } = await supabase.from('ordenes').select('*').eq('id', ordenId).maybeSingle();
+  const { data, error } = await supabase.from('ordenes').select('*').eq('id', ordenId).maybeSingle();
+  // 22P02: el id de la URL no es un uuid, así que la orden no existe.
+  if (error && error.code !== '22P02') {
+    console.error('No se pudo leer la orden de live', { ordenId, error });
+    throw new Error(ERROR_ORDEN);
+  }
   const orden = data as OrdenRow | null;
   if (!orden || orden.subasta_id !== null || !esParte(orden.vendedor_id, orden.comprador_id)) return null;
 

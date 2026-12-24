@@ -5,14 +5,15 @@ vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(url
 vi.mock('@/lib/supabase/client', () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'comp-1' } }) }));
 vi.mock('@/lib/subastas/queries', () => ({ getSubastasDondePuje: async () => [], getSubastasGanadas: async () => [] }));
+const falla = vi.hoisted(() => ({ ordenes: false, avisos: false }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
-  getOrdenesLive: async () => [{
+  getOrdenesLive: async () => falla.ordenes ? null : [{
     id: 'ord-live', monto: 650, producto: { titulo: 'Sillón azul', foto: null },
     vendedor: { nombreCompleto: 'Carlos Vera', tiendaSlug: null },
   }],
 }));
 vi.mock('@/lib/subastas/avisos', () => ({
-  getAvisosSinLeer: async () => [{ id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' }],
+  getAvisosSinLeer: async () => falla.avisos ? null : [{ id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' }],
 }));
 
 import MisOrdenesPage from './page';
@@ -20,7 +21,11 @@ import MisOrdenesPage from './page';
 const pagina = async (params: { tab?: string; aviso?: string }) =>
   render(await MisOrdenesPage({ searchParams: Promise.resolve(params) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  falla.ordenes = false;
+  falla.avisos = false;
+});
 
 describe('/mis-ordenes', () => {
   it('lista la compra de un live con enlace por id de orden', async () => {
@@ -36,6 +41,27 @@ describe('/mis-ordenes', () => {
     expect(screen.getByText(/se vendió en un live/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Marcar como leído' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver subasta' }).getAttribute('href')).toBe('/subastas/sub-9');
+  });
+
+  it('el formulario del aviso recuerda la pestaña', async () => {
+    const { container } = await pagina({ tab: 'ganadas' });
+    expect(container.querySelector('input[name="tab"]')?.getAttribute('value')).toBe('ganadas');
+  });
+
+  it('si fallan los avisos lo dice y el resto de la página sigue', async () => {
+    falla.avisos = true;
+    await pagina({ tab: 'ganadas' });
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos cargar tus avisos');
+    expect(screen.getByRole('link', { name: 'Sillón azul' })).toBeTruthy();
+  });
+
+  it('si fallan las compras en lives no dice que no hay ninguna', async () => {
+    falla.ordenes = true;
+    await pagina({ tab: 'ganadas' });
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos cargar tus compras en lives');
+    expect(screen.queryByText('Todavía no ganaste ninguna subasta')).toBeNull();
+    expect(screen.getByRole('link', { name: /Ganadas/ }).textContent).toContain('–');
+    expect(screen.getByRole('button', { name: 'Marcar como leído' })).toBeTruthy();
   });
 
   it('avisa si no se pudo marcar', async () => {

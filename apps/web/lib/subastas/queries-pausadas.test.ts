@@ -4,7 +4,7 @@ const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: createClientMock }));
 
 import {
-  getSubastaById, getSubastasActivas, getSubastasActivasPorVendedor, getSubastasCerrandoPronto,
+  getSubastaById, getSubastasActivas, getSubastasActivasPorVendedor, getSubastasCalientes, getSubastasCerrandoPronto,
   getSubastasDondePuje, getVendedorStats,
 } from './queries';
 import { aplicarFiltros } from './filtros';
@@ -44,9 +44,29 @@ describe('subastas en pausa en las listas', () => {
     expect((await getVendedorStats('vend-1')).subastasActivas).toBe(2);
   });
 
-  it('no aparecen como "cerrando pronto"', async () => {
-    usar();
-    expect(ids(await getSubastasCerrandoPronto())).toEqual(['sub-1']);
+  it.each([
+    ['calientes', getSubastasCalientes],
+    ['cerrando pronto', getSubastasCerrandoPronto],
+  ])('en la portada (%s) van al final, aunque su reloj detenido ya haya pasado', async (_, consulta) => {
+    usar([{ ...pausada, finaliza_en: '2020-01-01T00:00:00Z', total_pujas: 9 }, FILA_SUBASTA, terminada]);
+    expect(ids(await consulta(8))).toEqual(['sub-1', 'sub-pausada']);
+  });
+
+  it.each([
+    ['calientes', getSubastasCalientes],
+    ['cerrando pronto', getSubastasCerrandoPronto],
+  ])('en la portada (%s) no desplazan a las activas del límite', async (_, consulta) => {
+    usar([pausada, FILA_SUBASTA, { ...FILA_SUBASTA, id: 'sub-2' }]);
+    expect(ids(await consulta(2))).toEqual(['sub-1', 'sub-2']);
+  });
+
+  it('en mock mode también salen en la portada, al final', async () => {
+    createClientMock.mockResolvedValue(null);
+    for (const lista of [await getSubastasCalientes(50), await getSubastasCerrandoPronto(50)]) {
+      const estados = lista.map((s) => s.estado);
+      expect(estados).toContain('pausada');
+      expect(estados.indexOf('pausada')).toBeGreaterThan(estados.lastIndexOf('activa'));
+    }
   });
 
   it('no entran en el filtro por tiempo restante', async () => {

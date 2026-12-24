@@ -132,6 +132,17 @@ export async function getSubastasActivas(): Promise<SubastaFeedItem[]> {
   return pausadasAlFinal(await hidratarSubastas(supabase, subastas as SubastaRow[]));
 }
 
+/** Las pausadas solo ocupan los lugares que las activas dejan libres. */
+async function paraPortada(
+  supabase: SupabaseClient,
+  limit: number,
+  consulta: (estado: 'activa' | 'pausada') => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<SubastaFeedItem[]> {
+  const respuestas = await Promise.all([consulta('activa'), consulta('pausada')]);
+  const filas = respuestas.flatMap(({ data, error }) => (error ? [] : ((data ?? []) as SubastaRow[])));
+  return hidratarSubastas(supabase, filas.slice(0, limit));
+}
+
 /**
  * Subastas más calientes: ordenadas por cantidad de pujas (demanda real).
  * Para la landing — máximo `limit` resultados.
@@ -140,25 +151,19 @@ export async function getSubastasCalientes(limit = 6): Promise<SubastaFeedItem[]
   const supabase = await createServerSupabaseClient();
 
   if (!supabase) {
-    return MOCK_SUBASTAS
-      .filter((s) => s.estado === 'activa' && s.totalPujas > 0)
-      .sort((a, b) => b.totalPujas - a.totalPujas)
+    return pausadasAlFinal(MOCK_SUBASTAS
+      .filter((s) => estaEnJuego(s.estado) && s.totalPujas > 0)
+      .sort((a, b) => b.totalPujas - a.totalPujas))
       .slice(0, limit);
   }
 
-  const { data, error } = await supabase
+  return paraPortada(supabase, limit, (estado) => supabase
     .from('subastas')
     .select('*')
-    .eq('estado', 'activa')
+    .eq('estado', estado)
     .gt('total_pujas', 0)
     .order('total_pujas', { ascending: false })
-    .limit(limit);
-
-  if (error || !data || data.length === 0) {
-    return [];
-  }
-
-  return hidratarSubastas(supabase, data as SubastaRow[]);
+    .limit(limit));
 }
 
 /**
@@ -168,27 +173,22 @@ export async function getSubastasCalientes(limit = 6): Promise<SubastaFeedItem[]
 export async function getSubastasCerrandoPronto(limit = 6): Promise<SubastaFeedItem[]> {
   const supabase = await createServerSupabaseClient();
 
+  const ahora = new Date().toISOString();
+
   if (!supabase) {
-    const ahora = Date.now();
-    return MOCK_SUBASTAS
-      .filter((s) => s.estado === 'activa' && new Date(s.finalizaEn).getTime() > ahora)
-      .sort((a, b) => new Date(a.finalizaEn).getTime() - new Date(b.finalizaEn).getTime())
+    return pausadasAlFinal(MOCK_SUBASTAS
+      .filter((s) => s.estado === 'pausada' || (s.estado === 'activa' && s.finalizaEn > ahora))
+      .sort((a, b) => new Date(a.finalizaEn).getTime() - new Date(b.finalizaEn).getTime()))
       .slice(0, limit);
   }
 
-  const { data, error } = await supabase
-    .from('subastas')
-    .select('*')
-    .eq('estado', 'activa')
-    .gt('finaliza_en', new Date().toISOString())
-    .order('finaliza_en', { ascending: true })
-    .limit(limit);
-
-  if (error || !data || data.length === 0) {
-    return [];
-  }
-
-  return hidratarSubastas(supabase, data as SubastaRow[]);
+  return paraPortada(supabase, limit, (estado) => {
+    const base = supabase.from('subastas').select('*').eq('estado', estado);
+    // Una pausada tiene el reloj detenido: su finaliza_en puede haber quedado atrás.
+    return (estado === 'activa' ? base.gt('finaliza_en', ahora) : base)
+      .order('finaliza_en', { ascending: true })
+      .limit(limit);
+  });
 }
 
 /**

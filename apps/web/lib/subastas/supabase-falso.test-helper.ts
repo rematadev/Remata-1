@@ -2,12 +2,14 @@ import { vi } from 'vitest';
 
 export type Fila = Record<string, unknown>;
 
-/** Cliente falso de Supabase: filtra las filas de cada tabla por eq/in/not-null. */
-export function crearSupabaseFalso(tablas: Record<string, Fila[]>, rpc = vi.fn()) {
+/** Cliente falso de Supabase: filtra por eq/in/not-null/gt y corta por limit; `fallan` simula errores de lectura. */
+export function crearSupabaseFalso(tablas: Record<string, Fila[]>, rpc = vi.fn(), fallan: string[] = []) {
   const from = vi.fn((tabla: string) => {
     const filtros: ((fila: Fila) => boolean)[] = [];
-    const filas = () => (tablas[tabla] ?? []).filter((f) => filtros.every((cumple) => cumple(f)));
-    const uno = () => Promise.resolve({ data: filas()[0] ?? null, error: null });
+    let maximo: number | undefined;
+    const filas = () => (tablas[tabla] ?? []).filter((f) => filtros.every((cumple) => cumple(f))).slice(0, maximo);
+    const error = fallan.includes(tabla) ? { code: 'XX000', message: `fallo interno en ${tabla}` } : null;
+    const uno = () => Promise.resolve({ data: error ? null : filas()[0] ?? null, error });
     const builder = {
       select: () => builder,
       eq: (col: string, val: unknown) => {
@@ -27,12 +29,18 @@ export function crearSupabaseFalso(tablas: Record<string, Fila[]>, rpc = vi.fn()
         return builder;
       },
       order: () => builder,
-      limit: () => builder,
-      gt: () => builder,
+      limit: (n: number) => {
+        maximo = n;
+        return builder;
+      },
+      gt: (col: string, val: string) => {
+        filtros.push((f) => String(f[col]) > val);
+        return builder;
+      },
       single: uno,
       maybeSingle: uno,
-      then: (resolve: (r: { data: Fila[]; error: null }) => unknown) =>
-        Promise.resolve({ data: filas(), error: null }).then(resolve),
+      then: (resolve: (r: { data: Fila[] | null; error: typeof error }) => unknown) =>
+        Promise.resolve({ data: error ? null : filas(), error }).then(resolve),
     };
     return builder;
   });
