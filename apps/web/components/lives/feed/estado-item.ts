@@ -1,0 +1,24 @@
+import type { Live, ProductoLive, Reserva } from '@/lib/lives/feed/types';
+
+export type EstadoItem =
+  | 'mio' | 'vendido' | 'otro' | 'terminado' | 'no_disponible' | 'propio' | 'ocupado' | 'venta';
+
+export function estadoItem(
+  live: Live,
+  item: ProductoLive,
+  { userId, reservas, ocupados, bloqueados }: {
+    userId: string | null; reservas: Reserva[]; ocupados: string[]; bloqueados: string[];
+  },
+): { tipo: EstadoItem; reserva?: Reserva } {
+  const propias = reservas.filter((r) => r.liveProductoId === item.id);
+  const abierta = propias.find((r) => r.estado === 'abierta');
+  if (abierta) return { tipo: 'mio', reserva: abierta };
+  if (item.estado === 'vendido') return { tipo: 'vendido', reserva: propias.find((r) => r.estado === 'pagada') };
+  if (item.estado === 'reservado') return { tipo: 'otro' };
+  if (live.estado !== 'en_vivo') return { tipo: 'terminado' };
+  if (bloqueados.includes(item.id) || propias.some((r) => r.estado === 'vencida' || r.estado === 'liberada')) {
+    return { tipo: 'no_disponible' };
+  }
+  if (userId === live.vendedorId) return { tipo: 'propio' };
+  return { tipo: ocupados.includes(item.id) ? 'ocupado' : 'venta' };
+}

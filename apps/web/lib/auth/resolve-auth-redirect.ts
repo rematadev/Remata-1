@@ -10,6 +10,9 @@ const allowedRedirectTargets: AuthRedirectTarget[] = [
 
 export const DEFAULT_AUTH_REDIRECT = '/subastas';
 
+// Exacto: un live no admite otros descendientes.
+const LIVES_PATH = /^\/lives(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+
 function getRedirectPathname(value: string) {
   if (!value.startsWith('/') || value.startsWith('//')) {
     return null;
@@ -23,6 +26,10 @@ export function isAllowedAuthRedirect(value: string) {
 
   if (!pathname) {
     return false;
+  }
+
+  if (LIVES_PATH.test(pathname)) {
+    return true;
   }
 
   return allowedRedirectTargets.some((target) => pathname === target || pathname.startsWith(`${target}/`));

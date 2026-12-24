@@ -30,6 +30,7 @@ export async function Navbar() {
           {/* Links centrales — hidden en mobile */}
           <nav className="hidden items-center gap-1 sm:flex">
             <NavLink href="/subastas">Subastas</NavLink>
+            <NavLink href="/lives">Lives</NavLink>
             {isAuth && <NavLink href="/mis-subastas">Mis publicaciones</NavLink>}
             {isAuth && <NavLink href="/mis-ordenes">Mis pujas</NavLink>}
             {isAuth && <NavLink href="/tienda/editar">Mi tienda</NavLink>}

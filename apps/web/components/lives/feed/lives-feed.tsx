@@ -1,0 +1,250 @@
+'use client';
+
+import Link from 'next/link';
+import type { Route } from 'next';
+import { useEffect, useRef, useState } from 'react';
+import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
+import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
+import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
+import { crearReproductor as reproductorReal, type CrearReproductor } from '@/lib/lives/feed/reproductor';
+import type { FuenteLives } from '@/lib/lives/feed/types';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { CatalogoHoja } from './catalogo-hoja';
+import { LiveSlide } from './live-slide';
+import { PagoHoja } from './pago-hoja';
+import { PagosPendientes } from './pagos-pendientes';
+import { useFeed } from './use-feed';
+import styles from './lives-feed.module.css';
+
+type Props = {
+  userId: string | null;
+  primeroId?: string;
+  /** Hora del servidor al generar la página: la primera referencia del reloj. */
+  ahoraServidor: number;
+  fuente?: FuenteLives;
+  reloj?: Reloj;
+  crearReproductor?: CrearReproductor;
+  sincronizarReloj?: (reloj: Reloj) => Promise<void>;
+};
+
+async function sincronizarConServidor(reloj: Reloj) {
+  try {
+    const enviado = performance.now();
+    const respuesta = await fetch('/lives/hora', { cache: 'no-store' });
+    const { ahora } = (await respuesta.json()) as { ahora: number };
+    if (respuesta.ok && Number.isFinite(ahora)) reloj.ajustar(ahora, performance.now() - enviado);
+  } catch (error) {
+    console.error('feed: no se pudo sincronizar la hora', error);
+  }
+}
+
+/** Sin Supabase hay datos de muestra, pero nunca en producción. */
+function fuenteDelNavegador(userId: string | null): FuenteLives | null {
+  const cliente = createBrowserSupabaseClient();
+  if (cliente) return crearFuenteSupabase(cliente as unknown as ClienteLives, userId);
+  return process.env.NODE_ENV === 'production' ? null : crearFuenteMock({ almacen: window.sessionStorage });
+}
+
+export function LivesFeed({
+  userId, primeroId, ahoraServidor, fuente: fuenteDada, reloj: relojDado,
+  crearReproductor = reproductorReal, sincronizarReloj = sincronizarConServidor,
+}: Props) {
+  const [reloj] = useState(() => relojDado ?? crearReloj());
+  const [fuente, setFuente] = useState<FuenteLives | null>(fuenteDada ?? null);
+  const [sinFuente, setSinFuente] = useState(false);
+  const feed = useFeed(fuente, reloj, primeroId, userId);
+  const [conSonido, setConSonido] = useState(false);
+  const [catalogoId, setCatalogoId] = useState<string | null>(null);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const finScroll = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const abridorPago = useRef<HTMLElement | null>(null);
+  const { lives, indice, setIndice, setAviso, aviso } = feed;
+  const total = lives?.length ?? 0;
+  const activo = lives?.[Math.min(indice, total - 1)];
+  const ahora = reloj.ahora();
+
+  useEffect(() => {
+    if (fuenteDada) return;
+    const creada = fuenteDelNavegador(userId);
+    setFuente(creada);
+    setSinFuente(!creada);
+  }, [fuenteDada, userId]);
+
+  useEffect(() => {
+    reloj.ajustar(ahoraServidor);
+    const sincronizar = () => void sincronizarReloj(reloj);
+    sincronizar();
+    const alVolver = () => document.visibilityState === 'visible' && sincronizar();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+    // Solo al montar: después manda la hora consultada al servidor.
+  }, [reloj]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const espera = setTimeout(() => setAviso(''), 10_000);
+    return () => clearTimeout(espera);
+  }, [aviso, setAviso]);
+
+  // La URL sigue al live visible: recargar o ingresar vuelve al mismo.
+  useEffect(() => {
+    if (activo?.id) window.history.replaceState(window.history.state, '', `/lives/${activo.id}`);
+  }, [activo?.id]);
+
+  // Con el foco en el contenedor, las flechas desplazan el feed de forma nativa.
+  useEffect(() => {
+    if (total && document.activeElement === document.body) contenedor.current?.focus({ preventScroll: true });
+  }, [total, indice]);
+
+  function irA(destino: number) {
+    const siguiente = Math.max(0, Math.min(total - 1, destino));
+    if (siguiente === indice) return;
+    const caja = contenedor.current;
+    if (caja?.contains(document.activeElement)) caja.focus({ preventScroll: true });
+    setIndice(siguiente);
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    caja?.scrollTo?.({ top: siguiente * caja.clientHeight, behavior: quieto ? 'auto' : 'smooth' });
+  }
+
+  function alDeslizar() {
+    clearTimeout(finScroll.current);
+    finScroll.current = setTimeout(() => {
+      const caja = contenedor.current;
+      if (caja?.clientHeight) setIndice(Math.round(caja.scrollTop / caja.clientHeight));
+    }, 100);
+  }
+
+  async function compartir() {
+    if (!activo) return;
+    const url = `${window.location.origin}/lives/${activo.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: activo.titulo, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setAviso('Copiamos el enlace del live.');
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) setAviso('No pudimos compartir el live.');
+    }
+  }
+
+  const catalogo = lives?.find((l) => l.id === catalogoId);
+  const pago = feed.reservas.find((r) => r.id === feed.pagoId && r.estado === 'abierta');
+
+  // Se anota antes de que el botón se deshabilite o desaparezca.
+  const recordarAbridor = () => {
+    abridorPago.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  };
+  const verPago = (reservaId: string) => {
+    recordarAbridor();
+    feed.setPagoId(reservaId);
+  };
+  const botonDePago = (reservaId: string) =>
+    document.querySelector<HTMLElement>(`section:not([inert]) [data-pago="${reservaId}"]`) ??
+    document.querySelector<HTMLElement>(`[data-pago="${reservaId}"]`) ??
+    contenedor.current;
+
+  const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar) => (
+    <div className={styles.vacio}>
+      <h2>{titulo}</h2>
+      <p>{texto}</p>
+      {aviso && <p className={styles.toast} role="status">{aviso}</p>}
+      <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} />
+      <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
+      <Link className={`${styles.btn} ${styles.sec}`} href={'/subastas' as Route}>Ver subastas</Link>
+    </div>
+  );
+
+  return (
+    <main className={styles.pantalla} data-lives-feed="">
+      <div className={styles.app}>
+        <h1 className={styles.sr}>Lives de Remata</h1>
+        {sinFuente ? (
+          vacio('Los lives no están disponibles.', 'Probá de nuevo en unos minutos.', 'Reintentar', () => window.location.reload())
+        ) : feed.errorCarga ? (
+          vacio('No pudimos cargar los lives.', 'Revisá tu conexión e intentá de nuevo.', 'Reintentar')
+        ) : !lives ? (
+          <div className={styles.vacio} role="status">
+            <span className={styles.giro} aria-hidden="true" />
+            <p>Cargando lives…</p>
+          </div>
+        ) : total === 0 && feed.restringida ? (
+          vacio('Tu cuenta no puede usar lives', 'Mientras esté restringida no podés ver, comprar ni chatear en lives.', 'Actualizar')
+        ) : total === 0 ? (
+          vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá.', 'Actualizar')
+        ) : (
+          <div
+            ref={contenedor}
+            className={styles.feed}
+            tabIndex={0}
+            aria-label="Lives. Deslizá hacia arriba para ver el siguiente"
+            onScroll={alDeslizar}
+          >
+            {lives.map((live, i) => (
+              <LiveSlide
+                key={live.id}
+                live={live}
+                activo={live.id === activo?.id}
+                primero={i === 0}
+                ultimo={i === total - 1}
+                userId={userId}
+                propios={feed.propios}
+                ahora={ahora}
+                mensajes={feed.mensajes[live.id] ?? []}
+                reservas={feed.reservas}
+                ocupados={feed.ocupados}
+                bloqueados={feed.bloqueados}
+                aviso={aviso}
+                conSonido={conSonido}
+                crearReproductor={crearReproductor}
+                onSonido={setConSonido}
+                onIr={(paso) => irA(i + paso)}
+                onCompartir={compartir}
+                onComprar={(item) => {
+                  recordarAbridor();
+                  void feed.comprar(live, item);
+                }}
+                onVerPago={verPago}
+                onCatalogo={() => setCatalogoId(live.id)}
+                onEnviar={(texto) => feed.enviar(live.id, texto)}
+              />
+            ))}
+          </div>
+        )}
+        {catalogo && !pago && (
+          <CatalogoHoja
+            live={catalogo}
+            userId={userId}
+            reservas={feed.reservas}
+            ocupados={feed.ocupados}
+            bloqueados={feed.bloqueados}
+            ahora={ahora}
+            onCerrar={() => setCatalogoId(null)}
+            onComprar={(item) => {
+              recordarAbridor();
+              setCatalogoId(null);
+              void feed.comprar(catalogo, item);
+            }}
+            onVerPago={(id) => {
+              setCatalogoId(null);
+              verPago(id);
+            }}
+          />
+        )}
+        {pago && fuente && (
+          <PagoHoja
+            key={pago.id}
+            reserva={pago}
+            ahora={ahora}
+            onCerrar={() => feed.setPagoId(null)}
+            onReportar={() => fuente.reportarPago(pago.id)}
+            onLiberar={() => fuente.liberar(pago.id)}
+            accion={feed.accion}
+            abridor={abridorPago.current}
+            alternativa={() => botonDePago(pago.id)}
+          />
+        )}
+      </div>
+    </main>
+  );
+}

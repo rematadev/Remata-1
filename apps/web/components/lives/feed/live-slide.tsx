@@ -1,0 +1,146 @@
+'use client';
+
+import Link from 'next/link';
+import type { Route } from 'next';
+import { ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
+import { formatoCuenta } from '@/lib/lives/feed/reloj';
+import type { Live, Mensaje, ProductoLive, Reserva } from '@/lib/lives/feed/types';
+import { formatPrecio } from '@/lib/subastas/format';
+import { BotonCompra } from './boton-compra';
+import { FormChat, ListaChat } from './chat';
+import { estadoItem } from './estado-item';
+import { PagosPendientes } from './pagos-pendientes';
+import { Video } from './video';
+import styles from './lives-feed.module.css';
+
+export type SlideProps = {
+  live: Live;
+  activo: boolean;
+  primero: boolean;
+  ultimo: boolean;
+  userId: string | null;
+  propios: string[];
+  ahora: number;
+  mensajes: Mensaje[];
+  reservas: Reserva[];
+  ocupados: string[];
+  bloqueados: string[];
+  aviso: string;
+  conSonido: boolean;
+  crearReproductor: CrearReproductor;
+  onSonido(activar: boolean): void;
+  onIr(paso: 1 | -1): void;
+  onCompartir(): void;
+  onComprar(item: ProductoLive): void;
+  onVerPago(reservaId: string): void;
+  onCatalogo(): void;
+  onEnviar(texto: string): Promise<boolean>;
+};
+
+const iniciales = (nombre: string) => nombre.split(' ').slice(0, 2).map((p) => p.charAt(0)).join('').toUpperCase();
+
+export function LiveSlide(props: SlideProps) {
+  const { live, activo, userId, ahora, reservas, conSonido } = props;
+  const item = live.productos.find((p) => p.id === live.productoMostradoId);
+  const estado = item && estadoItem(live, item, props);
+  const terminado = live.estado !== 'en_vivo';
+
+  const detalle = () => {
+    if (!item || !estado) return '';
+    if (estado.tipo === 'mio') return 'Reservado para vos';
+    if (estado.tipo === 'vendido') return estado.reserva ? 'Comprado por vos' : 'Vendido';
+    if (estado.tipo === 'otro') {
+      const resta = item.venceEn ? `: ${formatoCuenta(Date.parse(item.venceEn) - ahora)}` : '';
+      return `${item.compradorNombre ?? 'Otra persona'} lo está pagando${resta}`;
+    }
+    if (estado.tipo === 'no_disponible') return 'No podés reservarlo en este live';
+    return item.pujaMasAlta ? `En subasta, puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}` : item.detalle;
+  };
+
+  return (
+    <section className={styles.live} aria-label={`Live de ${live.vendedorNombre}`} inert={!activo}>
+      {live.poster && (
+        <img className={styles.escena} src={live.poster} alt={item ? `${live.vendedorNombre} muestra ${item.titulo}` : ''} />
+      )}
+      {activo && !terminado && (
+        <Video
+          url={live.playbackUrl}
+          silenciado={!conSonido}
+          crearReproductor={props.crearReproductor}
+          onSonidoBloqueado={() => props.onSonido(false)}
+        />
+      )}
+      <div className={styles.sombra} />
+
+      <header className={styles.top}>
+        <span className={styles.avatar} aria-hidden="true">{iniciales(live.vendedorNombre)}</span>
+        <div className={styles.quien}>
+          <h2>{live.vendedorNombre}</h2>
+          {live.zona && <p>{live.zona}</p>}
+        </div>
+        <span className={terminado ? styles.pill : styles.vivo}>{terminado ? 'Terminado' : 'En vivo'}</span>
+        {!terminado && live.espectadores !== undefined && (
+          <span className={styles.pill}>
+            <Eye aria-hidden="true" size={16} />
+            <span className={styles.sr}>Viendo ahora: </span>
+            {live.espectadores}
+          </span>
+        )}
+      </header>
+
+      <div className={styles.lado}>
+        <Link className={styles.ico} href={'/' as Route} aria-label="Salir de lives"><X aria-hidden="true" size={21} /></Link>
+        <button type="button" className={styles.ico} aria-label={conSonido ? 'Silenciar' : 'Activar sonido'} onClick={() => props.onSonido(!conSonido)}>
+          {conSonido ? <Volume2 aria-hidden="true" size={21} /> : <VolumeX aria-hidden="true" size={21} />}
+        </button>
+        <button type="button" className={styles.ico} aria-label="Compartir" onClick={props.onCompartir}>
+          <Share2 aria-hidden="true" size={21} />
+        </button>
+        <button type="button" className={styles.ico} aria-label="Live anterior" disabled={props.primero} onClick={() => props.onIr(-1)}>
+          <ChevronUp aria-hidden="true" size={23} />
+        </button>
+        <button type="button" className={styles.ico} aria-label="Live siguiente" disabled={props.ultimo} onClick={() => props.onIr(1)}>
+          <ChevronDown aria-hidden="true" size={23} />
+        </button>
+      </div>
+
+      {terminado && (
+        <div className={styles.estadoVideo}>
+          <p className={styles.final}>El live terminó</p>
+          {!props.ultimo && (
+            <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={() => props.onIr(1)}>Ver el siguiente</button>
+          )}
+        </div>
+      )}
+
+      <div className={styles.pie}>
+        <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} />
+        {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}
+        <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} />
+        {item && estado ? (
+          <div className={styles.prod}>
+            {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}
+            <div>
+              <h3>{item.titulo}</h3>
+              <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
+              <p className={styles.meta}>{detalle()}</p>
+            </div>
+            <BotonCompra
+              live={live} item={item} tipo={estado.tipo} reserva={estado.reserva} ahora={ahora} anonimo={!userId}
+              onComprar={() => props.onComprar(item)} onVerPago={props.onVerPago}
+            />
+          </div>
+        ) : (
+          <p className={styles.toast}>Todavía no está mostrando un producto.</p>
+        )}
+        <FormChat live={live} userId={userId} onEnviar={props.onEnviar}>
+          <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={props.onCatalogo}>
+            <ShoppingBag aria-hidden="true" size={20} />
+            Productos
+          </button>
+        </FormChat>
+      </div>
+    </section>
+  );
+}

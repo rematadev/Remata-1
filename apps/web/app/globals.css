@@ -332,6 +332,15 @@ body {
     padding-bottom: 0 !important;
   }
 
+  /* ── Feed de lives fullscreen ── */
+  body:has([data-lives-feed]) [data-navbar],
+  body:has([data-lives-feed]) [data-bottomnav] {
+    display: none !important;
+  }
+  body:has([data-lives-feed]) .pb-16 {
+    padding-bottom: 0 !important;
+  }
+
   /* ── Hero decorative shape ── */
   .hero-diagonal {
     position: absolute;

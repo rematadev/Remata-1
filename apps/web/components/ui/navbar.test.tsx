@@ -90,6 +90,7 @@ describe("Navbar", () => {
 			expect(within(bottomNav).getAllByRole("link").map((a) => a.textContent)).toEqual([
 				"Inicio",
 				"Subastas",
+				"Lives",
 				"Publicar",
 				"Mi tienda",
 				"Pujas",
@@ -135,5 +136,18 @@ describe("Navbar", () => {
 		const header = container.querySelector<HTMLElement>("[data-navbar]");
 		if (!header) throw new Error("navbar not found");
 		expect(within(header).getByRole("link", { name: "Ingresar" }).getAttribute("href")).toBe("/auth");
+	});
+
+	it("links to Lives from both navbars for signed-in users and visitors", async () => {
+		for (const usuario of [sesion(PERFIL_SIN_TIENDA), { status: "anonymous", user: null, message: null }]) {
+			getCurrentUserMock.mockResolvedValue(usuario);
+
+			const { container } = render(await Navbar());
+			const { header, bottomNav } = secciones(container);
+
+			expect(within(header).getByRole("link", { name: "Lives" }).getAttribute("href")).toBe("/lives");
+			expect(within(bottomNav).getByRole("link", { name: "Lives" }).getAttribute("href")).toBe("/lives");
+			cleanup();
+		}
 	});
 });

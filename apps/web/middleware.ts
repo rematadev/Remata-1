@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { refreshAuthSession } from '@/lib/supabase/middleware';
 
 const protectedPrefixes = ['/admin', '/perfil', '/mis-subastas', '/mis-ordenes', '/publicar', '/vender', '/tienda/editar', '/ordenes'] as const;
-const publicExactRoutes = new Set(['/', '/subastas']);
-const publicDynamicPrefixes = ['/subastas/', '/tiendas/', '/producto/'];
+const publicExactRoutes = new Set(['/', '/subastas', '/lives']);
+const publicDynamicPrefixes = ['/subastas/', '/tiendas/', '/producto/', '/lives/'];
 
 function isPublicRoute(pathname: string) {
   if (publicExactRoutes.has(pathname)) {

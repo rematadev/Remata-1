@@ -1,0 +1,87 @@
+import type { EstadoLive, EstadoLiveProducto, EstadoReservaLive } from '@/lib/supabase/types';
+
+export type ProductoLive = {
+  id: string;
+  liveId: string;
+  productoId: string;
+  titulo: string;
+  foto: string | null;
+  detalle: string;
+  precio: number;
+  moneda: string;
+  estado: EstadoLiveProducto;
+  venceEn: string | null;
+  compradorNombre: string | null;
+  pujaMasAlta: number | null;
+};
+
+export type Live = {
+  id: string;
+  vendedorId: string;
+  vendedorNombre: string;
+  zona: string | null;
+  titulo: string;
+  estado: EstadoLive;
+  playbackUrl: string | null;
+  poster: string | null;
+  productoMostradoId: string | null;
+  mensajesOcultos: string[];
+  /** Solo en datos de muestra: todavía no hay fuente real de espectadores. */
+  espectadores?: number;
+  productos: ProductoLive[];
+};
+
+export type Mensaje = {
+  id: string;
+  esVendedor: boolean;
+  autorNombre: string;
+  texto: string;
+  creadoEn: string;
+};
+
+export type Reserva = {
+  id: string;
+  liveId: string;
+  liveProductoId: string;
+  productoId: string;
+  precio: number;
+  moneda: string;
+  estado: EstadoReservaLive;
+  venceEn: string;
+  pagoReportadoEn: string | null;
+  titulo: string;
+  foto: string | null;
+  vendedorNombre: string;
+};
+
+export type Fallo = { ok: false; codigo: string | null; error: string; precio?: number };
+export type Respuesta = { ok: true; reservaId?: string; venceEn?: string; mensajeId?: string } | Fallo;
+
+export type CambioLive = Pick<Live, 'estado' | 'productoMostradoId' | 'mensajesOcultos' | 'playbackUrl'>;
+export type CambioProducto = Pick<ProductoLive, 'id' | 'precio' | 'estado' | 'venceEn' | 'compradorNombre'>;
+
+export type EventosLive = {
+  onLive(cambio: CambioLive): void;
+  onProducto(cambio: CambioProducto): void;
+  onMensaje(mensaje: Mensaje): void;
+  /** Cada vez que el canal queda conectado, también después de una caída. */
+  onSincronizar(): void;
+};
+
+export interface FuenteLives {
+  /** Lives al aire; `primeroId` va primero aunque ya haya terminado. */
+  listar(primeroId?: string): Promise<Live[]>;
+  obtener(liveId: string): Promise<Live | null>;
+  mensajes(liveId: string): Promise<Mensaje[]>;
+  /** false si la cuenta está restringida: no ve lives ni puede comprar. */
+  habilitada(): Promise<boolean>;
+  /** Reservas propias recientes, en cualquier estado. */
+  reservas(): Promise<Reserva[]>;
+  suscribirLive(liveId: string, eventos: EventosLive): () => void;
+  suscribirReservas(alCambiar: () => void): () => void;
+  reservar(liveProductoId: string, precioVisto: number): Promise<Respuesta>;
+  reportarPago(reservaId: string): Promise<Respuesta>;
+  liberar(reservaId: string): Promise<Respuesta>;
+  vencer(): Promise<void>;
+  enviarMensaje(liveId: string, texto: string): Promise<Respuesta>;
+}

@@ -45,7 +45,8 @@ export type AuthRedirectTarget =
   | '/mis-subastas'
   | '/mis-ordenes'
   | '/publicar'
-  | '/vender';
+  | '/vender'
+  | '/lives';
 
 export type PhoneOtpActionState = {
   status: 'idle' | 'error' | 'success';
