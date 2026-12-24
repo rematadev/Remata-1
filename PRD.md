@@ -86,12 +86,13 @@ Para compradores y vendedores bolivianos que realizan transacciones informales s
 | Bump — destacar en feed | Historial de precio | Sistema de reputación 1-5 |
 | Notificaciones push | Métricas de visitas | Notificaciones en tiempo real |
 
+**Lives con venta directa:** adelantados desde V3 (DEC-010). El primero que toca "Comprar" reserva y tiene 15 minutos para pagar. Reglas y activación en `docs/lives.md`.
+
 ### 3.2 Fuera del alcance del MVP
 
 | Feature | Razón | Cuándo |
 |---|---|---|
 | Remata Flash (TikTok Live) | Requiere diseño cuidadoso y datos reales de comportamiento | V2 |
-| Live streaming nativo | Infraestructura cara, requiere inversión | V3 |
 | Escrow automático con API bancaria | No existen APIs bolivianas con retención automática | Futuro |
 | Oferta privada a visitantes | Necesita datos históricos de visitas | V2 |
 | Precio sugerido por IA | Requiere volumen de transacciones previas | V2 |
@@ -268,6 +269,15 @@ estado_oferta: pendiente | aceptada | rechazada | contraoferta_enviada | expirad
 11. La foto libera los fondos al vendedor automáticamente
 12. Ambas partes se califican mutuamente
 
+### 8.1.b Flujo de compra en un live
+
+1. El vendedor prepara el live con productos de su catálogo o de la carga rápida y transmite
+2. Muestra un producto; el primero que toca "Comprar" lo reserva al precio que ve
+3. Si el producto está en subasta, la subasta queda en pausa
+4. El comprador paga dentro de los 15 minutos y avisa; el vendedor confirma que recibió el dinero
+5. Se crea la orden y las partes coordinan la entrega
+6. Sin confirmación a tiempo, el producto vuelve a la venta y la subasta sigue con el tiempo que le quedaba
+
 ### 8.2 Flujo de venta en precio fijo
 
 1. Vendedor publica producto en su tienda con precio fijo
@@ -317,7 +327,7 @@ estado_oferta: pendiente | aceptada | rechazada | contraoferta_enviada | expirad
 | V1.1 | Mes 3-5 | Tiendas + Precio fijo + Oferta/contraoferta + Bump + Historial precio | Utilidad diaria para el vendedor |
 | V1.2 | Mes 5-6 | App móvil React Native + Expo (iOS y Android) | Llegar a usuarios mobile-only |
 | V2 | Mes 6+ | Remata Flash (TikTok Live) + Oferta privada a visitantes | Canal viral de adquisición |
-| V3 | Con inversión | Live streaming nativo + Verificación física de items | Confianza premium y viralizacion |
+| V3 | Con inversión | Verificación física de items | Confianza premium |
 
 ---
 

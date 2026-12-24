@@ -104,6 +104,25 @@
 
 ---
 
+## 🔴 Lives con venta directa (adelantado desde V3, DEC-010)
+
+- [x] Feed, chat, compra con reserva de 15 minutos, estudio del vendedor, carga rápida y "Sin publicar"
+- [x] Proveedor de video simulado y Amazon IVS
+- [ ] Pago real: QR por reserva y aviso automático (en evaluación: Multipago)
+- [ ] Cuenta de AWS, variables y prueba con video real (`docs/lives.md`)
+- [ ] Migraciones de lives en el remoto, corte automático y limpieza de fotos
+- [ ] Probar en teléfonos reales (Android y iPhone)
+- [ ] Decidir si el vendedor puede escribir en el chat
+
+### Deuda técnica encontrada al construir los lives
+- [ ] `obtener_reputacion` falla siempre (`uuid = text`) y no cuenta las ventas en lives
+- [ ] `countdown-timer.tsx` da error de hidratación con menos de una hora restante
+- [ ] Un cliente puede crear una subasta con fechas, moneda o `precio_reserva` arbitrarios, y un producto con cualquier estado
+- [ ] Publicar una subasta nueva son dos inserts no atómicos y el rollback no borra nada
+- [ ] Sin variables de Supabase, producción trata a cada visitante como el usuario de muestra
+
+---
+
 ## 🟡 P1 — Importante (MVP deseable)
 
 ### Módulo: Tiendas
@@ -161,7 +180,6 @@
 
 ## 🟣 V3 (con inversión)
 
-- [ ] Live streaming nativo en Remata
 - [ ] Verificación física de items de alto valor
 - [ ] API pública para vendedores frecuentes
 - [ ] Panel de administración interno

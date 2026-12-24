@@ -29,6 +29,7 @@ sistema de reputación verificada.
 | Estado servidor | TanStack React Query |
 | Auth | Supabase Auth (celular + contraseña, verificación y recuperación por SMS) + Twilio |
 | Delivery | Yango API (integrar en V1.1) |
+| Video en vivo | Amazon IVS Low-Latency, con proveedor simulado en desarrollo (ver `docs/lives.md`) |
 | SMS | Twilio Verify |
 | Deploy web | Vercel |
 | Deploy mobile | Expo EAS |
@@ -71,6 +72,11 @@ NEXT_PUBLIC_MOCK_MODE=        # 'true' = datos mock, sin Supabase
 DELIVERY_PROVIDER=            # 'mock' (default) | 'yango'
 YANGO_API_URL=                # solo con DELIVERY_PROVIDER=yango
 YANGO_API_KEY=                # solo con DELIVERY_PROVIDER=yango
+LIVE_VIDEO_PROVIDER=          # 'mock' (default en desarrollo) | 'ivs' (default en producción, donde 'mock' se rechaza)
+IVS_ACCESS_KEY_ID=            # SOLO servidor, con LIVE_VIDEO_PROVIDER=ivs
+IVS_SECRET_ACCESS_KEY=        # SOLO servidor, con LIVE_VIDEO_PROVIDER=ivs
+IVS_REGION=                   # default 'us-east-1'
+LIVES_LIMPIEZA_SECRET=        # SOLO servidor, 32+ caracteres: corta el video de los lives terminados
 ```
 
 ## Desarrollo local de la base (Supabase CLI + Docker)
@@ -89,14 +95,15 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 
 ## Reglas de negocio CRÍTICAS — nunca violarlas
 
-1. El precio de subasta es **VINCULANTE** — no se renegocia después
-2. El pago va **DESPUÉS** de coordinar entrega, **NUNCA** antes
+1. El precio de subasta es **VINCULANTE** — no se renegocia después. En un live el vendedor puede cambiar el precio, pero el comprador paga el que vio al tocar "Comprar"
+2. El pago va **DESPUÉS** de coordinar entrega, **NUNCA** antes. Única excepción: las ventas en lives se pagan primero, en 15 minutos (DEC-010)
 3. Yango se dispatch **SOLO** cuando ambas partes confirmaron horario
 4. Timer se extiende **2 minutos** si hay puja en el último minuto
 5. Producto sin actividad **7 días** se archiva automáticamente
 6. El QR de pago es **ÚNICO por orden** — no el QR genérico del vendedor
 7. El vendedor **NO puede pujar** en su propia subasta (cualquier usuario puede vender: se compara con `subastas.vendedor_id`; no hay rol vendedor y la tienda es opcional)
 8. La foto de entrega es **OBLIGATORIA** para liberar fondos
+9. En un live **no hay pujas**: el primero que toca "Comprar" reserva y el vendedor no elige a quién vender
 
 ---
 
@@ -109,6 +116,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/subastas` | Feed con sidebar filtros, SearchBar, grid + SEO | ✅ Construida |
 | `/subastas/[id]` | Detalle con Realtime, countdown, puja form, historial + SEO | ✅ Construida |
 | `/tiendas/[slug]` | Tienda pública con tabs activas/finalizadas + SEO | ✅ Construida |
+| `/lives`, `/lives/[id]` | Feed vertical de lives: video, chat, catálogo y compra | ✅ Construida (falta video y pago reales) |
 | `/auth` | Login con nombre de usuario + contraseña | ✅ Construida |
 | `/auth/registro` | Alta: usuario, celular, contraseña → código SMS | ✅ Construida |
 | `/auth/verificar` | Código SMS (registro o cuentas anteriores) | ✅ Construida |
@@ -123,7 +131,9 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/auth/crear-acceso` | Cuentas anteriores definen usuario + contraseña (exige código SMS reciente) | ✅ Construida |
 | `/auth/nueva-contrasena` | Nueva contraseña (exige código SMS de los últimos 10 min) | ✅ Construida |
 | `/publicar` | Formulario Zod + server action atómica producto + subasta | ✅ Construida |
-| `/mis-subastas` | Tabs por estado + contadores + grid | ✅ Construida |
+| `/lives/estudio` | Estudio del vendedor: preparar, transmitir, carga rápida y confirmar pagos | ✅ Construida (falta video real) |
+| `/ordenes/live/[id]` | Orden de una venta en un live | ✅ Construida |
+| `/mis-subastas` | Tabs por estado + contadores + grid + "Sin publicar" + ventas en lives | ✅ Construida |
 | `/mis-ordenes` | Tabs pujando/ganadas | ✅ Construida |
 | `/mis-ordenes/[id]` | Timeline orden, producto, vendedor, resumen pago | ✅ Construida |
 | `/ordenes/[id]` | Coordinación dual vendedor/comprador, 5 pasos, reglas | ✅ Construida |
@@ -173,7 +183,13 @@ productos         → artículos en cualquier modo
 subastas          → subastas activas con timer
 pujas             → historial de pujas
 ofertas           → negociación en precio fijo
-ordenes           → una por subasta con ganador (subasta_id único); la crea finalizar_subastas_vencidas()
+ordenes           → una por subasta con ganador (subasta_id único); la crea finalizar_subastas_vencidas(). O una por venta en un live (live_reserva_id único); la crea confirmar_pago_reserva()
+lives             → transmisiones (preparando, en_vivo, finalizado)
+live_canales      → canal de video; solo service_role
+live_productos    → productos y precio dentro de un live
+live_mensajes     → chat del live (usuario_id no se expone)
+live_reservas     → reservas de 15 minutos
+avisos_postores   → aviso de subasta cancelada por una venta en un live
 coordinacion_entrega → propuesta de entrega + confirmación dual (proponer_entrega / confirmar_entrega con revision)
 mensajes          → chat acotado por orden
 calificaciones    → reputación 1-5
@@ -273,12 +289,12 @@ stores/
 - [ ] Chat acotado por orden
 - [ ] Oferta/contraoferta en precio fijo
 - [ ] Bump para destacar productos
+- [ ] Lives con venta directa (código listo; faltan pago real, cuenta de AWS y activación, ver `docs/lives.md`)
 - [ ] Sistema de reputación y calificaciones
 
 ## Features fuera del MVP — NO construir ahora
 
 - Remata Flash (TikTok Live) → V2
-- Live streaming → V3
 - Dispatch automático de Yango → siempre hay coordinación previa
 - Escrow automático con API bancaria → flujo manual al inicio
 - Precio sugerido por IA → V2

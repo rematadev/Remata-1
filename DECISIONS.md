@@ -93,3 +93,19 @@
 **Fecha:** 2025  
 **Decisión:** Cada orden genera un código QR vinculado específicamente a esa transacción.  
 **Razón:** El problema más común del pago manual: el vendedor recibe una transferencia y no sabe de quién era ni para qué producto. El QR único elimina esa ambigüedad completamente.
+
+---
+
+### DEC-010 — Lives con venta directa, adelantados desde V3
+**Fecha:** 2026-12  
+**Decisión:** Construir lives propios ahora, sin pujas: el primero que toca "Comprar" reserva y tiene 15 minutos para pagar. El reloj se detiene cuando el vendedor confirma el pago.  
+**Excepción:** Solo en lives, el pago va antes de coordinar la entrega (regla 2 de `CLAUDE.md`).  
+**Razón:** Es la forma de vender que los vendedores ya usan en TikTok, y pagar en el momento evita reservas que no se concretan.  
+**Riesgo aceptado:** Si el vendedor no confirma a tiempo, quien pagó puede perder el producto, hasta tener un proveedor con aviso automático.
+
+---
+
+### DEC-011 — Amazon IVS Low-Latency para el video
+**Fecha:** 2026-12  
+**Decisión:** Un canal IVS `BASIC` por live, en `us-east-1`, detrás de un adaptador con proveedor simulado (como el de delivery).  
+**Alternativa descartada:** IVS Real-Time. Menos demora, pero cerca del doble de costo estimado para 100 espectadores durante una hora (USD 8,48 contra 4,40 a precio de lista).

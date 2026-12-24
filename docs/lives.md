@@ -1,0 +1,71 @@
+# Lives: ventas en vivo
+
+Cómo funcionan, cómo verlos en tu computadora y qué hace falta para activarlos.
+Historial de decisiones y pruebas: `odd/tasks/lives-venta.md`. Diseños: `design/lives-venta/`.
+
+## Reglas de venta
+
+- Cualquier usuario con el celular verificado puede transmitir. **No hay pujas dentro del live.**
+- El **primero que toca "Comprar"** reserva el producto al precio que ve. El vendedor no elige a quién vender. Un mensaje en el chat no reserva.
+- El comprador tiene **15 minutos**. El reloj solo se detiene cuando el **vendedor confirma que recibió el pago**; ahí se crea la orden (comisión 7 %, mínimo Bs 5). La confirmación no se puede deshacer.
+- Si se vence o la libera, el producto vuelve a la venta y esa persona no puede reservarlo de nuevo en ese live.
+- Las reservas siguen vigentes aunque el live termine.
+- **Se paga antes de coordinar la entrega.** Es una excepción a la regla 2 de `CLAUDE.md`, solo para lives.
+- Si el producto está en subasta, la subasta queda **en pausa** durante la reserva. Con pago se cancela y se avisa a los postores; sin pago sigue con el tiempo que le quedaba.
+- El precio del live tiene que superar la puja más alta. Si cambia antes de que llegue el toque, no se reserva y se muestra el precio nuevo.
+- Lo que se carga rápido y no se vende queda en "Mis publicaciones" como **"Sin publicar"**, con un botón para subastarlo.
+
+Topes: 3 reservas abiertas por comprador, 10 lives por vendedor en 24 h, 5 mensajes cada 10 s, 5 MB por foto y 60 fotos por usuario en 24 h.
+
+## Verlo en tu computadora (datos de muestra)
+
+En PowerShell, desde la carpeta del proyecto:
+
+```powershell
+$env:NEXT_PUBLIC_MOCK_MODE = "true"
+pnpm dev:web
+```
+
+- `http://localhost:3000/lives`: lo que ve el comprador.
+- `http://localhost:3000/lives/estudio`: lo que ve el vendedor. Pide permiso para la cámara y simula compradores.
+- `http://localhost:3000/mis-subastas`: "Sin publicar" y ventas en lives.
+
+Con datos de muestra las dos pantallas no están conectadas entre sí: para probar un vendedor y un comprador de verdad hace falta la base local (`pnpm db:start`) y dos cuentas. La cámara funciona en `localhost` o con HTTPS; desde el teléfono, la dirección `http://` de la computadora no sirve.
+
+Para volver al modo normal, cerrá esa ventana de PowerShell.
+
+## Variables (solo servidor)
+
+| Variable | Uso |
+|---|---|
+| `LIVE_VIDEO_PROVIDER` | `mock` o `ivs`. Por defecto `mock` fuera de producción e `ivs` en producción, donde `mock` se rechaza |
+| `IVS_ACCESS_KEY_ID`, `IVS_SECRET_ACCESS_KEY` | Usuario de AWS solo para esto |
+| `IVS_REGION` | Por defecto `us-east-1` |
+| `LIVES_LIMPIEZA_SECRET` | 32 caracteres o más, al azar. Protege `POST /api/lives/limpieza` |
+
+También usa `SUPABASE_SERVICE_ROLE_KEY`, que ya existía.
+
+## Activarlos en producción (pendiente)
+
+Nada de esto está hecho. Cada paso necesita autorización explícita.
+
+1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva.
+2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
+3. **Vercel**: cargar las variables de arriba.
+4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20261226100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
+5. **Corte automático del video y limpieza diaria de fotos**: en el SQL Editor, con la dirección pública de la app y el mismo secreto de `LIVES_LIMPIEZA_SECRET`:
+
+   ```sql
+   select vault.create_secret('<dirección de la app>/api/lives/limpieza', 'lives_limpieza_url');
+   select vault.create_secret('<el mismo secreto>', 'lives_limpieza_secret');
+   ```
+
+   Si ya existen, usar `vault.update_secret`: un `create_secret` que falla deja el secreto en los registros. Sin estos dos valores la tarea no hace nada y el video de un live terminado puede seguir costando.
+6. **Prueba**: terminar un live de prueba y comprobar que `net._http_response` tenga estado 200 y que el canal ya no exista en AWS.
+
+## Límites conocidos
+
+- Si el vendedor no confirma dentro de los 15 minutos, un comprador que pagó a tiempo igual pierde el producto. Un proveedor con aviso automático de pago lo resolvería.
+- Si AWS crea un canal y la respuesta se pierde, puede quedar un canal sin dueño. El registro dice `Revisar remata-live-<id>.`: hay que borrarlo a mano.
+- Dos dispositivos del mismo vendedor transmitiendo a la vez solo generan una advertencia.
+- Sin probar: IVS real, teléfonos reales, Safari y las fotos HEIC.
