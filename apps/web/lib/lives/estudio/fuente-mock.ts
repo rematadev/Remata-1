@@ -228,6 +228,12 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
       avisar();
       return { ok: true };
     },
+    async enviarMensaje(liveId, texto) {
+      if (propio(liveId)?.estado !== 'en_vivo') return { ok: false, codigo: 'LIVE_NO_ACTIVO', error: 'El live no está al aire.' };
+      estado.mensajes.push({ id: `m-${++estado.serie}`, esVendedor: true, autorNombre: 'Vos', texto, creadoEn: new Date().toISOString() });
+      avisar();
+      return { ok: true };
+    },
     async ocultarMensaje(mensajeId) {
       estado.live?.mensajesOcultos.push(mensajeId);
       avisar();

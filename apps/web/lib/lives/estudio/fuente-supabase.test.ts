@@ -97,6 +97,7 @@ describe('fuente Supabase del estudio', () => {
     ['mostrar', ['l', null], 'mostrar_producto_live', { p_live_id: 'l', p_live_producto_id: null }],
     ['iniciar', ['l'], 'iniciar_live', { p_live_id: 'l' }],
     ['confirmarPago', ['r'], 'confirmar_pago_reserva', { p_reserva_id: 'r' }],
+    ['enviarMensaje', ['l', 'Hola'], 'enviar_mensaje_live', { p_live_id: 'l', p_texto: 'Hola' }],
     ['ocultarMensaje', ['m'], 'ocultar_mensaje_live', { p_mensaje_id: 'm' }],
   ] as const)('%s llama a %s', async (metodo, args, funcion, parametros) => {
     const { cliente, rpc } = clienteFalso({}, { ok: true, live_id: 'nuevo' });

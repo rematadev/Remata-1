@@ -60,6 +60,10 @@
 .chat p { min-width: 0; overflow-wrap: anywhere; }
 .ocultar { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.6rem; border: 0; background: transparent; color: var(--color-remata-white); text-decoration: underline; cursor: pointer; flex: none; }
 .panel { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-content: start; padding: 0.75rem 0.75rem max(1rem, env(safe-area-inset-bottom)); }
+/* Queda a mano, y arriba del teclado del teléfono, aunque se recorran los productos. */
+.escribir { position: sticky; top: -0.75rem; z-index: 1; margin: -0.75rem -0.75rem 0; padding: 0.6rem 0.75rem; background: var(--color-remata-white); border-bottom: 1px solid var(--color-remata-line); }
+.escribir > div { display: flex; gap: 0.5rem; }
+.escribir input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1.5px solid var(--color-remata-secondary); border-radius: 9999px; background: var(--color-remata-white); font-size: 1rem; }
 .ahora { display: flex; gap: 0.75rem; align-items: center; }
 .ahora > div { min-width: 0; overflow-wrap: anywhere; }
 .tira { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.25rem; }

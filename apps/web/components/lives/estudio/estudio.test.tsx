@@ -204,6 +204,45 @@ describe('en vivo', () => {
     expect((await fuente.obtener(liveId))!.productos[0].precio).toBe(700);
   });
 
+  const escribir = (texto: string) => {
+    const campo = screen.getByLabelText('Mensaje para el chat');
+    fireEvent.change(campo, { target: { value: texto } });
+    fireEvent.submit(campo.closest('form')!);
+    return campo;
+  };
+
+  it('el vendedor escribe en el chat', async () => {
+    const fuente = nuevaFuente();
+    const { liveId } = await abrirLive(fuente);
+    const enviar = vi.spyOn(fuente, 'enviarMensaje');
+    montar(fuente);
+    await retomar();
+    const campo = escribir('  Sí, entregamos ahí  ');
+    fireEvent.submit(campo.closest('form')!);
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Chat' })).getByText(/Sí, entregamos ahí/)).toHaveTextContent('Vos'));
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledWith(liveId, 'Sí, entregamos ahí');
+    expect(campo).toHaveValue('');
+    escribir('   ');
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el mensaje no sale lo dice y conserva el texto', async () => {
+    const fuente = nuevaFuente();
+    await abrirLive(fuente);
+    const enviar = vi.spyOn(fuente, 'enviarMensaje');
+    enviar.mockResolvedValueOnce({ ok: false, codigo: 'LIMITE_MENSAJES', error: 'Estás escribiendo muy rápido.' });
+    montar(fuente);
+    await retomar();
+    const campo = escribir('Hola');
+    expect(await screen.findByText('Estás escribiendo muy rápido.')).toHaveAttribute('role', 'alert');
+    expect(campo).toHaveValue('Hola');
+    enviar.mockRejectedValueOnce(new Error('sin red'));
+    escribir('Hola');
+    expect(await screen.findByText(/Fijate en el chat/)).toHaveAttribute('role', 'alert');
+    expect(campo).toHaveValue('Hola');
+  });
+
   it('muestra el chat y oculta un mensaje', async () => {
     const fuente = nuevaFuente();
     await abrirLive(fuente);

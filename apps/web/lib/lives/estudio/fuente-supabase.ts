@@ -201,6 +201,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
     mostrar: (liveId, liveProductoId) => rpc('mostrar_producto_live', { p_live_id: liveId, p_live_producto_id: liveProductoId }),
     iniciar: (liveId) => rpc('iniciar_live', { p_live_id: liveId }),
     confirmarPago: (reservaId) => rpc('confirmar_pago_reserva', { p_reserva_id: reservaId }),
+    enviarMensaje: (liveId, texto) => rpc('enviar_mensaje_live', { p_live_id: liveId, p_texto: texto }),
     ocultarMensaje: (mensajeId) => rpc('ocultar_mensaje_live', { p_mensaje_id: mensajeId }),
     prepararCanal: (liveId) => acciones.prepararCanalLive(liveId),
     async finalizar(liveId) {

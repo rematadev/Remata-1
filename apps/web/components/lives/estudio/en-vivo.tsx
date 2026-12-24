@@ -6,6 +6,7 @@ import type { EstadoEmision } from '@/lib/lives/estudio/emision';
 import type { Live, Mensaje } from '@/lib/lives/estudio/types';
 import type { ProductoLive } from '@/lib/lives/feed/types';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
+import { EscribirChat } from './escribir-chat';
 import { Foto } from './foto';
 import type { Camara } from './use-camara';
 import styles from './estudio.module.css';
@@ -28,6 +29,7 @@ type Props = {
   onAgregar(): void;
   onCargar(): void;
   onOcultar(mensajeId: string): void;
+  onEscribir(texto: string): Promise<string | null>;
 };
 
 const ESTADO_PRODUCTO = { disponible: 'En venta', reservado: 'Reservado', vendido: 'Vendido' };
@@ -99,6 +101,7 @@ export function EnVivo(props: Props) {
         )}
       </div>
       <div className={styles.panel}>
+        <EscribirChat onEnviar={props.onEscribir} />
         {sinEmitir && (
           <div className={styles.urgente}>
             <p role={emision.fase === 'fallo' ? 'alert' : undefined}>

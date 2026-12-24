@@ -61,6 +61,7 @@ export interface FuenteEstudio {
   iniciar(liveId: string): Promise<Resultado>;
   finalizar(liveId: string): Promise<Resultado>;
   confirmarPago(reservaId: string): Promise<Resultado>;
+  enviarMensaje(liveId: string, texto: string): Promise<Resultado>;
   ocultarMensaje(mensajeId: string): Promise<Resultado>;
   vencer(): Promise<void>;
   /** Solo la fuente de muestra: la carga rápida guarda en ella y no en Supabase. */

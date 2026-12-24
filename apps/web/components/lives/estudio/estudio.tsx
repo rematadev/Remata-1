@@ -12,6 +12,7 @@ import { crearFuente } from '@/lib/lives/estudio/crear-fuente';
 import { prepararLive, type Eleccion } from '@/lib/lives/estudio/salir';
 import { esWebview } from '@/lib/lives/estudio/soporte';
 import type { FuenteEstudio, ReservaVendedor, Resultado } from '@/lib/lives/estudio/types';
+import { conLimite } from '@/lib/lives/feed/con-limite';
 import type { ProductoLive } from '@/lib/lives/feed/types';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { ConfirmarPago } from './confirmar-pago';
@@ -242,6 +243,18 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     }
   }
 
+  async function escribir(liveId: string, texto: string): Promise<string | null> {
+    try {
+      const salida = await conLimite(fuente.enviarMensaje(liveId, texto));
+      if (!salida.ok) return salida.error;
+    } catch (e) {
+      console.error('estudio: no se envió el mensaje', e);
+      return 'No sabemos si el mensaje se envió. Fijate en el chat antes de repetirlo.';
+    }
+    void releer();
+    return null;
+  }
+
   const avisar = async (hacer: () => Promise<Resultado>) => {
     const salida = await accion(hacer);
     setAviso(salida.ok ? '' : salida.error);
@@ -377,6 +390,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         onAgregar={() => setDialogo({ tipo: 'agregar' })}
         onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
         onOcultar={(id) => void avisar(() => fuente.ocultarMensaje(id))}
+        onEscribir={(texto) => escribir(live.id, texto)}
       >
         {avisos}
         {alAire.estuvoOculta && (
