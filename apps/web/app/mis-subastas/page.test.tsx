@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MOCK_SUBASTAS } from '@/lib/mocks/data';
 
+vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(url); }, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => null }));
