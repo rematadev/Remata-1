@@ -40,7 +40,10 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   montar();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('prepararCanalLive', () => {
   const CREDENCIALES = { ok: true, ingestEndpoint: 'mock.ingest.invalid', streamKey: `mock-stream-key-${ID}-1` };
@@ -124,8 +127,8 @@ describe('prepararCanalLive', () => {
     expect(canales()).toEqual([]);
   });
 
-  it('si no se puede guardar, elimina el canal creado', async () => {
-    db.fallos.add('live_canales.insert');
+  it('si la base rechaza el insert, elimina el canal creado', async () => {
+    db.rechazos.add('live_canales.insert');
     const eliminar = vi.spyOn(provider, 'eliminarCanal');
     expect(await prepararCanalLive(ID)).toEqual({ ok: false, error: 'No pudimos preparar la transmisión. Intentá de nuevo.' });
     expect(eliminar).toHaveBeenCalledWith(`mock-canal-${ID}-1`);
@@ -153,6 +156,34 @@ describe('prepararCanalLive', () => {
     expect(console.error).toHaveBeenCalledWith('[lives] revisar a mano en IVS:', `remata-live-${ID}`);
   });
 
+  it('un insert que confirma tarde nunca deja la clave de un canal eliminado', async () => {
+    db.tardios.add('live_canales.insert');
+    const eliminar = vi.spyOn(provider, 'eliminarCanal');
+    expect(await prepararCanalLive(ID)).toMatchObject({ ok: false });
+    db.tardios.clear();
+    db.confirmarTardios();
+    expect(await prepararCanalLive(ID)).toEqual(CREDENCIALES);
+    expect(eliminar).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith('[lives] revisar a mano en IVS:', `remata-live-${ID}`);
+  });
+
+  it('un 23505 con la fila propia no elimina el canal', async () => {
+    db.repetidos.add('live_canales.insert');
+    const eliminar = vi.spyOn(provider, 'eliminarCanal');
+    expect(await prepararCanalLive(ID)).toEqual(CREDENCIALES);
+    expect(eliminar).not.toHaveBeenCalled();
+    expect(canales()).toHaveLength(1);
+  });
+
+  it('un borrado colgado del canal duplicado no frena la respuesta', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(provider, 'eliminarCanal').mockReturnValue(new Promise<void>(() => {}));
+    const ambas = vi.fn();
+    void Promise.all([prepararCanalLive(ID), prepararCanalLive(ID)]).then(ambas);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(ambas).toHaveBeenCalledWith([CREDENCIALES, CREDENCIALES]);
+  });
+
   it('sin configuración de video devuelve un error sin detalles', async () => {
     mocks.provider.mockImplementation(() => { throw new LiveVideoError('Configuración de IVS incompleta.'); });
     expect(await prepararCanalLive(ID)).toEqual({ ok: false, error: 'No pudimos preparar la transmisión. Intentá de nuevo.' });
@@ -169,6 +200,16 @@ describe('finalizarLive', () => {
     expect(mocks.rpc).toHaveBeenCalledWith('finalizar_live', { p_live_id: ID });
     expect(detener).toHaveBeenCalledWith('arn-1');
     expect(canales()).toEqual([]);
+  });
+
+  it('con IVS colgado responde en 10 s y deja el canal pendiente', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(provider, 'detenerStream').mockReturnValue(new Promise<void>(() => {}));
+    const respuesta = vi.fn();
+    void finalizarLive(ID).then(respuesta);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(respuesta).toHaveBeenCalledWith({ ok: true, canalPendiente: true });
+    expect(canales()).toHaveLength(1);
   });
 
   it('queda finalizado aunque falle el proveedor, y se puede reintentar', async () => {

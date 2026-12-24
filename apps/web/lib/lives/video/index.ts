@@ -33,6 +33,8 @@ export function getLiveVideoProvider(env: LiveVideoEnv = process.env, limites = 
     new IvsClient({
       region: env.IVS_REGION || 'us-east-1',
       credentials: { accessKeyId, secretAccessKey },
+      // Un CreateChannel reintentado crea un segundo canal que nadie registra; el resto lo reintenta la limpieza.
+      maxAttempts: 1,
       // Sin throwOnRequestTimeout el SDK solo avisa y sigue esperando.
       requestHandler: { ...limites, throwOnRequestTimeout: true },
     }),

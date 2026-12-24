@@ -33,7 +33,10 @@ export class IvsLiveVideoProvider implements LiveVideoProvider {
         type: 'BASIC',
         latencyMode: 'LOW',
       }))
-      .catch((error: unknown) => { throw fallo('CreateChannel', error); });
+      // Sin respuesta, el canal pudo crearse igual.
+      .catch((error: unknown) => {
+        throw new LiveVideoError(`${fallo('CreateChannel', error).message} Revisar remata-live-${liveId}.`);
+      });
 
     const { arn, ingestEndpoint, playbackUrl } = salida.channel ?? {};
     const streamKey = salida.streamKey?.value;

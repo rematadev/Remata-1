@@ -5,8 +5,8 @@ import { createAdminSupabaseClient, type SupabaseAdminClient } from '@/lib/supab
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Database, Json } from '@/lib/supabase/types';
 import type { FinalizarLiveResult, PrepararCanalResult } from './action-state';
-import { limpiarCanalesFinalizados } from './canales';
-import { registrarError } from './log';
+import { conPlazo, limpiarCanalesFinalizados } from './canales';
+import { CODIGO_DB, registrarError } from './log';
 import { getLiveVideoProvider, type LiveVideoProvider } from './video';
 import { LiveVideoError } from './video/types';
 
@@ -15,6 +15,7 @@ const FINALIZADO = 'Este live ya finalizó.';
 const SIN_SESION = 'Necesitás iniciar sesión.';
 const ERROR_PREPARAR = 'No pudimos preparar la transmisión. Intentá de nuevo.';
 const ERROR_FINALIZAR = 'No pudimos finalizar el live. Intentá de nuevo.';
+const PLAZO_BORRAR_MS = 8_000;
 
 type LiveRow = Database['public']['Tables']['lives']['Row'];
 
@@ -53,27 +54,35 @@ async function asegurarCanal(admin: SupabaseAdminClient, provider: LiveVideoProv
     ingest_endpoint: creado.ingestEndpoint,
     stream_key: creado.streamKey,
   };
-  const { error } = await admin.from('live_canales').insert({ live_id: liveId, ...canal });
-  if (!error) return { canal, playbackUrl: creado.playbackUrl };
-
+  const insertar = async () => (await admin.from('live_canales').insert({ live_id: liveId, ...canal })).error;
   const revisarAMano = () =>
     registrarError('revisar a mano en IVS', new LiveVideoError(`remata-live-${liveId}`));
-  // Sin 23505 la fila pudo guardarse igual: borrar el canal sin mirar dejaría el live sin video.
-  if (error.code !== '23505') {
-    const guardado = await leerCanal(admin, liveId).catch((e: unknown) => {
+
+  let error = await insertar();
+  // Sin código de la base no se sabe si el insert llegó, o si llegará: repetirlo deja que la PK lo decida.
+  const incierto = !!error && !CODIGO_DB.test(error.code ?? '');
+  if (incierto) error = await insertar();
+  if (!error) return { canal, playbackUrl: creado.playbackUrl };
+
+  let ganador: Awaited<ReturnType<typeof leerCanal>> = null;
+  if (error.code === '23505') {
+    ganador = await leerCanal(admin, liveId).catch((e: unknown) => {
       registrarError('releer canal', e);
       revisarAMano();
       throw error;
     });
-    if (guardado?.channel_arn === canal.channel_arn) return { canal, playbackUrl: creado.playbackUrl };
+    if (ganador?.channel_arn === canal.channel_arn) return { canal, playbackUrl: creado.playbackUrl };
+  } else if (incierto) {
+    // El primer insert todavía puede confirmarse: el canal tiene que seguir existiendo.
+    revisarAMano();
+    throw error;
   }
 
   // Que falle el borrado no impide usar el canal guardado; sin fila propia, el log es el único rastro.
-  await provider.eliminarCanal(creado.channelArn).catch((e: unknown) => {
+  await conPlazo(PLAZO_BORRAR_MS, provider.eliminarCanal(creado.channelArn)).catch((e: unknown) => {
     registrarError('eliminar canal duplicado', e);
     registrarError('borrar a mano en IVS', new LiveVideoError(`remata-live-${liveId} (el que no figura en live_canales)`));
   });
-  const ganador = error.code === '23505' ? await leerCanal(admin, liveId) : null;
   if (!ganador) throw error;
   return { canal: ganador, playbackUrl: null };
 }

@@ -91,7 +91,7 @@ describe('IvsLiveVideoProvider', () => {
   it('un fallo de AWS no expone sus valores', async () => {
     const { provider } = ivsFalso(errorAws('AccessDeniedException'));
     const error = await provider.crearCanal('l1').catch((e: Error) => e);
-    expect(error).toMatchObject({ name: 'LiveVideoError', message: 'IVS: CreateChannel falló (AccessDeniedException).' });
+    expect(error).toMatchObject({ name: 'LiveVideoError', message: 'IVS: CreateChannel falló (AccessDeniedException). Revisar remata-live-l1.' });
     expect(error).not.toHaveProperty('cause');
   });
 
@@ -158,6 +158,31 @@ describe('límites de tiempo del cliente IVS', () => {
     );
     try {
       await expect(provider.detenerStream(ARN)).rejects.toThrow(/^IVS: StopStream falló/);
+    } finally {
+      servidor.closeAllConnections();
+      servidor.close();
+    }
+  }, 4000);
+
+  it('un CreateChannel colgado llega una sola vez y nombra el canal', async () => {
+    let pedidos = 0;
+    // Solo el primer pedido se cuelga: un reintento crearía un segundo canal.
+    const servidor = createServer((_req, res) => {
+      pedidos += 1;
+      if (pedidos === 1) return;
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(CANAL_IVS));
+    });
+    await new Promise<void>((listo) => servidor.listen(0, '127.0.0.1', listo));
+    vi.stubEnv('AWS_ENDPOINT_URL_IVS', `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`);
+    const provider = getLiveVideoProvider(
+      { LIVE_VIDEO_PROVIDER: 'ivs', ...IVS_ENV },
+      { connectionTimeout: 200, requestTimeout: 200, socketTimeout: 200 },
+    );
+    try {
+      await expect(provider.crearCanal('l1')).rejects.toThrow(
+        'IVS: CreateChannel falló (TimeoutError). Revisar remata-live-l1.',
+      );
+      expect(pedidos).toBe(1);
     } finally {
       servidor.closeAllConnections();
       servidor.close();

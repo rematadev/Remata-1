@@ -14,6 +14,15 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
   /** 'tabla.operacion' que se guarda pero responde con error, como una conexión cortada. */
   const respuestasPerdidas = new Set<string>();
 
+  /** 'tabla.operacion' que la base rechaza con código: seguro que no se guardó. */
+  const rechazos = new Set<string>();
+  /** 'tabla.operacion' que se guarda pero responde 23505, como un insert repetido. */
+  const repetidos = new Set<string>();
+  /** 'tabla.operacion' que responde con error y se guarda recién con confirmarTardios(). */
+  const tardios = new Set<string>();
+  const enVuelo: (() => void)[] = [];
+  const confirmarTardios = () => enVuelo.splice(0).forEach((guardar) => guardar());
+
   function from(tabla: string) {
     let operacion = 'select';
     let cambios: Record<string, unknown> = {};
@@ -27,12 +36,20 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
 
     function ejecutar(): Respuesta {
       if (fallos.has(`${tabla}.${operacion}`)) return { data: null, error: { message: 'fallo simulado' } };
+      if (rechazos.has(`${tabla}.${operacion}`)) return { data: null, error: { code: '42501', message: 'rechazado' } };
       const filas = tablas[tabla] ?? [];
       if (operacion === 'insert') {
         if (filas.some((f) => f.live_id === cambios.live_id)) {
           return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
-        filas.push({ ...cambios });
+        const nueva = { ...cambios };
+        if (tardios.has(`${tabla}.insert`)) {
+          // La PK también rechaza la confirmación tardía.
+          enVuelo.push(() => { if (!filas.some((f) => f.live_id === nueva.live_id)) filas.push(nueva); });
+          return { data: null, error: { code: '', message: 'tiempo agotado' } };
+        }
+        filas.push(nueva);
+        if (repetidos.has(`${tabla}.insert`)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
         const perdida = respuestasPerdidas.has(`${tabla}.insert`);
         return { data: null, error: perdida ? { code: '', message: 'conexión cortada' } : null };
       }
@@ -67,5 +84,5 @@ export function crearFakeDb(inicial: { lives?: FilaLive[]; canales?: FilaCanal[]
     return consulta;
   }
 
-  return { from, tablas, fallos, respuestasPerdidas };
+  return { from, tablas, fallos, respuestasPerdidas, rechazos, repetidos, tardios, confirmarTardios };
 }
