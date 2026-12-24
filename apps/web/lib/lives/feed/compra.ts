@@ -41,7 +41,8 @@ export function crearCompra(
       const { codigo, error, precio } = respuesta;
       if (codigo === 'PRECIO_CAMBIO' && precio !== undefined) return { tipo: 'precio', precio, mensaje: error };
       if (codigo && NO_DISPONIBLE.includes(codigo)) return { tipo: 'no_disponible', codigo, mensaje: error };
-      if (codigo === 'PRODUCTO_RESERVADO') {
+      // Sin código no hubo respuesta de la base: la reserva puede haber quedado hecha.
+      if (codigo === null || codigo === 'PRODUCTO_RESERVADO') {
         const mia = await reservaPropia(item.id);
         if (mia) return mia;
       }

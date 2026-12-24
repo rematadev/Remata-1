@@ -44,6 +44,12 @@ describe('comprar', () => {
     expect(await crearCompra(f)(item)).toMatchObject({ tipo: 'ganado', reservaId: 'r1' });
   });
 
+  it('si la fuente informa un fallo sin código pero la reserva quedó hecha, la reconoce', async () => {
+    const sinCodigo: Respuesta = { ok: false, codigo: null, error: 'sin respuesta' };
+    expect(await crearCompra(fuente(async () => sinCodigo, [reserva]))(item)).toMatchObject({ tipo: 'ganado', reservaId: 'r1' });
+    expect(await crearCompra(fuente(async () => sinCodigo))(item)).toEqual({ tipo: 'error', mensaje: 'sin respuesta' });
+  });
+
   it('si la respuesta no llega, libera el botón y permite reintentar', async () => {
     vi.useFakeTimers();
     const f = fuente(() => new Promise<Respuesta>(() => {}));

@@ -88,6 +88,21 @@ describe('fuente Supabase', () => {
     });
   });
 
+  it('si falla la lectura del live pedido lo informa, y si no existe muestra los demás', async () => {
+    const { cliente } = clienteFalso(FILAS);
+    expect((await fuenteDe(cliente).listar('no-existe')).map((l) => l.id)).toEqual(['l1']);
+    const original = cliente.from.getMockImplementation()!;
+    let lecturas = 0;
+    cliente.from.mockImplementation((tabla: string) => {
+      const q = original(tabla);
+      if (tabla === 'lives' && ++lecturas === 2) {
+        q.then = (fn) => Promise.resolve({ data: null, error: { message: 'red' } } as never).then(fn);
+      }
+      return q;
+    });
+    await expect(fuenteDe(cliente).listar('l2')).rejects.toThrow();
+  });
+
   it('devuelve los mensajes del más viejo al más nuevo, sin pedir usuario_id', async () => {
     const { cliente, columnas } = clienteFalso(FILAS);
     const mensajes = await fuenteDe(cliente).mensajes('l1');

@@ -250,7 +250,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         cliente.from('lives').select(COLUMNAS_LIVE).eq('estado', 'en_vivo').order('iniciado_en', { ascending: false }).limit(20),
       );
       const pedido = primeroId
-        ? (alAire.find((l) => l.id === primeroId) ?? (await unLive(primeroId).catch(() => []))[0])
+        ? (alAire.find((l) => l.id === primeroId) ?? (await unLive(primeroId))[0])
         : undefined;
       return componer(pedido ? [pedido, ...alAire.filter((l) => l.id !== pedido.id)] : alAire);
     },
