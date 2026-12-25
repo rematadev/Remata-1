@@ -65,8 +65,8 @@ const FILAS: Filas = {
     { id: 'l1', vendedor_id: 'v1', titulo: 'Uno', estado: 'en_vivo', playback_url: 'u1', producto_mostrado_id: 'lp1', mensajes_ocultos: ['m0'] },
     { id: 'l2', vendedor_id: 'v1', titulo: 'Dos', estado: 'finalizado', playback_url: 'u2', producto_mostrado_id: null, mensajes_ocultos: [] },
   ],
-  live_productos: [{ id: 'lp1', live_id: 'l1', producto_id: 'p1', precio: '650.00', moneda: 'BOB', estado: 'disponible', vence_en: null, comprador_nombre: null }],
-  productos: [{ id: 'p1', titulo: 'Sillón', fotos: ['f.jpg'], condicion: 'buen_estado' }],
+  live_productos: [{ id: 'lp1', live_id: 'l1', producto_id: 'p1', precio: '650.00', moneda: 'BOB', estado: 'disponible', vence_en: null, comprador_nombre: null, orden: 2, salio_en: '2026-12-27T10:00:00Z', quitado_en: null }],
+  productos: [{ id: 'p1', titulo: 'Sillón', fotos: ['f.jpg'], condicion: 'buen_estado', descripcion: 'Tapizado azul, sin manchas.' }],
   perfiles_publicos: [{ id: 'v1', nombre_completo: 'Valeria Rojas', zona: 'Equipetrol' }],
   subastas: [{ producto_id: 'p1', precio_actual: 480, total_pujas: 3 }],
   live_mensajes: [
@@ -84,8 +84,22 @@ describe('fuente Supabase', () => {
     expect(segundo).toMatchObject({
       vendedorNombre: 'Valeria Rojas',
       zona: 'Equipetrol',
-      productos: [{ id: 'lp1', titulo: 'Sillón', precio: 650, pujaMasAlta: 480, foto: 'f.jpg' }],
+      productos: [{ id: 'lp1', titulo: 'Sillón', precio: 650, pujaMasAlta: 480, foto: 'f.jpg', orden: 2, salioEn: '2026-12-27T10:00:00Z', descripcion: 'Tapizado azul, sin manchas.' }],
     });
+  });
+
+  it('descarta los quitados aunque la fuente se los entregue al vendedor', async () => {
+    const [visible] = FILAS.live_productos!;
+    const quitado = { ...visible, id: 'quitado', quitado_en: '2026-12-27T10:00:00Z' };
+    const { cliente, oyentes } = clienteFalso({ ...FILAS, live_productos: [visible!, quitado] });
+    const fuente = fuenteDe(cliente, 'v1');
+    expect((await fuente.obtener('l1'))?.productos.map((p) => p.id)).toEqual(['lp1']);
+    const h = eventos();
+    const salir = fuente.suscribirLive('l1', h);
+    await conectar();
+    oyentes.find((o) => o.tabla === 'live_productos')?.fn({ new: quitado });
+    expect(h.onProducto).not.toHaveBeenCalled();
+    salir();
   });
 
   it('si falla la lectura del live pedido lo informa, y si no existe muestra los demás', async () => {
@@ -149,8 +163,8 @@ describe('fuente Supabase', () => {
     expect(h.onSincronizar).toHaveBeenCalledTimes(2);
     oyentes[0]!.fn({ new: { id: 'l1', estado: 'finalizado', producto_mostrado_id: null, mensajes_ocultos: ['m1'], playback_url: 'u1' } });
     expect(h.onLive).toHaveBeenCalledWith({ estado: 'finalizado', productoMostradoId: null, mensajesOcultos: ['m1'], playbackUrl: 'u1' });
-    oyentes[1]!.fn({ new: { id: 'lp1', precio: 700, estado: 'reservado', vence_en: 'x', comprador_nombre: 'Ana P.' } });
-    expect(h.onProducto).toHaveBeenCalledWith({ id: 'lp1', precio: 700, estado: 'reservado', venceEn: 'x', compradorNombre: 'Ana P.' });
+    oyentes[1]!.fn({ new: { id: 'lp1', precio: 700, estado: 'reservado', vence_en: 'x', comprador_nombre: 'Ana P.', orden: 3, salio_en: null } });
+    expect(h.onProducto).toHaveBeenCalledWith({ id: 'lp1', precio: 700, estado: 'reservado', venceEn: 'x', compradorNombre: 'Ana P.', orden: 3, salioEn: null });
     oyentes[2]!.fn({ new: { id: 'm3', es_vendedor: true, autor_nombre: 'Valeria R.', texto: 'c', created_at: '3' } });
     expect(h.onMensaje).toHaveBeenCalledWith({ id: 'm3', esVendedor: true, autorNombre: 'Valeria R.', texto: 'c', creadoEn: '3' });
     salir();

@@ -1,23 +1,23 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
-import type { Eleccion } from '@/lib/lives/estudio/salir';
-import type { Live, ProductoCatalogo } from '@/lib/lives/estudio/types';
-import { formatPrecioCentavos } from '@/lib/subastas/format';
-import { ayudaSubasta } from './dialogos';
-import { Foto } from './foto';
+import { ImagePlus, Plus, RefreshCw } from 'lucide-react';
+import type { Live, ProductoLive } from '@/lib/lives/feed/types';
+import { ListaOrdenable, secundario } from './lista-productos';
 import type { Camara } from './use-camara';
 import styles from './estudio.module.css';
 
 type Props = {
   live: Live | null;
-  catalogo: ProductoCatalogo[];
+  productos: ProductoLive[];
+  listaControles: Omit<React.ComponentProps<typeof ListaOrdenable>, 'productos' | 'primera'>;
+  feedback: ReactNode;
   camara: Camara;
   vista: ReactNode;
   ocupado: boolean;
   error: string;
-  onSalir(titulo: string, elegidos: Eleccion[]): void;
+  onSalir(titulo: string): void;
+  onAgregar(tituloLive: string): void;
   onDescartar(): void;
   onCargar(tituloLive: string): void;
 };
@@ -43,26 +43,12 @@ function Selector({ etiqueta, lista, valor, onElegir }: {
   );
 }
 
-export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSalir, onDescartar, onCargar }: Props) {
+export function Preparar({ live, productos, listaControles, feedback, camara, vista, ocupado, error, onSalir, onAgregar, onDescartar, onCargar }: Props) {
   const [escrito, setTitulo] = useState('');
   const titulo = live?.titulo ?? escrito;
   const [faltaTitulo, setFaltaTitulo] = useState(false);
   const campoTitulo = useRef<HTMLInputElement>(null);
-  // Solo lo tocado: el resto sale del live que se retoma o del catálogo.
-  const [marcas, setMarcas] = useState<Record<string, boolean>>({});
-  const [precios, setPrecios] = useState<Record<string, string>>({});
-
-  const yaPuestos = live?.productos ?? [];
-  const filas = [
-    ...yaPuestos.map((p) => ({ id: p.productoId, titulo: p.titulo, foto: p.foto, precio: String(p.precio), puja: p.pujaMasAlta, subasta: p.pujaMasAlta !== null, fijo: true })),
-    ...catalogo
-      .filter((p) => !yaPuestos.some((i) => i.productoId === p.id))
-      .map((p) => ({ id: p.id, titulo: p.titulo, foto: p.foto, precio: String(p.precioBase), puja: p.pujaMasAlta, subasta: p.enSubasta, fijo: false })),
-  ];
-  const elegidos = filas
-    .filter((f) => f.fijo || marcas[f.id])
-    .map((f): Eleccion => ({ productoId: f.id, precio: precios[f.id] ?? f.precio }));
-  const cantidad = elegidos.length;
+  const cantidad = productos.length;
   const lista = camara.stream !== null && !camara.falta.video && !camara.falta.audio;
 
   // El botón fijo queda arriba del menú inferior, cuyo alto cambia según el teléfono.
@@ -79,9 +65,9 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
     };
   }, []);
 
-  // La carga rápida puede crear el live, y el título después no se cambia.
-  function cargar() {
-    if (live || titulo.trim()) return onCargar(titulo);
+  // Agregar puede crear el live, y el título después no se cambia.
+  function agregar(abrir: (titulo: string) => void) {
+    if (live || titulo.trim()) return abrir(titulo);
     setFaltaTitulo(true);
     campoTitulo.current?.focus();
   }
@@ -92,22 +78,19 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!ocupado && lista) onSalir(titulo, elegidos);
+        if (!ocupado && lista) onSalir(titulo);
       }}
     >
-      <h1>Preparar live</h1>
-      <div className={styles.columnas}>
-        <div className={styles.bloque}>
-          <div className={styles.previa}>
-            {vista}
-            {camara.camaras.length > 1 && (
-              <button type="button" className={`${styles.ico} ${styles.girar}`} aria-label="Cambiar de cámara" onClick={camara.girar}>
-                <RefreshCw aria-hidden="true" size={20} />
-              </button>
-            )}
-          </div>
-          <Selector etiqueta="Cámara" lista={camara.camaras} valor={camara.eleccion.camaraId} onElegir={(camaraId) => void camara.abrir({ camaraId })} />
-          <Selector etiqueta="Micrófono" lista={camara.microfonos} valor={camara.eleccion.microfonoId} onElegir={(microfonoId) => void camara.abrir({ microfonoId })} />
+      <header><p className="eyebrow">Antes de salir al aire</p><h1>Preparar live</h1></header>
+      <section className={styles.configuracion} aria-label="Configuración del live">
+        <div className={styles.previa}>
+          {vista}
+          <span className={`${styles.pill} ${styles.etiquetaPrevia}`}>Vista previa</span>
+          {camara.camaras.length > 1 && (
+            <button type="button" className={`${styles.ico} ${styles.girar}`} aria-label="Cambiar de cámara" onClick={camara.girar}>
+              <RefreshCw aria-hidden="true" size={20} />
+            </button>
+          )}
         </div>
         <div className={styles.bloque}>
           <label className={styles.campo}>
@@ -130,6 +113,8 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
               Antes de cargar un producto, poné el título del live: después no se puede cambiar.
             </p>
           )}
+          <Selector etiqueta="Cámara" lista={camara.camaras} valor={camara.eleccion.camaraId} onElegir={(camaraId) => void camara.abrir({ camaraId })} />
+          <Selector etiqueta="Micrófono" lista={camara.microfonos} valor={camara.eleccion.microfonoId} onElegir={(microfonoId) => void camara.abrir({ microfonoId })} />
           {live && (
             <>
               <p className={styles.meta}>Tu live ya está preparado con este título.</p>
@@ -138,49 +123,26 @@ export function Preparar({ live, catalogo, camara, vista, ocupado, error, onSali
               </button>
             </>
           )}
-          <section className={styles.bloque} aria-labelledby="productos">
-            <div className={styles.encabezado}>
-              <h2 id="productos">Productos</h2>
-              <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={ocupado} onClick={cargar}>
-                <Plus aria-hidden="true" size={18} /> Cargar un producto nuevo
-              </button>
-            </div>
-            <p className={styles.meta}>Elegí los que vas a mostrar y su precio en el live. Podés agregar más durante el live.</p>
-            {!filas.length && <p>Todavía no tenés productos para vender.</p>}
-            <ul className={styles.lista}>
-              {filas.map((f) => {
-                const marcado = f.fijo || Boolean(marcas[f.id]);
-                return (
-                  <li key={f.id} className={styles.producto}>
-                    <label className={styles.casilla}>
-                      <input type="checkbox" checked={marcado} disabled={f.fijo} onChange={(e) => setMarcas((v) => ({ ...v, [f.id]: e.target.checked }))} />
-                      <Foto src={f.foto} />
-                      <span>
-                        <b>{f.titulo}</b>
-                        <span className={styles.meta}>Publicado a {formatPrecioCentavos(Number(f.precio))}</span>
-                      </span>
-                    </label>
-                    {marcado && (
-                      <label className={styles.campo}>
-                        <span>Precio en el live (Bs)</span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={1}
-                          aria-label={`Precio en el live de ${f.titulo}`}
-                          value={precios[f.id] ?? f.precio}
-                          onChange={(e) => setPrecios((v) => ({ ...v, [f.id]: e.target.value }))}
-                        />
-                      </label>
-                    )}
-                    {f.subasta && <p className={styles.meta}>{ayudaSubasta(f.puja)}</p>}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
         </div>
-      </div>
+      </section>
+      <section className={styles.bloque} aria-labelledby="productos">
+        <div className={styles.encabezado}>
+          <h2 id="productos">Productos del live</h2>
+          <span className={styles.meta}>{cantidad} {cantidad === 1 ? 'producto' : 'productos'}</span>
+        </div>
+        <p className={styles.meta}>Ordenalos como los vas a mostrar. Podés sumar más en el live.</p>
+        <div className={styles.accionesLista}>
+          <button type="button" className={secundario} disabled={ocupado} aria-label="Agregar del catálogo" onClick={() => agregar(onAgregar)}>
+            <Plus aria-hidden="true" size={18} /> Del catálogo
+          </button>
+          <button type="button" className={secundario} disabled={ocupado} onClick={() => agregar(onCargar)}>
+            <ImagePlus aria-hidden="true" size={18} /> Cargar nuevo
+          </button>
+        </div>
+        {feedback}
+        {cantidad ? <ListaOrdenable productos={productos} primera="Sale primero" {...listaControles} /> :
+          <div className={styles.aviso}><b>Todavía no hay productos.</b><p>Agregá uno de tu catálogo o cargá uno nuevo para armar la lista.</p></div>}
+      </section>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.pie}>
         <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={!lista || ocupado}>

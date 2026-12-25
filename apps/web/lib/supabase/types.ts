@@ -488,6 +488,9 @@ export type Database = {
           precio: number;
           moneda: string;
           estado: EstadoLiveProducto;
+          orden: number;
+          salio_en: string | null;
+          quitado_en: string | null;
           vence_en: string | null;
           comprador_nombre: string | null;
           created_at: string;
@@ -500,6 +503,9 @@ export type Database = {
           precio: number;
           moneda?: string;
           estado?: EstadoLiveProducto;
+          orden: number;
+          salio_en?: string | null;
+          quitado_en?: string | null;
           vence_en?: string | null;
           comprador_nombre?: string | null;
           created_at?: string;
@@ -512,6 +518,9 @@ export type Database = {
           precio?: number;
           moneda?: string;
           estado?: EstadoLiveProducto;
+          orden?: number;
+          salio_en?: string | null;
+          quitado_en?: string | null;
           vence_en?: string | null;
           comprador_nombre?: string | null;
           created_at?: string;
@@ -852,6 +861,34 @@ export type Database = {
         };
         Returns: Json;
       };
+      pasar_siguiente_live: {
+        Args: {
+          p_live_id: string;
+          p_desde: string | null;
+        };
+        Returns: Json;
+      };
+      reordenar_productos_live: {
+        Args: {
+          p_live_id: string;
+          p_ids: string[];
+        };
+        Returns: Json;
+      };
+      quitar_producto_live: {
+        Args: {
+          p_live_producto_id: string;
+        };
+        Returns: Json;
+      };
+      editar_producto_live: {
+        Args: {
+          p_live_producto_id: string;
+          p_precio: number;
+          p_descripcion: string;
+        };
+        Returns: Json;
+      };
       crear_producto_live: {
         Args: {
           p_live_id: string;
@@ -860,6 +897,7 @@ export type Database = {
           p_precio: number;
           p_condicion: CondicionProducto;
           p_foto_path: string;
+          p_descripcion?: string;
         };
         Returns: Json;
       };

@@ -40,11 +40,12 @@ const LIMITE_SUBIDA_MS = 60_000;
 const LIMITE_CREAR_MS = 25_000;
 const LIMITE_FOTO_MS = 20_000;
 const ESPERAR_FOTO = 'Esperá un momento: estamos preparando la foto.';
-const SIN_GUARDAR = 'No se guardó: se cortó la conexión antes de terminar. Tocá Guardar para intentar de nuevo.';
+const SIN_GUARDAR = 'No se guardó: se cortó la conexión antes de terminar. Tocá Guardar en la lista para intentar de nuevo.';
 const INCIERTO =
-  'No sabemos si se guardó. Tocá Guardar otra vez: no se duplica. Si preferís cerrar, revisá los productos del live antes de cargarlo de nuevo.';
+  'No sabemos si se guardó. Tocá Guardar en la lista otra vez: no se duplica. Si preferís cerrar, revisá los productos del live antes de cargarlo de nuevo.';
 const CAMPO_DE_CODIGO: Record<string, Campo> = {
   TITULO_INVALIDO: 'titulo',
+  DESCRIPCION_INVALIDA: 'descripcion',
   PRECIO_INVALIDO: 'precio',
   CONDICION_INVALIDA: 'condicion',
   FOTO_INVALIDA: 'foto',
@@ -67,6 +68,7 @@ function Formulario({
 }: Omit<CargaRapidaProps, 'servicios'> & { servicios: ServiciosCarga }) {
   const id = useId();
   const [titulo, setTitulo] = useState('');
+  const [descripcion, setDescripcion] = useState('');
   const [precio, setPrecio] = useState('');
   const [condicion, setCondicion] = useState('');
   const [foto, setFoto] = useState<Blob | null>(null);
@@ -95,11 +97,13 @@ function Formulario({
   const botonVideo = useRef<HTMLButtonElement | null>(null);
   const botonCapturar = useRef<HTMLButtonElement>(null);
   const tituloRef = useRef<HTMLInputElement>(null);
+  const descripcionRef = useRef<HTMLTextAreaElement>(null);
   const precioRef = useRef<HTMLInputElement>(null);
   const condicionRef = useRef<HTMLSelectElement>(null);
   const campos: Record<Campo, RefObject<HTMLElement | null>> = {
     foto: botonFoto,
     titulo: tituloRef,
+    descripcion: descripcionRef,
     precio: precioRef,
     condicion: condicionRef,
   };
@@ -225,7 +229,7 @@ function Formulario({
   function guardar(mostrarlo: boolean) {
     if (ocupado.current) return;
     if (procesando) return setMensaje(ESPERAR_FOTO);
-    const revisado = validarFormulario({ titulo, precio, condicion, hayFoto: foto !== null });
+    const revisado = validarFormulario({ titulo, descripcion, precio, condicion, hayFoto: foto !== null });
     if (!revisado.ok) return marcar(revisado.errores);
     if (!foto) return;
     setErrores({});
@@ -263,7 +267,7 @@ function Formulario({
         const campo = CAMPO_DE_CODIGO[salida.codigo];
         if (salida.codigo === 'FOTO_INVALIDA') {
           subida.current = null;
-          marcar({ foto: `${salida.error} Tocá Guardar para subirla otra vez, o elegí otra.` });
+          marcar({ foto: `${salida.error} Tocá Guardar en la lista para subirla otra vez, o elegí otra.` });
         } else if (campo) marcar({ [campo]: salida.error });
         else if (salida.codigo === 'SOLICITUD_REUSADA') setFase({ tipo: 'repetida' });
         else setMensaje(salida.codigo === 'ERROR' ? INCIERTO : salida.error);
@@ -406,6 +410,13 @@ function Formulario({
             </div>
             <div className={styles.bloque}>
               <label className={styles.campo}>
+                Descripción (opcional)
+                <textarea ref={descripcionRef} rows={3} value={descripcion} readOnly={enviando} {...aria('descripcion')} onChange={(e) => { setDescripcion(e.target.value); corregir('descripcion'); }} />
+              </label>
+              {error('descripcion')}
+            </div>
+            <div className={styles.bloque}>
+              <label className={styles.campo}>
                 Precio en bolivianos
                 <input ref={precioRef} value={precio} readOnly={enviando} inputMode="decimal" autoComplete="off" {...aria('precio')} onChange={(e) => { setPrecio(e.target.value); corregir('precio'); }} />
               </label>
@@ -427,14 +438,14 @@ function Formulario({
               {mensaje && <p role="alert" className={styles.error}>{mensaje}</p>}
               <p role="status" className={enviando ? styles.meta : styles.sr}>{enviando ? 'Guardando… no cierres esta ventana.' : ''}</p>
               <div className={styles.dos}>
+                <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={enviando}>
+                  Guardar en la lista
+                </button>
                 {alAire && (
-                  <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled={enviando} onClick={() => guardar(true)}>
+                  <button type="button" className={secundario} aria-disabled={enviando} onClick={() => guardar(true)}>
                     Guardar y mostrar
                   </button>
                 )}
-                <button type="submit" className={`${styles.btn} ${alAire ? styles.sec : styles.pri}`} aria-disabled={enviando}>
-                  Guardar
-                </button>
               </div>
             </div>
           </form>

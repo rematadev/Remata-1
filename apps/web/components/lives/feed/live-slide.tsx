@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Route } from 'next';
 import { ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
@@ -33,7 +34,7 @@ export type SlideProps = {
   onSonido(activar: boolean): void;
   onIr(paso: 1 | -1): void;
   onCompartir(): void;
-  onComprar(item: ProductoLive): void;
+  onComprar(item: ProductoLive, abridor: HTMLButtonElement): void;
   onVerPago(reservaId: string): void;
   onVerPagos(): void;
   sesionPerdida: boolean;
@@ -48,9 +49,27 @@ export function LiveSlide(props: SlideProps) {
   const item = live.productos.find((p) => p.id === live.productoMostradoId);
   const estado = item && estadoItem(live, item, props);
   const terminado = live.estado !== 'en_vivo';
+  const ficha = useRef<HTMLElement>(null);
+  const fichaTeniaFoco = useRef(false);
+  const itemId = item?.id;
+  const toque = useRef({ activo, itemId, esperaHasta: 0 });
+
+  useLayoutEffect(() => {
+    const anterior = toque.current;
+    let esperaHasta = anterior.esperaHasta;
+    // Evita comprar el siguiente con un toque destinado al producto que acaba de salir.
+    if (!activo || !anterior.activo) esperaHasta = 0;
+    else if (itemId && itemId !== anterior.itemId) esperaHasta = performance.now() + 700;
+    toque.current = { activo, itemId, esperaHasta };
+  }, [activo, itemId]);
+
+  useEffect(() => {
+    if (activo && fichaTeniaFoco.current && document.activeElement === document.body) ficha.current?.focus({ preventScroll: true });
+  }, [activo, item?.id, estado?.tipo]);
 
   const detalle = () => {
     if (!item || !estado) return '';
+    if (estado.tipo === 'proximamente') return 'En espera';
     if (estado.tipo === 'mio') return 'Reservado para vos';
     if (estado.tipo === 'vendido') return estado.reserva ? 'Comprado por vos' : 'Vendido';
     if (estado.tipo === 'otro') {
@@ -59,7 +78,7 @@ export function LiveSlide(props: SlideProps) {
     }
     if (subastaCerrada(item, ahora)) return item.pujaMasAlta ? 'La subasta ya terminó' : 'Ya no está disponible';
     if (estado.tipo === 'no_disponible') return 'No podés reservarlo en este live';
-    return item.pujaMasAlta ? `En subasta, puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}` : item.detalle;
+    return item.pujaMasAlta ? `En subasta · puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}` : item.descripcion || item.detalle;
   };
 
   return (
@@ -123,24 +142,40 @@ export function LiveSlide(props: SlideProps) {
         {activo && props.sesionPerdida && <SesionCerrada destino={`/lives/${live.id}`} />}
         {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}
         <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} onVerTodos={props.onVerPagos} />
-        {item && estado ? (
-          <div className={styles.prod}>
-            {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}
-            <div>
-              <h3>{item.titulo}</h3>
-              <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
-              <p className={styles.meta}>{detalle()}</p>
-            </div>
-            <BotonCompra
-              live={live} item={item} tipo={estado.tipo} reserva={estado.reserva} ahora={ahora} anonimo={!userId}
-              onComprar={() => props.onComprar(item)} onVerPago={props.onVerPago}
-            />
-          </div>
-        ) : (
-          <p className={styles.toast}>Todavía no está mostrando un producto.</p>
-        )}
+        <section
+          ref={ficha} className={styles.prod} aria-labelledby={`ahora-${live.id}`} tabIndex={-1}
+          onFocus={() => { fichaTeniaFoco.current = true; }}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) fichaTeniaFoco.current = false; }}
+        >
+          <p className={styles.ahora} id={`ahora-${live.id}`}>Ahora en pantalla</p>
+          {item && estado ? (
+            <>
+              <div className={styles.productoResumen}>
+                {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}
+                <div>
+                  <h3>{item.titulo}</h3>
+                  <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
+                  <p className={styles.meta}>{detalle()}</p>
+                </div>
+              </div>
+              <BotonCompra
+                key={item.id}
+                live={live} item={item} tipo={estado.tipo} reserva={estado.reserva} ahora={ahora} anonimo={!userId}
+                ignorarToque={() => performance.now() < toque.current.esperaHasta}
+                onComprar={(abridor) => props.onComprar(item, abridor)} onVerPago={props.onVerPago}
+              />
+              {estado.tipo === 'venta' && <p className={styles.meta}>Compra directa · 15 min para pagar la reserva.</p>}
+            </>
+          ) : (
+            <>
+              <p>No hay un producto en pantalla.</p>
+              <p className={styles.meta}>Abrí Productos para ver qué sigue disponible.</p>
+            </>
+          )}
+          {activo && <p className={styles.sr} role="status">{item ? `Ahora: ${item.titulo}` : 'No hay un producto en pantalla.'}</p>}
+        </section>
         <FormChat live={live} userId={userId} onEnviar={props.onEnviar}>
-          <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={props.onCatalogo}>
+          <button type="button" className={`${styles.btn} ${styles.sec}`} data-catalogo="" onClick={props.onCatalogo}>
             <ShoppingBag aria-hidden="true" size={20} />
             Productos
           </button>

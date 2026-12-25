@@ -81,7 +81,7 @@ describe('formulario', () => {
 
   it('muestra cada error junto a su campo y enfoca el primero, sin enviar', async () => {
     montar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByText('Falta la foto del producto.')).toBeInTheDocument();
     expect(titulo()).toHaveAccessibleDescription('El título tiene que tener entre 5 y 120 caracteres.');
     expect(precio()).toHaveAccessibleDescription('Ingresá un precio válido, de al menos 1.');
@@ -95,7 +95,7 @@ describe('formulario', () => {
   it('con la foto puesta enfoca el título', async () => {
     montar();
     await elegir();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(titulo()).toHaveFocus();
   });
 });
@@ -106,7 +106,7 @@ describe('foto', () => {
     await llenar();
     expect(imagen.prepararArchivo).toHaveBeenCalledWith(original);
     expect(screen.getByRole('img', { name: 'Foto del producto' })).toHaveAttribute('src', 'blob:1');
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.subir).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${USUARIO}/[0-9a-f-]{36}\\.jpg$`)), PROCESADA);
   });
 
@@ -116,7 +116,7 @@ describe('foto', () => {
     await llenar();
     expect(screen.getByRole('alert')).toHaveTextContent('Tu navegador no puede leer esta foto.');
     expect(screen.queryByRole('img', { name: 'Foto del producto' })).not.toBeInTheDocument();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.subir).not.toHaveBeenCalled();
   });
 
@@ -158,7 +158,7 @@ describe('guardar', () => {
   it('sube, crea, avisa y cierra', async () => {
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     const ruta = servicios.subir.mock.calls[0][0];
     expect(servicios.crear).toHaveBeenCalledWith({
       liveId: 'live-1',
@@ -181,8 +181,8 @@ describe('guardar', () => {
     montar({ alAire: true });
     await llenar();
     await act(async () => {
-      fireEvent.click(boton('Guardar'));
-      fireEvent.click(boton('Guardar'));
+      fireEvent.click(boton('Guardar en la lista'));
+      fireEvent.click(boton('Guardar en la lista'));
       fireEvent.click(boton('Guardar y mostrar'));
     });
     await tocar('Cerrar');
@@ -200,7 +200,7 @@ describe('guardar', () => {
     servicios.subir.mockReturnValue(new Promise((listo) => { terminar = listo; }));
     montar({ alAire: true, stream: {} as MediaStream });
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     await tocar('Sacar foto con la cámara del live');
     await tocar('Capturar');
     expect(imagen.capturarCuadro).not.toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe('guardar', () => {
     obtenerLiveId.mockResolvedValue({ ok: false, codigo: null, error: 'Primero poné un título al live.' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('Primero poné un título al live.');
     expect(servicios.subir).not.toHaveBeenCalled();
   });
@@ -222,13 +222,13 @@ describe('guardar', () => {
     servicios.crear.mockRejectedValueOnce(new Error('red'));
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('no se duplica');
     expect(titulo()).toHaveValue('Florero de cerámica');
     expect(precio()).toHaveValue('80');
     expect(condicion().value).toBe('buen_estado');
     expect(screen.getByRole('img', { name: 'Foto del producto' })).toBeInTheDocument();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.crear.mock.calls[1][0]).toEqual(servicios.crear.mock.calls[0][0]);
     expect(servicios.subir).toHaveBeenCalledTimes(1);
     expect(obtenerLiveId).toHaveBeenCalledTimes(1);
@@ -239,10 +239,10 @@ describe('guardar', () => {
     servicios.subir.mockResolvedValueOnce({ ok: false, error: 'No pudimos subir la foto. Intentá de nuevo.' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('No pudimos subir la foto.');
     expect(servicios.crear).not.toHaveBeenCalled();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.subir.mock.calls[1][0]).toBe(servicios.subir.mock.calls[0][0]);
   });
 
@@ -251,7 +251,7 @@ describe('guardar', () => {
     servicios.crear.mockReturnValueOnce(new Promise(() => {}));
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     await act(async () => void vi.advanceTimersByTime(30_000));
     expect(screen.getByRole('alert')).toHaveTextContent('no se duplica');
   });
@@ -260,7 +260,7 @@ describe('guardar', () => {
     servicios.subir.mockRejectedValueOnce(new Error('sin red'));
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('No se guardó');
     expect(servicios.crear).not.toHaveBeenCalled();
   });
@@ -269,7 +269,7 @@ describe('guardar', () => {
     servicios.crear.mockReturnValueOnce(new Promise(() => {}));
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     fireEvent.change(condicion(), { target: { value: 'nuevo' } });
     expect(condicion()).toHaveValue('buen_estado');
   });
@@ -285,7 +285,7 @@ describe('guardar', () => {
     await act(async () => void vi.advanceTimersByTime(30_000));
     expect(screen.getByRole('alert')).toHaveTextContent('No pudimos preparar la foto');
     await elegir();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.crear).toHaveBeenCalledTimes(1);
   });
 
@@ -294,7 +294,7 @@ describe('guardar', () => {
     imagen.prepararArchivo.mockReturnValueOnce(new Promise((r) => { listo = r; }));
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('Esperá un momento');
     await act(async () => listo({ ok: true, foto: PROCESADA }));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -304,9 +304,9 @@ describe('guardar', () => {
     servicios.crear.mockResolvedValueOnce({ ok: false, codigo: 'ERROR', error: 'x' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     await elegir();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(servicios.subir.mock.calls[1][0]).not.toBe(servicios.subir.mock.calls[0][0]);
   });
 
@@ -314,10 +314,10 @@ describe('guardar', () => {
     servicios.crear.mockResolvedValueOnce({ ok: false, codigo: 'FOTO_INVALIDA', error: 'Volvé a subir la foto.' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('Volvé a subir la foto.');
     expect(boton('Tomar una foto')).toHaveFocus();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     const [[primera], [segunda]] = servicios.crear.mock.calls;
     expect(segunda.fotoRuta).not.toBe(primera.fotoRuta);
     expect(segunda.solicitudId).toBe(primera.solicitudId);
@@ -328,9 +328,9 @@ describe('guardar', () => {
     servicios.crear.mockResolvedValue({ ok: false, codigo: 'SOLICITUD_REUSADA', error: 'x' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(screen.getByRole('alert')).toHaveTextContent('ya quedó guardado');
-    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar en la lista' })).not.toBeInTheDocument();
     expect(boton('Volver al live')).toHaveFocus();
     await tocar('Volver al live');
     expect(onCerrar).toHaveBeenCalled();
@@ -341,7 +341,7 @@ describe('guardar', () => {
     servicios.crear.mockResolvedValue({ ok: false, codigo: 'TITULO_INVALIDO', error: 'El título no sirve.' });
     montar();
     await llenar();
-    await tocar('Guardar');
+    await tocar('Guardar en la lista');
     expect(titulo()).toHaveAccessibleDescription('El título no sirve.');
     expect(titulo()).toHaveFocus();
   });
@@ -384,6 +384,6 @@ describe('sin Supabase', () => {
   it('en producción avisa y no ofrece el formulario', () => {
     montar({ servicios: null });
     expect(screen.getByRole('alert')).toHaveTextContent('No pudimos abrir la carga rápida.');
-    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar en la lista' })).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,9 @@ export type ProductoLive = {
   titulo: string;
   foto: string | null;
   detalle: string;
+  descripcion: string;
+  orden: number;
+  salioEn: string | null;
   precio: number;
   moneda: string;
   estado: EstadoLiveProducto;
@@ -65,7 +68,7 @@ export type Fallo = { ok: false; codigo: string | null; error: string; precio?: 
 export type Respuesta = { ok: true; reservaId?: string; venceEn?: string; mensajeId?: string } | Fallo;
 
 export type CambioLive = Pick<Live, 'estado' | 'productoMostradoId' | 'mensajesOcultos' | 'playbackUrl'>;
-export type CambioProducto = Pick<ProductoLive, 'id' | 'precio' | 'estado' | 'venceEn' | 'compradorNombre'>;
+export type CambioProducto = Pick<ProductoLive, 'id' | 'precio' | 'estado' | 'venceEn' | 'compradorNombre' | 'orden' | 'salioEn'>;
 
 export type EventosLive = {
   onLive(cambio: CambioLive): void;

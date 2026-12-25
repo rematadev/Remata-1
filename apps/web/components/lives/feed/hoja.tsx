@@ -8,6 +8,7 @@ type Props = {
   titulo: string;
   bajada?: string;
   etiquetaCerrar: string;
+  encabezadoFijo?: boolean;
   onCerrar(): void;
   children: ReactNode;
   /** Quién abrió la hoja, si al montarla ya perdió el foco. */
@@ -20,7 +21,7 @@ const enfocable = (e: Element | null | undefined): e is HTMLElement =>
   e instanceof HTMLElement && e !== document.body && e.isConnected && !e.matches(':disabled') && !e.closest('[inert]');
 
 /** Hoja inferior sobre <dialog> nativo: atrapa el foco y cierra con Escape. */
-export function Hoja({ titulo, bajada, etiquetaCerrar, onCerrar, children, abridor, alternativa }: Props) {
+export function Hoja({ titulo, bajada, etiquetaCerrar, encabezadoFijo, onCerrar, children, abridor, alternativa }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const vuelta = useRef({ abridor, alternativa });
@@ -62,7 +63,7 @@ export function Hoja({ titulo, bajada, etiquetaCerrar, onCerrar, children, abrid
       }}
     >
       <div className={styles.hoja}>
-        <div className={styles.cab}>
+        <div className={encabezadoFijo ? `${styles.cab} ${styles.cabFija}` : styles.cab}>
           <div>
             <h2 id={id}>{titulo}</h2>
             {bajada && <p className={styles.meta}>{bajada}</p>}

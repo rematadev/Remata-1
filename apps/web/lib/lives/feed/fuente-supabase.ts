@@ -12,7 +12,7 @@ type FilaItem = Tablas['live_productos']['Row'];
 // usuario_id no es legible: es dato privado.
 type FilaMensaje = { id: string; autor_nombre: string; texto: string; es_vendedor: boolean; created_at: string };
 type FilaReserva = Tablas['live_reservas']['Row'];
-type FilaProducto = { id: string; titulo: string; fotos: string[] | null; condicion: CondicionProducto; estado: string };
+type FilaProducto = { id: string; titulo: string; descripcion: string; fotos: string[] | null; condicion: CondicionProducto; estado: string };
 type FilaPerfil = { id: string; nombre_completo: string; zona: string | null };
 type FilaSubasta = {
   producto_id: string; precio_actual: number | string; total_pujas: number; estado: string; finaliza_en: string;
@@ -71,8 +71,10 @@ const aItem = (f: CambioFila): CambioProducto => ({
   estado: f.estado,
   venceEn: f.vence_en,
   compradorNombre: f.comprador_nombre,
+  orden: f.orden,
+  salioEn: f.salio_en,
 });
-type CambioFila = Pick<FilaItem, 'id' | 'precio' | 'estado' | 'vence_en' | 'comprador_nombre'>;
+type CambioFila = Pick<FilaItem, 'id' | 'precio' | 'estado' | 'vence_en' | 'comprador_nombre' | 'orden' | 'salio_en'>;
 
 const aCambioLive = (f: FilaLive): CambioLive => ({
   estado: f.estado,
@@ -102,7 +104,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
 
   async function productos(ids: string[]) {
     const filas = ids.length
-      ? await leer<FilaProducto>(cliente.from('productos').select('id, titulo, fotos, condicion, estado').in('id', ids))
+      ? await leer<FilaProducto>(cliente.from('productos').select('id, titulo, descripcion, fotos, condicion, estado').in('id', ids))
       : [];
     return new Map(filas.map((f) => [f.id, f]));
   }
@@ -122,11 +124,12 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     const items = await leer<FilaItem>(
       cliente
         .from('live_productos')
-        .select('id, live_id, producto_id, precio, moneda, estado, vence_en, comprador_nombre')
+        .select('id, live_id, producto_id, precio, moneda, estado, vence_en, comprador_nombre, orden, salio_en, quitado_en')
         .in('live_id', lives.map((l) => l.id))
         .order('created_at', { ascending: true }),
     );
-    const ids = unicos(items.map((i) => i.producto_id));
+    const visibles = items.filter((i) => !i.quitado_en);
+    const ids = unicos(visibles.map((i) => i.producto_id));
     const [porProducto, porVendedor, subastas] = await Promise.all([
       productos(ids),
       perfiles(unicos(lives.map((l) => l.vendedor_id))),
@@ -141,7 +144,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     }
 
     return lives.map((live) => {
-      const propios: ProductoLive[] = items
+      const propios: ProductoLive[] = visibles
         .filter((i) => i.live_id === live.id)
         .map((i) => {
           const producto = porProducto.get(i.producto_id);
@@ -153,6 +156,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
             titulo: producto?.titulo ?? 'Producto',
             foto: producto?.fotos?.[0] ?? null,
             detalle: producto ? CONDICION_LABELS[producto.condicion] : '',
+            descripcion: producto?.descripcion ?? '',
             pujaMasAlta: puja.get(i.producto_id) ?? null,
             noDisponible: i.estado === 'disponible' && producto !== undefined && !RESERVABLES.includes(producto.estado),
             subastaCierraEn: cierres.get(i.producto_id) ?? null,
@@ -310,7 +314,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
             )
             .on('postgres_changes', { event: '*', schema: 'public', table: 'live_productos', filter: `live_id=eq.${liveId}` }, (p) => {
               const fila = p.new as FilaItem;
-              if (fila.id) eventos.onProducto(aItem(fila));
+              if (fila.id && !fila.quitado_en) eventos.onProducto(aItem(fila));
             })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_mensajes', filter: `live_id=eq.${liveId}` }, (p) =>
               eventos.onMensaje(aMensaje(p.new as FilaMensaje)),

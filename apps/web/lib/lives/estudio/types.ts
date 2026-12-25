@@ -9,6 +9,7 @@ export type ProductoCatalogo = {
   titulo: string;
   foto: string | null;
   detalle: string;
+  descripcion?: string;
   precioBase: number;
   moneda: string;
   enSubasta: boolean;
@@ -30,7 +31,7 @@ export type ReservaVendedor = {
   compradorNombre: string;
 };
 
-/** Una reserva propia que venció sin que se confirmara el pago. */
+/** Una reserva propia que venció o se liberó sin que se confirmara el pago. */
 export type ReservaVencida = {
   id: string;
   titulo: string;
@@ -38,9 +39,15 @@ export type ReservaVencida = {
   moneda: string;
   pagoReportado: boolean;
   compradorNombre: string | null;
+  liveId?: string;
+  liveProductoId?: string;
+  estado?: 'vencida' | 'liberada';
+  resueltaEn?: string;
 };
 
-export type Resultado = { ok: true; id?: string } | { ok: false; codigo: string | null; error: string };
+type Fallo = { ok: false; codigo: string | null; error: string };
+export type Resultado = { ok: true; id?: string } | Fallo;
+export type ResultadoPase = { ok: true; id: string | null } | Fallo;
 
 export interface FuenteEstudio {
   /** false si la cuenta está restringida. */
@@ -56,6 +63,10 @@ export interface FuenteEstudio {
   crearLive(titulo: string): Promise<Resultado>;
   agregarProducto(liveId: string, productoId: string, precio: number): Promise<Resultado>;
   actualizarPrecio(liveProductoId: string, precio: number): Promise<Resultado>;
+  pasarSiguiente(liveId: string, desde: string | null): Promise<ResultadoPase>;
+  reordenar(liveId: string, ids: string[]): Promise<Resultado>;
+  editar(liveProductoId: string, precio: number, descripcion: string): Promise<Resultado>;
+  quitar(liveProductoId: string): Promise<Resultado>;
   mostrar(liveId: string, liveProductoId: string | null): Promise<Resultado>;
   prepararCanal(liveId: string): Promise<PrepararCanalResult>;
   iniciar(liveId: string): Promise<Resultado>;

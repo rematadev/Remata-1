@@ -2,7 +2,7 @@ import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-
 import type { FinalizarLiveResult, PrepararCanalResult } from '@/lib/lives/action-state';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Json } from '@/lib/supabase/types';
-import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from './types';
+import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado, ResultadoPase } from './types';
 
 export type AccionesLive = {
   prepararCanalLive(liveId: string): Promise<PrepararCanalResult>;
@@ -12,6 +12,7 @@ export type AccionesLive = {
 type FilaProducto = {
   id: string;
   titulo: string;
+  descripcion: string;
   fotos: Json;
   condicion: CondicionProducto;
   precio_base: number | string;
@@ -48,7 +49,9 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
   // Lectura del live, productos, chat y Realtime: la misma que ve el comprador.
   const feed = crearFuenteSupabase(cliente, userId);
 
-  async function rpc(funcion: string, args: Record<string, unknown>, campoId?: string): Promise<Resultado> {
+  function rpc(funcion: 'pasar_siguiente_live', args: Record<string, unknown>, campoId: 'live_producto_id'): Promise<ResultadoPase>;
+  function rpc(funcion: string, args: Record<string, unknown>, campoId?: string): Promise<Resultado>;
+  async function rpc(funcion: string, args: Record<string, unknown>, campoId?: string): Promise<Resultado | ResultadoPase> {
     const { data, error } = await cliente.rpc(funcion, args);
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
       console.error(`estudio: ${funcion} falló`, error?.message);
@@ -56,6 +59,9 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
     }
     if (data.ok === true) {
       const id = campoId ? data[campoId] : undefined;
+      if (funcion === 'pasar_siguiente_live') {
+        return typeof id === 'string' || id === null ? { ok: true, id } : { ok: false, codigo: null, error: SIN_RESPUESTA };
+      }
       return typeof id === 'string' ? { ok: true, id } : { ok: true };
     }
     return {
@@ -81,7 +87,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       const productos = await leer<FilaProducto>(
         cliente
           .from('productos')
-          .select('id, titulo, fotos, condicion, precio_base, moneda, estado')
+          .select('id, titulo, descripcion, fotos, condicion, precio_base, moneda, estado')
           .eq('vendedor_id', userId)
           .in('estado', VENDIBLES)
           .order('created_at', { ascending: false }),
@@ -97,6 +103,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
           id: p.id,
           titulo: p.titulo,
           foto: primeraFoto(p.fotos),
+          descripcion: p.descripcion,
           detalle: CONDICION_LABELS[p.condicion],
           precioBase: Number(p.precio_base),
           moneda: p.moneda,
@@ -141,13 +148,13 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       });
     },
     async vencidas() {
-      // 'vencida' y no 'liberada': una reserva que soltó el comprador no se avisa.
-      const ultimas = await leer<Pick<FilaReserva, 'id' | 'producto_id' | 'precio' | 'moneda' | 'pago_reportado_en'> & { resuelta_en: string }>(
+      const ultimas = await leer<Pick<FilaReserva, 'id' | 'live_id' | 'live_producto_id' | 'producto_id' | 'precio' | 'moneda' | 'pago_reportado_en'> &
+        { resuelta_en: string; estado: 'vencida' | 'liberada' }>(
         cliente
           .from('live_reservas')
-          .select('id, producto_id, precio, moneda, pago_reportado_en, resuelta_en')
+          .select('id, live_id, live_producto_id, producto_id, precio, moneda, pago_reportado_en, resuelta_en, estado')
           .eq('vendedor_id', userId)
-          .eq('estado', 'vencida')
+          .in('estado', ['vencida', 'liberada'])
           .order('resuelta_en', { ascending: false })
           .limit(MAXIMO_VENCIDAS),
       );
@@ -164,6 +171,10 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
         moneda: f.moneda,
         pagoReportado: f.pago_reportado_en !== null,
         compradorNombre: null,
+        liveId: f.live_id,
+        liveProductoId: f.live_producto_id,
+        estado: f.estado,
+        resueltaEn: f.resuelta_en,
       }));
     },
     suscribirReservas(alCambiar) {
@@ -198,6 +209,12 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       rpc('agregar_producto_live', { p_live_id: liveId, p_producto_id: productoId, p_precio: precio }, 'live_producto_id'),
     actualizarPrecio: (liveProductoId, precio) =>
       rpc('actualizar_precio_live', { p_live_producto_id: liveProductoId, p_precio: precio }),
+    pasarSiguiente: (liveId, desde) =>
+      rpc('pasar_siguiente_live', { p_live_id: liveId, p_desde: desde }, 'live_producto_id'),
+    reordenar: (liveId, ids) => rpc('reordenar_productos_live', { p_live_id: liveId, p_ids: ids }),
+    editar: (id, precio, descripcion) =>
+      rpc('editar_producto_live', { p_live_producto_id: id, p_precio: precio, p_descripcion: descripcion }),
+    quitar: (id) => rpc('quitar_producto_live', { p_live_producto_id: id }),
     mostrar: (liveId, liveProductoId) => rpc('mostrar_producto_live', { p_live_id: liveId, p_live_producto_id: liveProductoId }),
     iniciar: (liveId) => rpc('iniciar_live', { p_live_id: liveId }),
     confirmarPago: (reservaId) => rpc('confirmar_pago_reserva', { p_reserva_id: reservaId }),

@@ -104,6 +104,20 @@ describe('crearProductoLive', () => {
     }
   });
 
+  it.each(['', '   ', '🎈'.repeat(10), 'a'.repeat(2000)])('envía la descripción solo si no está vacía (%#)', async (descripcion) => {
+    expect(await crearProductoLive({ ...ENTRADA, descripcion: ` ${descripcion} ` })).toMatchObject({ ok: true });
+    const args = mocks.rpc.mock.calls[0][1];
+    if (descripcion.trim()) expect(args.p_descripcion).toBe(descripcion);
+    else expect(args).not.toHaveProperty('p_descripcion');
+  });
+
+  it.each(['🎈'.repeat(9), 'a'.repeat(2001)])('rechaza la descripción fuera de sus límites (%#)', async (descripcion) => {
+    expect(await crearProductoLive({ ...ENTRADA, descripcion })).toEqual({
+      ok: false, codigo: 'DESCRIPCION_INVALIDA', error: 'La descripción tiene que tener entre 10 y 2000 caracteres.',
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
   it('rechaza una entrada que no es un objeto', async () => {
     expect(await crearProductoLive(null)).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' });
   });

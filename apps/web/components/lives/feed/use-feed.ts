@@ -18,6 +18,7 @@ function unir(consultados: Mensaje[], llegados: Mensaje[]) {
     .slice(-50);
 }
 
+const AGRUPAR_EVENTOS_MS = 32;
 const PAUSA_RELEER_MS = 15_000;
 const PAUSA_SUBASTA_MS = 60_000;
 
@@ -72,7 +73,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         for (let vuelta = 0; vuelta < 2; vuelta += 1) {
           const antes = versiones.current.get(liveId);
           const previos = new Set(mensajesRef.current[liveId]?.map((x) => x.id));
-          const [live, lista] = await Promise.all([fuente.obtener(liveId), fuente.mensajes(liveId)]);
+          const [live, lista] = await conLimite(Promise.all([fuente.obtener(liveId), fuente.mensajes(liveId)]));
           if (versiones.current.get(liveId) !== antes) continue;
           if (live) cambiarLive(liveId, () => live);
           // Los mensajes que llegaron durante la consulta no se pierden.
@@ -104,9 +105,9 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         if (r.estado === 'pagada') {
           setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`);
         } else if (r.estado === 'vencida') {
-          setAviso(`Se venció tu plazo. ${r.titulo} vuelve a estar en venta.`);
+          setAviso(`Se venció tu plazo para pagar ${r.titulo}.`);
         } else if (r.estado === 'liberada') {
-          setAviso(`${r.titulo} vuelve a estar en venta.`);
+          setAviso(`Soltaste tu reserva de ${r.titulo}.`);
         } else {
           setAviso(`Se canceló tu reserva de ${r.titulo}.`);
         }
@@ -195,8 +196,24 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   useEffect(() => {
     if (!fuente || !activoId) return;
     const marcar = () => versiones.current.set(activoId, (versiones.current.get(activoId) ?? 0) + 1);
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    let leyendo = false;
+    let pendiente = false;
+    let vigente = true;
+    const releer = () => {
+      pendiente = true;
+      if (leyendo || espera !== undefined || !vigente) return;
+      espera = setTimeout(async () => {
+        espera = undefined;
+        pendiente = false;
+        leyendo = true;
+        await refrescar(activoId);
+        leyendo = false;
+        if (pendiente) releer();
+      }, AGRUPAR_EVENTOS_MS);
+    };
     const sincronizar = () => {
-      void refrescar(activoId);
+      releer();
       void cargarReservas();
     };
     const salir = fuente.suscribirLive(activoId, {
@@ -204,16 +221,20 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         marcar();
         cambiarLive(activoId, (l) => {
           const mostrado = l.productos.find((p) => p.id === cambio.productoMostradoId);
-          return { ...l, ...cambio, poster: mostrado?.foto ?? l.poster };
+          const poster = l.productoMostradoId === cambio.productoMostradoId ? l.poster : (mostrado?.foto ?? null);
+          return { ...l, ...cambio, poster };
         });
+        // Al quitar, RLS oculta el UPDATE del producto pero no el del live.
+        releer();
       },
       onProducto(cambio) {
         marcar();
         const previo = livesRef.current?.find((l) => l.id === activoId)?.productos.find((p) => p.id === cambio.id);
         cambiarItem(activoId, cambio);
-        // Un producto nuevo o un precio nuevo necesitan los datos completos.
-        // Al soltarse una reserva también cambia la subasta.
-        if (!previo || previo.precio !== cambio.precio || previo.estado !== cambio.estado) void refrescar(activoId);
+        // Los cambios de orden/salida solos se aplican sin consultar. Un UPDATE con el mismo
+        // precio también puede ser una edición de descripción; al liberar cambia la subasta.
+        if (!previo || previo.precio !== cambio.precio || previo.estado !== cambio.estado ||
+            (previo.orden === cambio.orden && previo.salioEn === cambio.salioEn)) releer();
       },
       onMensaje(mensaje) {
         setMensajes((m) => {
@@ -227,6 +248,8 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
     document.addEventListener('visibilitychange', alVolver);
     window.addEventListener('online', sincronizar);
     return () => {
+      vigente = false;
+      clearTimeout(espera);
       salir();
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('online', sincronizar);
@@ -274,7 +297,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
 
   const comprar = useCallback(
     async (live: Live, item: ProductoLive) => {
-      if (!compra) return;
+      if (!compra || !item.salioEn) return;
       setAviso('');
       setOcupados((o) => [...o, item.id]);
       const enviado = reloj.ahora();
@@ -300,10 +323,19 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       setAviso(resultado.mensaje);
       void cargarReservas();
       if (resultado.tipo === 'precio') cambiarItem(live.id, { id: item.id, precio: resultado.precio });
+      if (resultado.tipo === 'lista') {
+        if (resultado.quitado) {
+          cambiarLive(live.id, (l) => ({
+            ...l,
+            productos: l.productos.filter((p) => p.id !== item.id),
+            ...(l.productoMostradoId === item.id ? { productoMostradoId: null, poster: null } : {}),
+          }));
+        } else cambiarItem(live.id, { id: item.id, salioEn: null });
+      }
       if (resultado.tipo === 'no_disponible') setBloqueados((b) => [...b, item.id]);
       void refrescar(live.id);
     },
-    [compra, reloj, cargarReservas, refrescar, cambiarItem],
+    [compra, reloj, cargarReservas, refrescar, cambiarItem, cambiarLive],
   );
 
   /** Acciones idempotentes: ante un fallo se puede repetir sin riesgo. */

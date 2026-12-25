@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Hoja } from '@/components/lives/feed/hoja';
+import { descripcionLive } from '@/lib/lives/carga-rapida/schema';
 import { errorDePrecio } from '@/lib/lives/estudio/salir';
 import type { ProductoCatalogo, Resultado } from '@/lib/lives/estudio/types';
 import type { ProductoLive } from '@/lib/lives/feed/types';
@@ -14,43 +15,93 @@ export const ayudaSubasta = (puja: number | null) =>
     ? 'En subasta: la subasta se pausa mientras alguien lo tenga reservado.'
     : `En subasta, puja más alta ${formatPrecioCentavos(puja)}. Tu precio tiene que superarla y la subasta se pausa mientras alguien lo tenga reservado.`;
 
-export function CambiarPrecio({ producto, guardar, onCerrar }: {
+function useGuardar(onCerrar: () => void) {
+  const pendiente = useRef(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  async function enviar(accion: () => Promise<Resultado>) {
+    if (pendiente.current) return;
+    pendiente.current = true;
+    setEnviando(true);
+    setError('');
+    const resultado = await accion();
+    pendiente.current = false;
+    setEnviando(false);
+    if (resultado.ok) onCerrar();
+    else setError(resultado.error);
+  }
+  return { enviando, error, setError, enviar, cerrar: () => { if (!pendiente.current) onCerrar(); } };
+}
+
+export function EditarProducto({ producto, guardar, onCerrar }: {
   producto: ProductoLive;
-  guardar(precio: number): Promise<Resultado>;
+  guardar(precio: number, descripcion: string): Promise<Resultado>;
   onCerrar(): void;
 }) {
   const [precio, setPrecio] = useState(String(producto.precio));
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [descripcion, setDescripcion] = useState(producto.descripcion);
+  const [invalido, setInvalido] = useState<'precio' | 'descripcion' | null>(null);
+  const errorId = useId();
+  const precioRef = useRef<HTMLInputElement>(null);
+  const descripcionRef = useRef<HTMLTextAreaElement>(null);
+  const accion = useGuardar(onCerrar);
 
-  async function enviar(e: FormEvent) {
+  function enviar(e: FormEvent) {
     e.preventDefault();
-    const invalido = errorDePrecio(precio, producto.pujaMasAlta);
-    if (invalido) return setError(`No se guardó: ${invalido}`);
-    setEnviando(true);
-    const salida = await guardar(Number(precio));
-    if (salida.ok) return onCerrar();
-    setError(salida.error);
-    setEnviando(false);
+    if (accion.enviando) return;
+    const desc = descripcionLive.safeParse(descripcion);
+    if (!desc.success) {
+      setInvalido('descripcion');
+      accion.setError(desc.error.issues[0].message);
+      descripcionRef.current?.focus();
+      return;
+    }
+    const error = errorDePrecio(precio, producto.pujaMasAlta);
+    if (error) {
+      setInvalido('precio');
+      accion.setError(`No se guardó: ${error}`);
+      precioRef.current?.focus();
+      return;
+    }
+    setInvalido(null);
+    void accion.enviar(() => guardar(Number(precio), desc.data));
   }
 
   return (
-    <Hoja titulo="Cambiar precio" bajada={producto.titulo} etiquetaCerrar="Cerrar" onCerrar={onCerrar}>
+    <Hoja titulo="Editar producto" bajada={producto.titulo} etiquetaCerrar="Cerrar sin guardar" onCerrar={accion.cerrar}>
       <form className={styles.form} onSubmit={enviar} noValidate>
         <label className={styles.campo}>
-          Precio en bolivianos
-          <input type="number" inputMode="decimal" min={1} value={precio} onChange={(e) => setPrecio(e.target.value)} />
+          Descripción
+          <textarea ref={descripcionRef} rows={3} value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
+            readOnly={accion.enviando} aria-invalid={invalido === 'descripcion' || undefined}
+            aria-describedby={invalido === 'descripcion' ? errorId : undefined} />
         </label>
-        <p className={styles.meta}>
-          {producto.pujaMasAlta === null
-            ? 'Se actualiza para todos al guardar.'
-            : `Tiene que superar la puja más alta: ${formatPrecioCentavos(producto.pujaMasAlta)}.`}
-        </p>
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={enviando}>
-          Guardar precio
-        </button>
+        <label className={styles.campo}>
+          Precio en bolivianos
+          <input ref={precioRef} type="number" inputMode="decimal" min={1} step="0.01" value={precio}
+            onChange={(e) => setPrecio(e.target.value)} readOnly={accion.enviando}
+            aria-invalid={invalido === 'precio' || undefined} aria-describedby={invalido === 'precio' ? errorId : undefined} />
+        </label>
+        {producto.pujaMasAlta !== null && <p className={styles.meta}>{ayudaSubasta(producto.pujaMasAlta)}</p>}
+        {accion.error && <p id={errorId} role="alert" className={styles.error}>{accion.error}</p>}
+        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando}>Guardar cambios</button>
       </form>
+    </Hoja>
+  );
+}
+
+export function QuitarProducto({ producto, quitar, onCerrar, alternativa }: {
+  producto: ProductoLive; quitar(): Promise<Resultado>; onCerrar(): void; alternativa(): HTMLElement | null;
+}) {
+  const accion = useGuardar(onCerrar);
+  return (
+    <Hoja titulo="¿Quitar de la lista?" etiquetaCerrar="Cerrar sin quitar" onCerrar={accion.cerrar} alternativa={alternativa}>
+      <p>Vas a quitar <b>{producto.titulo}</b> del live. Va a seguir en Mis publicaciones.</p>
+      {accion.error && <p role="alert" className={styles.error}>{accion.error}</p>}
+      <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando} onClick={() => void accion.enviar(quitar)}>
+        Quitar de la lista
+      </button>
+      <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={accion.enviando} onClick={accion.cerrar}>Conservar</button>
     </Hoja>
   );
 }
@@ -62,24 +113,22 @@ export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
   onCargar(): void;
 }) {
   const [precios, setPrecios] = useState<Record<string, string>>({});
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const accion = useGuardar(onCerrar);
+  const { enviando, error } = accion;
 
-  async function enviar(producto: ProductoCatalogo) {
+  function enviar(producto: ProductoCatalogo) {
+    if (enviando) return;
     const precio = precios[producto.id] ?? String(producto.precioBase);
     const invalido = errorDePrecio(precio, producto.pujaMasAlta);
-    if (invalido) return setError(`${producto.titulo}: ${invalido}`);
-    setEnviando(true);
-    const salida = await agregar(producto.id, Number(precio));
-    if (salida.ok) return onCerrar();
-    setError(`${producto.titulo}: ${salida.error}`);
-    setEnviando(false);
+    if (invalido) return accion.setError(`${producto.titulo}: ${invalido}`);
+    void accion.enviar(() => agregar(producto.id, Number(precio)));
   }
 
   return (
-    <Hoja titulo="Agregar de tu catálogo" etiquetaCerrar="Cerrar" onCerrar={onCerrar}>
+    <Hoja titulo="Agregar de tu catálogo" etiquetaCerrar="Cerrar catálogo" onCerrar={accion.cerrar}>
+      <p className={styles.meta}>Elegí un producto y poné su precio para el live.</p>
       <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={enviando} onClick={onCargar}>
-        Cargar un producto nuevo
+        Cargar nuevo
       </button>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!disponibles.length && <p className={styles.meta}>No quedan productos de tu catálogo para agregar.</p>}
@@ -95,7 +144,9 @@ export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
                   type="number"
                   inputMode="decimal"
                   min={1}
-                  aria-label={`Precio de ${p.titulo}`}
+                  step="0.01"
+                  readOnly={enviando}
+                  aria-label={`Precio en el live de ${p.titulo}`}
                   value={precios[p.id] ?? String(p.precioBase)}
                   onChange={(e) => setPrecios((v) => ({ ...v, [p.id]: e.target.value }))}
                 />

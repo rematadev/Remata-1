@@ -1,7 +1,7 @@
 import type { Live, ProductoLive, Reserva } from '@/lib/lives/feed/types';
 
 export type EstadoItem =
-  | 'mio' | 'vendido' | 'otro' | 'terminado' | 'no_disponible' | 'propio' | 'ocupado' | 'venta';
+  | 'proximamente' | 'mio' | 'vendido' | 'otro' | 'terminado' | 'no_disponible' | 'propio' | 'ocupado' | 'venta';
 
 export const subastaCerrada = (item: ProductoLive, ahora: number) =>
   Boolean(item.noDisponible || (item.subastaCierraEn && Date.parse(item.subastaCierraEn) <= ahora));
@@ -16,6 +16,7 @@ export function estadoItem(
   const propias = reservas.filter((r) => r.liveProductoId === item.id);
   const abierta = propias.find((r) => r.estado === 'abierta');
   if (abierta) return { tipo: 'mio', reserva: abierta };
+  if (!item.salioEn) return { tipo: 'proximamente' };
   if (item.estado === 'vendido') return { tipo: 'vendido', reserva: propias.find((r) => r.estado === 'pagada') };
   if (item.estado === 'reservado') return { tipo: 'otro' };
   if (live.estado !== 'en_vivo') return { tipo: 'terminado' };

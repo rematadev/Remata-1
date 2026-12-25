@@ -1,40 +1,43 @@
 .pagina { max-width: 60rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; color: var(--color-remata-ink); min-width: 0; }
 .pagina:empty { display: none; }
+.pagina header { display: grid; gap: 0.35rem; justify-items: start; }
 .pagina h1 { font-size: 1.6rem; font-weight: 700; }
 .pagina h2, .panel h2 { font-size: 1.1rem; font-weight: 700; }
-.columnas { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+.configuracion { display: grid; align-items: start; gap: 0.75rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .bloque { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
 .encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .meta { display: block; color: var(--color-remata-secondary); font-size: 0.875rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: 9999px; font-weight: 650; text-align: center; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: 9999px; font-weight: 650; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 .pri { background: var(--color-remata-accent); color: var(--color-remata-white); }
 .pri:hover { background: var(--color-remata-accent-hover); }
 .sec { background: var(--color-remata-white); color: var(--color-remata-ink); border: 1.5px solid var(--color-remata-secondary); }
-.btn:disabled { background: var(--color-remata-surface-soft); color: var(--color-remata-secondary); cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled='true'] { background: var(--color-remata-surface-soft); color: var(--color-remata-secondary); cursor: not-allowed; }
 .pagina :focus-visible, .aire :focus-visible { outline: 3px solid var(--color-remata-ink); outline-offset: 2px; }
 .escenario :focus-visible { outline-color: var(--color-remata-white); box-shadow: 0 0 0 6px var(--color-remata-ink); }
 
-.previa { position: relative; justify-self: center; height: min(55vh, 26rem); aspect-ratio: 9 / 16; max-width: 100%; }
+.previa { position: relative; width: 100%; max-width: 12rem; aspect-ratio: 9 / 16; }
 .cuadro { width: 100%; height: 100%; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 0.9rem; background: var(--color-remata-ink); }
 .cuadro video { width: 100%; height: 100%; object-fit: cover; }
-.girar { position: absolute; right: 0.5rem; bottom: 0.5rem; }
+.girar { position: absolute; right: 0.35rem; top: 0.35rem; }
+.etiquetaPrevia { position: absolute; bottom: 0.35rem; left: 0.35rem; color: var(--color-remata-white); }
 .ico { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: rgba(15, 23, 42, 0.78); color: var(--color-remata-white); cursor: pointer; flex: none; }
 .mudo, .ico[aria-pressed='true'] { background: var(--color-remata-red-live); }
 
 .campo { display: grid; gap: 0.25rem; font-weight: 600; min-width: 0; }
-.campo input, .campo select { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1.5px solid var(--color-remata-secondary); border-radius: 0.6rem; background: var(--color-remata-white); font-size: 1rem; font-weight: 400; }
+.campo input, .campo select, .campo textarea { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1.5px solid var(--color-remata-secondary); border-radius: 0.6rem; background: var(--color-remata-white); font-size: 1rem; font-weight: 400; }
+.campo input[aria-invalid], .campo textarea[aria-invalid] { border-color: var(--color-remata-red-live); }
 .campo input[readonly] { background: var(--color-remata-surface-muted); }
-.casilla { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; min-width: 0; }
-.casilla input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--color-remata-accent); }
-.casilla > span { min-width: 0; overflow-wrap: anywhere; }
 .lista { display: grid; gap: 0.6rem; }
 .producto { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; min-width: 0; }
 .fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.75rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; }
 .fila > div { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; }
 .thumb { position: relative; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; flex: none; overflow: hidden; border-radius: 0.6rem; background: var(--color-remata-surface-soft); color: var(--color-remata-secondary); }
 .thumb img { object-fit: cover; }
+/* En la hoja de la lista se pega abajo; en el estudio queda sobre el panel que se desplaza. */
+.pase { position: sticky; bottom: 0; z-index: 1; flex: none; }
+.aire > .pase { border-radius: 0; }
 .cuenta { font-variant-numeric: tabular-nums; }
 .avisado { font-weight: 700; color: var(--color-remata-accent); }
 .precio { font-size: 1.3rem; font-weight: 700; color: var(--color-remata-accent); }
@@ -49,7 +52,7 @@
 
 /* Al aire tapa la navegación: un toque en el menú no tiene que cortar el live. */
 .aire { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--color-remata-white); color: var(--color-remata-ink); }
-.escenario { position: relative; display: flex; justify-content: center; flex: 0 0 46%; min-height: 15rem; background: var(--color-remata-ink); color: var(--color-remata-white); }
+.escenario { position: relative; display: flex; justify-content: center; flex: 0 0 36dvh; min-height: 13rem; background: var(--color-remata-ink); color: var(--color-remata-white); }
 .escenario .cuadro { width: auto; max-width: 100%; border-radius: 0; }
 .barra { position: absolute; inset: 0.5rem 0.5rem auto; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .vivo, .pill { padding: 0.25rem 0.7rem; border-radius: 9999px; background: rgba(15, 23, 42, 0.78); font-size: 0.875rem; font-weight: 700; }
@@ -67,16 +70,22 @@
 .ahora { display: flex; gap: 0.75rem; align-items: center; }
 .ahora > div { min-width: 0; overflow-wrap: anywhere; }
 .tira { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.25rem; }
-.tira li { flex: 0 0 8rem; display: grid; }
-.tira button { display: grid; justify-items: center; align-content: start; gap: 0.15rem; min-height: 2.75rem; padding: 0.5rem; border: 1.5px solid var(--color-remata-line); border-radius: 0.9rem; background: var(--color-remata-white); cursor: pointer; min-width: 0; }
-.tira button[aria-pressed='true'] { border: 2px solid var(--color-remata-accent); background: var(--color-remata-surface-muted); }
+.tira li { flex: 0 0 7.5rem; display: grid; justify-items: start; align-content: start; gap: 0.15rem; padding: 0.5rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; }
+.tira li[aria-current='true'] { border: 2px solid var(--color-remata-accent); background: var(--color-remata-surface-muted); }
+.accionesLista, .precioFila { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; min-width: 0; }
+.flecha { width: 2.75rem; padding-inline: 0; }
+.numero, .etiqueta { padding: 0.15rem 0.5rem; border-radius: 9999px; background: var(--color-remata-surface-ice); font-size: 0.875rem; font-weight: 700; }
+.numero { min-width: 1.75rem; text-align: center; }
+.tarjetaAhora { padding: 0.75rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; }
+.sigue { display: grid; gap: 0.5rem; border-top: 1px solid var(--color-remata-line); padding-top: 0.65rem; overflow-wrap: anywhere; }
+.sigue .meta { display: inline; }
 .recorte { max-width: 6.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Un campo enfocado no queda detrás del botón fijo. */
 :global(html):has(.pie) { scroll-padding-bottom: calc(var(--nav-inferior, 4.5rem) + 4.75rem); }
 
 @media (min-width: 48rem) {
-  .columnas { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); }
+  .configuracion { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); }
   .aire { flex-direction: row; }
   .escenario { flex: 1; }
   .panel { flex: 0 0 24rem; }

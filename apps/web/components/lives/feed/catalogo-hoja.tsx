@@ -1,11 +1,11 @@
+import { useId } from 'react';
+import { agruparProductosLive } from '@/lib/lives/feed/lista-productos';
 import type { Live, ProductoLive, Reserva } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
 import { BotonCompra } from './boton-compra';
 import { estadoItem, subastaCerrada } from './estado-item';
 import { Hoja } from './hoja';
 import styles from './lives-feed.module.css';
-
-const ETIQUETAS = { disponible: 'Disponible', reservado: 'Reservado', vendido: 'Vendido' } as const;
 
 type Props = {
   live: Live;
@@ -15,45 +15,67 @@ type Props = {
   bloqueados: string[];
   ahora: number;
   onCerrar(): void;
-  onComprar(item: ProductoLive): void;
+  onComprar(item: ProductoLive, abridor: HTMLButtonElement): void;
   onVerPago(reservaId: string): void;
 };
 
 export function CatalogoHoja(props: Props) {
   const { live } = props;
+  const id = useId();
+  const nombre = live.vendedorNombre.split(' ')[0];
+  const { ahora, siguientes, yaPasaron } = agruparProductosLive(live);
+  const grupos = [
+    { titulo: 'Ahora', productos: ahora ? [ahora] : [], vacio: 'Ahora no hay un producto en pantalla.' },
+    {
+      titulo: 'Próximamente', productos: siguientes, vacio: 'Por ahora no hay más productos en la lista.',
+      ayuda: `Recién podés comprar cuando ${nombre} los muestre. En el live no hay pujas.`,
+    },
+    {
+      titulo: 'Ya salieron', productos: yaPasaron, vacio: 'Todavía no salió otro producto.',
+      ayuda: 'Todavía podés comprar los que siguen disponibles.',
+    },
+  ];
+
   return (
-    <Hoja
-      titulo={`Productos de ${live.vendedorNombre.split(' ')[0]}`}
-      bajada="El precio puede cambiar durante el live."
-      etiquetaCerrar="Cerrar productos"
-      onCerrar={props.onCerrar}
-    >
-      {live.productos.length === 0 && <p>Todavía no cargó productos.</p>}
-      <ul className={styles.lista}>
-        {live.productos.map((item) => {
-          const { tipo, reserva } = estadoItem(live, item, props);
-          return (
-            <li key={item.id}>
-              {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}
-              <div>
-                <h3>{item.titulo}</h3>
-                <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
-                <p className={styles.estado}>
-                  {[
-                    item.id === live.productoMostradoId ? 'Mostrando ahora' : null,
-                    tipo === 'no_disponible' ? 'No disponible' : ETIQUETAS[item.estado],
-                    item.pujaMasAlta && item.estado !== 'vendido' && !subastaCerrada(item, props.ahora) ? `En subasta: ${formatPrecio(item.pujaMasAlta, item.moneda)}` : null,
-                  ].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              <BotonCompra
-                live={live} item={item} tipo={tipo} reserva={reserva} ahora={props.ahora} anonimo={!props.userId} secundario
-                onComprar={() => props.onComprar(item)} onVerPago={props.onVerPago}
-              />
-            </li>
-          );
-        })}
-      </ul>
+    <Hoja titulo={`Productos de ${nombre}`} etiquetaCerrar="Cerrar productos" onCerrar={props.onCerrar} encabezadoFijo>
+      <p className={styles.sr} role="status">{ahora ? `Ahora: ${ahora.titulo}` : 'No hay un producto en pantalla.'}</p>
+      {grupos.map(({ titulo, productos, vacio, ayuda }, i) => (
+        <section key={titulo} className={styles.grupoCatalogo} aria-labelledby={`${id}-${i}`}>
+          <h3 id={`${id}-${i}`}>{titulo}</h3>
+          {ayuda && <p className={styles.meta}>{ayuda}</p>}
+          {productos.length ? (
+            <ul className={styles.productosCatalogo} role="list">
+              {productos.map((item) => {
+                const { tipo, reserva } = estadoItem(live, item, props);
+                const estado = tipo === 'proximamente' ? 'En espera' : tipo === 'mio' ? 'Reservado para vos'
+                  : tipo === 'otro' ? 'Reservado' : tipo === 'vendido' ? 'Vendido'
+                    : tipo === 'no_disponible' || tipo === 'terminado' ? 'No disponible'
+                      : item.pujaMasAlta && !subastaCerrada(item, props.ahora)
+                        ? `En subasta · puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}`
+                        : item === ahora ? item.descripcion || 'En venta' : 'Disponible';
+                return (
+                  <li key={item.id}>
+                    <div className={styles.productoResumen}>
+                      {item.foto ? <img className={styles.thumb} src={item.foto} alt="" /> : <span className={styles.thumb} />}
+                      <div>
+                        <h4>{item.titulo}</h4>
+                        <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
+                        <p className={styles.meta}>{estado}</p>
+                      </div>
+                    </div>
+                    {(tipo === 'venta' || tipo === 'mio' || tipo === 'ocupado') && (
+                      <BotonCompra
+                        live={live} item={item} tipo={tipo} reserva={reserva} ahora={props.ahora} anonimo={!props.userId} secundario
+                        onComprar={(abridor) => props.onComprar(item, abridor)} onVerPago={props.onVerPago}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className={styles.meta}>{vacio}</p>}
+        </section>
+      ))}
     </Hoja>
   );
 }

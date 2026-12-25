@@ -2,7 +2,7 @@
 
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
 import { ordenar, urgentes } from '@/lib/lives/estudio/reservas';
-import type { ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { Live, ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
 import styles from './estudio.module.css';
 
@@ -20,23 +20,35 @@ export function AvisoUrgente({ reservas, ahora, onConfirmar }: Props) {
   ));
 }
 
-export function Vencidas({ vencidas, onQuitar }: { vencidas: ReservaVencida[]; onQuitar(id: string): void }) {
+function destinoDeReserva(r: ReservaVencida, live: Live | null) {
+  if (!live || live.id !== r.liveId || live.estado !== 'en_vivo') return 'El producto volvió a estar en venta.';
+  const producto = live.productos.find((p) => p.id === r.liveProductoId);
+  if (!producto) return '';
+  // Una nueva salida después del cierre también implica que primero volvió a la lista.
+  if (!producto.salioEn || (r.resueltaEn && Date.parse(producto.salioEn) > Date.parse(r.resueltaEn))) {
+    return `${r.titulo} volvió al final de Siguientes.`;
+  }
+  return `${r.titulo} quedó en pantalla y volvió a estar disponible.`;
+}
+
+export function Vencidas({ vencidas, live, onQuitar }: { vencidas: ReservaVencida[]; live: Live | null; onQuitar(id: string): void }) {
   if (!vencidas.length) return null;
   return (
-    <section className={styles.bloque} aria-label="Reservas vencidas">
+    <section className={styles.bloque} aria-label="Reservas vencidas o liberadas">
       {vencidas.map((r) => {
         const monto = formatPrecioCentavos(r.precio, r.moneda);
+        const destino = destinoDeReserva(r, live);
+        const liberada = r.estado === 'liberada';
         return (
           <div key={r.id} className={r.pagoReportado ? styles.urgente : styles.aviso}>
             {r.pagoReportado ? (
               <p role="alert">
-                {r.compradorNombre ?? 'Un comprador'} avisó que pagó {monto} por {r.titulo}, pero la reserva venció sin tu
-                confirmación. El producto volvió a estar en venta: revisá si te llegó la plata.
+                {r.compradorNombre ?? 'Un comprador'} avisó que pagó {monto} por {r.titulo}, pero la reserva {liberada ? 'se liberó' : 'venció'} sin tu
+                confirmación. {destino} Revisá si te llegó la plata.
               </p>
             ) : (
               <p role="status">
-                Venció la reserva de {r.compradorNombre ?? 'un comprador'} por {r.titulo} ({monto}). El producto volvió a estar
-                en venta.
+                {liberada ? 'Se liberó' : 'Venció'} la reserva de {r.compradorNombre ?? 'un comprador'} por {r.titulo} ({monto}). {destino}
               </p>
             )}
             <button type="button" className={`${styles.btn} ${styles.sec}`} aria-label={`Entendido, quitar aviso de ${r.titulo}`} onClick={() => onQuitar(r.id)}>
@@ -54,7 +66,7 @@ export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {
   return (
     <section className={styles.bloque} aria-labelledby="por-cobrar">
       <h2 id="por-cobrar">Por cobrar ({reservas.length})</h2>
-      <p className={styles.meta}>Confirmá antes de que venza el plazo. Si vence, el producto vuelve a estar en venta.</p>
+      <p className={styles.meta}>Confirmá antes de que venza el plazo. Si vence, el producto se libera.</p>
       <ul className={styles.lista}>
         {ordenar(reservas).map((r) => {
           const resta = Date.parse(r.venceEn) - ahora;

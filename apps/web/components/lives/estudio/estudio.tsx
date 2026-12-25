@@ -9,20 +9,25 @@ import { MENSAJES_CAMARA } from '@/lib/lives/estudio/camara';
 import { crearEmision, type Emision, type EstadoEmision } from '@/lib/lives/estudio/emision';
 import { crearEmisor as emisorReal, type CrearEmisor, type Medios } from '@/lib/lives/estudio/emisor';
 import { crearFuente } from '@/lib/lives/estudio/crear-fuente';
-import { prepararLive, type Eleccion } from '@/lib/lives/estudio/salir';
+import { prepararLive } from '@/lib/lives/estudio/salir';
 import { esWebview } from '@/lib/lives/estudio/soporte';
 import type { FuenteEstudio, ReservaVendedor, Resultado } from '@/lib/lives/estudio/types';
 import { conLimite } from '@/lib/lives/feed/con-limite';
+import { agruparProductosLive } from '@/lib/lives/feed/lista-productos';
 import type { ProductoLive } from '@/lib/lives/feed/types';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { ConfirmarPago } from './confirmar-pago';
-import { AgregarProducto, CambiarPrecio, DescartarLive, TerminarLive } from './dialogos';
+import { AgregarProducto, DescartarLive, EditarProducto, QuitarProducto, TerminarLive } from './dialogos';
 import { EnVivo } from './en-vivo';
+import { HojaLista, vendible } from './lista-productos';
+import { AvisoPase, ProductosAlAire } from './productos-al-aire';
 import { AvisoUrgente, PorCobrar, Vencidas } from './por-cobrar';
 import { Preparar } from './preparar';
 import { useAlAire } from './use-al-aire';
 import { useCamara } from './use-camara';
 import { useEstudio } from './use-estudio';
+import { useOrdenDeLista } from './use-orden-de-lista';
+import { usePaseAutomatico } from './use-pase-automatico';
 import { usePestanas } from './use-pestanas';
 import { VistaPrevia } from './vista-previa';
 import styles from './estudio.module.css';
@@ -61,10 +66,10 @@ function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta
 
 type Dialogo =
   | { tipo: 'pago'; reserva: ReservaVendedor }
-  | { tipo: 'precio'; producto: ProductoLive }
+  | { tipo: 'editar' | 'quitar'; producto: ProductoLive }
   /** tituloLive: el que tendrá el live si la carga rápida tiene que crearlo. */
-  | { tipo: 'carga'; tituloLive: string }
-  | { tipo: 'agregar' | 'terminar' | 'descartar' };
+  | { tipo: 'carga' | 'agregar'; tituloLive: string }
+  | { tipo: 'terminar' | 'descartar' };
 
 const PERDIDA = {
   video: { que: 'Se perdió la cámara.', efecto: 'Los compradores no te ven.', boton: 'Recuperar cámara' },
@@ -87,6 +92,14 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const iniciando = useRef(false);
+  const [lista, setLista] = useState<HTMLElement | null>(null);
+  const [errorLista, setErrorLista] = useState('');
+  const [vozLista, setVozLista] = useState('');
+  const [cambiandoPantalla, setCambiandoPantalla] = useState(false);
+  const cambioPantalla = useRef(false);
+  const finEnCurso = useRef(false);
+  const emisora = useRef(false);
   const [enWebview, setEnWebview] = useState(false);
   const [terminado, setTerminado] = useState<{ motivo: string } | null>(null);
 
@@ -158,9 +171,11 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     if (!habilitada) {
       soltar();
       setDialogo(null);
+      setLista(null);
     } else if (cerrado && !terminado) {
       soltar();
       setDialogo(null);
+      setLista(null);
       setTerminado({ motivo: 'El live se finalizó fuera de esta pantalla (desde otro dispositivo o por moderación). Apagamos la cámara.' });
     }
   }, [habilitada, cerrado, terminado, soltar]);
@@ -170,11 +185,13 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const alAire = useAlAire(transmitiendo, () => setDialogo((d) => (d?.tipo === 'carga' ? d : { tipo: 'terminar' })));
 
   const { otraEmite, tomar } = usePestanas(live && !cerrado ? live.id : null, transmitiendo, () => {
+    emisora.current = false;
     transmision.current?.detener();
     setDesplazada(true);
   });
 
   const alAireEnPantalla = habilitada && !terminado && live?.estado === 'en_vivo';
+  emisora.current = Boolean(alAireEnPantalla && transmitiendo && !desplazada && !otraEmite);
   useEffect(() => {
     if (alAireEnPantalla && raiz.current) return aislar(raiz.current);
   }, [alAireEnPantalla]);
@@ -211,11 +228,13 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     return bien;
   }
 
-  async function salir(titulo: string, elegidos: Eleccion[]) {
+  async function salir(titulo: string) {
+    if (iniciando.current || orden.actualizando) return;
+    iniciando.current = true;
     setOcupado(true);
     setError('');
     try {
-      const armado = await prepararLive(fuente, { live, titulo, elegidos, catalogo: estudio.catalogo });
+      const armado = await prepararLive(fuente, { live, titulo, elegidos: [], catalogo: estudio.catalogo });
       if (!armado.ok) {
         setError(armado.error);
         await releer();
@@ -229,17 +248,25 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       console.error('estudio: no se pudo salir en vivo', e);
       setError('No pudimos salir en vivo. Revisá tu conexión e intentá de nuevo.');
     }
+    iniciando.current = false;
     setOcupado(false);
+  }
+
+  async function obtenerLiveId(titulo: string): Promise<Resultado> {
+    const abierto = live ?? await fuente.liveAbierto();
+    if (abierto) return { ok: true, id: abierto.id };
+    const resultado = await prepararLive(fuente, { live: null, titulo, elegidos: [], catalogo: estudio.catalogo });
+    return resultado.ok ? { ok: true, id: resultado.liveId } : { ok: false, codigo: null, error: resultado.error };
   }
 
   async function accion(hacer: () => Promise<Resultado>): Promise<Resultado> {
     try {
-      const salida = await hacer();
-      await releer();
-      return salida;
+      return await conLimite(hacer());
     } catch (e) {
       console.error('estudio: falló la acción', e);
       return { ok: false, codigo: null, error: 'No pudimos completar la acción. Intentá de nuevo.' };
+    } finally {
+      await releer();
     }
   }
 
@@ -261,17 +288,22 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   };
 
   async function terminar(liveId: string): Promise<Resultado> {
+    if (finEnCurso.current) return { ok: false, codigo: null, error: 'El live se está terminando.' };
+    finEnCurso.current = true;
     try {
       const salida = await fuente.finalizar(liveId);
       if (!salida.ok) return salida;
       setTerminado({ motivo: 'Cortaste la transmisión y apagamos la cámara.' });
       setDialogo(null);
+      setLista(null);
       soltar();
       await releer();
       return salida;
     } catch (e) {
       console.error('estudio: no se pudo terminar el live', e);
       return { ok: false, codigo: null, error: 'No pudimos terminar el live. Intentá de nuevo.' };
+    } finally {
+      finEnCurso.current = false;
     }
   }
 
@@ -290,6 +322,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     }
     setDialogo(null);
     setError('');
+    setVozLista('');
+    setErrorLista('');
     setEmision({ fase: 'inactiva' });
     setPreparacion((n) => n + 1);
     estudio.olvidar();
@@ -297,11 +331,87 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   }
 
   const ahora = reloj.ahora();
+  const grupos = agruparProductosLive(live ?? { productos: [], productoMostradoId: null });
+  const siguiente = grupos.siguientes.find((p) => vendible(p, ahora));
+
+  async function pantalla(hacer: () => Promise<Resultado>): Promise<Resultado> {
+    if (cambioPantalla.current || finEnCurso.current) return { ok: false, codigo: null, error: 'Esperá a que termine el cambio en pantalla.' };
+    cambioPantalla.current = true;
+    setCambiandoPantalla(true);
+    const salida = await accion(hacer);
+    cambioPantalla.current = false;
+    setCambiandoPantalla(false);
+    return salida;
+  }
+
+  function pasar(desde: string | null, reserva?: { venceEn: string | null }) {
+    if (!live || !siguiente || cambioPantalla.current || finEnCurso.current) return false;
+    void pantalla(async () => {
+      if (reserva) {
+        // Realtime puede llegar tarde en segundo plano: no pases si la reserva ya cerró.
+        const vigente = await fuente.obtener(live.id);
+        const actual = vigente?.productos.find((p) => p.id === desde);
+        if (!emisora.current || vigente?.estado !== 'en_vivo' || vigente.productoMostradoId !== desde ||
+          actual?.estado !== 'reservado' || actual.venceEn !== reserva.venceEn ||
+          (actual.venceEn && Date.parse(actual.venceEn) <= reloj.ahora()) ||
+          !agruparProductosLive(vigente).siguientes.some((p) => vendible(p, reloj.ahora()))) return { ok: true };
+      }
+      const salida = await fuente.pasarSiguiente(live.id, desde);
+      if (!salida.ok) return salida;
+      estudio.confirmarPantalla(live.id, desde, salida.id);
+      setVozLista(salida.id
+        ? `Ahora: ${live.productos.find((p) => p.id === salida.id)?.titulo ?? 'otro producto'}.`
+        : 'No quedan productos en la lista.');
+      return { ok: true };
+    }).then((salida) => setErrorLista(salida.ok ? '' : salida.error));
+    return true;
+  }
+
+  const auto = usePaseAutomatico({
+    liveId: live?.id ?? null,
+    id: grupos.ahora?.id ?? null,
+    estado: grupos.ahora?.estado,
+    venceEn: grupos.ahora?.venceEn ?? null,
+    activo: emisora.current,
+    haySiguiente: Boolean(siguiente),
+    pasar: (desde) => pasar(desde, { venceEn: grupos.ahora?.venceEn ?? null }),
+  });
+
+  async function mostrar(id: string | null) {
+    if (!live || id === live.productoMostradoId) return false;
+    const salida = await pantalla(() => fuente.mostrar(live.id, id));
+    setErrorLista(salida.ok ? '' : salida.error);
+    if (salida.ok) {
+      setLista(null);
+      setVozLista(id ? `Ahora: ${live.productos.find((p) => p.id === id)?.titulo ?? 'otro producto'}.` : 'No estás mostrando ningún producto.');
+    }
+    return salida.ok;
+  }
+
+  const orden = useOrdenDeLista(live?.id, grupos.siguientes, (id, ids) => accion(() => fuente.reordenar(id, ids)), setVozLista, setErrorLista);
+  const gruposVisibles = { ...grupos, siguientes: orden.productos };
+  const listaVisible = alAireEnPantalla && lista !== null && dialogo === null;
+  const listaControles = {
+    ahoraMs: ahora,
+    cambiandoPantalla,
+    ordenando: ocupado,
+    onMover: orden.mover,
+    onEditar: (producto: ProductoLive) => setDialogo({ tipo: 'editar', producto }),
+    onQuitar: (producto: ProductoLive) => setDialogo({ tipo: 'quitar', producto }),
+  };
+  const feedbackLista = (
+    <>
+      {errorLista && <p className={styles.aviso} role="alert">{errorLista}</p>}
+      <p className={vozLista === 'Guardando el orden…' ? styles.meta : styles.sr} role="status">{vozLista}</p>
+    </>
+  );
+  const avisoPase = <AvisoPase ahora={grupos.ahora} auto={auto} siguiente={siguiente?.titulo} />;
+  const avisoReservas = <Vencidas vencidas={estudio.vencidas} live={live} onQuitar={estudio.quitarVencida} />;
   const confirmar = (reserva: ReservaVendedor) => setDialogo({ tipo: 'pago', reserva });
   const cobros = (
     <>
       <p role="status" className={aviso ? styles.aviso : styles.sr}>{aviso}</p>
-      <Vencidas vencidas={estudio.vencidas} onQuitar={estudio.quitarVencida} />
+      {!listaVisible && avisoReservas}
       <AvisoUrgente reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
       <PorCobrar reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
     </>
@@ -383,12 +493,17 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         vista={vista}
         desplazada={desplazada}
         otraEmite={otraEmite}
+        avisoPase={!listaVisible && avisoPase}
         onTerminar={() => setDialogo({ tipo: 'terminar' })}
         onTransmitir={() => void transmitir(live.id)}
-        onMostrar={(id) => void avisar(() => fuente.mostrar(live.id, id))}
-        onPrecio={(producto) => setDialogo({ tipo: 'precio', producto })}
-        onAgregar={() => setDialogo({ tipo: 'agregar' })}
-        onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
+        productos={
+          <ProductosAlAire grupos={gruposVisibles} siguiente={siguiente?.titulo} {...listaControles}
+            onPasar={() => { if (pasar(live.productoMostradoId)) auto.cancelar(); }}
+            onOcultar={() => void mostrar(null)} onLista={setLista}
+            onAgregar={() => setDialogo({ tipo: 'agregar', tituloLive: live.titulo })}
+            onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
+          />
+        }
         onOcultar={(id) => void avisar(() => fuente.ocultarMensaje(id))}
         onEscribir={(texto) => escribir(live.id, texto)}
       >
@@ -399,6 +514,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
             <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={alAire.entendido}>Entendido</button>
           </div>
         )}
+        {!listaVisible && feedbackLista}
         {cobros}
       </EnVivo>
     );
@@ -413,12 +529,15 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         <Preparar
           key={preparacion}
           live={live}
-          catalogo={estudio.catalogo}
+          productos={orden.productos}
+          listaControles={listaControles}
+          feedback={feedbackLista}
           camara={camara}
           vista={vista}
-          ocupado={ocupado}
+          ocupado={ocupado || orden.actualizando}
           error={error}
-          onSalir={(titulo, elegidos) => void salir(titulo, elegidos)}
+          onSalir={(titulo) => void salir(titulo)}
+          onAgregar={(tituloLive) => setDialogo({ tipo: 'agregar', tituloLive })}
           onDescartar={() => setDialogo({ tipo: 'descartar' })}
           onCargar={(tituloLive) => setDialogo({ tipo: 'carga', tituloLive })}
         />
@@ -449,19 +568,38 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           }}
         />
       )}
-      {live && dialogo?.tipo === 'precio' && (
-        <CambiarPrecio
-          producto={dialogo.producto}
-          guardar={(precio) => accion(() => fuente.actualizarPrecio(dialogo.producto.id, precio))}
+      {listaVisible && <HojaLista {...listaControles} grupos={gruposVisibles} abridor={lista}
+        onMostrar={mostrar} onCerrar={() => setLista(null)} feedback={<>{feedbackLista}{avisoReservas}</>} pie={avisoPase} />}
+      {live && dialogo?.tipo === 'editar' && (
+        <EditarProducto producto={dialogo.producto}
+          guardar={(precio, descripcion) => accion(() => fuente.editar(dialogo.producto.id, precio, descripcion))}
           onCerrar={() => setDialogo(null)}
         />
       )}
-      {live && dialogo?.tipo === 'agregar' && (
+      {live && dialogo?.tipo === 'quitar' && (
+        <QuitarProducto producto={dialogo.producto}
+          quitar={async () => {
+            const salida = await accion(() => fuente.quitar(dialogo.producto.id));
+            if (salida.ok) setVozLista(`${dialogo.producto.titulo} salió de la lista. Sigue en Mis publicaciones.`);
+            return salida;
+          }}
+          onCerrar={() => setDialogo(null)} alternativa={() => lista ?? raiz.current?.querySelector('[data-lista-live], [aria-label="Agregar del catálogo"]') ?? null}
+        />
+      )}
+      {dialogo?.tipo === 'agregar' && (
         <AgregarProducto
           disponibles={estudio.catalogo.filter((p) => !enLive.has(p.id))}
-          agregar={(id, precio) => accion(() => fuente.agregarProducto(live.id, id, precio))}
+          agregar={(id, precio) => accion(async () => {
+            const abierto = await obtenerLiveId(dialogo.tituloLive);
+            if (!abierto.ok) return abierto;
+            if (!abierto.id) return { ok: false, codigo: null, error: 'No pudimos abrir el live.' };
+            const salida = await fuente.agregarProducto(abierto.id, id, precio);
+            const nombre = estudio.catalogo.find((p) => p.id === id)?.titulo;
+            if (salida.ok && nombre) setVozLista(`${nombre} se agregó al final de la lista.`);
+            return salida;
+          })}
           onCerrar={() => setDialogo(null)}
-          onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}
+          onCargar={() => setDialogo({ tipo: 'carga', tituloLive: dialogo.tituloLive })}
         />
       )}
       {dialogo?.tipo === 'carga' && (
@@ -471,19 +609,12 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           stream={camara.falta.video ? null : camara.stream}
           girarCamara={camara.camaras.length > 1 ? camara.girar : undefined}
           servicios={fuente.serviciosCarga}
-          obtenerLiveId={async () => {
-            if (live) return { ok: true, id: live.id };
-            const abierto = await fuente.liveAbierto();
-            const salida = abierto ? { ok: true as const, id: abierto.id } : await fuente.crearLive(dialogo.tituloLive.trim());
-            if (salida.ok) void releer();
-            return salida;
+          obtenerLiveId={() => obtenerLiveId(dialogo.tituloLive)}
+          mostrar={(liveId, itemId) => pantalla(() => fuente.mostrar(liveId, itemId))}
+          onCreado={(producto) => {
+            setVozLista(`${producto.titulo} se agregó al final de la lista.`);
+            void releer();
           }}
-          mostrar={async (liveId, itemId) => {
-            const salida = await fuente.mostrar(liveId, itemId);
-            if (salida.ok) void releer();
-            return salida;
-          }}
-          onCreado={() => void releer()}
           onCerrar={() => setDialogo(null)}
         />
       )}

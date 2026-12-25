@@ -7,7 +7,7 @@ import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { crearReproductor as reproductorReal, type CrearReproductor } from '@/lib/lives/feed/reproductor';
-import type { FuenteLives } from '@/lib/lives/feed/types';
+import type { FuenteLives, Live, ProductoLive } from '@/lib/lives/feed/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { CatalogoHoja } from './catalogo-hoja';
 import { LiveSlide } from './live-slide';
@@ -138,6 +138,12 @@ export function LivesFeed({
     if (!hayPendientes) setListaPagos(false);
   }, [hayPendientes]);
 
+  function comprar(live: Live, item: ProductoLive, abridor: HTMLButtonElement) {
+    if (!feed.usuario || !item.salioEn) return;
+    abridorPago.current = abridor;
+    void feed.comprar(live, { ...item });
+  }
+
   // Se anota antes de que el botón se deshabilite o desaparezca.
   const recordarAbridor = () => {
     abridorPago.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -152,7 +158,7 @@ export function LivesFeed({
   };
   // La pantalla sin lives no tiene feed: ahí el foco va a su botón principal.
   const botonDePago = (reservaId?: string) =>
-    document.querySelector<HTMLElement>(`section:not([inert]) [data-pago~="${reservaId}"]`) ??
+    document.querySelector<HTMLElement>(`.${styles.live}:not([inert]) [data-pago~="${reservaId}"]`) ??
     document.querySelector<HTMLElement>(`[data-pago~="${reservaId}"]`) ??
     contenedor.current ??
     principal.current;
@@ -216,10 +222,7 @@ export function LivesFeed({
                 onSonido={setConSonido}
                 onIr={(paso) => irA(i + paso)}
                 onCompartir={compartir}
-                onComprar={(item) => {
-                  recordarAbridor();
-                  void feed.comprar(live, item);
-                }}
+                onComprar={(item, abridor) => comprar(live, item, abridor)}
                 onVerPago={verPago}
                 onCatalogo={() => setCatalogoId(live.id)}
                 onEnviar={(texto) => feed.enviar(live.id, texto)}
@@ -236,10 +239,9 @@ export function LivesFeed({
             bloqueados={feed.bloqueados}
             ahora={ahora}
             onCerrar={() => setCatalogoId(null)}
-            onComprar={(item) => {
-              recordarAbridor();
+            onComprar={(item, abridor) => {
               setCatalogoId(null);
-              void feed.comprar(catalogo, item);
+              comprar(catalogo, item, abridor);
             }}
             onVerPago={(id) => {
               setCatalogoId(null);

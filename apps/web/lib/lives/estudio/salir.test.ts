@@ -21,14 +21,16 @@ describe('prepararLive', () => {
     expect(crear).not.toHaveBeenCalled();
   });
 
-  it('crea el live con los productos y muestra el primero', async () => {
+  it('prepara los productos y recién al iniciar muestra el primero', async () => {
     const fuente = fuenteNueva();
     const catalogo = await fuente.catalogo();
     const elegidos = [{ productoId: catalogo[0].id, precio: '650' }];
     const salida = await prepararLive(fuente, { live: null, titulo: ' Muebles ', elegidos, catalogo });
     const live = await fuente.obtener(salida.ok ? salida.liveId : '');
     expect(live).toMatchObject({ titulo: 'Muebles', productos: [{ productoId: catalogo[0].id, precio: 650 }] });
-    expect(live!.productoMostradoId).toBe(live!.productos[0].id);
+    expect(live!.productoMostradoId).toBeNull();
+    await fuente.iniciar(live!.id);
+    expect((await fuente.obtener(live!.id))?.productoMostradoId).toBe(live!.productos[0].id);
   });
 
   it('un producto que quedó de un intento anterior toma el precio de ahora', async () => {

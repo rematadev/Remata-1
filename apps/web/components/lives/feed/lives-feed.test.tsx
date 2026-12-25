@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import type { CrearReproductor, OpcionesReproductor } from '@/lib/lives/feed/reproductor';
-import type { Respuesta } from '@/lib/lives/feed/types';
+import type { EventosLive, Respuesta } from '@/lib/lives/feed/types';
 import { MOCK_LIVE_CASA, MOCK_LIVE_MUSICA, MOCK_LIVE_ZAPAS } from '@/lib/mocks/lives';
 import { LivesFeed } from './lives-feed';
 
@@ -55,7 +55,7 @@ function montar({
 const live = (nombre: string) => screen.findByRole('region', { name: `Live de ${nombre}` });
 const valeria = () => live('Valeria Rojas');
 // jsdom no aplica `inert`: hay que buscar dentro del live visible.
-const visible = () => within(document.querySelector<HTMLElement>('section:not([inert])')!);
+const visible = () => within(document.querySelector<HTMLElement>('section[aria-label]:not([inert])')!);
 const comprarSillon = async () =>
   fireEvent.click(within(await valeria()).getByRole('button', { name: 'Comprar Sillón tapizado azul' }));
 const dialogoPago = () => screen.findByRole('dialog', { name: '¡Es tuyo! Pagalo ahora' });
@@ -228,22 +228,173 @@ describe('feed de lives', () => {
     await comprarSillon();
     await dialogoPago();
     tiempo.t += 900_001;
-    await screen.findByText('Se venció tu plazo. Sillón tapizado azul vuelve a estar en venta.', undefined, { timeout: 3000 });
+    await screen.findByText('Se venció tu plazo para pagar Sillón tapizado azul.', undefined, { timeout: 3000 });
     expect(vencer).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('el catálogo lista los productos con precio y estado', async () => {
-    montar();
-    fireEvent.click(within(await valeria()).getByRole('button', { name: 'Productos' }));
-    const hoja = await screen.findByRole('dialog', { name: 'Productos de Valeria' });
-    expect(within(hoja).getAllByRole('listitem')).toHaveLength(3);
-    expect(hoja.textContent).toContain('Mostrando ahora');
-    expect(hoja.textContent).toContain('En subasta: Bs 720');
-    fireEvent.click(within(hoja).getByRole('button', { name: 'Comprar Lámpara de mesa' }));
+  it('agrupa catálogo, sin ofrecer comprar lo próximo; comprar lo anterior no mueve el vivo', async () => {
+    const { fuente } = montar();
+    const region = within(await valeria());
+    const reservar = vi.spyOn(fuente, 'reservar');
+    fireEvent.click(region.getByRole('button', { name: 'Productos' }));
+    const hoja = within(await screen.findByRole('dialog', { name: 'Productos de Valeria' }));
+    expect(hoja.getByRole('region', { name: 'Ahora' }).textContent).toContain('Sillón tapizado azul');
+    const proximos = within(hoja.getByRole('region', { name: 'Próximamente' }));
+    expect(proximos.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Mesa de comedor'), expect.stringContaining('Guitarra criolla'),
+    ]);
+    expect(proximos.getByText('Bs 900')).toBeTruthy();
+    expect(proximos.queryByRole('button', { name: /Comprar/ })).toBeNull();
+    expect(proximos.queryByRole('link')).toBeNull();
+    const pasados = within(hoja.getByRole('region', { name: 'Ya salieron' }));
+    fireEvent.click(pasados.getByRole('button', { name: 'Comprar Lámpara de mesa' }));
     expect((await dialogoPago()).textContent).toContain('Lámpara de mesa');
+    expect(reservar).toHaveBeenCalledExactlyOnceWith('lampara', 120);
+    expect(region.getByRole('button', { name: 'Comprar Sillón tapizado azul' })).toBeTruthy();
   });
 
+  it('el toque del producto saliente mantiene su id y precio aunque cambie lo mostrado', async () => {
+    const { fuente } = montar();
+    const region = within(await valeria());
+    const reservar = vi.spyOn(fuente, 'reservar');
+    fireEvent.click(region.getByRole('button', { name: 'Comprar Sillón tapizado azul' }));
+    act(() => fuente.simular.mostrarProducto('mesa'));
+    expect(region.getByRole('button', { name: 'Comprar Mesa de comedor' })).toBeTruthy();
+    const pago = await dialogoPago();
+    expect(reservar).toHaveBeenCalledExactlyOnceWith('sillon', 650);
+    expect(pago.textContent).toContain('Bs 650');
+    expect(pago.textContent).toContain('Sillón tapizado azul');
+    cancelar(pago);
+    const reabrir = region.getByRole('button', { name: /Pagar Sillón tapizado azul/ });
+    expect(document.activeElement).toBe(reabrir);
+    fireEvent.click(reabrir);
+    expect((await dialogoPago()).textContent).toContain('Bs 650');
+  });
+
+  it('la tira ignora toques en el producto entrante por 700 ms sin deshabilitar el botón', async () => {
+    let instante = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => instante);
+    const { fuente } = montar();
+    const region = within(await valeria());
+    const reservar = vi.spyOn(fuente, 'reservar');
+    const anterior = region.getByRole('button', { name: 'Comprar Sillón tapizado azul' });
+    act(() => fuente.simular.mostrarProducto('mesa'));
+    const comprar = region.getByRole('button', { name: 'Comprar Mesa de comedor' });
+    expect(anterior.isConnected).toBe(false);
+    expect(comprar).toBeEnabled();
+    expect(comprar.hasAttribute('aria-disabled')).toBe(false);
+    await act(async () => { fireEvent.click(comprar); });
+    expect(reservar).not.toHaveBeenCalled();
+    instante += 699;
+    await act(async () => { fireEvent.click(comprar); });
+    expect(reservar).not.toHaveBeenCalled();
+    expect(await fuente.reservas()).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    instante += 1;
+    fireEvent.click(comprar);
+    expect((await dialogoPago()).textContent).toContain('Mesa de comedor');
+    expect(reservar).toHaveBeenCalledExactlyOnceWith('mesa', 900);
+  });
+
+  it('un cambio de precio sin cambiar el producto no bloquea el toque ni envía el precio anterior', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { fuente } = montar();
+    const region = within(await valeria());
+    const reservar = vi.spyOn(fuente, 'reservar');
+    act(() => fuente.simular.cambiarPrecio('sillon', 700));
+    expect(region.getByText('Bs 700')).toBeTruthy();
+    fireEvent.click(region.getByRole('button', { name: 'Comprar Sillón tapizado azul' }));
+    expect((await dialogoPago()).textContent).toContain('Bs 700');
+    expect(reservar).toHaveBeenCalledExactlyOnceWith('sillon', 700);
+  });
+
+  it('quita la acción del producto aún sin salida aunque ya apunte a él el live, también para anónimos', async () => {
+    const { fuente } = montar({ userId: null, preparar: (f) => {
+      const listar = f.listar.bind(f);
+      const obtener = f.obtener.bind(f);
+      const apuntar = <T extends Awaited<ReturnType<Fuente['obtener']>>>(live: T) =>
+        live?.id === MOCK_LIVE_CASA ? { ...live, productoMostradoId: 'mesa' } : live;
+      vi.spyOn(f, 'listar').mockImplementation(async (id) => (await listar(id)).map(apuntar));
+      vi.spyOn(f, 'obtener').mockImplementation(async (id) => apuntar(await obtener(id)));
+    } });
+    const region = within(await valeria());
+    expect(region.getByRole('region', { name: 'Ahora en pantalla' }).textContent).toContain('Mesa de comedor');
+    expect(region.queryByRole('link', { name: /Comprar/ })).toBeNull();
+    fireEvent.click(region.getByRole('button', { name: 'Productos' }));
+    const hoja = within(await screen.findByRole('dialog', { name: 'Productos de Valeria' }));
+    expect(within(hoja.getByRole('region', { name: 'Ahora' })).queryByRole('link', { name: /Comprar/ })).toBeNull();
+    expect(await fuente.reservas()).toEqual([]);
+  });
+
+  it('el catálogo reserva con un toque aun durante la espera de la tira', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { fuente } = montar();
+    const region = within(await valeria());
+    const reservar = vi.spyOn(fuente, 'reservar');
+    act(() => fuente.simular.mostrarProducto('mesa'));
+    fireEvent.click(region.getByRole('button', { name: 'Productos' }));
+    const hoja = within(await screen.findByRole('dialog', { name: 'Productos de Valeria' }));
+    const ahora = within(hoja.getByRole('region', { name: 'Ahora' }));
+    fireEvent.click(ahora.getByRole('button', { name: 'Comprar Mesa de comedor' }));
+    expect((await dialogoPago()).textContent).toContain('Mesa de comedor');
+    expect(reservar).toHaveBeenCalledExactlyOnceWith('mesa', 900);
+    expect(screen.queryByRole('dialog', { name: 'Productos de Valeria' })).toBeNull();
+  });
+
+  it('reagrupa cambios de orden y salida; una ráfaga del live relee la lista una sola vez y quita productos', async () => {
+    let eventos!: EventosLive;
+    const { fuente } = montar({ preparar: (f) => {
+      const suscribir = f.suscribirLive.bind(f);
+      vi.spyOn(f, 'suscribirLive').mockImplementation((id, e) => {
+        eventos = e;
+        return suscribir(id, e);
+      });
+    } });
+    fireEvent.click(within(await valeria()).getByRole('button', { name: 'Productos' }));
+    const hoja = within(await screen.findByRole('dialog', { name: 'Productos de Valeria' }));
+    const titulos = () => within(hoja.getByRole('region', { name: 'Próximamente' })).getAllByRole('listitem').map((f) => f.textContent);
+    const live = (await fuente.obtener(MOCK_LIVE_CASA))!;
+    const mesa = live.productos.find((p) => p.id === 'mesa')!;
+    const guitarra = live.productos.find((p) => p.id === 'guitarra-casa')!;
+    act(() => eventos.onProducto({ ...guitarra, orden: 0, salioEn: null }));
+    expect(titulos()).toEqual([expect.stringContaining('Guitarra criolla'), expect.stringContaining('Mesa de comedor')]);
+    act(() => eventos.onProducto({ ...mesa, salioEn: '2026-12-27T10:00:00Z' }));
+    expect(within(hoja.getByRole('region', { name: 'Ya salieron' })).getByRole('button', { name: 'Comprar Mesa de comedor' })).toBeTruthy();
+    const leer = vi.spyOn(fuente, 'obtener').mockResolvedValue({ ...live, productos: live.productos.filter((p) => p.id !== 'guitarra-casa') });
+    act(() => {
+      eventos.onLive(live);
+      eventos.onLive(live);
+      eventos.onLive(live);
+    });
+    await waitFor(() => expect(hoja.queryByText('Guitarra criolla')).toBeNull());
+    expect(leer).toHaveBeenCalledExactlyOnceWith(MOCK_LIVE_CASA);
+  });
+
+  it.each([
+    ['PRODUCTO_PROXIMAMENTE', 'Este producto todavía no salió. Esperá a que aparezca en el live.'],
+    ['PRODUCTO_QUITADO', 'Este producto ya no está en el live.'],
+  ])('muestra %s y refresca sin crear una reserva', async (codigo, error) => {
+    const { fuente } = montar();
+    await valeria();
+    const live = (await fuente.obtener(MOCK_LIVE_CASA))!;
+    vi.spyOn(fuente, 'reservar').mockImplementationOnce(async () => {
+      vi.spyOn(fuente, 'obtener').mockResolvedValue({
+        ...live,
+        productoMostradoId: null,
+        productos: codigo === 'PRODUCTO_QUITADO' ? live.productos.filter((p) => p.id !== 'sillon')
+          : live.productos.map((p) => p.id === 'sillon' ? { ...p, salioEn: null } : p),
+      });
+      return { ok: false, codigo, error };
+    });
+    await comprarSillon();
+    await screen.findByText(error);
+    const region = within(await valeria());
+    await waitFor(() => expect(region.queryByRole('button', { name: /Comprar Sillón/ })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await fuente.reservas()).toEqual([]);
+  });
   it('el chat envía, recibe en vivo y quita los mensajes ocultos', async () => {
     const { fuente } = montar();
     const region = await valeria();

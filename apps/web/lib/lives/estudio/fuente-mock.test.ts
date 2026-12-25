@@ -74,6 +74,56 @@ describe('estudio de muestra, vencidas', () => {
   });
 });
 
+describe('lista del estudio de muestra', () => {
+  it('reordena el conjunto completo, inicia por el primero y no avanza dos veces desde el mismo producto', async () => {
+    const fuente = crearFuenteEstudioMock({ demoraMs: 0 });
+    const creado = await fuente.crearLive('Muebles');
+    const liveId = creado.ok ? creado.id! : '';
+    const catalogo = (await fuente.catalogo()).slice(0, 3);
+    for (const p of catalogo) await fuente.agregarProducto(liveId, p.id, p.precioBase);
+    const antes = (await fuente.obtener(liveId))!;
+    const [a, b, c] = antes.productos;
+    expect(await fuente.reordenar(liveId, [b.id])).toEqual({
+      ok: false, codigo: 'LISTA_CAMBIO', error: 'La lista cambió. Actualizala y volvé a intentar.',
+    });
+    expect(await fuente.obtener(liveId)).toEqual(antes);
+    expect(await fuente.reordenar(liveId, [b.id, c.id, a.id])).toEqual({ ok: true });
+    await fuente.iniciar(liveId);
+    expect((await fuente.obtener(liveId))?.productoMostradoId).toBe(b.id);
+    expect(await fuente.pasarSiguiente(liveId, b.id)).toEqual({ ok: true, id: c.id });
+    expect(await fuente.pasarSiguiente(liveId, b.id)).toEqual({ ok: true, id: c.id });
+    expect(await fuente.pasarSiguiente(liveId, c.id)).toEqual({ ok: true, id: a.id });
+    expect(await fuente.pasarSiguiente(liveId, a.id)).toEqual({ ok: true, id: null });
+    expect((await fuente.obtener(liveId))?.productoMostradoId).toBeNull();
+    expect(await fuente.mostrar(liveId, b.id)).toEqual({ ok: true });
+    expect((await fuente.obtener(liveId))?.productoMostradoId).toBe(b.id);
+  });
+
+  it('edita la descripción y permite volver a agregar el producto quitado al final', async () => {
+    const fuente = crearFuenteEstudioMock({ demoraMs: 0 });
+    const creado = await fuente.crearLive('Muebles');
+    const liveId = creado.ok ? creado.id! : '';
+    const [p, siguiente] = await fuente.catalogo();
+    await fuente.agregarProducto(liveId, p.id, 650);
+    await fuente.agregarProducto(liveId, siguiente.id, 120);
+    const antes = (await fuente.obtener(liveId))!;
+    const [a, b] = antes.productos;
+    expect(await fuente.editar(a.id, 700, 'corta')).toEqual({
+      ok: false, codigo: 'DESCRIPCION_INVALIDA', error: 'La descripción tiene que tener entre 10 y 2000 caracteres.',
+    });
+    expect(await fuente.obtener(liveId)).toEqual(antes);
+    expect(await fuente.editar(a.id, 700, '  Tapizado sin manchas.  ')).toEqual({ ok: true });
+    expect(await fuente.quitar(a.id)).toEqual({ ok: true });
+    expect((await fuente.obtener(liveId))?.productos.map((p) => p.id)).toEqual([b.id]);
+    expect((await fuente.catalogo()).map((p) => p.id)).toContain(p.id);
+    expect(await fuente.editar(a.id, 700, 'Tapizado sin manchas.')).toMatchObject({ codigo: 'PRODUCTO_QUITADO' });
+    expect(await fuente.agregarProducto(liveId, p.id, 700)).toEqual({ ok: true, id: a.id });
+    expect((await fuente.obtener(liveId))?.productos.find((p) => p.id === a.id)).toMatchObject({
+      precio: 700, descripcion: 'Tapizado sin manchas.', salioEn: null, orden: 3,
+    });
+  });
+});
+
 describe('estudio de muestra, carga rápida', () => {
   const entrada = { solicitudId: 'sol-1', titulo: 'Florero de cerámica', precio: 80, condicion: 'buen_estado' as const, fotoRuta: 'muestra/a.jpg' };
 

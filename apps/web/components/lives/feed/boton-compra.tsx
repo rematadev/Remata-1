@@ -13,11 +13,12 @@ type Props = {
   ahora: number;
   anonimo: boolean;
   secundario?: boolean;
-  onComprar(): void;
+  ignorarToque?(): boolean;
+  onComprar(abridor: HTMLButtonElement): void;
   onVerPago(reservaId: string): void;
 };
 
-export function BotonCompra({ live, item, tipo, reserva, ahora, anonimo, secundario, onComprar, onVerPago }: Props) {
+export function BotonCompra({ live, item, tipo, reserva, ahora, anonimo, secundario, ignorarToque, onComprar, onVerPago }: Props) {
   const clase = `${styles.btn} ${secundario ? styles.sec : styles.pri}`;
 
   if (tipo === 'mio' && reserva) {
@@ -30,16 +31,21 @@ export function BotonCompra({ live, item, tipo, reserva, ahora, anonimo, secunda
     );
   }
 
+  if (tipo === 'proximamente') return null;
+
   if (tipo === 'venta' && anonimo) {
     return (
-      <Link className={clase} aria-label={`Comprar ${item.titulo}`} href={buildAuthPath('/auth', `/lives/${live.id}`)}>
-        Comprar
+      <Link
+        className={clase} aria-label={`Comprar ${item.titulo}`} href={buildAuthPath('/auth', `/lives/${live.id}`)}
+        onClick={(e) => { if (ignorarToque?.()) e.preventDefault(); }}
+      >
+        <span className={styles.recorte}>Comprar {item.titulo}</span>
       </Link>
     );
   }
 
-  const textos: Record<EstadoItem, [string, string]> = {
-    venta: ['Comprar', `Comprar ${item.titulo}`],
+  const textos: Record<Exclude<EstadoItem, 'proximamente'>, [string, string]> = {
+    venta: [`Comprar ${item.titulo}`, `Comprar ${item.titulo}`],
     ocupado: ['Reservando…', `Reservando… ${item.titulo}`],
     otro: ['Reservado', `Reservado: ${item.titulo}`],
     vendido: ['Vendido', `Vendido: ${item.titulo}`],
@@ -50,8 +56,11 @@ export function BotonCompra({ live, item, tipo, reserva, ahora, anonimo, secunda
   };
   const [texto, etiqueta] = textos[tipo];
   return (
-    <button type="button" className={clase} aria-label={etiqueta} disabled={tipo !== 'venta'} onClick={onComprar}>
-      {texto}
+    <button
+      type="button" className={clase} aria-label={etiqueta} disabled={tipo !== 'venta'}
+      onClick={(e) => { if (!ignorarToque?.()) onComprar(e.currentTarget); }}
+    >
+      <span className={styles.recorte}>{texto}</span>
     </button>
   );
 }

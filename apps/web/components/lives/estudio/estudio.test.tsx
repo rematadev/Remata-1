@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Estudio } from './estudio';
 import type { CrearEmisor } from '@/lib/lives/estudio/emisor';
 import { crearFuenteEstudioMock } from '@/lib/lives/estudio/fuente-mock';
-import type { FuenteEstudio, ReservaVencida, ReservaVendedor, Resultado } from '@/lib/lives/estudio/types';
+import type { EventosLive, FuenteEstudio, ReservaVencida, ReservaVendedor, Resultado } from '@/lib/lives/estudio/types';
 
 vi.mock('@/lib/lives/actions', () => ({ prepararCanalLive: vi.fn(), finalizarLive: vi.fn() }));
 vi.mock('@/lib/lives/carga-rapida/actions', () => ({ crearProductoLive: vi.fn() }));
@@ -53,7 +53,6 @@ async function abrirLive(fuente: FuenteEstudio, iniciar = true) {
   await fuente.agregarProducto(liveId, catalogo[0].id, 650);
   await fuente.agregarProducto(liveId, catalogo[1].id, 120);
   const items = (await fuente.obtener(liveId))!.productos;
-  await fuente.mostrar(liveId, items[0].id);
   if (iniciar) await fuente.iniciar(liveId);
   return { liveId, items };
 }
@@ -89,9 +88,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+function agregarDesdeCatalogo(nombre: string, precio: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar del catálogo' }));
+  const hoja = screen.getByRole('dialog', { name: 'Agregar de tu catálogo' });
+  fireEvent.change(within(hoja).getByLabelText(`Precio en el live de ${nombre}`), { target: { value: precio } });
+  fireEvent.click(within(hoja).getByRole('button', { name: `Agregar ${nombre}` }));
+}
 
 describe('preparar', () => {
   it('sale al aire con los productos y precios elegidos, recién con el video conectado', async () => {
@@ -100,8 +107,8 @@ describe('preparar', () => {
     fuente.iniciar = vi.fn(async (id: string) => { ordenLlamadas.push('iniciar_live'); return iniciar(id); });
     montar(fuente);
     fireEvent.change(await screen.findByLabelText('Título del live'), { target: { value: 'Living' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /Lámpara de mesa/ }));
-    fireEvent.change(screen.getByLabelText('Precio en el live de Lámpara de mesa'), { target: { value: '110' } });
+    agregarDesdeCatalogo('Lámpara de mesa', '110');
+    await screen.findByRole('button', { name: 'Editar Lámpara de mesa' });
     const salir = await screen.findByRole('button', { name: 'Salir en vivo con 1 producto' });
     await waitFor(() => expect(salir).toBeEnabled());
     fireEvent.click(salir);
@@ -117,12 +124,8 @@ describe('preparar', () => {
     const fuente = nuevaFuente();
     montar(fuente);
     fireEvent.change(await screen.findByLabelText('Título del live'), { target: { value: 'Living' } });
-    expect(screen.getAllByText(/la subasta se pausa mientras alguien lo tenga reservado/).length).toBe(2);
-    fireEvent.click(screen.getByRole('checkbox', { name: /Sillón tapizado azul/ }));
-    fireEvent.change(screen.getByLabelText('Precio en el live de Sillón tapizado azul'), { target: { value: '480' } });
-    const salir = screen.getByRole('button', { name: /Salir en vivo/ });
-    await waitFor(() => expect(salir).toBeEnabled());
-    fireEvent.click(salir);
+    agregarDesdeCatalogo('Sillón tapizado azul', '480');
+    expect(screen.getAllByText(/la subasta se pausa mientras alguien lo tenga reservado/)).toHaveLength(2);
     expect(await screen.findByRole('alert')).toHaveTextContent('Sillón tapizado azul: el precio tiene que superar la puja más alta (Bs 480).');
     expect(await fuente.liveAbierto()).toBeNull();
   });
@@ -133,12 +136,59 @@ describe('preparar', () => {
     const crear = vi.spyOn(fuente, 'crearLive');
     montar(fuente);
     expect(await screen.findByLabelText('Título del live')).toHaveValue('Muebles');
-    expect(screen.getByRole('checkbox', { name: /Sillón tapizado azul/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Editar Sillón tapizado azul' })).toBeEnabled();
     const salir = screen.getByRole('button', { name: 'Salir en vivo con 2 productos' });
     await waitFor(() => expect(salir).toBeEnabled());
     fireEvent.click(salir);
     await waitFor(() => expect(screen.getByText('En vivo')).toBeInTheDocument());
     expect(crear).not.toHaveBeenCalled();
+  });
+
+  it('mueve el producto con el foco en su botón y anuncia la nueva posición antes de salir', async () => {
+    const fuente = nuevaFuente();
+    const { liveId, items } = await abrirLive(fuente, false);
+    montar(fuente);
+    const subir = await screen.findByRole('button', { name: 'Subir Lámpara de mesa' });
+    subir.focus();
+    fireEvent.click(subir);
+    await waitFor(() => expect(screen.getByText('Lámpara de mesa, posición 1 de 2.')).toBeInTheDocument());
+    expect(subir).toHaveFocus();
+    expect(subir).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: /^Mostrar / })).toBeNull();
+    const salir = screen.getByRole('button', { name: 'Salir en vivo con 2 productos' });
+    await waitFor(() => expect(salir).toBeEnabled());
+    fireEvent.click(salir);
+    await screen.findByText('En vivo');
+    expect((await fuente.obtener(liveId))?.productoMostradoId).toBe(items[1].id);
+  });
+
+  it('conserva dos movimientos rápidos y recupera el orden del servidor si LISTA_CAMBIO', async () => {
+    const fuente = nuevaFuente();
+    const { liveId, items } = await abrirLive(fuente, false);
+    await fuente.agregarProducto(liveId, 'mesa', 900);
+    const mesa = (await fuente.obtener(liveId))!.productos[2].id;
+    const reordenar = fuente.reordenar;
+    let confirmar!: () => void;
+    const primerEnvio = new Promise<void>((ok) => { confirmar = ok; });
+    const rpc = vi.spyOn(fuente, 'reordenar').mockImplementationOnce(async (id, ids) => {
+      await primerEnvio;
+      return reordenar(id, ids);
+    });
+    montar(fuente);
+    const subir = await screen.findByRole('button', { name: 'Subir Mesa de comedor' });
+    subir.focus();
+    fireEvent.click(subir);
+    fireEvent.click(subir);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => confirmar());
+    expect(rpc.mock.calls).toEqual([[liveId, [items[0].id, mesa, items[1].id]], [liveId, [mesa, items[0].id, items[1].id]]]);
+    expect(await screen.findByText('Mesa de comedor, posición 1 de 3.')).toHaveAttribute('role', 'status');
+    expect(subir).toHaveFocus();
+    const mensaje = 'La lista cambió. Actualizala y volvé a intentar.';
+    rpc.mockResolvedValueOnce({ ok: false, codigo: 'LISTA_CAMBIO', error: mensaje });
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar Mesa de comedor' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+    expect(within(screen.getByRole('list', { name: 'Orden de salida' })).getAllByRole('listitem')[0]).toHaveTextContent('Mesa de comedor');
   });
 
   it('explica el permiso denegado y deja reintentar', async () => {
@@ -189,19 +239,42 @@ describe('en vivo', () => {
     const { liveId, items } = await abrirLive(fuente);
     montar(fuente);
     await retomar();
-    fireEvent.click(screen.getByRole('button', { name: /^Mostrar Lámpara de mesa/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar Lámpara de mesa' }));
     await waitFor(async () => expect((await fuente.obtener(liveId))!.productoMostradoId).toBe(items[1].id));
     fireEvent.click(await screen.findByRole('button', { name: 'Ocultar producto' }));
     await waitFor(async () => expect((await fuente.obtener(liveId))!.productoMostradoId).toBeNull());
 
-    fireEvent.click(screen.getByRole('button', { name: /^Mostrar Sillón/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar precio' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Cambiar precio' });
-    expect(dialogo).toHaveTextContent('superar la puja más alta: Bs 480');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a mostrar Sillón tapizado azul' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Sillón tapizado azul' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar producto' });
+    expect(dialogo).toHaveTextContent('puja más alta Bs 480');
     fireEvent.change(within(dialogo).getByLabelText('Precio en bolivianos'), { target: { value: '700' } });
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar precio' }));
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar cambios' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await fuente.obtener(liveId))!.productos[0].precio).toBe(700);
+  });
+
+  it('confirma la baja sin borrar la publicación y no repite la acción al tocar dos veces', async () => {
+    const fuente = nuevaFuente();
+    const { liveId, items } = await abrirLive(fuente);
+    const quitar = vi.spyOn(fuente, 'quitar');
+    montar(fuente);
+    await retomar();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Lámpara de mesa de la lista' }));
+    const hoja = screen.getByRole('dialog', { name: '¿Quitar de la lista?' });
+    expect(hoja).toHaveTextContent('Va a seguir en Mis publicaciones.');
+    expect(quitar).not.toHaveBeenCalled();
+    const boton = within(hoja).getByRole('button', { name: 'Quitar de la lista' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+    const lista = await screen.findByRole('dialog', { name: 'Lista del live' });
+    expect(within(lista).getByRole('region', { name: 'Siguientes' })).toHaveTextContent('No quedan productos en la lista.');
+    expect(quitar).toHaveBeenCalledExactlyOnceWith(items[1].id);
+    expect((await fuente.obtener(liveId))?.productos.map((p) => p.id)).toEqual([items[0].id]);
+    expect((await fuente.catalogo()).map((p) => p.id)).toContain(items[1].productoId);
   });
 
   const escribir = (texto: string) => {
@@ -378,6 +451,97 @@ describe('en vivo', () => {
   });
 });
 
+describe('pase automático en el estudio', () => {
+  async function productosEnVivo() {
+    const fuente = nuevaFuente();
+    const { liveId, items } = await abrirLive(fuente);
+    const suscribir = fuente.suscribirLive;
+    const obtener = fuente.obtener;
+    let eventos: EventosLive | undefined;
+    const cambios = new Map<string, Parameters<EventosLive['onProducto']>[0]>();
+    fuente.suscribirLive = (id, handlers) => {
+      eventos = handlers;
+      return suscribir(id, handlers);
+    };
+    fuente.obtener = async (id) => {
+      const live = await obtener(id);
+      return live ? { ...live, productos: live.productos.map((p) => ({ ...p, ...cambios.get(p.id) })) } : null;
+    };
+    const reservar = async (producto: typeof items[number]) => {
+      const actual = (await obtener(liveId))?.productos.find((p) => p.id === producto.id) ?? producto;
+      const cambio = { ...actual, estado: 'reservado' as const, venceEn: new Date(Date.now() + 900_000).toISOString(), compradorNombre: 'Carla M.' };
+      cambios.set(producto.id, cambio);
+      eventos?.onProducto(cambio);
+    };
+    return { fuente, liveId, items, reservar, pasar: vi.spyOn(fuente, 'pasarSiguiente') };
+  }
+
+  it('muestra la cuenta solo al reservar Ahora; Pasar ya usa el id de pantalla una vez', async () => {
+    const { fuente, liveId, items, reservar, pasar } = await productosEnVivo();
+    const sacarDelAire = montar(fuente);
+    await retomar();
+    vi.useFakeTimers();
+    await act(async () => reservar(items[0]));
+    expect(screen.getByText('Carla M. reservó Sillón tapizado azul. El siguiente entra en 5 segundos.')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('5 s')).toBeInTheDocument();
+    const boton = screen.getByRole('button', { name: 'Pasar ya' });
+    await act(async () => {
+      fireEvent.click(boton);
+      fireEvent.click(boton);
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(pasar).toHaveBeenCalledExactlyOnceWith(liveId, items[0].id);
+    expect(within(screen.getByRole('region', { name: 'Producto en pantalla' })).getByText('Lámpara de mesa')).toBeInTheDocument();
+    sacarDelAire.unmount();
+  });
+
+  it('con la lista abierta también se puede frenar el pase', async () => {
+    const { fuente, items, reservar, pasar } = await productosEnVivo();
+    montar(fuente);
+    await retomar();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    vi.useFakeTimers();
+    await act(async () => reservar(items[0]));
+    expect(screen.getAllByText(/El siguiente entra en 5 segundos/)).toHaveLength(1);
+    const hoja = screen.getByRole('dialog', { name: 'Lista del live' });
+    fireEvent.click(within(hoja).getByRole('button', { name: 'Esperar' }));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(within(hoja).getByText(/El pase automático está en pausa/)).toBeInTheDocument();
+    expect(pasar).not.toHaveBeenCalled();
+  });
+
+  it('al recargar con Ahora reservado no rearma la cuenta y sí deja pasar manualmente', async () => {
+    const { fuente, liveId, items, reservar, pasar } = await productosEnVivo();
+    await reservar(items[0]);
+    montar(fuente);
+    await retomar();
+    expect(screen.queryByRole('button', { name: 'Pasar ya' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar Sillón tapizado azul' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quitar Sillón tapizado azul de la lista' })).toBeNull();
+    expect(pasar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Pasar al siguiente' }));
+    await waitFor(() => expect(pasar).toHaveBeenCalledExactlyOnceWith(liveId, items[0].id));
+  });
+
+  it('si se reserva un producto que ya pasó, no cambia la pantalla', async () => {
+    const { fuente, liveId, items, reservar, pasar } = await productosEnVivo();
+    await fuente.mostrar(liveId, items[1].id);
+    await fuente.agregarProducto(liveId, 'mesa', 900);
+    montar(fuente);
+    await retomar();
+    vi.useFakeTimers();
+    await act(async () => reservar(items[0]));
+    await act(async () => vi.advanceTimersByTimeAsync(5500));
+    expect(pasar).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Pasar ya' })).toBeNull();
+    expect((await fuente.obtener(liveId))?.productoMostradoId).toBe(items[1].id);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    const pasado = within(screen.getByRole('region', { name: 'Ya pasaron' }));
+    expect(pasado.getByText(/Reservado/)).toBeInTheDocument();
+    expect(pasado.queryByRole('button')).toBeNull();
+  });
+});
+
 const vencida = (cambios: Partial<ReservaVencida> = {}): ReservaVencida => ({
   id: 'r1', titulo: 'Sillón tapizado azul', precio: 650, moneda: 'BOB', pagoReportado: false, compradorNombre: null, ...cambios,
 });
@@ -394,6 +558,26 @@ async function conReservas() {
 }
 
 describe('reserva vencida', () => {
+  it.each(['en pantalla', 'al final de Siguientes'])('avisa una sola vez si se liberó y quedó %s', async (destino) => {
+    const { fuente, datos, liveId, items } = await conReservas();
+    if (destino !== 'en pantalla') await fuente.pasarSiguiente(liveId, items[0].id);
+    const obtener = fuente.obtener;
+    fuente.obtener = async (id) => {
+      const live = await obtener(id);
+      if (live && destino !== 'en pantalla') {
+        live.productos[0].salioEn = null;
+        live.productos[0].orden = 3;
+      }
+      return live;
+    };
+    datos.vencidas = [vencida({ liveId, liveProductoId: items[0].id, estado: 'liberada', resueltaEn: new Date().toISOString() })];
+    montar(fuente);
+    const texto = destino === 'en pantalla' ? 'quedó en pantalla y volvió a estar disponible.' : 'volvió al final de Siguientes.';
+    expect(await screen.findByText(new RegExp(texto))).toHaveTextContent('Se liberó la reserva');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    expect(screen.getAllByText(new RegExp(texto))).toHaveLength(1);
+  });
+
   it('deja un aviso con comprador, producto y monto hasta que se descarta, también tras recargar', async () => {
     const { fuente, datos, avisar } = await conReservas();
     datos.abiertas = [reserva()];
@@ -402,18 +586,18 @@ describe('reserva vencida', () => {
     datos.abiertas = [];
     datos.vencidas = [vencida()];
     await avisar();
-    const aviso = await screen.findByRole('region', { name: 'Reservas vencidas' });
+    const aviso = await screen.findByRole('region', { name: 'Reservas vencidas o liberadas' });
     expect(aviso).toHaveTextContent('Venció la reserva de Rodrigo G. por Sillón tapizado azul (Bs 650). El producto volvió a estar en venta.');
     expect(aviso).not.toHaveTextContent('Revisá si te llegó la plata');
     primera.unmount();
     const segunda = montar(fuente);
-    expect(await screen.findByRole('region', { name: 'Reservas vencidas' })).toHaveTextContent('Rodrigo G.');
+    expect(await screen.findByRole('region', { name: 'Reservas vencidas o liberadas' })).toHaveTextContent('Rodrigo G.');
     fireEvent.click(screen.getByRole('button', { name: 'Entendido, quitar aviso de Sillón tapizado azul' }));
-    expect(screen.queryByRole('region', { name: 'Reservas vencidas' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Reservas vencidas o liberadas' })).toBeNull();
     segunda.unmount();
     montar(fuente);
     await screen.findByRole('button', { name: 'Retomar transmisión' });
-    expect(screen.queryByRole('region', { name: 'Reservas vencidas' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Reservas vencidas o liberadas' })).toBeNull();
   });
 
   it('es más fuerte si el comprador avisó que pagó, aunque venciera sin la pantalla abierta', async () => {
@@ -421,7 +605,7 @@ describe('reserva vencida', () => {
     datos.vencidas = [vencida({ pagoReportado: true })];
     montar(fuente);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Un comprador avisó que pagó Bs 650 por Sillón tapizado azul, pero la reserva venció sin tu confirmación. El producto volvió a estar en venta: revisá si te llegó la plata.',
+      'Un comprador avisó que pagó Bs 650 por Sillón tapizado azul, pero la reserva venció sin tu confirmación. El producto volvió a estar en venta. Revisá si te llegó la plata.',
     );
   });
 
@@ -513,7 +697,7 @@ describe('cámara o micrófono perdidos', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(mensaje);
     expect(pistas.find((p) => p.kind === otro)!.stop).not.toHaveBeenCalled();
     expect((await fuente.liveAbierto())!.estado).toBe('en_vivo');
-    expect(screen.getByRole('button', { name: /^Mostrar Lámpara/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Pasar al siguiente' })).toHaveAttribute('aria-disabled', 'false');
     fireEvent.click(screen.getByRole('button', { name: boton }));
     await waitFor(() => expect(screen.getByText('En vivo')).toBeInTheDocument());
     expect(getUserMedia.mock.lastCall![0]).toMatchObject({ [otro]: false });
@@ -623,7 +807,7 @@ describe('descartar un live preparado', () => {
     await waitFor(() => expect(screen.getByLabelText('Título del live')).toHaveValue(''));
     expect(finalizar).toHaveBeenCalledWith(liveId);
     expect(screen.queryByRole('heading', { name: 'Tu live terminó' })).toBeNull();
-    expect(screen.getByRole('checkbox', { name: /Sillón/ })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Editar Sillón tapizado azul' })).toBeNull();
     expect(await fuente.liveAbierto()).toBeNull();
   });
 });
@@ -651,7 +835,7 @@ describe('carga rápida', () => {
     fireEvent.change(within(dialogo).getByLabelText('Precio en bolivianos'), { target: { value: '80' } });
     fireEvent.change(within(dialogo).getByLabelText('Condición'), { target: { value: 'buen_estado' } });
   }
-  const guardar = async (name = 'Guardar') => {
+  const guardar = async (name = 'Guardar en la lista') => {
     await act(async () => void fireEvent.click(within(dialogoCarga()).getByRole('button', { name })));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   };
@@ -668,7 +852,7 @@ describe('carga rápida', () => {
     montar(fuente);
     const titulo = await screen.findByLabelText('Título del live');
     fireEvent.change(titulo, { target: { value: '   ' } });
-    abrirCon('Cargar un producto nuevo');
+    abrirCon('Cargar nuevo');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(titulo).toHaveFocus();
     expect(titulo).toHaveAttribute('aria-invalid', 'true');
@@ -678,24 +862,22 @@ describe('carga rápida', () => {
     expect(titulo).not.toHaveAttribute('aria-invalid');
   });
 
-  it('antes del live conserva título, marcas y precios, incluye el producto nuevo y descartar vacía todo', async () => {
+  it('antes del live conserva título, lista y precios, incluye el producto nuevo y descartar vacía todo', async () => {
     const fuente = nuevaFuente();
     const crear = vi.spyOn(fuente, 'crearLive');
     montar(fuente);
     fireEvent.change(await screen.findByLabelText('Título del live'), { target: { value: 'Living' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /Lámpara de mesa/ }));
-    fireEvent.change(screen.getByLabelText('Precio en el live de Lámpara de mesa'), { target: { value: '110' } });
-    const abridor = abrirCon('Cargar un producto nuevo');
+    agregarDesdeCatalogo('Lámpara de mesa', '110');
+    await screen.findByRole('button', { name: 'Editar Lámpara de mesa' });
+    const abridor = abrirCon('Cargar nuevo');
     await llenar();
     await guardar();
 
-    const nuevo = await screen.findByRole('checkbox', { name: /Florero de cerámica/ });
-    expect(nuevo).toBeChecked();
-    expect(nuevo).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Editar Florero de cerámica' })).toBeEnabled();
     expect(screen.getByLabelText('Título del live')).toHaveValue('Living');
     expect(screen.getByLabelText('Título del live')).toHaveAttribute('readonly');
-    expect(screen.getByRole('checkbox', { name: /Lámpara de mesa/ })).toBeChecked();
-    expect(screen.getByLabelText('Precio en el live de Lámpara de mesa')).toHaveValue(110);
+    const lampara = screen.getByRole('button', { name: 'Editar Lámpara de mesa' }).closest('li');
+    expect(lampara).toHaveTextContent('Bs 110');
     expect(abridor).toHaveFocus();
     expect(crear).toHaveBeenCalledTimes(1);
     expect(crear).toHaveBeenCalledWith('Living');
@@ -704,8 +886,7 @@ describe('carga rápida', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Descartar este live' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Descartar' }));
     await waitFor(() => expect(screen.getByLabelText('Título del live')).toHaveValue(''));
-    expect(screen.getByRole('checkbox', { name: /Lámpara de mesa/ })).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /Florero/ })).not.toBeChecked();
+    expect(screen.queryByRole('list', { name: 'Orden de salida' })).toBeNull();
   });
 
   it('al aire agrega con Guardar sin cortar la transmisión y muestra con Guardar y mostrar', async () => {
@@ -717,9 +898,12 @@ describe('carga rápida', () => {
     const abridor = abrirCon('Cargar nuevo');
     expect(within(dialogoCarga()).getByRole('button', { name: 'Sacar foto con la cámara del live' })).toBeInTheDocument();
     await llenar();
+    fireEvent.change(within(dialogoCarga()).getByLabelText('Descripción (opcional)'), { target: { value: '  Cerámica esmaltada.  ' } });
     await guardar();
-    expect(await screen.findByRole('button', { name: /^Mostrar Florero de cerámica/ })).toBeInTheDocument();
-    expect((await fuente.obtener(liveId))!.productoMostradoId).toBe(items[0].id);
+    expect(await within(screen.getByRole('list', { name: 'Tira de productos del live' })).findByText('Florero de cerámica')).toBeInTheDocument();
+    const creado = (await fuente.obtener(liveId))!;
+    expect(creado.productoMostradoId).toBe(items[0].id);
+    expect(creado.productos.at(-1)).toMatchObject({ descripcion: 'Cerámica esmaltada.', salioEn: null });
     expect(abridor).toHaveFocus();
     expect(screen.getByText('En vivo')).toBeInTheDocument();
     expect(emisor.destruir).not.toHaveBeenCalled();
@@ -728,7 +912,7 @@ describe('carga rápida', () => {
     abrirCon('Cargar nuevo');
     await llenar('Cuadro al óleo');
     await guardar('Guardar y mostrar');
-    expect(await screen.findByRole('heading', { name: 'Cuadro al óleo' })).toBeInTheDocument();
+    expect(await within(screen.getByRole('region', { name: 'Producto en pantalla' })).findByText('Cuadro al óleo')).toBeInTheDocument();
     const live = (await fuente.obtener(liveId))!;
     expect(live.productoMostradoId).toBe(live.productos.at(-1)!.id);
     expect(crear).not.toHaveBeenCalled();
@@ -740,7 +924,7 @@ describe('carga rápida', () => {
     montar(fuente);
     await retomar();
     const agregar = abrirCon('Agregar');
-    abrirCon('Cargar un producto nuevo');
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Agregar de tu catálogo' })).getByRole('button', { name: 'Cargar nuevo' }));
     expect(screen.queryByRole('dialog', { name: 'Agregar de tu catálogo' })).toBeNull();
     fireEvent.click(within(dialogoCarga()).getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByRole('dialog')).toBeNull();

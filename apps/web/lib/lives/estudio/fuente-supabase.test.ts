@@ -56,19 +56,20 @@ describe('fuente Supabase del estudio', () => {
     expect(filtros).toContain('productos.vendedor_id=yo');
   });
 
-  it('lista las reservas propias vencidas hace poco, sin las liberadas', async () => {
-    const fila = { producto_id: 'a', precio: '650', moneda: 'BOB', vendedor_id: 'yo' };
+  it('lista las reservas propias vencidas y liberadas hace poco', async () => {
+    const fila = { live_id: 'l', live_producto_id: 'lp', producto_id: 'a', precio: '650', moneda: 'BOB', vendedor_id: 'yo' };
     const reciente = new Date().toISOString();
     const { cliente, filtros } = clienteFalso({
       live_reservas: [
         { ...fila, id: 'r1', estado: 'vencida', pago_reportado_en: 'P', resuelta_en: reciente },
         { ...fila, id: 'r0', estado: 'vencida', pago_reportado_en: null, resuelta_en: '2020-01-01T00:00:00Z' },
-        { ...fila, id: 'r2', estado: 'liberada', pago_reportado_en: null },
+        { ...fila, id: 'r2', estado: 'liberada', pago_reportado_en: null, resuelta_en: reciente },
       ],
       productos: [{ id: 'a', titulo: 'Sillón' }],
     });
     expect(await fuente(cliente).vencidas()).toEqual([
-      { id: 'r1', titulo: 'Sillón', precio: 650, moneda: 'BOB', pagoReportado: true, compradorNombre: null },
+      { id: 'r1', titulo: 'Sillón', precio: 650, moneda: 'BOB', pagoReportado: true, compradorNombre: null, liveId: 'l', liveProductoId: 'lp', estado: 'vencida', resueltaEn: reciente },
+      { id: 'r2', titulo: 'Sillón', precio: 650, moneda: 'BOB', pagoReportado: false, compradorNombre: null, liveId: 'l', liveProductoId: 'lp', estado: 'liberada', resueltaEn: reciente },
     ]);
     expect(filtros).toContain('live_reservas.vendedor_id=yo');
   });
@@ -104,6 +105,24 @@ describe('fuente Supabase del estudio', () => {
     const resultado = await (fuente(cliente)[metodo] as (...a: unknown[]) => Promise<{ ok: boolean }>)(...args);
     expect(rpc).toHaveBeenCalledWith(funcion, parametros);
     expect(resultado.ok).toBe(true);
+  });
+
+  it.each([null, 'actual'])('devuelve el producto que quedó en pantalla: %s', async (id) => {
+    const { cliente, rpc } = clienteFalso({}, { ok: true, live_producto_id: id });
+    expect(await fuente(cliente).pasarSiguiente('l', 'anterior')).toEqual({ ok: true, id });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('pasar_siguiente_live', { p_live_id: 'l', p_desde: 'anterior' });
+  });
+
+  it('propaga LISTA_CAMBIO y usa las firmas completas de editar y quitar', async () => {
+    const resultado = { ok: false, codigo: 'LISTA_CAMBIO', error: 'La lista cambió. Actualizala y volvé a intentar.' };
+    const { cliente, rpc } = clienteFalso({}, resultado);
+    expect(await fuente(cliente).reordenar('l', ['b', 'a'])).toEqual(resultado);
+    expect(rpc).toHaveBeenLastCalledWith('reordenar_productos_live', { p_live_id: 'l', p_ids: ['b', 'a'] });
+    await fuente(cliente).editar('a', 700, 'Tapizado sin manchas.');
+    expect(rpc).toHaveBeenLastCalledWith('editar_producto_live', { p_live_producto_id: 'a', p_precio: 700, p_descripcion: 'Tapizado sin manchas.' });
+    await fuente(cliente).quitar('b');
+    expect(rpc).toHaveBeenLastCalledWith('quitar_producto_live', { p_live_producto_id: 'b' });
   });
 
   it('devuelve el código y el mensaje del servidor', async () => {

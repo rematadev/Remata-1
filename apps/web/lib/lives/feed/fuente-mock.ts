@@ -1,4 +1,5 @@
 import { crearLivesMock } from '@/lib/mocks/lives';
+import { agruparProductosLive } from './lista-productos';
 import type { EventosLive, FuenteLives, Live, Mensaje, ProductoLive, Reserva, Respuesta } from './types';
 
 export type AlmacenMock = Pick<Storage, 'getItem' | 'setItem'>;
@@ -8,10 +9,12 @@ type Estado = {
   mensajes: Record<string, Mensaje[]>;
   reservas: Reserva[];
   subastasTerminadas: string[];
+  productosQuitados?: string[];
 };
 
 const ALMACEN_ID = 'remata.lives.mock.v2';
 const PLAZO_MS = 15 * 60 * 1000;
+const PAUSA_SIGUIENTE_MS = 5000;
 
 const fallo = (codigo: string, error: string, precio?: number): Respuesta => ({ ok: false, codigo, error, precio });
 
@@ -24,6 +27,16 @@ export function crearFuenteMock({
   const estado: Estado = guardado
     ? (JSON.parse(guardado) as Estado)
     : { ...crearLivesMock(ahora()), reservas: [], subastasTerminadas: [] };
+  // Conserva las reservas de sesiones de muestra guardadas antes de que hubiera lista.
+  for (const live of estado.lives) {
+    live.productos.forEach((p, i) => {
+      if (p.orden !== undefined) return;
+      p.orden = i + 1;
+      p.descripcion = '';
+      p.salioEn = new Date(ahora()).toISOString();
+    });
+  }
+  const quitados = (estado.productosQuitados ??= []);
   const oyentes = new Set<{ liveId: string; eventos: EventosLive }>();
   const oyentesReservas = new Set<() => void>();
   let secuencia = 0;
@@ -38,8 +51,8 @@ export function crearFuenteMock({
   function cambiarItem(item: ProductoLive, cambios: Partial<ProductoLive>) {
     Object.assign(item, cambios);
     guardar();
-    const { id, precio, estado: est, venceEn, compradorNombre } = item;
-    avisar(item.liveId, (e) => e.onProducto({ id, precio, estado: est, venceEn, compradorNombre }));
+    const { id, precio, estado: est, venceEn, compradorNombre, orden, salioEn } = item;
+    avisar(item.liveId, (e) => e.onProducto({ id, precio, estado: est, venceEn, compradorNombre, orden, salioEn }));
   }
 
   function cambiarLive(live: Live, cambios: Partial<Live>) {
@@ -49,11 +62,34 @@ export function crearFuenteMock({
     avisar(live.id, (e) => e.onLive(copia({ estado: est, productoMostradoId, mensajesOcultos, playbackUrl })));
   }
 
+  function mostrarProducto(live: Live, item: ProductoLive | null) {
+    if (item && !item.salioEn) cambiarItem(item, { salioEn: new Date(ahora()).toISOString() });
+    cambiarLive(live, { productoMostradoId: item?.id ?? null, poster: item?.foto ?? null });
+  }
+
+  function programarSiguiente(live: Live, reserva: Reserva) {
+    if (live.estado !== 'en_vivo' || live.productoMostradoId !== reserva.liveProductoId) return;
+    const demora = Date.parse(reserva.venceEn) - PLAZO_MS + PAUSA_SIGUIENTE_MS - ahora();
+    setTimeout(() => {
+      if (live.estado !== 'en_vivo' || live.productoMostradoId !== reserva.liveProductoId) return;
+      if (reserva.estado !== 'abierta' && reserva.estado !== 'pagada') return;
+      const siguiente = agruparProductosLive(live).siguientes.find((p) => p.estado === 'disponible' && !p.noDisponible);
+      mostrarProducto(live, siguiente ?? null);
+    }, Math.max(0, demora));
+  }
+
+  function reencolar(live: Live | undefined, item: ProductoLive) {
+    if (!live || live.estado === 'finalizado' || live.productoMostradoId === item.id) return {};
+    return { salioEn: null, orden: Math.max(...live.productos.map((p) => p.orden ?? 0)) + 1 };
+  }
+
   function resolver(reserva: Reserva, est: Reserva['estado']) {
     reserva.estado = est;
     const item = buscarItem(reserva.liveProductoId);
     if (item) {
-      cambiarItem(item, { estado: est === 'pagada' ? 'vendido' : 'disponible', venceEn: null });
+      cambiarItem(item, est === 'pagada' ? { estado: 'vendido', venceEn: null } : {
+        estado: 'disponible', venceEn: null, compradorNombre: null, ...reencolar(buscarLive(item.liveId), item),
+      });
     }
     guardar();
     oyentesReservas.forEach((fn) => fn());
@@ -70,7 +106,11 @@ export function crearFuenteMock({
     }, confirmarEnMs);
   }
 
-  estado.reservas.filter((r) => r.estado === 'abierta' && r.pagoReportadoEn).forEach(programarConfirmacion);
+  for (const reserva of estado.reservas) {
+    if (reserva.estado === 'abierta' && reserva.pagoReportadoEn) programarConfirmacion(reserva);
+    const live = buscarLive(reserva.liveId);
+    if (live && (reserva.estado === 'abierta' || reserva.estado === 'pagada')) programarSiguiente(live, reserva);
+  }
 
   function reservaAbierta(id: string): Reserva | Respuesta {
     const reserva = estado.reservas.find((r) => r.id === id);
@@ -87,7 +127,7 @@ export function crearFuenteMock({
       .forEach((r) => resolver(r, 'vencida'));
     for (const item of estado.lives.flatMap((l) => l.productos)) {
       if (item.estado === 'reservado' && item.venceEn && Date.parse(item.venceEn) <= ahora()) {
-        cambiarItem(item, { estado: 'disponible', venceEn: null, compradorNombre: null });
+        cambiarItem(item, { estado: 'disponible', venceEn: null, compradorNombre: null, ...reencolar(buscarLive(item.liveId), item) });
       }
     }
   }
@@ -134,10 +174,12 @@ export function crearFuenteMock({
     },
     async reservar(liveProductoId, precioVisto) {
       vencerAhora();
+      if (quitados.includes(liveProductoId)) return fallo('PRODUCTO_QUITADO', 'Este producto ya no está en el live.');
       const item = buscarItem(liveProductoId);
       const live = item && buscarLive(item.liveId);
       if (!item || !live) return fallo('PRODUCTO_NO_ENCONTRADO', 'Producto no encontrado.');
       if (live.estado !== 'en_vivo') return fallo('LIVE_NO_ACTIVO', 'El live no está al aire.');
+      if (!item.salioEn) return fallo('PRODUCTO_PROXIMAMENTE', 'Este producto todavía no salió. Esperá a que aparezca en el live.');
       if (item.estado === 'vendido') return fallo('PRODUCTO_VENDIDO', 'Este producto ya se vendió.');
       if (item.estado === 'reservado') return fallo('PRODUCTO_RESERVADO', 'Otra persona lo reservó primero.');
       if (estado.reservas.some((r) => r.liveProductoId === item.id && ['vencida', 'liberada'].includes(r.estado))) {
@@ -156,6 +198,7 @@ export function crearFuenteMock({
       };
       estado.reservas.push(reserva);
       cambiarItem(item, { estado: 'reservado', venceEn, compradorNombre: 'Vos' });
+      programarSiguiente(live, reserva);
       oyentesReservas.forEach((fn) => fn());
       return { ok: true, reservaId: reserva.id, venceEn };
     },
@@ -202,6 +245,20 @@ export function crearFuenteMock({
     cambiarPrecio(liveProductoId: string, precio: number) {
       const item = buscarItem(liveProductoId);
       if (item) cambiarItem(item, { precio });
+    },
+    mostrarProducto(liveProductoId: string) {
+      const item = buscarItem(liveProductoId);
+      const live = item && buscarLive(item.liveId);
+      if (live?.estado === 'en_vivo' && item) mostrarProducto(live, item);
+    },
+    quitarProducto(liveProductoId: string) {
+      const item = buscarItem(liveProductoId);
+      const live = item && buscarLive(item.liveId);
+      if (!live || live.estado === 'finalizado' || item?.estado !== 'disponible') return;
+      quitados.push(liveProductoId);
+      live.productos = live.productos.filter((p) => p !== item);
+      if (live.productoMostradoId === liveProductoId) mostrarProducto(live, null);
+      else cambiarLive(live, {});
     },
     terminarSubasta(liveProductoId: string) {
       estado.subastasTerminadas.push(liveProductoId);

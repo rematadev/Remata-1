@@ -20,7 +20,7 @@ type CrearRpc = (
 export async function crearProductoLive(input: unknown): Promise<CrearProductoLiveResult> {
   const parsed = cargaRapidaSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, codigo: 'DATOS_INVALIDOS', error: parsed.error.issues[0].message };
+    return { ok: false, codigo: parsed.error.issues[0].path[0] === 'descripcion' ? 'DESCRIPCION_INVALIDA' : 'DATOS_INVALIDOS', error: parsed.error.issues[0].message };
   }
   const datos = parsed.data;
 
@@ -38,6 +38,7 @@ export async function crearProductoLive(input: unknown): Promise<CrearProductoLi
       p_precio: datos.precio,
       p_condicion: datos.condicion,
       p_foto_path: datos.fotoRuta,
+      ...(datos.descripcion ? { p_descripcion: datos.descripcion } : {}),
     });
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
       registrarError('crear_producto_live', error);

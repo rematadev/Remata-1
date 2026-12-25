@@ -94,7 +94,10 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
     const cambiar = (fn: (live: Live) => Live) => setDatos((d) => (d.live?.id === liveId ? { ...d, live: fn(d.live) } : d));
     void releer();
     return fuente.suscribirLive(liveId, {
-      onLive: (cambio) => cambiar((live) => ({ ...live, ...cambio })),
+      onLive: (cambio) => {
+        cambiar((live) => ({ ...live, ...cambio }));
+        void releer();
+      },
       onProducto: (cambio) => {
         cambiar((live) => ({ ...live, productos: live.productos.map((p) => (p.id === cambio.id ? { ...p, ...cambio } : p)) }));
         void releer();
@@ -136,5 +139,10 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
     setDatos((d) => ({ ...d, vencidas: d.vencidas.filter((r) => r.id !== id) }));
   }, []);
 
-  return { ...datos, releer, olvidar, quitarVencida };
+  function confirmarPantalla(liveId: string, desde: string | null, id: string | null) {
+    setDatos((d) => d.live?.id === liveId && d.live.estado === 'en_vivo' && d.live.productoMostradoId === desde
+      ? { ...d, live: { ...d.live, productoMostradoId: id } } : d);
+  }
+
+  return { ...datos, releer, olvidar, quitarVencida, confirmarPantalla };
 }

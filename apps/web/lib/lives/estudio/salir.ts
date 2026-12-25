@@ -67,10 +67,5 @@ export async function prepararLive(
     if (!salida.ok) return { ok: false, error: `${nombre(productoId)}: ${salida.error}` };
     armado = await fuente.obtener(liveId);
   }
-  const primero = armado?.productos.find((p) => p.estado === 'disponible');
-  if (armado && !armado.productoMostradoId && primero) {
-    const salida = await fuente.mostrar(liveId, primero.id);
-    if (!salida.ok) return { ok: false, error: salida.error };
-  }
   return { ok: true, liveId };
 }
