@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Route } from 'next';
 import { ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
 import type { Live, Mensaje, ProductoLive, Reserva } from '@/lib/lives/feed/types';
@@ -22,6 +23,7 @@ export type SlideProps = {
   primero: boolean;
   ultimo: boolean;
   userId: string | null;
+  modera?: boolean;
   propios: string[];
   ahora: number;
   mensajes: Mensaje[];
@@ -141,6 +143,10 @@ export function LiveSlide(props: SlideProps) {
         <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} />
         {activo && props.sesionPerdida && <SesionCerrada destino={`/lives/${live.id}`} />}
         {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}
+        {props.modera && <section className={styles.toast} aria-label="Ayudás en este live">
+          <p role="status">{mensajeModeracion('MODERADOR_NO_PUEDE_COMPRAR')}</p>
+          <Link className={`${styles.btn} ${styles.sec}`} href={rutaModerador(live.id)}>Ir a moderar</Link>
+        </section>}
         <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} onVerTodos={props.onVerPagos} />
         <section
           ref={ficha} className={styles.prod} aria-labelledby={`ahora-${live.id}`} tabIndex={-1}
@@ -158,13 +164,13 @@ export function LiveSlide(props: SlideProps) {
                   <p className={styles.meta}>{detalle()}</p>
                 </div>
               </div>
-              <BotonCompra
+              {(!props.modera || estado.tipo === 'mio') && <BotonCompra
                 key={item.id}
                 live={live} item={item} tipo={estado.tipo} reserva={estado.reserva} ahora={ahora} anonimo={!userId}
                 ignorarToque={() => performance.now() < toque.current.esperaHasta}
                 onComprar={(abridor) => props.onComprar(item, abridor)} onVerPago={props.onVerPago}
-              />
-              {estado.tipo === 'venta' && <p className={styles.meta}>Compra directa · 15 min para pagar la reserva.</p>}
+              />}
+              {estado.tipo === 'venta' && !props.modera && <p className={styles.meta}>Compra directa · 15 min para pagar la reserva.</p>}
             </>
           ) : (
             <>

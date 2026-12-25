@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { GestionModeradores, useGestionModeradores } from '@/components/lives/moderadores/gestion';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
 import { aislar } from '@/lib/lives/estudio/aislar';
@@ -52,7 +53,7 @@ export function Estudio({ userId, fuente: fuenteDada, ...resto }: EstudioProps) 
   if (fuente === null) {
     return <Aviso alerta>No pudimos abrir el estudio en este momento. Probá de nuevo en un rato.</Aviso>;
   }
-  return <Sala fuente={fuente} userId={userId} {...resto} />;
+  return <Sala fuente={fuente} userId={userId} equipoHabilitado={fuenteDada === undefined} {...resto} />;
 }
 
 function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta?: boolean }) {
@@ -77,7 +78,7 @@ const PERDIDA = {
   todo: { que: 'Se perdieron la cámara y el micrófono.', efecto: 'Los compradores no te ven ni te escuchan.', boton: 'Recuperar cámara y micrófono' },
 };
 
-function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: relojDado }: Omit<EstudioProps, 'fuente'> & { fuente: FuenteEstudio }) {
+function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: relojDado, equipoHabilitado }: Omit<EstudioProps, 'fuente'> & { fuente: FuenteEstudio; equipoHabilitado: boolean }) {
   const [reloj] = useState(() => {
     const propio = relojDado ?? crearReloj();
     if (!relojDado) propio.ajustar(ahoraServidor);
@@ -144,6 +145,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   }, [reloj, relojDado]);
 
   const { live, habilitada, releer } = estudio;
+  const equipo = useGestionModeradores(habilitada && live?.estado !== 'finalizado' ? live?.id ?? null : null, userId, equipoHabilitado);
+  const [abridorEquipo, setAbridorEquipo] = useState<HTMLButtonElement | null>(null);
+  const cantidadEquipo = equipo.datos?.miembros.filter((m) => !m.quitado_en).length ?? 0;
   // Un live que se acaba de descartar acá no es un cierre ajeno.
   const cerrado = live?.estado === 'finalizado' && live.id !== descartado.current;
   const sinCamara = !habilitada || terminado !== null || cerrado;
@@ -172,10 +176,12 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       soltar();
       setDialogo(null);
       setLista(null);
+      setAbridorEquipo(null);
     } else if (cerrado && !terminado) {
       soltar();
       setDialogo(null);
       setLista(null);
+      setAbridorEquipo(null);
       setTerminado({ motivo: 'El live se finalizó fuera de esta pantalla (desde otro dispositivo o por moderación). Apagamos la cámara.' });
     }
   }, [habilitada, cerrado, terminado, soltar]);
@@ -257,6 +263,18 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     if (abierto) return { ok: true, id: abierto.id };
     const resultado = await prepararLive(fuente, { live: null, titulo, elegidos: [], catalogo: estudio.catalogo });
     return resultado.ok ? { ok: true, id: resultado.liveId } : { ok: false, codigo: null, error: resultado.error };
+  }
+
+  const preparandoEquipo = useRef(false);
+  async function abrirEquipo(titulo: string, abridor: HTMLButtonElement) {
+    if (live) { setAbridorEquipo(abridor); return; }
+    if (preparandoEquipo.current || iniciando.current) return;
+    preparandoEquipo.current = true;
+    setError('');
+    const r = await conLimite(obtenerLiveId(titulo)).catch(() => ({ ok: false as const, error: 'No pudimos preparar el live.' }));
+    if (r.ok) { await releer(); setAbridorEquipo(abridor); }
+    else setError(r.error);
+    preparandoEquipo.current = false;
   }
 
   async function accion(hacer: () => Promise<Resultado>): Promise<Resultado> {
@@ -494,6 +512,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         desplazada={desplazada}
         otraEmite={otraEmite}
         avisoPase={!listaVisible && avisoPase}
+        moderadores={equipoHabilitado && <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={(e) => setAbridorEquipo(e.currentTarget)}>Moderadores{cantidadEquipo ? ` · ${cantidadEquipo}` : ''}</button>}
         onTerminar={() => setDialogo({ tipo: 'terminar' })}
         onTransmitir={() => void transmitir(live.id)}
         productos={
@@ -539,6 +558,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           onSalir={(titulo) => void salir(titulo)}
           onAgregar={(tituloLive) => setDialogo({ tipo: 'agregar', tituloLive })}
           onDescartar={() => setDialogo({ tipo: 'descartar' })}
+          onModeradores={equipoHabilitado ? (titulo, abridor) => void abrirEquipo(titulo, abridor) : undefined}
+          cantidadModeradores={cantidadEquipo}
           onCargar={(tituloLive) => setDialogo({ tipo: 'carga', tituloLive })}
         />
       </main>
@@ -549,6 +570,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   return (
     <div ref={raiz} className={styles.raiz}>
       {contenido}
+      {abridorEquipo && habilitada && !terminado && !cerrado && live && <GestionModeradores gestion={equipo} userId={userId} cerrar={() => setAbridorEquipo(null)} abridor={abridorEquipo} />}
       {dialogo?.tipo === 'pago' && (
         <ConfirmarPago
           reserva={dialogo.reserva}

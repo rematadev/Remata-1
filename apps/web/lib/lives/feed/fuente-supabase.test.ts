@@ -121,7 +121,21 @@ describe('fuente Supabase', () => {
     const { cliente, columnas } = clienteFalso(FILAS);
     const mensajes = await fuenteDe(cliente).mensajes('l1');
     expect(mensajes.map((m) => [m.id, m.esVendedor])).toEqual([['m1', false], ['m2', true]]);
-    expect(columnas).toContain('live_mensajes: id, autor_nombre, texto, es_vendedor, created_at');
+    expect(columnas).toContain('live_mensajes: id, autor_nombre, texto, es_vendedor, es_moderador, created_at');
+  });
+
+  it('conserva la etiqueta de ayuda al cargar y recibir por Realtime, sin leer la identidad', async () => {
+    const fila = { id: 'm3', live_id: 'l1', es_vendedor: false, es_moderador: true, autor_nombre: 'Diego M.', texto: 'Hola', created_at: '3' };
+    const { cliente, oyentes } = clienteFalso({ ...FILAS, live_mensajes: [fila] });
+    const f = fuenteDe(cliente);
+    const esperado = { id: 'm3', esVendedor: false, esModerador: true, autorNombre: 'Diego M.', texto: 'Hola', creadoEn: '3' };
+    expect(await f.mensajes('l1')).toEqual([esperado]);
+    const h = eventos();
+    const salir = f.suscribirLive('l1', h);
+    await conectar();
+    oyentes[2]!.fn({ new: fila });
+    expect(h.onMensaje).toHaveBeenCalledWith(esperado);
+    salir();
   });
 
   it('devuelve el id del mensaje enviado', async () => {

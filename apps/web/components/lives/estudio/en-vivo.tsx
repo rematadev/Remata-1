@@ -22,6 +22,7 @@ type Props = {
   onTerminar(): void;
   onTransmitir(): void;
   productos: ReactNode;
+  moderadores?: ReactNode;
   /** Cuenta para pasar al siguiente: queda siempre a la vista. */
   avisoPase: ReactNode;
   onOcultar(mensajeId: string): void;
@@ -83,7 +84,7 @@ export function EnVivo(props: Props) {
             {[...visibles].reverse().map((m) => (
               <li key={m.id}>
                 <p>
-                  <b>{m.esVendedor ? 'Vos' : m.autorNombre}</b> {m.texto}
+                  <b>{m.esVendedor ? 'Vos' : m.autorNombre}{m.esModerador ? ' · ayuda' : ''}</b> {m.texto}
                 </p>
                 <button type="button" className={styles.ocultar} aria-label={`Ocultar mensaje de ${m.autorNombre}`} onClick={() => props.onOcultar(m.id)}>
                   Ocultar
@@ -113,6 +114,7 @@ export function EnVivo(props: Props) {
           </div>
         )}
         {emision.fase === 'reconectando' && <p role="alert" className={styles.aviso}>Se cortó la conexión. Estamos reconectando tu video.</p>}
+        {props.moderadores}
         {children}
         {props.productos}
         <p className={styles.meta}>Dejá esta pantalla abierta: si salís o bloqueás el teléfono, el video puede cortarse.</p>

@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import Link from 'next/link';
+import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import { agruparProductosLive } from '@/lib/lives/feed/lista-productos';
 import type { Live, ProductoLive, Reserva } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
@@ -10,6 +12,7 @@ import styles from './lives-feed.module.css';
 type Props = {
   live: Live;
   userId: string | null;
+  modera?: boolean;
   reservas: Reserva[];
   ocupados: string[];
   bloqueados: string[];
@@ -39,6 +42,8 @@ export function CatalogoHoja(props: Props) {
   return (
     <Hoja titulo={`Productos de ${nombre}`} etiquetaCerrar="Cerrar productos" onCerrar={props.onCerrar} encabezadoFijo>
       <p className={styles.sr} role="status">{ahora ? `Ahora: ${ahora.titulo}` : 'No hay un producto en pantalla.'}</p>
+      {props.modera && <><p role="status">{mensajeModeracion('MODERADOR_NO_PUEDE_COMPRAR')}</p>
+        <Link className={`${styles.btn} ${styles.sec}`} href={rutaModerador(live.id)}>Ir a moderar</Link></>}
       {grupos.map(({ titulo, productos, vacio, ayuda }, i) => (
         <section key={titulo} className={styles.grupoCatalogo} aria-labelledby={`${id}-${i}`}>
           <h3 id={`${id}-${i}`}>{titulo}</h3>
@@ -63,7 +68,7 @@ export function CatalogoHoja(props: Props) {
                         <p className={styles.meta}>{estado}</p>
                       </div>
                     </div>
-                    {(tipo === 'venta' || tipo === 'mio' || tipo === 'ocupado') && (
+                    {(tipo === 'mio' || (!props.modera && (tipo === 'venta' || tipo === 'ocupado'))) && (
                       <BotonCompra
                         live={live} item={item} tipo={tipo} reserva={reserva} ahora={props.ahora} anonimo={!props.userId} secundario
                         onComprar={(abridor) => props.onComprar(item, abridor)} onVerPago={props.onVerPago}

@@ -41,6 +41,7 @@ export type Live = {
 export type Mensaje = {
   id: string;
   esVendedor: boolean;
+  esModerador?: boolean;
   autorNombre: string;
   texto: string;
   creadoEn: string;

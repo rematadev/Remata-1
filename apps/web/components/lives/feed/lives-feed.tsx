@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import type { Route } from 'next';
+import { InvitacionesDirigidas, useCompraModeracion } from '@/components/lives/moderadores/dirigidas';
+import { crearFuenteModeracion, type FuenteModeracion } from '@/lib/lives/moderadores/fuente';
+import { crearModeracionMock, guardarMensajeCompradorMock, livesModeracionMock, mensajesModeracionMock, moderaMock, observarModeracionMock, ocultosModeracionMock } from '@/lib/lives/moderadores/mock';
 import { useEffect, useRef, useState } from 'react';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
@@ -20,6 +23,7 @@ import styles from './lives-feed.module.css';
 type Props = {
   userId: string | null;
   primeroId?: string;
+  mostrarInvitaciones?: boolean;
   /** Hora del servidor al generar la página: la primera referencia del reloj. */
   ahoraServidor: number;
   fuente?: FuenteLives;
@@ -43,15 +47,19 @@ async function sincronizarConServidor(reloj: Reloj) {
 function fuenteDelNavegador(userId: string | null): FuenteLives | null {
   const cliente = createBrowserSupabaseClient();
   if (cliente) return crearFuenteSupabase(cliente as unknown as ClienteLives, userId);
-  return process.env.NODE_ENV === 'production' ? null : crearFuenteMock({ almacen: window.sessionStorage });
+  return process.env.NODE_ENV === 'production' ? null : crearFuenteMock({ almacen: window.sessionStorage, moderacion: {
+    modera: moderaMock, mensajes: mensajesModeracionMock, lives: livesModeracionMock, observar: observarModeracionMock,
+    ocultos: ocultosModeracionMock, guardarMensaje: guardarMensajeCompradorMock,
+  } });
 }
 
 export function LivesFeed({
-  userId, primeroId, ahoraServidor, fuente: fuenteDada, reloj: relojDado,
+  userId, primeroId, ahoraServidor, mostrarInvitaciones, fuente: fuenteDada, reloj: relojDado,
   crearReproductor = reproductorReal, sincronizarReloj = sincronizarConServidor,
 }: Props) {
   const [reloj] = useState(() => relojDado ?? crearReloj());
   const [fuente, setFuente] = useState<FuenteLives | null>(fuenteDada ?? null);
+  const [moderacion, setModeracion] = useState<FuenteModeracion | null>(null);
   const [sinFuente, setSinFuente] = useState(false);
   const feed = useFeed(fuente, reloj, primeroId, userId);
   const [conSonido, setConSonido] = useState(false);
@@ -65,6 +73,14 @@ export function LivesFeed({
   const total = lives?.length ?? 0;
   const activo = lives?.[Math.min(indice, total - 1)];
   const ahora = reloj.ahora();
+  const modera = useCompraModeracion(moderacion, activo?.estado === 'en_vivo' ? activo.id : undefined);
+  const { bloqueoModerador, setBloqueoModerador } = feed;
+  useEffect(() => {
+    if (!bloqueoModerador) return;
+    if (modera) { setBloqueoModerador(null); return; }
+    const reloj = setTimeout(() => setBloqueoModerador(null), 10_000);
+    return () => clearTimeout(reloj);
+  }, [modera, bloqueoModerador, setBloqueoModerador]);
 
   useEffect(() => {
     if (fuenteDada) return;
@@ -72,6 +88,15 @@ export function LivesFeed({
     setFuente(creada);
     setSinFuente(!creada);
   }, [fuenteDada, userId]);
+
+  const reservasRef = useRef(feed.reservas);
+  reservasRef.current = feed.reservas;
+  useEffect(() => {
+    if (fuenteDada || feed.sesionPerdida) { setModeracion(null); return; }
+    const cliente = createBrowserSupabaseClient();
+    if (cliente && userId) setModeracion(crearFuenteModeracion(cliente, userId));
+    else if (!cliente && process.env.NODE_ENV !== 'production') setModeracion(crearModeracionMock(false, (id) => reservasRef.current.some((r) => r.liveId === id && r.estado === 'abierta')));
+  }, [fuenteDada, feed.sesionPerdida, userId]);
 
   useEffect(() => {
     reloj.ajustar(ahoraServidor);
@@ -179,6 +204,7 @@ export function LivesFeed({
     <main className={styles.pantalla} data-lives-feed="">
       <div className={styles.app}>
         <h1 className={styles.sr}>Lives de Remata</h1>
+        {mostrarInvitaciones && moderacion && <InvitacionesDirigidas fuente={moderacion} />}
         {sinFuente ? (
           vacio('Los lives no están disponibles.', 'Probá de nuevo en unos minutos.', 'Reintentar', () => window.location.reload())
         ) : feed.errorCarga ? (
@@ -208,6 +234,7 @@ export function LivesFeed({
                 primero={i === 0}
                 ultimo={i === total - 1}
                 userId={feed.usuario}
+                modera={activo?.id === live.id && live.estado === 'en_vivo' && (modera || bloqueoModerador === live.id)}
                 sesionPerdida={feed.sesionPerdida}
                 onVerPagos={verPagos}
                 propios={feed.propios}
@@ -233,6 +260,7 @@ export function LivesFeed({
         {catalogo && !pago && (
           <CatalogoHoja
             live={catalogo}
+            modera={activo?.id === catalogo.id && catalogo.estado === 'en_vivo' && (modera || bloqueoModerador === catalogo.id)}
             userId={feed.usuario}
             reservas={feed.reservas}
             ocupados={feed.ocupados}

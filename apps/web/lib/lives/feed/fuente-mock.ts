@@ -22,7 +22,11 @@ export function crearFuenteMock({
   almacen,
   ahora = () => Date.now(),
   confirmarEnMs = 4000,
-}: { almacen?: AlmacenMock; ahora?: () => number; confirmarEnMs?: number } = {}) {
+  moderacion,
+}: { almacen?: AlmacenMock; ahora?: () => number; confirmarEnMs?: number; moderacion?: {
+  modera(id: string): boolean; mensajes(id: string): Mensaje[]; lives(): Live[]; observar(id: string, cambiar: () => void): () => void;
+  ocultos(id: string): string[]; guardarMensaje(id: string, mensaje: Mensaje): void;
+} } = {}) {
   const guardado = almacen?.getItem(ALMACEN_ID);
   const estado: Estado = guardado
     ? (JSON.parse(guardado) as Estado)
@@ -44,7 +48,7 @@ export function crearFuenteMock({
   const guardar = () => almacen?.setItem(ALMACEN_ID, JSON.stringify(estado));
   const copia = <T>(valor: T): T => structuredClone(valor);
   const buscarItem = (id: string) => estado.lives.flatMap((l) => l.productos).find((p) => p.id === id);
-  const buscarLive = (id: string) => estado.lives.find((l) => l.id === id);
+  const buscarLive = (id: string) => estado.lives.find((l) => l.id === id) ?? moderacion?.lives().find((l) => l.id === id);
   const avisar = (liveId: string, fn: (e: EventosLive) => void) =>
     oyentes.forEach((o) => o.liveId === liveId && fn(o.eventos));
 
@@ -139,22 +143,25 @@ export function crearFuenteMock({
     };
     (estado.mensajes[liveId] ??= []).push(mensaje);
     guardar();
+    moderacion?.guardarMensaje(liveId, mensaje);
     avisar(liveId, (e) => e.onMensaje(copia(mensaje)));
     return mensaje.id;
   }
 
   const fuente: FuenteLives = {
     async listar(primeroId) {
-      const alAire = estado.lives.filter((l) => l.estado === 'en_vivo');
+      const alAire = [...estado.lives, ...(moderacion?.lives() ?? [])].filter((l) => l.estado === 'en_vivo');
       const pedido = primeroId ? buscarLive(primeroId) : undefined;
-      return copia(pedido ? [pedido, ...alAire.filter((l) => l !== pedido)] : alAire);
+      return copia(pedido ? [pedido, ...alAire.filter((l) => l.id !== pedido.id)] : alAire);
     },
     async obtener(liveId) {
       return copia(buscarLive(liveId) ?? null);
     },
     async mensajes(liveId) {
-      const ocultos = buscarLive(liveId)?.mensajesOcultos ?? [];
-      return copia((estado.mensajes[liveId] ?? []).filter((m) => !ocultos.includes(m.id)));
+      const ocultos = new Set([...(buscarLive(liveId)?.mensajesOcultos ?? []), ...(moderacion?.ocultos(liveId) ?? [])]);
+      const extra = moderacion?.mensajes(liveId) ?? [];
+      const ids = new Set(extra.map((m) => m.id));
+      return copia([...(estado.mensajes[liveId] ?? []).filter((m) => !ids.has(m.id)), ...extra].filter((m) => !ocultos.has(m.id)).sort((a, b) => a.creadoEn.localeCompare(b.creadoEn)));
     },
     async habilitada() {
       return true;
@@ -166,13 +173,16 @@ export function crearFuenteMock({
       const oyente = { liveId, eventos };
       oyentes.add(oyente);
       queueMicrotask(() => oyentes.has(oyente) && eventos.onSincronizar());
-      return () => void oyentes.delete(oyente);
+      const dejar = moderacion?.observar(liveId, eventos.onSincronizar);
+      return () => { dejar?.(); oyentes.delete(oyente); };
     },
     suscribirReservas(alCambiar) {
       oyentesReservas.add(alCambiar);
       return () => void oyentesReservas.delete(alCambiar);
     },
     async reservar(liveProductoId, precioVisto) {
+      const paraAyudar = [...estado.lives, ...(moderacion?.lives() ?? [])].find((l) => l.productos.some((p) => p.id === liveProductoId));
+      if (paraAyudar && moderacion?.modera(paraAyudar.id)) return fallo('MODERADOR_NO_PUEDE_COMPRAR', 'No podés reservar productos mientras ayudás en este live.');
       vencerAhora();
       if (quitados.includes(liveProductoId)) return fallo('PRODUCTO_QUITADO', 'Este producto ya no está en el live.');
       const item = buscarItem(liveProductoId);

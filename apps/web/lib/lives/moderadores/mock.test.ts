@@ -1,0 +1,77 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { crearLivesMock, MOCK_LIVE_CASA } from '@/lib/mocks/lives';
+import { CASOS_INVITACION_MOCK, crearModeracionMock, guardarLiveModeracionMock } from './mock';
+import { estadoModerador, SIN_PERMISOS } from './modelo';
+
+const chat = { ...SIN_PERMISOS, puede_chat: true };
+const productos = { ...SIN_PERMISOS, puede_productos: true };
+const titulo = 'Hallazgos para tu casa';
+const id = MOCK_LIVE_CASA;
+const guardar = (estado: 'preparando' | 'en_vivo' | 'finalizado') => {
+  const { lives, mensajes } = crearLivesMock(Date.now());
+  guardarLiveModeracionMock({ ...lives[0], titulo, estado }, mensajes[id]);
+};
+
+afterEach(() => window.localStorage.removeItem('remata.lives.moderacion.mock'));
+
+describe('fuente de muestra de moderadores', () => {
+  it('invita, consume una vez, cambia permisos y muestra una baja en la misma suscripción', async () => {
+    guardar('preparando');
+    const vendedor = crearModeracionMock(true);
+    const ayuda = crearModeracionMock();
+    const eventos: string[] = [];
+    const desuscribir = ayuda.suscribir(id, 'ayuda', () => { eventos.push('cambio'); });
+    const r = await vendedor.gestionar(id, { tipo: 'crear', permisos: chat, nota: 'Mi equipo' });
+    if (!r.ok || !r.token) throw Error('No se creó el enlace');
+    expect((await vendedor.gestion(id)).invitaciones[0].nota).toBe('Mi equipo');
+    expect(await ayuda.ver(r.token)).not.toHaveProperty('nota');
+    expect(await ayuda.aceptar({ token: r.token })).toEqual({ ok: true, live_id: id });
+    expect(await ayuda.aceptar({ token: r.token })).toMatchObject({ ok: false, codigo: 'INVITACION_USADA' });
+    const antes = await ayuda.ayuda(id);
+    expect(estadoModerador(antes.live?.estado ?? null, antes.miembro)).toBe('espera');
+    if (!antes.miembro) throw Error('No se dio de alta');
+    guardar('en_vivo');
+    expect(await ayuda.enviar(id, 'Buenas')).toEqual({ ok: true });
+    expect((await ayuda.ayuda(id)).mensajes.at(-1)).toMatchObject({ texto: 'Buenas', esModerador: true });
+    const mensajeVendedor = (await ayuda.ayuda(id)).mensajes.find((m) => m.esVendedor);
+    if (!mensajeVendedor) throw Error('Falta el mensaje de vendedor');
+    expect(await ayuda.ocultar(id, mensajeVendedor.id)).toMatchObject({ ok: false, codigo: 'MENSAJE_DEL_VENDEDOR' });
+    expect((await ayuda.ayuda(id)).mensajes).toContainEqual(mensajeVendedor);
+    await vendedor.gestionar(id, { tipo: 'permisos', usuario: antes.miembro.usuario_id, permisos: productos });
+    expect(await ayuda.enviar(id, 'No sale')).toMatchObject({ ok: false });
+    expect((await ayuda.ayuda(id)).miembro).toMatchObject(productos);
+    await vendedor.gestionar(id, { tipo: 'quitar', usuario: antes.miembro.usuario_id });
+    const despues = await ayuda.ayuda(id);
+    expect(estadoModerador(despues.live?.estado ?? null, despues.miembro)).toBe('baja');
+    expect(eventos).toHaveLength(6);
+    expect((await vendedor.gestion(id)).actividad.map((a) => a.accion)).toEqual(['moderador_baja', 'moderador_permisos', 'moderador_alta', 'invitacion_creada']);
+    desuscribir();
+  });
+
+  it('conserva las invitaciones y la actividad si la persona no es elegible', async () => {
+    const mock = crearModeracionMock();
+    for (const [token, codigo] of [[CASOS_INVITACION_MOCK.vendedor, 'MODERADOR_ES_VENDEDOR'], [CASOS_INVITACION_MOCK.reserva, 'MODERADOR_CON_RESERVA'],
+      [CASOS_INVITACION_MOCK.verificar, 'NO_VERIFICADO']] as const) {
+      const r = await mock.ver(token);
+      expect(await mock.aceptar({ token })).toMatchObject({ ok: false, codigo });
+      expect(await mock.ver(token)).toEqual(r);
+    }
+    expect((await mock.gestion(id)).actividad).toEqual([]);
+  });
+
+  it('al volver a sumar sin elección no activa Vendido; rechazar retira la invitación dirigida', async () => {
+    guardar('preparando');
+    const vendedor = crearModeracionMock(true);
+    const ayuda = crearModeracionMock();
+    const lista = await vendedor.gestion(id);
+    const anterior = lista.previos.find((p) => p.nombre === 'Diego M.');
+    if (!anterior) throw Error('Falta un moderador previo');
+    expect(await vendedor.gestionar(id, { tipo: 'volver', usuario: anterior.usuario_id })).toMatchObject({ ok: true });
+    const dirigida = (await ayuda.dirigidas()).find((i) => i.live_id === id);
+    expect(dirigida).toMatchObject(chat);
+    if (!dirigida) throw Error('Falta la invitación dirigida');
+    expect(await ayuda.rechazar(dirigida.invitacion_id)).toEqual({ ok: true });
+    expect((await ayuda.dirigidas()).map((i) => i.invitacion_id)).not.toContain(dirigida.invitacion_id);
+    expect((await vendedor.gestion(id)).actividad[0].accion).toBe('invitacion_rechazada');
+  });
+});

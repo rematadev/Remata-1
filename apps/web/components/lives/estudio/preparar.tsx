@@ -19,6 +19,8 @@ type Props = {
   onSalir(titulo: string): void;
   onAgregar(tituloLive: string): void;
   onDescartar(): void;
+  onModeradores?: (titulo: string, abridor: HTMLButtonElement) => void;
+  cantidadModeradores?: number;
   onCargar(tituloLive: string): void;
 };
 
@@ -43,10 +45,10 @@ function Selector({ etiqueta, lista, valor, onElegir }: {
   );
 }
 
-export function Preparar({ live, productos, listaControles, feedback, camara, vista, ocupado, error, onSalir, onAgregar, onDescartar, onCargar }: Props) {
+export function Preparar({ live, productos, listaControles, feedback, camara, vista, ocupado, error, onSalir, onAgregar, onDescartar, onCargar, onModeradores, cantidadModeradores }: Props) {
   const [escrito, setTitulo] = useState('');
   const titulo = live?.titulo ?? escrito;
-  const [faltaTitulo, setFaltaTitulo] = useState(false);
+  const [faltaTitulo, setFaltaTitulo] = useState<'producto' | 'moderadores' | null>(null);
   const campoTitulo = useRef<HTMLInputElement>(null);
   const cantidad = productos.length;
   const lista = camara.stream !== null && !camara.falta.video && !camara.falta.audio;
@@ -66,9 +68,9 @@ export function Preparar({ live, productos, listaControles, feedback, camara, vi
   }, []);
 
   // Agregar puede crear el live, y el título después no se cambia.
-  function agregar(abrir: (titulo: string) => void) {
+  function agregar(abrir: (titulo: string) => void, para: 'producto' | 'moderadores' = 'producto') {
     if (live || titulo.trim()) return abrir(titulo);
-    setFaltaTitulo(true);
+    setFaltaTitulo(para);
     campoTitulo.current?.focus();
   }
 
@@ -100,17 +102,17 @@ export function Preparar({ live, productos, listaControles, feedback, camara, vi
               value={titulo}
               maxLength={80}
               readOnly={live !== null}
-              aria-invalid={faltaTitulo || undefined}
+              aria-invalid={Boolean(faltaTitulo) || undefined}
               aria-describedby={faltaTitulo ? 'falta-titulo' : undefined}
               onChange={(e) => {
                 setTitulo(e.target.value);
-                setFaltaTitulo(false);
+                setFaltaTitulo(null);
               }}
             />
           </label>
           {faltaTitulo && (
             <p id="falta-titulo" role="alert" className={styles.error}>
-              Antes de cargar un producto, poné el título del live: después no se puede cambiar.
+              {faltaTitulo === 'moderadores' ? 'Para invitar moderadores, primero poné el título del live.' : 'Antes de cargar un producto, poné el título del live: después no se puede cambiar.'}
             </p>
           )}
           <Selector etiqueta="Cámara" lista={camara.camaras} valor={camara.eleccion.camaraId} onElegir={(camaraId) => void camara.abrir({ camaraId })} />
@@ -125,6 +127,12 @@ export function Preparar({ live, productos, listaControles, feedback, camara, vi
           )}
         </div>
       </section>
+      {onModeradores && <section className={styles.bloque} aria-label="Equipo del live">
+        <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={(e) => {
+          const abridor = e.currentTarget;
+          agregar((titulo) => onModeradores(titulo, abridor), 'moderadores');
+        }}>Moderadores{cantidadModeradores ? ` · ${cantidadModeradores}` : ''}</button>
+      </section>}
       <section className={styles.bloque} aria-labelledby="productos">
         <div className={styles.encabezado}>
           <h2 id="productos">Productos del live</h2>

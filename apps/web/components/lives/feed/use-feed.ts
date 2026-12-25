@@ -29,6 +29,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const [indice, setIndice] = useState(0);
   const [mensajes, setMensajes] = useState<Record<string, Mensaje[]>>({});
   const [reservas, setReservas] = useState<Reserva[]>([]);
+  const [bloqueoModerador, setBloqueoModerador] = useState<string | null>(null);
   const [ocupados, setOcupados] = useState<string[]>([]);
   const [bloqueados, setBloqueados] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
@@ -320,6 +321,10 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         void refrescar(live.id);
         return;
       }
+      if (resultado.tipo === 'moderador') {
+        setBloqueoModerador(live.id);
+        return;
+      }
       setAviso(resultado.mensaje);
       void cargarReservas();
       if (resultado.tipo === 'precio') cambiarItem(live.id, { id: item.id, precio: resultado.precio });
@@ -380,7 +385,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
 
   return {
     usuario, sesionPerdida,
-    lives, errorCarga, indice, setIndice, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
+    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
     reintentar: () => setIntento((i) => i + 1),
   };

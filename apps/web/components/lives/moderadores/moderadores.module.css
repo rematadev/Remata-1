@@ -1,0 +1,41 @@
+.pagina { max-width: 70rem; min-width: 0; margin-inline: auto; padding: 1rem; color: var(--color-remata-ink); }
+.entrada { max-width: 36rem; margin-inline: auto; margin-block: clamp(1rem, 7vh, 5rem); }
+.tarjeta, .fila { min-width: 0; border: 1px solid var(--color-remata-surface-soft); border-radius: 1rem; padding: 1rem; background: var(--color-remata-white); }
+.pila, .lista { display: grid; gap: .85rem; min-width: 0; }
+.pila > *, .fila > *, .encabezado > * { min-width: 0; overflow-wrap: anywhere; }
+.lista { padding: 0; list-style: none; }
+.secciones { display: grid; gap: 1.35rem; }
+.secciones > section + section { border-top: 1px solid var(--color-remata-surface-soft); padding-top: 1rem; }
+.acciones, .encabezado { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.encabezado { justify-content: space-between; }
+.pagina h1, .titulo { font-size: clamp(1.45rem, 4vw, 2rem); font-weight: 750; line-height: 1.16; }
+.subtitulo { font-size: 1.06rem; font-weight: 700; }
+.meta { color: var(--color-remata-secondary); font-size: .875rem; }
+.boton { display: inline-flex; min-width: 44px; min-height: 44px; max-width: 100%; align-items: center; justify-content: center; gap: .45rem; border: 1px solid var(--color-remata-secondary); border-radius: .8rem; padding: .45rem .75rem; background: var(--color-remata-white); color: var(--color-remata-ink); text-align: center; overflow-wrap: anywhere; font-weight: 650; }
+.boton:not(:disabled) { cursor: pointer; }
+.boton:disabled { opacity: .58; }
+.pri { background: var(--color-remata-accent); color: var(--color-remata-white); border-color: transparent; }
+.boton:focus-visible, .campo input:focus-visible, .check:focus-within { outline: 2px solid var(--color-remata-orange); outline-offset: 3px; }
+.cuenta { border-radius: 99px; padding-inline: .5rem; color: var(--color-remata-ink); background: var(--color-remata-surface-soft); font-variant-numeric: tabular-nums; }
+.aviso { border-radius: .8rem; padding: .7rem; background: var(--color-remata-surface-soft); }
+.campo { display: grid; gap: .35rem; min-width: 0; }
+.campo input { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--color-remata-secondary); border-radius: .8rem; padding: .5rem .7rem; font-size: 1rem; }
+.check { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .35rem .6rem; border: 1px solid var(--color-remata-surface-soft); border-radius: .8rem; cursor: pointer; }
+.check input { width: 1.2rem; height: 1.2rem; flex: none; accent-color: var(--color-remata-orange); }
+.check span { display: block; }
+.permisos { min-width: 0; }
+.vista { display: grid; gap: 1rem; align-items: start; }
+.escenario { position: relative; isolation: isolate; min-height: 15rem; aspect-ratio: 4 / 5; max-height: 34rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; padding: .8rem; overflow: hidden; border-radius: 1rem; background: var(--color-remata-ink); color: var(--color-remata-white); }
+.escenario > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.escenario .encabezado { position: relative; z-index: 2; }
+.estado { padding: .36rem .65rem; background: var(--color-remata-ink); border-radius: 99px; font-weight: 700; }
+.chat { display: grid; gap: .45rem; max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; }
+.chat li { display: flex; gap: .4rem; align-items: center; justify-content: space-between; border-radius: .65rem; padding: .4rem .55rem; background: var(--color-remata-surface-soft); }
+.chat p { min-width: 0; overflow-wrap: anywhere; }
+.chat .boton { flex: none; white-space: nowrap; }
+.dirigidas { min-width: 0; max-height: 45%; overflow: auto; flex: none; padding: .45rem; background: var(--color-remata-ink); color: var(--color-remata-ink); }
+.dirigidas .tarjeta { padding: .65rem; }
+.dirigidas .tarjeta + .tarjeta { margin-top: .4rem; }
+@media (max-width: 49.99rem) { .escenario { min-height: 11rem; aspect-ratio: auto; height: 34dvh; } }
+@media (min-width: 50rem) { .vista { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .pagina *, .secciones *, .dirigidas * { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }

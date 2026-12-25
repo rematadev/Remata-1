@@ -7,6 +7,7 @@ export type OpcionesMock = {
   almacen?: Pick<Storage, 'getItem' | 'setItem'>;
   /** Cuánto tarda el comprador simulado en reservar y en avisar el pago. 0 lo apaga. */
   demoraMs?: number;
+  moderacion?: { guardar(live: Live, chat: Mensaje[]): void; mensajes(id: string): Mensaje[]; observar(id: string, cambiar: () => void): () => void };
 };
 
 const CLAVE = 'remata-estudio-muestra';
@@ -35,7 +36,7 @@ const no = (codigo: string, error: string) => ({ ok: false as const, codigo, err
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
 
 /** Solo para desarrollo sin Supabase. Persiste para poder recargar en medio de un live. */
-export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMock = {}): FuenteEstudio {
+export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion }: OpcionesMock = {}): FuenteEstudio {
   const guardado = almacen?.getItem(CLAVE);
   const estado: Estado = guardado ? (JSON.parse(guardado) as Estado) : { live: null, reservas: [], vendidos: [], mensajes: [], serie: 0 };
   // Las sesiones de muestra anteriores a la lista no guardaban estos campos.
@@ -50,7 +51,11 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
   const oyentes = new Set<{ liveId: string; eventos: EventosLive }>();
   const oyentesReservas = new Set<() => void>();
 
-  const guardar = () => almacen?.setItem(CLAVE, JSON.stringify(estado));
+  const guardar = () => {
+    almacen?.setItem(CLAVE, JSON.stringify(estado));
+    if (estado.live) moderacion?.guardar(estado.live, estado.mensajes);
+  };
+  if (estado.live) moderacion?.guardar(estado.live, estado.mensajes);
   const propio = (liveId: string) => (estado.live?.id === liveId ? estado.live : null);
   const item = (id: string) => estado.live?.productos.find((p) => p.id === id);
   const todos = () => [...(estado.creados ?? []), ...CATALOGO];
@@ -179,13 +184,15 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
       return copia(propio(liveId));
     },
     async mensajes(liveId) {
+      if (moderacion) return moderacion.mensajes(liveId);
       const ocultos = propio(liveId)?.mensajesOcultos ?? [];
       return copia(estado.mensajes.filter((m) => !ocultos.includes(m.id)));
     },
     suscribirLive(liveId, eventos) {
       const oyente = { liveId, eventos };
       oyentes.add(oyente);
-      return () => void oyentes.delete(oyente);
+      const dejar = moderacion?.observar(liveId, eventos.onSincronizar);
+      return () => { dejar?.(); oyentes.delete(oyente); };
     },
     async catalogo() {
       return copia(todos().filter((p) => !estado.vendidos.includes(p.id)));
@@ -202,7 +209,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000 }: OpcionesMoc
     },
     async crearLive(titulo) {
       if (estado.live && estado.live.estado !== 'finalizado') return no('LIVE_ABIERTO', 'Ya tenés un live sin finalizar.');
-      const id = `live-${++estado.serie}`;
+      const id = moderacion ? crypto.randomUUID() : `live-${++estado.serie}`;
       estado.live = {
         id,
         vendedorId: 'muestra',

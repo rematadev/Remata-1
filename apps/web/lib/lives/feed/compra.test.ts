@@ -28,6 +28,13 @@ describe('comprar', () => {
     expect(await crearCompra(f)(item)).toEqual({ tipo: 'no_disponible', codigo, mensaje: `msg ${codigo}` });
   });
 
+  it('distingue el bloqueo del moderador sin consultar ni cambiar sus reservas', async () => {
+    const f = fuente(async () => fallo('MODERADOR_NO_PUEDE_COMPRAR'), [reserva]);
+    expect(await crearCompra(f)(item)).toEqual({ tipo: 'moderador', mensaje: 'msg MODERADOR_NO_PUEDE_COMPRAR' });
+    expect(f.reservar).toHaveBeenCalledExactlyOnceWith('lp1', 650);
+    expect(f.reservas).not.toHaveBeenCalled();
+  });
+
   it('un doble toque hace una sola llamada', async () => {
     let soltar!: (r: Respuesta) => void;
     const f = fuente(() => new Promise<Respuesta>((r) => (soltar = r)));

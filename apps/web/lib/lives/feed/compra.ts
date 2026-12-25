@@ -6,7 +6,7 @@ export type ResultadoCompra =
   | { tipo: 'precio'; precio: number; mensaje: string }
   | { tipo: 'lista'; quitado: boolean; mensaje: string }
   | { tipo: 'no_disponible'; codigo: string; mensaje: string }
-  | { tipo: 'error'; mensaje: string }
+  | { tipo: 'error' | 'moderador'; mensaje: string }
   | { tipo: 'ignorado' };
 
 const SIN_CONFIRMAR = 'No pudimos confirmar la compra. Revisá tu conexión e intentá de nuevo.';
@@ -40,6 +40,7 @@ export function crearCompra(
         return { tipo: 'ganado', reservaId: respuesta.reservaId ?? '', venceEn: respuesta.venceEn ?? '' };
       }
       const { codigo, error, precio } = respuesta;
+      if (codigo === 'MODERADOR_NO_PUEDE_COMPRAR') return { tipo: 'moderador', mensaje: error };
       if (codigo === 'PRECIO_CAMBIO' && precio !== undefined) return { tipo: 'precio', precio, mensaje: error };
       if (codigo === 'PRODUCTO_PROXIMAMENTE' || codigo === 'PRODUCTO_QUITADO') {
         return { tipo: 'lista', quitado: codigo === 'PRODUCTO_QUITADO', mensaje: error };

@@ -10,7 +10,7 @@ type Tablas = Database['public']['Tables'];
 type FilaLive = Tablas['lives']['Row'];
 type FilaItem = Tablas['live_productos']['Row'];
 // usuario_id no es legible: es dato privado.
-type FilaMensaje = { id: string; autor_nombre: string; texto: string; es_vendedor: boolean; created_at: string };
+type FilaMensaje = { id: string; autor_nombre: string; texto: string; es_vendedor: boolean; es_moderador?: boolean; created_at: string };
 type FilaReserva = Tablas['live_reservas']['Row'];
 type FilaProducto = { id: string; titulo: string; descripcion: string; fotos: string[] | null; condicion: CondicionProducto; estado: string };
 type FilaPerfil = { id: string; nombre_completo: string; zona: string | null };
@@ -86,6 +86,7 @@ const aCambioLive = (f: FilaLive): CambioLive => ({
 const aMensaje = (f: FilaMensaje): Mensaje => ({
   id: f.id,
   esVendedor: f.es_vendedor,
+  ...(f.es_moderador !== undefined ? { esModerador: f.es_moderador } : {}),
   autorNombre: f.autor_nombre,
   texto: f.texto,
   creadoEn: f.created_at,
@@ -265,7 +266,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       const filas = await leer<FilaMensaje>(
         cliente
           .from('live_mensajes')
-          .select('id, autor_nombre, texto, es_vendedor, created_at')
+          .select('id, autor_nombre, texto, es_vendedor, es_moderador, created_at')
           .eq('live_id', liveId)
           .order('created_at', { ascending: false })
           .limit(50),

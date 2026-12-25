@@ -56,6 +56,8 @@ export type ModalidadEntrega = 'delivery' | 'pickup';
 
 export type EstadoLive = 'preparando' | 'en_vivo' | 'finalizado';
 
+export type EstadoInvitacionLive = 'pendiente' | 'aceptada' | 'anulada' | 'rechazada' | 'caducada';
+
 export type EstadoLiveProducto = 'disponible' | 'reservado' | 'vendido';
 
 export type EstadoReservaLive = 'abierta' | 'pagada' | 'liberada' | 'vencida' | 'cancelada';
@@ -528,6 +530,120 @@ export type Database = {
         };
         Relationships: [];
       };
+      live_moderadores: {
+        Row: {
+          id: string;
+          live_id: string;
+          usuario_id: string;
+          puede_chat: boolean;
+          puede_productos: boolean;
+          puede_vendido: boolean;
+          alta_en: string;
+          quitado_en: string | null;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          usuario_id: string;
+          puede_chat: boolean;
+          puede_productos: boolean;
+          puede_vendido: boolean;
+          alta_en?: string;
+          quitado_en?: string | null;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          usuario_id?: string;
+          puede_chat?: boolean;
+          puede_productos?: boolean;
+          puede_vendido?: boolean;
+          alta_en?: string;
+          quitado_en?: string | null;
+        };
+        Relationships: [];
+      };
+      live_invitaciones: {
+        Row: {
+          id: string;
+          live_id: string;
+          destinatario_id: string | null;
+          token: string | null;
+          nota: string | null;
+          puede_chat: boolean;
+          puede_productos: boolean;
+          puede_vendido: boolean;
+          estado: EstadoInvitacionLive;
+          created_at: string;
+          resuelta_en: string | null;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          destinatario_id?: string | null;
+          token?: string | null;
+          nota?: string | null;
+          puede_chat: boolean;
+          puede_productos: boolean;
+          puede_vendido: boolean;
+          estado?: EstadoInvitacionLive;
+          created_at?: string;
+          resuelta_en?: string | null;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          destinatario_id?: string | null;
+          token?: string | null;
+          nota?: string | null;
+          puede_chat?: boolean;
+          puede_productos?: boolean;
+          puede_vendido?: boolean;
+          estado?: EstadoInvitacionLive;
+          created_at?: string;
+          resuelta_en?: string | null;
+        };
+        Relationships: [];
+      };
+      live_actividad: {
+        Row: {
+          id: string;
+          live_id: string;
+          actor_id: string;
+          accion: string;
+          live_producto_id: string | null;
+          producto_id: string | null;
+          mensaje_id: string | null;
+          moderador_id: string | null;
+          invitacion_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          live_id: string;
+          actor_id: string;
+          accion: string;
+          live_producto_id?: string | null;
+          producto_id?: string | null;
+          mensaje_id?: string | null;
+          moderador_id?: string | null;
+          invitacion_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          live_id?: string;
+          actor_id?: string;
+          accion?: string;
+          live_producto_id?: string | null;
+          producto_id?: string | null;
+          mensaje_id?: string | null;
+          moderador_id?: string | null;
+          invitacion_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       live_mensajes: {
         Row: {
           id: string;
@@ -537,6 +653,7 @@ export type Database = {
           texto: string;
           /** anon y authenticated no pueden leer usuario_id: usar es_vendedor. */
           es_vendedor: boolean;
+          es_moderador: boolean;
           oculto_en: string | null;
           created_at: string;
         };
@@ -547,6 +664,7 @@ export type Database = {
           autor_nombre: string;
           texto: string;
           es_vendedor?: boolean;
+          es_moderador?: boolean;
           oculto_en?: string | null;
           created_at?: string;
         };
@@ -557,6 +675,7 @@ export type Database = {
           autor_nombre?: string;
           texto?: string;
           es_vendedor?: boolean;
+          es_moderador?: boolean;
           oculto_en?: string | null;
           created_at?: string;
         };
@@ -672,6 +791,62 @@ export type Database = {
       };
     };
     Functions: {
+      crear_invitacion_live: {
+        Args: { p_live_id: string; p_chat: boolean; p_productos: boolean; p_vendido?: boolean; p_nota?: string | null };
+        Returns: Json;
+      };
+      volver_a_sumar_moderador_live: {
+        Args: { p_live_id: string; p_usuario_id: string; p_chat?: boolean | null; p_productos?: boolean | null; p_vendido?: boolean | null; p_nota?: string | null };
+        Returns: Json;
+      };
+      listar_exmoderadores_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
+      anular_invitacion_live: {
+        Args: { p_invitacion_id: string };
+        Returns: Json;
+      };
+      cambiar_permisos_invitacion_live: {
+        Args: { p_invitacion_id: string; p_chat: boolean; p_productos: boolean; p_vendido: boolean };
+        Returns: Json;
+      };
+      cambiar_permisos_moderador_live: {
+        Args: { p_live_id: string; p_usuario_id: string; p_chat: boolean; p_productos: boolean; p_vendido: boolean };
+        Returns: Json;
+      };
+      quitar_moderador_live: {
+        Args: { p_live_id: string; p_usuario_id: string };
+        Returns: Json;
+      };
+      salir_como_moderador_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
+      ver_invitacion_live: {
+        Args: { p_token: string };
+        Returns: Json;
+      };
+      listar_mis_invitaciones_live: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      aceptar_invitacion_live: {
+        Args: { p_token?: string; p_invitacion_id?: string };
+        Returns: Json;
+      };
+      rechazar_invitacion_live: {
+        Args: { p_invitacion_id: string };
+        Returns: Json;
+      };
+      listar_catalogo_moderacion_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
+      listar_productos_moderacion_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
       complete_vendedor_onboarding: {
         Args:
           | {
@@ -897,7 +1072,8 @@ export type Database = {
           p_precio: number;
           p_condicion: CondicionProducto;
           p_foto_path: string;
-          p_descripcion?: string;
+          p_descripcion?: string | null;
+          p_mostrar?: boolean;
         };
         Returns: Json;
       };
@@ -970,6 +1146,7 @@ export type Database = {
       estado_orden: EstadoOrden;
       modalidad_entrega: ModalidadEntrega;
       estado_live: EstadoLive;
+      estado_invitacion_live: EstadoInvitacionLive;
       estado_live_producto: EstadoLiveProducto;
       estado_reserva_live: EstadoReservaLive;
     };

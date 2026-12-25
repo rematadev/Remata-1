@@ -1,5 +1,6 @@
 import type { ClienteLives } from '@/lib/lives/feed/fuente-supabase';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { guardarLiveModeracionMock, mensajesModeracionMock, observarModeracionMock } from '@/lib/lives/moderadores/mock';
 import { crearFuenteEstudioMock } from './fuente-mock';
 import { crearFuenteEstudioSupabase, type AccionesLive } from './fuente-supabase';
 import type { FuenteEstudio } from './types';
@@ -8,5 +9,7 @@ import type { FuenteEstudio } from './types';
 export function crearFuente(userId: string | null, acciones: AccionesLive): FuenteEstudio | null {
   const cliente = createBrowserSupabaseClient();
   if (cliente) return userId ? crearFuenteEstudioSupabase(cliente as unknown as ClienteLives, userId, acciones) : null;
-  return process.env.NODE_ENV === 'production' ? null : crearFuenteEstudioMock({ almacen: window.sessionStorage });
+  return process.env.NODE_ENV === 'production' ? null : crearFuenteEstudioMock({ almacen: window.sessionStorage, moderacion: {
+    guardar: guardarLiveModeracionMock, mensajes: mensajesModeracionMock, observar: observarModeracionMock,
+  } });
 }

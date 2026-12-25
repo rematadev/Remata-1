@@ -53,7 +53,7 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
         <li key={m.id}>
           <b>
             {propios.includes(m.id) ? 'Vos' : m.autorNombre}
-            {m.esVendedor ? ' · vende' : ''}
+            {m.esVendedor ? ' · vende' : m.esModerador ? ' · ayuda' : ''}
           </b>{' '}
           <span>{m.texto}</span>
         </li>

@@ -1,0 +1,232 @@
+import { crearLivesMock, MOCK_LIVE_MUSICA, MOCK_LIVE_ZAPAS } from '@/lib/mocks/lives';
+import type { Live, Mensaje } from '../feed/types';
+import type { Actividad, FuenteModeracion, Invitacion, Miembro } from './fuente';
+import { falloModeracion, nombresPermisos, SIN_PERMISOS, type Permisos } from './modelo';
+
+const CLAVE = 'remata.lives.moderacion.mock';
+const YO = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const MARTIN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const SOFIA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+export const VENDEDOR = 'muestra';
+const CHAT = { ...SIN_PERMISOS, puede_chat: true };
+const VENDIDO = { ...SIN_PERMISOS, puede_vendido: true };
+const NOMBRES: Record<string, string> = { [YO]: 'Diego M.', [MARTIN]: 'Martín A.', [SOFIA]: 'Sofía L.', [VENDEDOR]: 'Vos' };
+
+export const CASOS_INVITACION_MOCK = {
+  pendiente: '1'.repeat(32), usada: '2'.repeat(32), anulada: '3'.repeat(32), terminada: '4'.repeat(32),
+  reserva: '5'.repeat(32), vendedor: '6'.repeat(32), verificar: '7'.repeat(32), ingresar: '8'.repeat(32),
+};
+const LIVE_FINAL = '44444444-4444-4444-8444-444444444444';
+const ahora = () => new Date().toISOString();
+const ok = { ok: true as const };
+type Estado = { lives: Record<string, Live>; baseChat: Record<string, Mensaje[]>; chat: Record<string, Mensaje[]>;
+  ocultos: Record<string, string[]>; miembros: Miembro[]; invitaciones: Invitacion[]; actividad: Actividad[] };
+const muestra = crearLivesMock(Date.now());
+
+function nuevaInvitacion(live: string, permisos: Permisos, destinatario: string | null, token: string | null, nota: string | null): Invitacion {
+  const { puede_chat, puede_productos, puede_vendido } = permisos;
+  return { id: crypto.randomUUID(), live_id: live, destinatario_id: destinatario, token, nota, puede_chat, puede_productos, puede_vendido,
+    estado: 'pendiente', created_at: ahora(), resuelta_en: null };
+}
+function inicial(): Estado {
+  const live = muestra.lives[0];
+  const fin = { ...live, id: LIVE_FINAL, estado: 'finalizado' as const };
+  const t = CASOS_INVITACION_MOCK;
+  const invitaciones: Invitacion[] = [
+    nuevaInvitacion(live.id, CHAT, null, t.pendiente, 'Diego'),
+    { ...nuevaInvitacion(live.id, CHAT, null, t.usada, null), estado: 'aceptada', resuelta_en: ahora() },
+    { ...nuevaInvitacion(live.id, CHAT, null, t.anulada, null), estado: 'anulada', resuelta_en: ahora() },
+    { ...nuevaInvitacion(fin.id, CHAT, null, t.terminada, null), estado: 'caducada', resuelta_en: ahora() },
+    nuevaInvitacion(MOCK_LIVE_MUSICA, CHAT, null, t.reserva, null),
+    nuevaInvitacion(live.id, CHAT, null, t.vendedor, null),
+    nuevaInvitacion(live.id, CHAT, null, t.verificar, null),
+    nuevaInvitacion(live.id, CHAT, null, t.ingresar, null),
+    nuevaInvitacion(MOCK_LIVE_ZAPAS, { ...CHAT, puede_productos: true }, YO, null, null),
+  ];
+  // Las filas dirigidas necesitan IDs estables incluso antes de la primera escritura.
+  invitaciones.forEach((i, k) => { i.id = `55555555-5555-4555-8555-${String(k).padStart(12, '0')}`; });
+  return { lives: Object.fromEntries([...muestra.lives, fin].map((l) => [l.id, l])), baseChat: muestra.mensajes, chat: {}, ocultos: {}, miembros: [], invitaciones, actividad: [] };
+}
+const plantilla = inicial();
+function leer(): Estado {
+  const guardado = window.localStorage.getItem(CLAVE);
+  return guardado ? JSON.parse(guardado) as Estado : structuredClone(plantilla);
+}
+function guardar(e: Estado, id: string) {
+  window.localStorage.setItem(CLAVE, JSON.stringify(e));
+  window.dispatchEvent(new CustomEvent(CLAVE, { detail: id }));
+}
+function disponibles(e: Estado, id: string) {
+  return [...(e.baseChat[id] ?? []), ...(e.chat[id] ?? [])].filter((m) =>
+    !e.lives[id]?.mensajesOcultos.includes(m.id) && !e.ocultos[id]?.includes(m.id)).slice(-50);
+}
+export const mensajesModeracionMock = (id: string) => disponibles(leer(), id);
+export function ocultosModeracionMock(id: string) {
+  const e = leer();
+  return [...(e.lives[id]?.mensajesOcultos ?? []), ...(e.ocultos[id] ?? [])];
+}
+export function guardarMensajeCompradorMock(id: string, mensaje: Mensaje) {
+  const e = leer();
+  if (!e.lives[id]) return;
+  (e.chat[id] ??= []).push({ ...mensaje, esModerador: mensaje.autorNombre === 'Vos' && Boolean(miembroActivo(e, id, YO)?.puede_chat) });
+  guardar(e, id);
+}
+export const moderaMock = (id: string) => miembroActivo(leer(), id, YO) !== undefined;
+export const livesModeracionMock = () => Object.values(leer().lives).filter((l) => l.vendedorId === VENDEDOR);
+export function guardarLiveModeracionMock(live: Live, chat: Mensaje[]) {
+  const e = leer();
+  e.lives[live.id] = { ...live, vendedorNombre: 'Valeria Rojas', poster: live.poster ?? muestra.lives[0].poster };
+  e.baseChat[live.id] = chat;
+  if (live.estado === 'finalizado') e.invitaciones.forEach((i) => {
+    if (i.live_id === live.id && i.estado === 'pendiente') resolver(i, 'caducada');
+  });
+  guardar(e, live.id);
+}
+export function observarModeracionMock(id: string, cambiar: () => void) {
+  const local = (e: Event) => { if (e instanceof CustomEvent && e.detail === id) cambiar(); };
+  const otra = (e: StorageEvent) => { if (e.key === CLAVE) cambiar(); };
+  window.addEventListener(CLAVE, local);
+  window.addEventListener('storage', otra);
+  return () => { window.removeEventListener(CLAVE, local); window.removeEventListener('storage', otra); };
+}
+function miembroActivo(e: Estado, live: string, persona: string) {
+  if (!e.lives[live] || e.lives[live].estado === 'finalizado') return undefined;
+  return e.miembros.find((m) => m.live_id === live && m.usuario_id === persona && !m.quitado_en);
+}
+function seguir(e: Estado, id: string, actor: string, accion: string, persona: string | null = null, invitacion: string | null = null) {
+  e.actividad.unshift({ id: crypto.randomUUID(), live_id: id, actor_id: actor, accion, moderador_id: persona,
+    invitacion_id: invitacion, created_at: ahora(), live_producto_id: null, producto_id: null, mensaje_id: null });
+  guardar(e, id);
+}
+const errorEstado = { pendiente: null, aceptada: 'INVITACION_USADA', anulada: 'INVITACION_ANULADA',
+  rechazada: 'INVITACION_RECHAZADA', caducada: 'INVITACION_CADUCADA' };
+function resolver(i: Invitacion, estado: Invitacion['estado']) { i.estado = estado; i.resuelta_en = ahora(); }
+
+export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId: string) => boolean = () => false): FuenteModeracion {
+  const previos = [ { usuario_id: YO, nombre: NOMBRES[YO], ...CHAT }, { usuario_id: MARTIN, nombre: NOMBRES[MARTIN], ...CHAT },
+    { usuario_id: SOFIA, nombre: NOMBRES[SOFIA], ...VENDIDO } ];
+  const publica = (e: Estado, i: Invitacion) => {
+    const l = e.lives[i.live_id];
+    return { estado: i.estado, vendedor_nombre: l.vendedorNombre, live_titulo: l.titulo, live_estado: l.estado,
+      puede_chat: i.puede_chat, puede_productos: i.puede_productos, puede_vendido: i.puede_vendido };
+  };
+  return {
+    async gestion(id) {
+      const e = leer();
+      return { miembros: e.miembros.filter((m) => m.live_id === id), invitaciones: e.invitaciones.filter((i) => i.live_id === id && i.estado === 'pendiente'),
+        actividad: e.actividad.filter((a) => a.live_id === id).slice(0, 30), previos, nombres: NOMBRES };
+    },
+    async dirigidas() {
+      const e = leer();
+      return e.invitaciones.filter((i) => i.destinatario_id === YO && i.estado === 'pendiente' && e.lives[i.live_id].estado !== 'finalizado')
+        .map((i) => ({ ...publica(e, i), invitacion_id: i.id, live_id: i.live_id }));
+    },
+    async moderando(id) { return moderaMock(id); },
+    async ayuda(id) {
+      const e = leer();
+      const l = e.lives[id];
+      const miembro = e.miembros.find((m) => m.live_id === id && m.usuario_id === YO) ?? null;
+      return { miembro, live: l && miembro && !miembro.quitado_en ? { id, titulo: l.titulo, vendedor: l.vendedorNombre, estado: l.estado,
+        playback: l.playbackUrl, poster: l.poster } : null, mensajes: miembro?.puede_chat && !miembro.quitado_en ? disponibles(e, id) : [] };
+    },
+    async ver(token) {
+      const e = leer();
+      const i = e.invitaciones.find((x) => x.token === token);
+      return i ? { ok: true, ...publica(e, i) } : falloModeracion('INVITACION_NO_ENCONTRADA');
+    },
+    async aceptar(clave) {
+      const e = leer();
+      const i = e.invitaciones.find((x) => 'token' in clave ? x.token === clave.token : x.id === clave.id && x.destinatario_id === YO);
+      if (!i) return falloModeracion('INVITACION_NO_ENCONTRADA');
+      if (errorEstado[i.estado]) return falloModeracion(errorEstado[i.estado] ?? undefined);
+      if (i.token === CASOS_INVITACION_MOCK.verificar) return falloModeracion('NO_VERIFICADO');
+      if (i.token === CASOS_INVITACION_MOCK.vendedor) return falloModeracion('MODERADOR_ES_VENDEDOR');
+      const m = e.miembros.find((x) => x.live_id === i.live_id && x.usuario_id === YO);
+      if (m && !m.quitado_en) return falloModeracion('MODERADOR_YA_ACTIVO');
+      if (m?.quitado_en && i.created_at <= m.quitado_en) return falloModeracion('INVITACION_ANTERIOR_A_BAJA');
+      if (i.token === CASOS_INVITACION_MOCK.reserva || reservaAbierta(i.live_id)) return falloModeracion('MODERADOR_CON_RESERVA');
+      const fila = { id: m?.id ?? crypto.randomUUID(), live_id: i.live_id, usuario_id: YO, alta_en: ahora(), quitado_en: null,
+        puede_chat: i.puede_chat, puede_productos: i.puede_productos, puede_vendido: i.puede_vendido };
+      if (m) Object.assign(m, fila); else e.miembros.push(fila);
+      resolver(i, 'aceptada');
+      e.invitaciones.filter((x) => x.live_id === i.live_id && x.destinatario_id === YO && x.estado === 'pendiente').forEach((x) => resolver(x, 'anulada'));
+      seguir(e, i.live_id, YO, 'moderador_alta', YO, i.id);
+      return { ok: true, live_id: i.live_id };
+    },
+    async rechazar(id) {
+      const e = leer();
+      const i = e.invitaciones.find((x) => x.id === id && x.destinatario_id === YO);
+      if (!i) return falloModeracion('INVITACION_NO_ENCONTRADA');
+      if (errorEstado[i.estado]) return falloModeracion(errorEstado[i.estado] ?? undefined);
+      resolver(i, 'rechazada');
+      seguir(e, i.live_id, YO, 'invitacion_rechazada', YO, id);
+      return ok;
+    },
+    async gestionar(id, a) {
+      const e = leer();
+      if (!esVendedor || !e.lives[id]) return falloModeracion('LIVE_NO_ENCONTRADO');
+      if (e.lives[id].estado === 'finalizado') return falloModeracion('ESTADO_LIVE');
+      if ('permisos' in a && a.permisos && !nombresPermisos(a.permisos).length) return falloModeracion('PERMISOS_REQUERIDOS');
+      if (a.tipo === 'crear' || a.tipo === 'volver') {
+        const nota = a.tipo === 'crear' ? a.nota : '';
+        const destino = a.tipo === 'volver' ? a.usuario : null;
+        const previo = previos.find((p) => p.usuario_id === destino);
+        if (destino && !previo) return falloModeracion('MODERADOR_SIN_HISTORIAL');
+        if (destino && miembroActivo(e, id, destino)) return falloModeracion('MODERADOR_YA_ACTIVO');
+        if (destino && e.invitaciones.some((i) => i.live_id === id && i.destinatario_id === destino && i.estado === 'pendiente'))
+          return falloModeracion('INVITACION_YA_PENDIENTE');
+        if ([...nota].length > 60) return falloModeracion('NOTA_INVALIDA');
+        const permisos = a.permisos ?? { ...SIN_PERMISOS, puede_chat: previo?.puede_chat ?? false, puede_productos: previo?.puede_productos ?? false };
+        if (!nombresPermisos(permisos).length) return falloModeracion('PERMISOS_REQUERIDOS');
+        const token = destino ? null : crypto.randomUUID().replaceAll('-', '');
+        const i = nuevaInvitacion(id, permisos, destino, token, nota.trim() || null);
+        e.invitaciones.unshift(i);
+        seguir(e, id, VENDEDOR, 'invitacion_creada', destino, i.id);
+        return { ok: true, token: token ?? undefined };
+      }
+      if (a.tipo === 'anular' || a.tipo === 'permisos_invitacion') {
+        const i = e.invitaciones.find((x) => x.id === a.id && x.live_id === id);
+        if (!i || (a.tipo === 'permisos_invitacion' && !i.destinatario_id)) return falloModeracion('INVITACION_NO_ENCONTRADA');
+        if (errorEstado[i.estado]) return falloModeracion(errorEstado[i.estado] ?? undefined);
+        if (a.tipo === 'anular') resolver(i, 'anulada'); else Object.assign(i, a.permisos);
+        seguir(e, id, VENDEDOR, a.tipo === 'anular' ? 'invitacion_anulada' : 'invitacion_permisos', i.destinatario_id, i.id);
+      } else {
+        const m = miembroActivo(e, id, a.usuario);
+        if (!m) return falloModeracion('MODERADOR_NO_ENCONTRADO');
+        if (a.tipo === 'quitar') m.quitado_en = ahora(); else Object.assign(m, a.permisos);
+        seguir(e, id, VENDEDOR, a.tipo === 'quitar' ? 'moderador_baja' : 'moderador_permisos', a.usuario);
+      }
+      return ok;
+    },
+    async salir(id) {
+      const e = leer();
+      const m = miembroActivo(e, id, YO);
+      if (!m) return falloModeracion('MODERADOR_NO_ENCONTRADO');
+      m.quitado_en = ahora();
+      seguir(e, id, YO, 'moderador_salida', YO);
+      return ok;
+    },
+    async enviar(id, texto) {
+      const e = leer();
+      const limpio = texto.trim();
+      if (e.lives[id]?.estado !== 'en_vivo') return falloModeracion('LIVE_NO_ACTIVO');
+      if (!miembroActivo(e, id, YO)?.puede_chat) return falloModeracion('MODERADOR_NO_ENCONTRADO');
+      if (!limpio || [...limpio].length > 200) return falloModeracion('MENSAJE_INVALIDO');
+      const chat = (e.chat[id] ??= []);
+      if (chat.filter((m) => Date.now() - Date.parse(m.creadoEn) < 10_000).length >= 5) return falloModeracion('LIMITE_MENSAJES');
+      chat.push({ id: crypto.randomUUID(), esVendedor: false, esModerador: true, autorNombre: NOMBRES[YO], texto: limpio, creadoEn: ahora() });
+      guardar(e, id);
+      return ok;
+    },
+    async ocultar(id, mensajeId) {
+      const e = leer();
+      const m = disponibles(e, id).find((x) => x.id === mensajeId);
+      if (!m || !miembroActivo(e, id, YO)?.puede_chat) return falloModeracion('MENSAJE_NO_ENCONTRADO');
+      if (m.esVendedor) return falloModeracion('MENSAJE_DEL_VENDEDOR');
+      (e.ocultos[id] ??= []).push(mensajeId);
+      seguir(e, id, YO, 'mensaje_ocultado');
+      return ok;
+    },
+    suscribir: (id, _alcance, fn) => observarModeracionMock(id, fn),
+  };
+}
