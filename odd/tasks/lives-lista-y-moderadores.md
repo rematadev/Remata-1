@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **en curso**, T3 hecha; T1b, T4 y T7 esperan D1, D5 y D6 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **en curso**, T3 y T1b hechas; sigue T4 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -29,7 +29,7 @@ Estado: **en curso**, T3 hecha; T1b, T4 y T7 esperan D1, D5 y D6 (planificado el
 La lista va primero porque sirve sin ayuda y el moderador de productos trabaja sobre ella.
 
 - [x] T1 · P2, P3 · Diseño de la lista en `design/lives-lista/`: preparación, estudio ("Ahora", "Siguientes", "Ya pasaron") y comprador ("Próximamente")
-- [ ] T1b · P1, P4 · Diseño de la pantalla del moderador, después de D1, D5 y D6
+- [x] T1b · P1, P4 · Diseño en `design/lives-moderadores/`: invitar y dar permisos, aceptar la invitación y pantalla del moderador
 - [x] T2 · P2, P3 · Base: orden de la lista, pasar al siguiente, volver a mostrar, reordenar y quitar; descripción en la carga rápida; pgTAP
 - [x] T3 · P2, P3 · Estudio: armar y ordenar la lista antes y durante el vivo, botón "Pasar al siguiente", editar y quitar
 - [ ] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
@@ -38,14 +38,14 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - [ ] T7 · P4 · Marcar vendido por un moderador, según la respuesta a D1
 - [ ] T8 · todo · Recorrido completo con vendedor, moderadores y comprador; documentación (`docs/lives.md`, `CLAUDE.md`, `DECISIONS.md`)
 
-## Decisiones del usuario (pendientes: D1, D5, D6)
+## Decisiones del usuario
 
-- D1: ¿un moderador puede marcar vendido? No se deshace, y el dinero llega a la cuenta del vendedor. Propuesta: solo si el vendedor le da ese permiso.
+- D1 (**decidido** 2026-12-25): un moderador puede marcar vendido solo si el vendedor le da ese permiso.
 - D2 (**decidido** 2026-12-24): se pasa al siguiente cuando alguien toca "Comprar". Si no paga, el producto vuelve a la lista.
 - D3 (**decidido** 2026-12-24): el siguiente entra solo tras unos segundos; el vendedor puede frenarlo o adelantarlo.
 - D4 (**decidido** 2026-12-24): los siguientes se ven como "Próximamente" y se compran recién cuando salen. Cambia lo de hoy.
-- D5: ¿máximo 2 moderadores en total o 2 de cada tipo? ¿Una persona puede tener los dos permisos? Propuesta: 2 en total, con permisos combinables.
-- D6: ¿el permiso vale para un live o para todos los del vendedor? Propuesta: un live.
+- D5 (**decidido** 2026-12-25): sin límite de moderadores. Los permisos se combinan en una misma persona.
+- D6 (**decidido** 2026-12-25, el usuario lo dejó a criterio del agente): el permiso vale para un live y termina con él. El vendedor puede volver a sumar con un toque a quien ya lo ayudó.
 
 ## Reglas de la lista (aprobadas el 2026-12-25 con el diseño)
 
@@ -54,6 +54,17 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - Un producto que ya salió y no se vendió se puede seguir comprando: solo los que no salieron esperan su turno.
 - El orden se cambia con botones de subir y bajar, que sirven con el dedo y con teclado.
 - Comprar un producto que ya pasó no mueve el que está en pantalla.
+
+## Reglas de los moderadores (aprobadas el 2026-12-25 con el diseño)
+
+- Tres permisos separados: "Chat", "Productos" y "Marcar vendido". Este último empieza apagado y avisa que no se deshace y que la plata llega a la cuenta del vendedor.
+- Se invita con un enlace para compartir. Cada enlace sirve para una persona y deja de servir al aceptarlo, al anularlo o al terminar el live.
+- A quien ya ayudó en otro live se lo suma sin enlace: ve la invitación en `/lives` y la acepta.
+- El vendedor puede cambiar permisos o quitar a un moderador en cualquier momento, también al aire. El cambio vale al instante.
+- El moderador de productos agrega, edita, quita y ordena. Qué sale en pantalla lo decide solo el vendedor.
+- El vendedor ve quién hizo cada cambio.
+- Cada invitación puede llevar una nota opcional, "¿Para quién es?", que solo ve el vendedor.
+- El moderador no puede comprar en ese live mientras ayuda.
 
 ## Propuestas del agente, sin confirmar
 
@@ -73,3 +84,5 @@ Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue 
 - 2026-12-25: el usuario vio las pantallas y las reglas y respondió "Está perfecto". T1 cerrada. También se actualiza `design/system.md` con los tokens actuales.
 - 2026-12-25: T2 hecha en `20261227100000_lives_lista.sql` y `38_lives_lista.test.sql`. pgTAP completo: 38 archivos, 1084 pruebas, en una base temporal aparte (`Seminario` ocupa los puertos locales). Decisiones: quitar es una marca (`quitado_en`), porque las reservas apuntan a la fila; un producto quitado ya se puede publicar como subasta aunque el live siga abierto; si no se paga y el producto sigue en pantalla, se queda ahí disponible en vez de ir al final. En la revisión se reprodujo un bloqueo mutuo entre `vencer_reservas_live` y una compra, y se corrigió salteando las reservas ocupadas. No se probó Realtime de punta a punta: queda para T8.
 - 2026-12-25: T3 hecha, comprador y estudio. Se recorrió con datos de muestra en Chrome a 320 y 390 px: armar, ordenar, abrir editar y quitar, salir en vivo, pase automático y "Esperar". En ese recorrido el aviso del pase quedaba fuera de la vista al desplazar el panel o con la lista abierta; ahora queda siempre visible. El panel de cobros sigue como estaba, sin pasar a la hoja del prototipo. `vencer_reservas_live` conserva el permiso público que ya tenía desde `20261223130000_lives_reservas.sql`. No se probó contra Supabase real ni en un teléfono: queda para T8.
+- 2026-12-25: el usuario respondió D1 ("Si"), D5 ("Sin límite") y D6 ("Lo que veas más conveniente en tu lógica"). Empieza T1b.
+- 2026-12-25: T1b aprobada por el usuario en `design/lives-moderadores/`, con el campo "¿Para quién es?" agregado. Recorrida en Chrome a 320, 390 y 1280 px.

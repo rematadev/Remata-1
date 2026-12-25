@@ -1,0 +1,28 @@
+{
+  "title": "Moderadores de un live",
+  "brief": "Un recorrido para invitar a alguien a ayudar, aceptar la invitación y trabajar en el live con permisos separados.",
+  "feature": "odd/tasks/lives-lista-y-moderadores.md",
+  "artboards": [
+    {
+      "file": "01-invitar-moderadores.html",
+      "title": "Invitar y gestionar moderadores",
+      "tradeoff": "Deja el estudio a la vista y reúne permisos, invitaciones y actividad en una hoja desplazable.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-aceptar-invitacion.html",
+      "title": "Aceptar la invitación",
+      "tradeoff": "Muestra qué se puede hacer antes de aceptar y da un próximo paso cuando no se puede entrar.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-moderador.html",
+      "title": "Ayudar en el live",
+      "tradeoff": "Mantiene el video arriba y deja a mano solo las tareas permitidas, sin controles de transmisión.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="es-BO">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ayudar en el live · Remata</title><style>
+:root{
+  --color-remata-ink:#0F172A;--color-remata-secondary:#334155;--color-remata-white:#FFFFFF;
+  --color-remata-accent:#761B36;--color-remata-accent-hover:#59142A;--color-remata-surface-ice:#E1EBF5;
+  --color-remata-surface-muted:#F4F6F7;--color-remata-surface-soft:#E9EEF1;--color-remata-line:#DCE3E7;
+  --color-remata-red-live:#A31D48;
+  --font-display:'Playfair Display',Georgia,serif;--font-body:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --shadow-card:0 8px 32px rgba(15,23,42,.09);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--color-remata-surface-soft);scroll-padding:1rem}
+body{margin:0;color:var(--color-remata-ink);font:1rem/1.4 var(--font-body)}
+h1,h2,h3,p,ol,ul,figure{margin:0}
+h1,h2,h3{font-family:var(--font-body);font-weight:700;line-height:1.2;letter-spacing:-.015em}
+h1{font-size:2rem}h2{font-size:1.35rem}h3{font-size:1.07rem}
+ol,ul{padding:0;list-style:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--color-remata-ink);outline-offset:2px;box-shadow:0 0 0 2px var(--color-remata-white)}
+[hidden]{display:none!important}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app{max-width:30rem;min-width:0;min-height:100dvh;margin:auto;background:var(--color-remata-surface-muted)}
+.stack{display:grid;gap:.75rem;min-width:0}.flow{display:grid;gap:.5rem;min-width:0}
+.bar,.pair{display:flex;align-items:center;gap:.5rem;min-width:0}.bar{justify-content:space-between;flex-wrap:wrap}
+.pair>*{min-width:0}.row-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-width:44px;min-height:44px;padding:.5rem .85rem;border:1.5px solid var(--color-remata-secondary);border-radius:9999px;background:var(--color-remata-white);color:var(--color-remata-ink);font-size:.875rem;font-weight:700;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.btn:hover:not([aria-disabled=true]):not(:disabled){text-decoration:underline;text-underline-offset:.2em}
+.pri{background:var(--color-remata-accent);border-color:var(--color-remata-accent);color:var(--color-remata-white)}
+.pri:hover:not([aria-disabled=true]):not(:disabled),.strong:hover:not([aria-disabled=true]):not(:disabled){background:var(--color-remata-accent-hover)}
+.strong{background:var(--color-remata-accent);border-color:var(--color-remata-accent);color:var(--color-remata-white)}
+.dark{background:var(--color-remata-ink);border-color:var(--color-remata-white);color:var(--color-remata-white)}
+.btn[aria-disabled=true],.btn:disabled{color:var(--color-remata-secondary);background:var(--color-remata-surface-muted);border-color:var(--color-remata-secondary);cursor:default}
+.ico{padding:.4rem;flex:0 0 44px;width:44px}
+.icon{width:1.15rem;height:1.15rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{font-size:.71rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--color-remata-accent)}
+.meta{color:var(--color-remata-secondary);font-size:.82rem;overflow-wrap:anywhere}
+.price{font:750 1.18rem/1.2 var(--font-body);color:var(--color-remata-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag,.live{display:inline-flex;align-items:center;gap:.35rem;width:max-content;max-width:100%;border-radius:9999px;padding:.2rem .55rem;font-size:.73rem;font-weight:800;line-height:1.3}
+.tag{background:var(--color-remata-surface-soft);color:var(--color-remata-accent)}
+.live{background:var(--color-remata-red-live);color:var(--color-remata-white)}
+.live::before{content:'';border-radius:50%;width:.42rem;height:.42rem;background:currentColor}
+.num{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--color-remata-surface-soft);color:var(--color-remata-accent);font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums}
+.thumb{display:grid;place-items:center;overflow:hidden;flex:0 0 48px;width:48px;height:48px;background:var(--color-remata-surface-soft);border-radius:.65rem}
+.thumb svg,.thumb img{width:100%;height:100%;object-fit:cover}
+.item-copy{flex:1;min-width:0;overflow-wrap:anywhere}.item-copy h3{line-height:1.15}
+.surface{background:var(--color-remata-white);border-radius:1.25rem;padding:.75rem;box-shadow:var(--shadow-card)}
+.list>li{padding:.65rem 0;border-bottom:1px solid var(--color-remata-line);min-width:0}
+.list>li:last-child{border-bottom:0}
+.managed>.row-actions{margin-top:.45rem}
+.notice{border:1px solid var(--color-remata-secondary);border-radius:1.25rem;background:var(--color-remata-surface-ice);padding:.65rem .75rem;font-size:.875rem;overflow-wrap:anywhere}
+.error{font-weight:650;color:var(--color-remata-red-live);font-size:.875rem}
+.field{display:grid;gap:.3rem;font-size:.875rem;font-weight:700;min-width:0}
+input,textarea,select{display:block;width:100%;min-width:0;min-height:44px;padding:.5rem .7rem;border:1.5px solid var(--color-remata-secondary);border-radius:.8rem;background:var(--color-remata-white);font-size:1rem;font-weight:400}
+input::placeholder,textarea::placeholder{color:var(--color-remata-secondary);opacity:1}
+textarea{resize:vertical;min-height:5rem}
+.photo-preview{display:block;width:100%;height:6rem;object-fit:contain;background:var(--color-remata-surface-soft);border-radius:.75rem}
+.stage{position:relative;background:var(--color-remata-ink);color:var(--color-remata-white);isolation:isolate}
+.scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage-top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.65rem .75rem;z-index:1}
+.scene-label{display:inline-block;background:var(--color-remata-ink);color:var(--color-remata-white);border-radius:9999px;padding:.24rem .6rem;font-size:.72rem;font-weight:700}
+dialog{position:fixed;inset:auto 0 0;width:min(100%,30rem);max-width:none;max-height:85dvh;margin:0 auto;padding:0;border:0;border-radius:2rem 2rem 0 0;background:var(--color-remata-white);color:var(--color-remata-ink);box-shadow:var(--shadow-card);overscroll-behavior:contain;scroll-padding:4.5rem 0 1rem}
+dialog::backdrop{background:color-mix(in srgb,var(--color-remata-ink) 66%,transparent)}
+.sheet-head{position:sticky;top:0;z-index:2;padding:.65rem 1rem .5rem;background:var(--color-remata-white);border-bottom:1px solid var(--color-remata-line);flex-wrap:nowrap}
+.sheet-head h2{overflow-wrap:anywhere}
+.sheet-body{padding:.75rem 1rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:1rem}
+.sheet-body section{min-width:0}
+.sheet-body section+section{border-top:1px solid var(--color-remata-line);padding-top:.75rem}
+.compose{display:flex;gap:.5rem;align-items:center;min-width:0}
+.compose input{flex:1;border-radius:9999px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.studio{height:100dvh;display:grid;grid-template-rows:minmax(13rem,36dvh) minmax(0,1fr);background:var(--color-remata-white)}
+.studio .stage{min-height:0}
+.stage-heading{display:grid;gap:.25rem;justify-items:start}
+.stage .scene-label{margin-top:.05rem}
+.tools{position:absolute;top:4.25rem;right:.75rem;display:grid;gap:.35rem}
+.tools .btn[aria-pressed=true]{background:var(--color-remata-red-live)}
+.chatlog{display:grid;gap:.3rem;max-height:min(7.25rem,42%);overflow:auto;overscroll-behavior:contain;padding:.25rem}
+.stage .chatlog{position:absolute;bottom:.4rem;left:.5rem;right:3.75rem}
+.chatlog li{display:flex;align-items:center;gap:.4rem;justify-content:space-between;min-width:0;padding:0 .4rem 0 .6rem;border-radius:.75rem;background:var(--color-remata-ink);color:var(--color-remata-white);font-size:.79rem}
+.chatlog p{overflow-wrap:anywhere;min-width:0}
+.chatlog button{min-width:44px;min-height:44px;background:none;color:inherit;border:0;text-decoration:underline;border-radius:.65rem;font-size:.75rem}
+.panel{overflow:auto;overscroll-behavior:contain;padding:0 .75rem max(1rem,env(safe-area-inset-bottom));scroll-padding:4.5rem 0 1rem;min-width:0}
+.seller-compose{position:sticky;top:0;z-index:2;margin:0 -.75rem;padding:.6rem .75rem;background:var(--color-remata-white);border-bottom:1px solid var(--color-remata-line)}
+.body-content{padding:.65rem 0;display:grid;gap:.7rem;min-width:0}
+.now-card{background:var(--color-remata-surface-muted);border:1px solid var(--color-remata-line);box-shadow:none;padding:.65rem .75rem}
+.now-card .price{margin-top:.2rem}
+.follow{border-top:1px solid var(--color-remata-line);padding-top:.5rem}
+.follow b{overflow-wrap:anywhere}
+.advance-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.pay-link{justify-content:space-between}
+.strip{display:flex;gap:.45rem;overflow-x:auto;padding:.25rem .3rem .4rem;min-width:0;overscroll-behavior-inline:contain}
+.strip li{flex:0 0 6.5rem;display:grid;min-width:0}
+.strip .btn,.tile{min-height:76px;display:grid;align-content:center;justify-items:center;gap:.15rem;padding:.45rem .28rem;border-radius:1rem;text-align:center;overflow-wrap:anywhere}
+.tile{background:var(--color-remata-surface-muted);color:var(--color-remata-ink);font-size:.75rem;border:1px solid var(--color-remata-line)}
+.tile[aria-current=true]{border-color:var(--color-remata-accent);background:var(--color-remata-surface-soft)}
+.tile .thumb{height:32px;width:36px}
+.history-row .row-actions{margin-top:.35rem}
+.price-row{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .5rem;margin-top:.15rem}
+@media(max-height:550px){.studio{height:auto;min-height:100dvh;grid-template-rows:14rem auto}.panel{overflow:visible}.seller-compose{position:static}}
+.body-content:has(#reserve-alert:not([hidden]) #reserve-actions:not([hidden])) #advance{display:none}
+
+.app,dialog{overflow-wrap:anywhere}
+a.btn{text-decoration:none}
+.sample{border-top:1px solid var(--color-remata-line);padding:.75rem 0;margin-top:.2rem}
+.sample .btn{font-weight:600}
+.section-copy{display:grid;gap:.25rem;min-width:0}
+.kicker{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+
+.stage .chatlog{right:.5rem}
+.chatlog button{flex:none;white-space:nowrap;padding-inline:.35rem}
+.stage .chatlog button:focus-visible,.stage-top button:focus-visible{outline-color:var(--color-remata-white);box-shadow:0 0 0 2px var(--color-remata-ink)}
+.studio .stage-top{align-items:flex-start}
+.studio .panel{background:var(--color-remata-white)}
+.work-heading h1{font-size:clamp(1.45rem,6vw,1.85rem)}
+.work-heading{padding:.18rem 0}
+.access-note{padding:.65rem .75rem;background:var(--color-remata-surface-ice);border:1px solid var(--color-remata-secondary);border-radius:.9rem;font-size:.875rem}
+.access-note:empty,.result-note:empty{display:none}
+.result-note{font-size:.875rem;color:var(--color-remata-secondary)}
+.sample-fields{display:grid;gap:.4rem}
+.final-card{margin-top:.35rem;padding:1rem}
+.history-row .meta{margin-top:.2rem}
+.studio.off-stage{grid-template-rows:minmax(0,1fr)}
+</style></head><body>
+<svg width="0" height="0" class="sr" aria-hidden="true"><defs><symbol id="ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="ico-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="ico-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="ico-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol><symbol id="ico-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol><symbol id="ico-send" viewBox="0 0 24 24"><path d="m4 12 16-8-5 16-3-7-8-1Z"/></symbol><symbol id="ico-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></symbol><symbol id="ico-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></symbol><symbol id="ico-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="ico-next" viewBox="0 0 24 24"><path d="M4 12h13m-5-5 5 5-5 5m8-6v12" transform="translate(0 -1)"/></symbol><symbol id="ico-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6"/></symbol><symbol id="art-sillon" viewBox="0 0 100 100"><path d="M22 46V30q0-12 12-12h32q12 0 12 12v16" fill="#154B70"/><rect x="12" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="72" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="24" y="52" width="52" height="22" rx="6" fill="#1E5F8C"/><path d="M26 76v10M74 76v10" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/></symbol><symbol id="art-lampara" viewBox="0 0 100 100"><path d="M34 16h32l12 30H22z" fill="#E1EBF5" stroke="#334155" stroke-width="2"/><path d="M50 46v34" stroke="#334155" stroke-width="5"/><ellipse cx="50" cy="84" rx="20" ry="6" fill="#334155"/></symbol><symbol id="art-mesa" viewBox="0 0 100 100"><rect x="10" y="36" width="80" height="11" rx="4" fill="#59142A"/><path d="M20 47v36M80 47v36M20 66h60" stroke="#59142A" stroke-width="6" stroke-linecap="round"/></symbol><symbol id="art-guitarra" viewBox="0 0 100 100"><path d="M50 8v44" stroke="#334155" stroke-width="7"/><rect x="43" y="4" width="14" height="12" rx="3" fill="#0F172A"/><path d="M50 44c-16 0-17 12-13 20-14 6-10 30 13 30s27-24 13-30c4-8 3-20-13-20z" fill="#761B36"/><circle cx="50" cy="66" r="7" fill="#0F172A"/></symbol><symbol id="art-foto" viewBox="0 0 100 100"><rect x="20" y="26" width="60" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="m23 65 17-17 12 12 9-8 16 16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="63" cy="42" r="4" fill="currentColor"/></symbol></defs></svg>
+
+<main class="app studio" aria-label="Ayuda en el live de Valeria Rojas">
+  <section class="stage" id="stage" aria-label="Vista de la transmisión">
+    <svg class="scene" viewBox="0 0 390 310" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Vista ilustrada de Valeria en el live"><rect width="390" height="310" fill="#64748B"/><g transform="translate(48 -97) scale(.75)">
+<rect width="390" height="844" fill="#64748B"/><rect y="600" width="390" height="244" fill="#334155"/>
+<g opacity=".55"><rect x="22" y="150" width="112" height="9" fill="#0F172A"/><rect x="36" y="104" width="20" height="46" fill="#E1EBF5"/><rect x="60" y="116" width="15" height="34" fill="#761B36"/><rect x="80" y="110" width="24" height="40" fill="#DCE3E7"/><rect x="280" y="120" width="86" height="112" rx="4" fill="#E9EEF1"/><path d="M280 206l30-34 22 22 14-12 20 24v26h-86z" fill="#154B70"/></g>
+<path d="M88 640q-6-206 62-240 45-20 90 0 68 34 62 240z" fill="#E1EBF5"/>
+<rect x="172" y="330" width="46" height="70" rx="20" fill="#B97A56"/>
+<path d="M128 300q-8-102 67-102t67 102q2 60-14 78-8-60-22-82-40 6-72-8-8 44-14 90-14-26-12-78z" fill="#2A1A14"/>
+<ellipse cx="195" cy="290" rx="47" ry="58" fill="#C98B66"/><path d="M148 276q10-50 50-50t46 50q-30 4-50-18-14 18-46 18z" fill="#2A1A14"/>
+<circle cx="177" cy="292" r="4.5" fill="#0F172A"/><circle cx="213" cy="292" r="4.5" fill="#0F172A"/><path d="M178 318q17 14 34 0" stroke="#0F172A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<svg x="85" y="405" width="220" height="220" viewBox="0 0 100 100"><use href="#art-sillon" class="scene-product"/></svg>
+<ellipse cx="96" cy="530" rx="20" ry="16" fill="#C98B66"/><ellipse cx="294" cy="530" rx="20" ry="16" fill="#C98B66"/></g></svg>
+    <header class="stage-top"><div class="stage-heading"><span class="live" id="live-state">En vivo</span><span class="scene-label">Video de Valeria · Muestra</span></div><button class="btn" id="exit" data-action="exit">Salir</button></header>
+    <ul class="chatlog" id="chat" data-need="chat" aria-label="Chat del live" tabindex="0"><li><p><b>Carla M.</b> ¿Entregás en el Plan 3000?</p><button data-action="hide-message" aria-label="Ocultar mensaje de Carla M.">Ocultar</button></li></ul>
+  </section>
+  <div class="panel">
+    <form class="compose seller-compose" id="compose" data-need="chat"><label class="sr" for="message">Mensaje para el chat</label><input id="message" maxlength="200" placeholder="Escribí en el chat…" enterkeyhint="send" autocomplete="off" required><button class="btn ico strong" aria-label="Enviar mensaje"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-send"/></svg></button></form>
+    <div class="body-content">
+      <header class="section-copy work-heading" id="identity"><p class="eyebrow">Hallazgos para tu casa</p><h1>Estás ayudando a Valeria</h1><p class="meta" id="permission-summary"></p></header>
+      <p class="access-note" id="access-status" role="status" aria-atomic="true" tabindex="-1"></p>
+      <p class="notice" id="waiting" hidden>El live todavía no empezó. <span id="waiting-tip"></span></p>
+      <p class="result-note" id="product-status" data-need="products" role="status" aria-atomic="true"></p>
+      <section class="surface now-card stack" id="product-tools" data-need="products" aria-labelledby="products-title">
+        <div class="section-copy"><h2 id="products-title">Productos del live</h2><p class="meta">Valeria decide qué sale en pantalla.</p></div>
+        <div class="flow"><p class="eyebrow">Ahora</p><div id="current-product"></div></div>
+        <div class="row-actions"><button class="btn pri" id="product-list" data-action="list">Ver lista</button><button class="btn" id="add" data-action="add"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-plus"/></svg>Agregar</button><button class="btn" id="new-product" data-action="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-camera"/></svg>Cargar nuevo</button></div>
+      </section>
+      <section class="surface now-card flow" data-need="payments" aria-labelledby="payment-tools-title">
+        <h2 id="payment-tools-title">Pagos para confirmar</h2><button class="btn pay-link" id="payments" data-action="payments"></button>
+      </section>
+      <section id="final" class="surface stack final-card" hidden><div class="section-copy"><p class="eyebrow">Hallazgos para tu casa</p><h1 id="exit-title" tabindex="-1"></h1></div><p id="exit-copy"></p><button class="btn pri" id="go-lives" data-action="lives">Volver a Lives</button></section>
+      <aside class="sample stack" aria-label="Controles de muestra">
+        <div class="sample-fields"><label class="field" for="sample-permissions">Muestra · Permisos de Diego</label>
+          <select id="sample-permissions"><option value="chat">Chat</option><option value="products">Productos</option><option value="chat,products">Chat y productos</option><option value="chat,products,payments">Los tres</option></select>
+        </div>
+        <div class="flow" id="simulate"><p class="meta">Muestra · Acción de Valeria en 5 segundos. Podés seguir usando el estudio.</p><div class="row-actions"><button class="btn" data-action="simulate-change">Cambiar un permiso</button><button class="btn" data-action="simulate-remove">Quitar a Diego</button></div><p class="meta" id="simulation-status" role="status" aria-atomic="true"></p></div>
+      </aside>
+      <p class="sr" id="work-status" role="status" aria-atomic="true"></p>
+    </div>
+  </div>
+</main>
+<dialog id="queue-sheet" aria-labelledby="queue-sheet-title" data-fallback="#product-list" data-need="products"><header class="bar sheet-head"><h2 id="queue-sheet-title">Lista del live</h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body">
+  <p class="result-note" id="queue-status" role="status" aria-atomic="true"></p>
+  <section class="flow" aria-labelledby="now-heading"><h3 id="now-heading">Ahora</h3><div id="sheet-now" class="flow"></div></section>
+  <section class="flow" aria-labelledby="next-heading"><div class="bar"><h3 id="next-heading">Siguientes</h3><span class="meta" id="next-count"></span></div><ol class="list" id="sheet-next" role="list"></ol></section>
+  <section class="flow" aria-labelledby="past-heading"><h3 id="past-heading">Ya pasaron</h3><p class="meta">Los reservados o vendidos no se pueden cambiar.</p><ul class="list" id="sheet-past" role="list"></ul></section>
+</div></dialog>
+<dialog id="catalogue" aria-labelledby="catalogue-title" data-fallback="#product-list" data-need="products"><header class="bar sheet-head"><h2 id="catalogue-title">Agregar del catálogo de Valeria</h2><button class="btn ico" data-dismiss aria-label="Cerrar catálogo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><p class="meta">Elegí un producto y poné su precio para el live.</p><button class="btn" data-action="new">Cargar nuevo</button><p id="catalogue-error" class="error" role="alert" hidden></p><ul id="own-products" class="list" role="list"></ul></div></dialog>
+<dialog id="editor" aria-labelledby="editor-title" data-fallback="#product-list" data-need="products"><header class="bar sheet-head"><h2 id="editor-title"></h2><button class="btn ico" data-dismiss aria-label="Cerrar sin guardar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><form id="edit-form" class="stack" novalidate>
+  <p id="edit-product" class="meta"></p><div id="new-fields" class="stack" hidden>
+    <div class="flow" role="group" aria-label="Foto del producto">
+      <img id="photo-preview" class="photo-preview" alt="Vista previa de la foto" hidden>
+      <button id="sample-photo" type="button" class="btn" data-action="photo"></button>
+      <button type="button" class="btn" data-action="gallery">Elegir de la galería</button><input id="photo" type="file" accept="image/*" hidden>
+      <p id="photo-help" class="meta"></p>
+    </div>
+    <label class="field">Título<input id="product-title" maxlength="120"></label>
+  </div>
+  <label class="field">Descripción<textarea id="description" maxlength="400" required></textarea></label>
+  <label class="field">Precio en bolivianos<input id="price" type="number" inputmode="decimal" step=".01" min=".01" aria-describedby="edit-help edit-error" required></label>
+  <p class="meta" id="edit-help"></p>
+  <label class="field" id="condition-field" hidden>Condición<select id="condition"><option value="">Elegí una</option><option>Nuevo</option><option>Usado, como nuevo</option><option>Usado, muy buen estado</option><option>Usado, buen estado</option><option>Para reparar</option></select></label>
+  <p id="edit-error" class="error" role="alert" hidden></p>
+  <button id="save-product" class="btn pri" type="submit">Guardar</button>
+  
+</form></div></dialog>
+<dialog id="remove-dialog" aria-labelledby="remove-dialog-title" data-fallback="#product-list" data-need="products"><header class="bar sheet-head"><h2 id="remove-dialog-title">¿Quitar de la lista?</h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><p>Vas a quitar <b id="remove-name"></b> del live. Va a seguir en las publicaciones de Valeria.</p><button class="btn pri" data-action="confirm-remove">Quitar de la lista</button><button class="btn" data-dismiss>Conservar</button></div></dialog>
+<dialog id="payment-sheet" aria-labelledby="payment-sheet-title" data-fallback="#payments" data-need="payments"><header class="bar sheet-head"><h2 id="payment-sheet-title">Pagos para confirmar</h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><p class="meta">Confirmá solo si la plata ya llegó a la cuenta de Valeria.</p><p class="result-note" id="payments-status" role="status" aria-atomic="true"></p><ul class="list" id="payment-items" role="list"></ul></div></dialog>
+<dialog id="confirm-payment" aria-labelledby="confirm-payment-title" data-fallback="#payments" data-need="payments"><header class="bar sheet-head"><h2 id="confirm-payment-title">¿Marcar como vendido?</h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><p id="payment-copy"></p><p class="notice">No se deshace. Confirmá solo si comprobaste que la plata llegó a la cuenta de Valeria.</p><button class="btn pri" data-action="confirm-payment">Sí, marcar vendido</button><button class="btn" data-dismiss>Todavía no</button></div></dialog>
+<dialog id="exit-sheet" aria-labelledby="exit-sheet-title" data-fallback="#exit"><header class="bar sheet-head"><h2 id="exit-sheet-title">¿Dejar de ayudar?</h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header><div class="sheet-body"><p>Vas a salir del live y dejar de ayudar a Valeria.</p><button class="btn pri" data-dismiss>Seguir ayudando</button><button class="btn" data-action="leave">Salir del live</button></div></dialog>
+<script>
+const $=(s,root=document)=>root.querySelector(s);
+const $$=(s,root=document)=>[...root.querySelectorAll(s)];
+const cash=n=>'Bs '+new Intl.NumberFormat('es-BO',{maximumFractionDigits:2}).format(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ico=id=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-'+id+'"/></svg>';
+function openSheet(id,trigger){
+  const d=$(id);
+  d.returnTo=trigger instanceof HTMLElement?trigger:document.activeElement;
+  d.showModal();
+  $('[data-dismiss]',d).focus();
+}
+$$('dialog').forEach(d=>{
+  d.addEventListener('close',()=>{
+    const t=d.returnTo;
+    if(t&&t.isConnected&&t.checkVisibility()&&!t.closest('dialog:not([open])'))t.focus();
+    else if(d.dataset.fallback)$(d.dataset.fallback)?.focus();
+  });
+});
+document.addEventListener('click',e=>{
+  const close=e.target.closest('[data-dismiss]');
+  if(close)close.closest('dialog').close();
+});
+
+
+const thumb=p=>'<span class="thumb" aria-hidden="true">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<svg viewBox="0 0 100 100"><use href="#art-'+p.art+'"/></svg>')+'</span>';
+const seeds=[
+  {id:'sillon',art:'sillon',title:'Sillón tapizado azul',short:'sillón azul',price:650,bid:480,desc:'Tapizado de tela azul, sin manchas.',condition:'Usado, muy buen estado'},
+  {id:'mesa',art:'mesa',title:'Mesa de comedor',short:'mesa de comedor',price:900,bid:720,desc:'Mesa de madera para seis personas.',condition:'Usado, buen estado'},
+  {id:'guitarra',art:'guitarra',title:'Guitarra criolla',short:'guitarra criolla',price:420,bid:null,desc:'Incluye funda. Cuerdas recién cambiadas.',condition:'Usado, buen estado'},
+  {id:'lampara',art:'lampara',title:'Lámpara de mesa',short:'lámpara de mesa',price:120,bid:null,desc:'Pantalla de tela, luz cálida.',condition:'Usado, muy buen estado'}
+];
+const lookup=id=>items.find(p=>p.id===id);
+const announce=(message,region='#work-status')=>{$(region).textContent=message;};
+const labelState={reserved:'Reservado',sold:'Vendido',past:'Sin vender',current:'En venta',next:'En lista'};
+const badge=t=>'<span class="tag">'+esc(t)+'</span>';
+const auction=p=>p.bid!==null?'En subasta · puja más alta '+cash(p.bid):'';
+const copy=(p,sub='',flag='')=>'<div class="item-copy"><h3>'+esc(p.title)+'</h3><div class="price-row"><p class="price">'+cash(p.price)+'</p>'+(flag?badge(flag):'')+'</div>'+(sub?'<p class="meta">'+esc(sub)+'</p>':'')+'</div>';
+function action(action,id,text,attr='',icon=''){
+  return '<button type="button" class="btn'+(icon?' ico':'')+'" data-action="'+action+'" data-id="'+id+'" '+attr+'>'+(icon?ico(icon):text)+'</button>';
+}
+const ar=t=>'aria-label="'+esc(t)+'"';
+const unavailable='aria-disabled="true"';
+
+
+const params=new URLSearchParams(location.hash.slice(1));
+const permissionNames={chat:'Chat',products:'Productos',payments:'Marcar vendido'};
+const values=Object.keys(permissionNames);
+const requested=(params.get('permisos')||'0,1').split(',');
+let permissions=values.filter((key,i)=>requested.includes(String(i)));
+if(!permissions.length)permissions=['chat','products'];
+const preparing=params.get('preparar')==='1';
+let outcome='', timer=null, editing=null, removing=null, confirming=null, photoSource=null, serial=0;
+const items=seeds.map((p,i)=>({...p,state:(preparing?['next','next','own','own']:['current','next','next','reserved'])[i]}));
+if(!preparing){
+  Object.assign(lookup('lampara'),{buyer:'Carla M.',reported:true,receipt:true});
+  items.push({id:'mesita',art:'mesa',title:'Mesa auxiliar',price:180,bid:null,desc:'Mesa baja de madera.',condition:'Usado, buen estado',state:'past'},
+    {id:'velador',art:'lampara',title:'Velador de noche',price:95,bid:null,desc:'Velador para dormitorio.',condition:'Usado, buen estado',state:'sold'},
+    {id:'silla',art:'sillon',title:'Silla baja',price:210,bid:null,desc:'Silla de madera.',condition:'Usado, buen estado',state:'reserved',buyer:'Alex R.',reported:false,receipt:true},
+    {id:'lampara-pie',art:'lampara',title:'Lámpara de pie',price:250,bid:null,desc:'Pantalla de tela.',condition:'Usado, muy buen estado',state:'own'});
+}
+const queue=preparing?['sillon','mesa']:['mesa','guitarra'];
+const inList=['current','next','past'];
+const can=key=>!outcome&&permissions.includes(key)&&(!preparing||key==='products');
+const cards=(p,detail)=>'<div class="pair">'+thumb(p)+copy(p,detail)+'</div>';
+const productDetail=p=>[labelState[p.state],p.state==='reserved'?'No se puede cambiar':inList.includes(p.state)?auction(p)||p.condition:''].filter(Boolean).join(' · ');
+const closeButton=d=>$('[data-dismiss]',d);
+const fieldError=(s,message,input)=>{
+  const node=$(s);node.hidden=false;node.textContent=message;
+  if(input){input.setAttribute('aria-invalid','true');input.focus();}
+};
+function clearError(s,root){
+  const node=$(s);node.hidden=true;node.textContent='';
+  $$('[aria-invalid]',root).forEach(el=>el.removeAttribute('aria-invalid'));
+}
+function row(p,i){
+  const ordering=p.state==='next';
+  return '<li class="managed"><div class="pair">'+(ordering?'<span class="num" aria-hidden="true">'+(i+1)+'</span>':'')+thumb(p)+copy(p,productDetail(p))+'</div>'+
+    (inList.includes(p.state)?'<div class="row-actions">'+(ordering?
+    action('up',p.id,'',ar('Subir '+p.title)+(i===0?' '+unavailable:''),'up')+
+    action('down',p.id,'',ar('Bajar '+p.title)+(i===queue.length-1?' '+unavailable:''),'down'):'')+
+    action('edit',p.id,'Editar',ar('Editar '+p.title))+
+    (p.state!=='current'?action('remove',p.id,'Quitar',ar('Quitar '+p.title+' de la lista')):'')+'</div>':'')+'</li>';
+}
+function findButton(a,id,root=document){
+  return $$('[data-action="'+a+'"]',root).find(x=>x.dataset.id===id);
+}
+function renderProducts(message){
+  const p=items.find(x=>x.state==='current');
+  const empty='<p class="meta">Todavía no hay un producto en pantalla.</p>';
+  $('#current-product').innerHTML=p?cards(p,auction(p)||'En venta'):empty;
+  $('#sheet-now').innerHTML=p?cards(p,productDetail(p))+action('edit',p.id,'Editar',ar('Editar '+p.title)):empty;
+  $('#next-count').textContent=queue.length+' en lista';
+  $('#sheet-next').innerHTML=queue.map((id,i)=>row(lookup(id),i)).join('')||'<li class="meta">No quedan productos en la lista.</li>';
+  $('#sheet-past').innerHTML=items.filter(p=>['past','reserved','sold'].includes(p.state)).map(row).join('')||'<li class="meta">Todavía no pasó ningún producto.</li>';
+  if(message)announce(message,$('#queue-sheet').open?'#queue-status':'#product-status');
+}
+function renderPayments(){
+  const payments=items.filter(x=>x.receipt);
+  const reported=payments.filter(x=>x.state==='reserved'&&x.reported).length;
+  $('#payments').innerHTML='<span>Ver reservas</span>'+badge(reported+' '+(reported===1?'avisado':'avisados'));
+  $('#payment-items').innerHTML=payments.map(p=>'<li class="flow">'+cards(p,p.buyer+' · '+(p.state==='sold'?'Vendido':p.reported?'Avisó que pagó':'Esperando el pago'))+
+    (p.state==='reserved'?action('mark',p.id,'Marcar vendido',ar('Marcar vendido '+p.title)):'')+'</li>').join('')||'<li class="meta">No hay reservas abiertas.</li>';
+}
+function showOwn(trigger){
+  clearError('#catalogue-error',$('#catalogue'));
+  const available=items.filter(p=>p.state==='own');
+  $('#own-products').innerHTML=available.length?available.map(p=>'<li class="flow">'+cards(p,auction(p)||p.condition)+
+    '<label class="field">Precio en el live (Bs)<input id="own-'+p.id+'" type="number" inputmode="decimal" min=".01" step=".01" value="'+p.price+'" '+ar('Precio en el live de '+p.title)+' aria-describedby="catalogue-error"></label>'+
+    action('take',p.id,'Agregar',ar('Agregar '+p.title))+'</li>').join(''):'<li>No quedan productos del catálogo de Valeria para agregar.</li>';
+  openSheet('#catalogue',trigger);
+}
+const priceProblem=(value,p)=>!Number.isFinite(value)||value<=0?'Poné un precio mayor a cero.':
+  p?.bid!=null&&value<=p.bid?'El precio tiene que superar la puja más alta: '+cash(p.bid)+'.':'';
+function editProduct(p,trigger){
+  const d=$('#editor');
+  editing=p;d.querySelector('form').reset();clearError('#edit-error',d);
+  photoSource=null;
+  $('#photo-preview').hidden=true;
+  $('#new-fields').hidden=!!p;
+  $('#condition-field').hidden=!!p;
+  $('#editor-title').textContent=p?'Editar producto':'Cargar nuevo';
+  $('#edit-product').hidden=!p;
+  $('#edit-product').textContent=p?.title??'';
+  $('#description').value=p?.desc??'';
+  $('#price').value=p?.price??'';
+  $('#edit-help').textContent=p?.bid!=null?'Tiene que superar la puja más alta: '+cash(p.bid)+'.':'';
+  $('#sample-photo').textContent='Usar foto de muestra';
+  $('#photo-help').textContent='El producto queda a nombre de Valeria.';
+  $('#save-product').textContent=p?'Guardar cambios':'Guardar en la lista';
+  openSheet('#editor',trigger);
+}
+function setPhoto(source){
+  if(photoSource&&photoSource.startsWith('blob:'))URL.revokeObjectURL(photoSource);
+  photoSource=source;
+  const image=$('#photo-preview');
+  image.hidden=false;image.src=source==='sample'?sampleImage:source;
+  $('#photo-help').textContent=(source==='sample'?'Foto de muestra lista.':'Foto de la galería lista.')+' El producto queda a nombre de Valeria.';
+  $('#sample-photo').removeAttribute('aria-invalid');
+}
+const sampleImage='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+$('#art-sillon').innerHTML+'</svg>');
+$('#edit-form').addEventListener('input',e=>{
+  if(e.target.matches('[aria-invalid=true]'))clearError('#edit-error',e.currentTarget);
+});
+$('#photo').addEventListener('change',e=>{
+  if(!can('products')||!$('#editor').open)return;
+  const file=e.target.files[0];
+  if(file&&file.type.startsWith('image/'))setPhoto(URL.createObjectURL(file));
+  else if(file)fieldError('#edit-error','Elegí un archivo de imagen.',$('#sample-photo'));
+});
+$('#editor').addEventListener('close',()=>{
+  if(photoSource?.startsWith('blob:')&&!items.some(p=>p.photo===photoSource))URL.revokeObjectURL(photoSource);
+  photoSource=null;
+});
+$('#edit-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!can('products')||!$('#editor').open)return;
+  clearError('#edit-error',e.currentTarget);
+  const price=$('#price').valueAsNumber, desc=$('#description').value.trim();
+  const problem=priceProblem(price,editing);
+  if(problem||!$('#price').validity.valid)return fieldError('#edit-error',problem||'Usá hasta dos decimales.',$('#price'));
+  if(!desc)return fieldError('#edit-error','Escribí una descripción.',$('#description'));
+  const d=$('#editor');
+  if(editing){
+    if(!inList.includes(editing.state))return fieldError('#edit-error','Ya no se puede editar este producto.');
+    Object.assign(editing,{price,desc});
+    renderProducts(editing.title+': se guardaron los cambios.');
+    d.returnTo=findButton('edit',editing.id,$('#queue-sheet'))??$('#product-list');d.close();
+    return;
+  }
+  const title=$('#product-title').value.trim(), condition=$('#condition').value;
+  if(!photoSource)return fieldError('#edit-error','Agregá una foto.',$('#sample-photo'));
+  if(!title)return fieldError('#edit-error','Escribí un título.',$('#product-title'));
+  if(!condition)return fieldError('#edit-error','Elegí la condición.',$('#condition'));
+  const p={id:'nuevo'+(++serial),art:'sillon',photo:photoSource==='sample'?null:photoSource,title,price,desc,condition,bid:null,state:'next'};
+  items.push(p);queue.push(p.id);d.close();
+  renderProducts(p.title+' se agregó al final de la lista.');
+});
+function productAction(a,b,p){
+  if(!['list','add','new','photo','gallery','take','edit','remove','confirm-remove','up','down'].includes(a))return false;
+  if(!can('products'))return true;
+  if(a==='list')openSheet('#queue-sheet',b);
+  if(a==='add')showOwn(b);
+  if(a==='new')editProduct(null,b);
+  if(a==='photo')setPhoto('sample');
+  if(a==='gallery')$('#photo').click();
+  if(a==='take'&&p?.state==='own'){
+    const input=$('#own-'+p.id),value=input.valueAsNumber;
+    const problem=priceProblem(value,p);
+    if(problem||!input.validity.valid){fieldError('#catalogue-error','No se agregó. '+(problem||'Usá hasta dos decimales.'),input);return true;}
+    p.price=value;p.state='next';queue.push(p.id);
+    $('#catalogue').close();renderProducts(p.title+' se agregó al final de la lista.');
+  }
+  if(a==='edit'&&p&&inList.includes(p.state))editProduct(p,b);
+  if(a==='remove'&&p&&['next','past'].includes(p.state)){
+    removing=p;$('#remove-name').textContent=p.title;openSheet('#remove-dialog',b);
+  }
+  if(a==='confirm-remove'&&removing&&['next','past'].includes(removing.state)){
+    const i=queue.indexOf(removing.id), neighbor=i<0?null:queue[i+1]??queue[i-1];
+    if(i>=0)queue.splice(i,1);
+    removing.state='own';
+    renderProducts(removing.title+' salió de la lista. Sigue en las publicaciones de Valeria.');
+    $('#remove-dialog').returnTo=(neighbor&&findButton('remove',neighbor,$('#queue-sheet')))??closeButton($('#queue-sheet'));
+    $('#remove-dialog').close();
+  }
+  if((a==='up'||a==='down')&&p?.state==='next'){
+    const i=queue.indexOf(p.id), j=i+(a==='up'?-1:1);
+    if(i<0||j<0||j>=queue.length){announce(a==='up'?'Ya está primero.':'Ya está al final.','#queue-status');return true;}
+    [queue[i],queue[j]]=[queue[j],queue[i]];
+    renderProducts(p.title+', posición '+(j+1)+' de '+queue.length+'.');
+    findButton(a,p.id,$('#queue-sheet'))?.focus({preventScroll:true});
+    document.activeElement?.scrollIntoView({block:'nearest'});
+  }
+  return true;
+}
+function stopTimer(){
+  clearTimeout(timer);timer=null;$('#simulation-status').textContent='';
+}
+const sample=$('#sample-permissions');
+const sampleKeys=['chat','products','chat,products','chat,products,payments'];
+function updateSample(){
+  const key=permissions.join(',');
+  $('option[data-custom]',sample)?.remove();
+  if(!sampleKeys.includes(key)){
+    const option=new Option(permissions.map(x=>permissionNames[x]).join(' y '),key);
+    option.dataset.custom='';sample.append(option);
+  }
+  sample.value=key;
+}
+function renderAccess(note='',restoreIfHidden=true){
+  const focused=document.activeElement;
+  const closed=$$('dialog[open]').reverse().filter(d=>outcome||d.dataset.need&&!can(d.dataset.need));
+  const activeDialog=$$('dialog[open]').filter(d=>!closed.includes(d)).at(-1);
+  const lostFocus=!!closed.find(d=>d.contains(focused))||!!focused?.closest('[data-need]')&&!can(focused.closest('[data-need]').dataset.need)||!!outcome;
+  $('#access-status').textContent=note;
+  $('#access-status').classList.toggle('sr',!!outcome);
+  $('#waiting').hidden=!preparing||!!outcome;
+  $('#waiting-tip').textContent=can('products')?'Ya podés preparar productos.':'Esperá a que Valeria empiece para ayudar.';
+  const tools=permissions.filter(can).map(x=>permissionNames[x]);
+  $('#permission-summary').textContent=['Diego M.',...tools].join(' · ');
+  $('#stage').hidden=$('#identity').hidden=$('#simulate').hidden=!!outcome;
+  $('.studio').classList.toggle('off-stage',!!outcome);
+  $('#final').hidden=!outcome;
+  $$('[data-need]:not(dialog)').forEach(el=>{el.hidden=!can(el.dataset.need);});
+  for(const d of $$('dialog')){
+    const status=$('[data-update]',d);
+    status.textContent=d===activeDialog?note:'';
+  }
+  const fallback=outcome?$('#exit-title'):activeDialog?closeButton(activeDialog):note?$('#access-status'):$('#exit');
+  for(const d of closed){d.returnTo=fallback;d.close();}
+  if(lostFocus&&restoreIfHidden)fallback.focus();
+}
+function finish(next){
+  stopTimer();outcome=next;
+  $('#exit-title').textContent=next==='removed'?'Ya no ayudás en este live':next==='left'?'Saliste del live':'Lives';
+  $('#exit-copy').textContent=next==='removed'?'Valeria te quitó del equipo de este live. Ya no tenés acceso al estudio.':next==='left'?'Ya no estás ayudando a Valeria.':'Desde Lives podés buscar otras transmisiones.';
+  $('#go-lives').hidden=next==='lives';
+  if(!sample.querySelector('option[value=""]')){
+    const placeholder=new Option('Elegí para reiniciar la muestra','');placeholder.disabled=true;sample.prepend(placeholder);
+  }
+  sample.value='';
+  renderAccess(next==='removed'?'Valeria te quitó del equipo.':'');
+}
+function simulate(a){
+  stopTimer();
+  const key=preparing&&can('products')?'products':values.slice().reverse().find(k=>can(k))??permissions[0];
+  $('#simulation-status').textContent=a==='simulate-remove'?'En 5 segundos Valeria te quita del equipo.':'En 5 segundos Valeria te saca el permiso '+permissionNames[key]+'.';
+  timer=setTimeout(()=>{
+    stopTimer();
+    if(a==='simulate-remove'){finish('removed');return;}
+    permissions=permissions.filter(k=>k!==key);
+    let note='Valeria te sacó el permiso '+permissionNames[key]+'.';
+    if(!permissions.length){
+      const replacement=key==='chat'?'products':'chat';
+      permissions=[replacement];note+=' Ahora tenés permiso para '+permissionNames[replacement]+'.';
+    }
+    updateSample();renderAccess(note);
+  },5000);
+}
+for(const d of $$('dialog')){
+  $('.sheet-body',d).insertAdjacentHTML('afterbegin','<p class="access-note" data-update role="status" aria-atomic="true"></p>');
+}
+if(preparing){
+  $('#live-state').className='scene-label';$('#live-state').textContent='Por empezar';
+  $('.scene-label:not(#live-state)',$('#stage')).textContent='Vista previa · Muestra';
+}
+updateSample();
+sample.addEventListener('change',()=>{
+  stopTimer();outcome='';permissions=sample.value.split(',');renderAccess();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const a=b.dataset.action,p=lookup(b.dataset.id);
+  if(a==='lives'){finish('lives');return;}
+  if(outcome)return;
+  if(productAction(a,b,p))return;
+  if(a==='exit')openSheet('#exit-sheet',b);
+  if(a==='leave')finish('left');
+  if(a==='simulate-change'||a==='simulate-remove')simulate(a);
+  if(a==='hide-message'&&can('chat')){
+    b.closest('li').remove();$('#message').focus();announce('Mensaje oculto.');
+  }
+  if(!can('payments'))return;
+  if(a==='payments')openSheet('#payment-sheet',b);
+  if(a==='mark'&&p?.state==='reserved'){
+    confirming=p;
+    $('#payment-copy').textContent=p.buyer+' reservó '+p.title+' por '+cash(p.price)+'.';
+    openSheet('#confirm-payment',b);
+  }
+  if(a==='confirm-payment'&&confirming?.state==='reserved'){
+    confirming.state='sold';
+    renderPayments();renderProducts();
+    announce(confirming.title+' se marcó como vendido.','#payments-status');
+    $('#confirm-payment').returnTo=$('[data-action="mark"]',$('#payment-sheet'))??closeButton($('#payment-sheet'));
+    $('#confirm-payment').close();
+  }
+});
+$('#compose').addEventListener('submit',e=>{
+  e.preventDefault();if(!can('chat'))return;
+  const input=$('#message'),text=input.value.trim();
+  if(!text){input.value='';input.reportValidity();return;}
+  $('#chat').insertAdjacentHTML('beforeend','<li><p><b>Diego M. · ayuda</b> '+esc(text)+'</p><button data-action="hide-message" aria-label="Ocultar tu mensaje">Ocultar</button></li>');
+  $('#chat').scrollTop=$('#chat').scrollHeight;input.value='';input.focus();announce('Mensaje enviado.');
+});
+renderAccess();renderProducts();renderPayments();
+
+</script></body></html>

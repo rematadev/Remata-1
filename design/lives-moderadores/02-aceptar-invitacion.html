@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es-BO">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invitación para ayudar · Remata</title><style>
+:root{
+  --color-remata-ink:#0F172A;--color-remata-secondary:#334155;--color-remata-white:#FFFFFF;
+  --color-remata-accent:#761B36;--color-remata-accent-hover:#59142A;--color-remata-surface-ice:#E1EBF5;
+  --color-remata-surface-muted:#F4F6F7;--color-remata-surface-soft:#E9EEF1;--color-remata-line:#DCE3E7;
+  --color-remata-red-live:#A31D48;
+  --font-display:'Playfair Display',Georgia,serif;--font-body:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --shadow-card:0 8px 32px rgba(15,23,42,.09);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--color-remata-surface-soft);scroll-padding:1rem}
+body{margin:0;color:var(--color-remata-ink);font:1rem/1.4 var(--font-body)}
+h1,h2,h3,p,ol,ul,figure{margin:0}
+h1,h2,h3{font-family:var(--font-body);font-weight:700;line-height:1.2;letter-spacing:-.015em}
+h1{font-size:2rem}h2{font-size:1.35rem}h3{font-size:1.07rem}
+ol,ul{padding:0;list-style:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--color-remata-ink);outline-offset:2px;box-shadow:0 0 0 2px var(--color-remata-white)}
+[hidden]{display:none!important}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app{max-width:30rem;min-width:0;min-height:100dvh;margin:auto;background:var(--color-remata-surface-muted)}
+.stack{display:grid;gap:.75rem;min-width:0}.flow{display:grid;gap:.5rem;min-width:0}
+.bar,.pair{display:flex;align-items:center;gap:.5rem;min-width:0}.bar{justify-content:space-between;flex-wrap:wrap}
+.pair>*{min-width:0}.row-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-width:44px;min-height:44px;padding:.5rem .85rem;border:1.5px solid var(--color-remata-secondary);border-radius:9999px;background:var(--color-remata-white);color:var(--color-remata-ink);font-size:.875rem;font-weight:700;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.btn:hover:not([aria-disabled=true]):not(:disabled){text-decoration:underline;text-underline-offset:.2em}
+.pri{background:var(--color-remata-accent);border-color:var(--color-remata-accent);color:var(--color-remata-white)}
+.pri:hover:not([aria-disabled=true]):not(:disabled),.strong:hover:not([aria-disabled=true]):not(:disabled){background:var(--color-remata-accent-hover)}
+.strong{background:var(--color-remata-accent);border-color:var(--color-remata-accent);color:var(--color-remata-white)}
+.dark{background:var(--color-remata-ink);border-color:var(--color-remata-white);color:var(--color-remata-white)}
+.btn[aria-disabled=true],.btn:disabled{color:var(--color-remata-secondary);background:var(--color-remata-surface-muted);border-color:var(--color-remata-secondary);cursor:default}
+.ico{padding:.4rem;flex:0 0 44px;width:44px}
+.icon{width:1.15rem;height:1.15rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{font-size:.71rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--color-remata-accent)}
+.meta{color:var(--color-remata-secondary);font-size:.82rem;overflow-wrap:anywhere}
+.price{font:750 1.18rem/1.2 var(--font-body);color:var(--color-remata-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag,.live{display:inline-flex;align-items:center;gap:.35rem;width:max-content;max-width:100%;border-radius:9999px;padding:.2rem .55rem;font-size:.73rem;font-weight:800;line-height:1.3}
+.tag{background:var(--color-remata-surface-soft);color:var(--color-remata-accent)}
+.live{background:var(--color-remata-red-live);color:var(--color-remata-white)}
+.live::before{content:'';border-radius:50%;width:.42rem;height:.42rem;background:currentColor}
+.num{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--color-remata-surface-soft);color:var(--color-remata-accent);font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums}
+.thumb{display:grid;place-items:center;overflow:hidden;flex:0 0 48px;width:48px;height:48px;background:var(--color-remata-surface-soft);border-radius:.65rem}
+.thumb svg,.thumb img{width:100%;height:100%;object-fit:cover}
+.item-copy{flex:1;min-width:0;overflow-wrap:anywhere}.item-copy h3{line-height:1.15}
+.surface{background:var(--color-remata-white);border-radius:1.25rem;padding:.75rem;box-shadow:var(--shadow-card)}
+.list>li{padding:.65rem 0;border-bottom:1px solid var(--color-remata-line);min-width:0}
+.list>li:last-child{border-bottom:0}
+.managed>.row-actions{margin-top:.45rem}
+.notice{border:1px solid var(--color-remata-secondary);border-radius:1.25rem;background:var(--color-remata-surface-ice);padding:.65rem .75rem;font-size:.875rem;overflow-wrap:anywhere}
+.error{font-weight:650;color:var(--color-remata-red-live);font-size:.875rem}
+.field{display:grid;gap:.3rem;font-size:.875rem;font-weight:700;min-width:0}
+input,textarea,select{display:block;width:100%;min-width:0;min-height:44px;padding:.5rem .7rem;border:1.5px solid var(--color-remata-secondary);border-radius:.8rem;background:var(--color-remata-white);font-size:1rem;font-weight:400}
+input::placeholder,textarea::placeholder{color:var(--color-remata-secondary);opacity:1}
+textarea{resize:vertical;min-height:5rem}
+.photo-preview{display:block;width:100%;height:6rem;object-fit:contain;background:var(--color-remata-surface-soft);border-radius:.75rem}
+.stage{position:relative;background:var(--color-remata-ink);color:var(--color-remata-white);isolation:isolate}
+.scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage-top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.65rem .75rem;z-index:1}
+.scene-label{display:inline-block;background:var(--color-remata-ink);color:var(--color-remata-white);border-radius:9999px;padding:.24rem .6rem;font-size:.72rem;font-weight:700}
+dialog{position:fixed;inset:auto 0 0;width:min(100%,30rem);max-width:none;max-height:85dvh;margin:0 auto;padding:0;border:0;border-radius:2rem 2rem 0 0;background:var(--color-remata-white);color:var(--color-remata-ink);box-shadow:var(--shadow-card);overscroll-behavior:contain;scroll-padding:4.5rem 0 1rem}
+dialog::backdrop{background:color-mix(in srgb,var(--color-remata-ink) 66%,transparent)}
+.sheet-head{position:sticky;top:0;z-index:2;padding:.65rem 1rem .5rem;background:var(--color-remata-white);border-bottom:1px solid var(--color-remata-line);flex-wrap:nowrap}
+.sheet-head h2{overflow-wrap:anywhere}
+.sheet-body{padding:.75rem 1rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:1rem}
+.sheet-body section{min-width:0}
+.sheet-body section+section{border-top:1px solid var(--color-remata-line);padding-top:.75rem}
+.compose{display:flex;gap:.5rem;align-items:center;min-width:0}
+.compose input{flex:1;border-radius:9999px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.studio{height:100dvh;display:grid;grid-template-rows:minmax(13rem,36dvh) minmax(0,1fr);background:var(--color-remata-white)}
+.studio .stage{min-height:0}
+.stage-heading{display:grid;gap:.25rem;justify-items:start}
+.stage .scene-label{margin-top:.05rem}
+.tools{position:absolute;top:4.25rem;right:.75rem;display:grid;gap:.35rem}
+.tools .btn[aria-pressed=true]{background:var(--color-remata-red-live)}
+.chatlog{display:grid;gap:.3rem;max-height:min(7.25rem,42%);overflow:auto;overscroll-behavior:contain;padding:.25rem}
+.stage .chatlog{position:absolute;bottom:.4rem;left:.5rem;right:3.75rem}
+.chatlog li{display:flex;align-items:center;gap:.4rem;justify-content:space-between;min-width:0;padding:0 .4rem 0 .6rem;border-radius:.75rem;background:var(--color-remata-ink);color:var(--color-remata-white);font-size:.79rem}
+.chatlog p{overflow-wrap:anywhere;min-width:0}
+.chatlog button{min-width:44px;min-height:44px;background:none;color:inherit;border:0;text-decoration:underline;border-radius:.65rem;font-size:.75rem}
+.panel{overflow:auto;overscroll-behavior:contain;padding:0 .75rem max(1rem,env(safe-area-inset-bottom));scroll-padding:4.5rem 0 1rem;min-width:0}
+.seller-compose{position:sticky;top:0;z-index:2;margin:0 -.75rem;padding:.6rem .75rem;background:var(--color-remata-white);border-bottom:1px solid var(--color-remata-line)}
+.body-content{padding:.65rem 0;display:grid;gap:.7rem;min-width:0}
+.now-card{background:var(--color-remata-surface-muted);border:1px solid var(--color-remata-line);box-shadow:none;padding:.65rem .75rem}
+.now-card .price{margin-top:.2rem}
+.follow{border-top:1px solid var(--color-remata-line);padding-top:.5rem}
+.follow b{overflow-wrap:anywhere}
+.advance-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.pay-link{justify-content:space-between}
+.strip{display:flex;gap:.45rem;overflow-x:auto;padding:.25rem .3rem .4rem;min-width:0;overscroll-behavior-inline:contain}
+.strip li{flex:0 0 6.5rem;display:grid;min-width:0}
+.strip .btn,.tile{min-height:76px;display:grid;align-content:center;justify-items:center;gap:.15rem;padding:.45rem .28rem;border-radius:1rem;text-align:center;overflow-wrap:anywhere}
+.tile{background:var(--color-remata-surface-muted);color:var(--color-remata-ink);font-size:.75rem;border:1px solid var(--color-remata-line)}
+.tile[aria-current=true]{border-color:var(--color-remata-accent);background:var(--color-remata-surface-soft)}
+.tile .thumb{height:32px;width:36px}
+.history-row .row-actions{margin-top:.35rem}
+.price-row{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .5rem;margin-top:.15rem}
+@media(max-height:550px){.studio{height:auto;min-height:100dvh;grid-template-rows:14rem auto}.panel{overflow:visible}.seller-compose{position:static}}
+.body-content:has(#reserve-alert:not([hidden]) #reserve-actions:not([hidden])) #advance{display:none}
+
+.app,dialog{overflow-wrap:anywhere}
+a.btn{text-decoration:none}
+.sample{border-top:1px solid var(--color-remata-line);padding:.75rem 0;margin-top:.2rem}
+.sample .btn{font-weight:600}
+.section-copy{display:grid;gap:.25rem;min-width:0}
+.kicker{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+
+.entry-stage{height:clamp(11rem,27dvh,15rem)}
+.entry-panel{padding:0 .75rem 1rem;display:grid;gap:.75rem}
+.entry-card{position:relative;margin-top:-1.25rem;padding:1rem}
+.entry-card h1{font-size:clamp(1.55rem,7vw,2rem)}
+.entry-permissions{border-block:1px solid var(--color-remata-line);padding:.7rem 0}
+.entry-permissions li{padding:.4rem 0}
+.entry-actions{display:grid;gap:.45rem}
+.entry-note{background:var(--color-remata-surface-muted);border-radius:.9rem;padding:.65rem .75rem}
+.entry-card .eyebrow{margin-bottom:.1rem}
+</style></head><body>
+<svg width="0" height="0" class="sr" aria-hidden="true"><defs><symbol id="ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="ico-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="ico-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="ico-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol><symbol id="ico-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol><symbol id="ico-send" viewBox="0 0 24 24"><path d="m4 12 16-8-5 16-3-7-8-1Z"/></symbol><symbol id="ico-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></symbol><symbol id="ico-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></symbol><symbol id="ico-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="ico-next" viewBox="0 0 24 24"><path d="M4 12h13m-5-5 5 5-5 5m8-6v12" transform="translate(0 -1)"/></symbol><symbol id="ico-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6"/></symbol><symbol id="art-sillon" viewBox="0 0 100 100"><path d="M22 46V30q0-12 12-12h32q12 0 12 12v16" fill="#154B70"/><rect x="12" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="72" y="42" width="16" height="34" rx="8" fill="#103B59"/><rect x="24" y="52" width="52" height="22" rx="6" fill="#1E5F8C"/><path d="M26 76v10M74 76v10" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/></symbol><symbol id="art-lampara" viewBox="0 0 100 100"><path d="M34 16h32l12 30H22z" fill="#E1EBF5" stroke="#334155" stroke-width="2"/><path d="M50 46v34" stroke="#334155" stroke-width="5"/><ellipse cx="50" cy="84" rx="20" ry="6" fill="#334155"/></symbol><symbol id="art-mesa" viewBox="0 0 100 100"><rect x="10" y="36" width="80" height="11" rx="4" fill="#59142A"/><path d="M20 47v36M80 47v36M20 66h60" stroke="#59142A" stroke-width="6" stroke-linecap="round"/></symbol><symbol id="art-guitarra" viewBox="0 0 100 100"><path d="M50 8v44" stroke="#334155" stroke-width="7"/><rect x="43" y="4" width="14" height="12" rx="3" fill="#0F172A"/><path d="M50 44c-16 0-17 12-13 20-14 6-10 30 13 30s27-24 13-30c4-8 3-20-13-20z" fill="#761B36"/><circle cx="50" cy="66" r="7" fill="#0F172A"/></symbol><symbol id="art-foto" viewBox="0 0 100 100"><rect x="20" y="26" width="60" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="m23 65 17-17 12 12 9-8 16 16" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="63" cy="42" r="4" fill="currentColor"/></symbol></defs></svg>
+
+<main class="app" aria-label="Invitación de Valeria Rojas">
+  <section class="stage entry-stage" id="invitation-stage" aria-label="Vista del live de Valeria">
+    <svg class="scene" viewBox="0 0 390 310" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Vista ilustrada de Valeria en el live"><rect width="390" height="310" fill="#64748B"/><g transform="translate(48 -97) scale(.75)">
+<rect width="390" height="844" fill="#64748B"/><rect y="600" width="390" height="244" fill="#334155"/>
+<g opacity=".55"><rect x="22" y="150" width="112" height="9" fill="#0F172A"/><rect x="36" y="104" width="20" height="46" fill="#E1EBF5"/><rect x="60" y="116" width="15" height="34" fill="#761B36"/><rect x="80" y="110" width="24" height="40" fill="#DCE3E7"/><rect x="280" y="120" width="86" height="112" rx="4" fill="#E9EEF1"/><path d="M280 206l30-34 22 22 14-12 20 24v26h-86z" fill="#154B70"/></g>
+<path d="M88 640q-6-206 62-240 45-20 90 0 68 34 62 240z" fill="#E1EBF5"/>
+<rect x="172" y="330" width="46" height="70" rx="20" fill="#B97A56"/>
+<path d="M128 300q-8-102 67-102t67 102q2 60-14 78-8-60-22-82-40 6-72-8-8 44-14 90-14-26-12-78z" fill="#2A1A14"/>
+<ellipse cx="195" cy="290" rx="47" ry="58" fill="#C98B66"/><path d="M148 276q10-50 50-50t46 50q-30 4-50-18-14 18-46 18z" fill="#2A1A14"/>
+<circle cx="177" cy="292" r="4.5" fill="#0F172A"/><circle cx="213" cy="292" r="4.5" fill="#0F172A"/><path d="M178 318q17 14 34 0" stroke="#0F172A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<svg x="85" y="405" width="220" height="220" viewBox="0 0 100 100"><use href="#art-sillon" class="scene-product"/></svg>
+<ellipse cx="96" cy="530" rx="20" ry="16" fill="#C98B66"/><ellipse cx="294" cy="530" rx="20" ry="16" fill="#C98B66"/></g></svg>
+    <header class="stage-top"><div class="stage-heading"><span class="live" id="live-chip">En vivo</span><span class="scene-label">Live de Valeria Rojas · Muestra</span></div></header>
+  </section>
+  <div class="entry-panel">
+    <section class="surface entry-card stack" aria-labelledby="page-title">
+      <header class="section-copy"><p class="eyebrow" id="eyebrow">Invitación para ayudar</p><h1 id="page-title" tabindex="-1"></h1><p class="meta" id="live-title">Hallazgos para tu casa</p></header>
+      <p id="explanation"></p>
+      <div class="entry-permissions flow" id="allowed"><h2>Qué vas a poder hacer</h2><ul id="perms-list" class="list" role="list"></ul></div>
+      <p class="entry-note meta" id="purchase-note">Mientras ayudás, no podés comprar en este live.</p>
+      <div class="entry-actions" id="actions"></div>
+      <p class="notice" id="state-notice" role="status" aria-atomic="true" hidden></p>
+    </section>
+    <aside class="sample flow" aria-label="Controles de muestra">
+      <label class="field" for="sample-state">Muestra · Estado de la invitación</label>
+      <select id="sample-state">
+        <option value="ready">Lista para aceptar</option><option value="signin">Sin sesión</option>
+        <option value="verify">Celular sin verificar</option><option value="used">Enlace ya usado</option>
+        <option value="canceled">Enlace anulado</option><option value="ended">Live terminado</option>
+        <option value="waiting">Todavía no empezó</option>
+      </select>
+    </aside>
+  </div>
+</main>
+<dialog id="account-sheet" aria-labelledby="account-title" data-fallback="#sample-state">
+  <header class="bar sheet-head"><h2 id="account-title"></h2><button class="btn ico" data-dismiss aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-close"/></svg></button></header>
+  <div class="sheet-body"><p id="account-copy"></p><p class="meta">Esto solo cambia el estado de la muestra.</p><button class="btn pri" id="account-action"></button></div>
+</dialog>
+<script>
+const $=(s,root=document)=>root.querySelector(s);
+const $$=(s,root=document)=>[...root.querySelectorAll(s)];
+const cash=n=>'Bs '+new Intl.NumberFormat('es-BO',{maximumFractionDigits:2}).format(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ico=id=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-'+id+'"/></svg>';
+function openSheet(id,trigger){
+  const d=$(id);
+  d.returnTo=trigger instanceof HTMLElement?trigger:document.activeElement;
+  d.showModal();
+  $('[data-dismiss]',d).focus();
+}
+$$('dialog').forEach(d=>{
+  d.addEventListener('close',()=>{
+    const t=d.returnTo;
+    if(t&&t.isConnected&&t.checkVisibility()&&!t.closest('dialog:not([open])'))t.focus();
+    else if(d.dataset.fallback)$(d.dataset.fallback)?.focus();
+  });
+});
+document.addEventListener('click',e=>{
+  const close=e.target.closest('[data-dismiss]');
+  if(close)close.closest('dialog').close();
+});
+
+
+
+const params=new URLSearchParams(location.hash.slice(1));
+const definitions=[
+  ['Chat','Escribí como ayuda y ocultá mensajes.'],
+  ['Productos','Agregá, editá, ordená y quitá productos.'],
+  ['Marcar vendido','Confirmá que llegó el pago. No se deshace.']
+];
+const proposed=(params.get('permisos')||'0,1').split(',');
+const permissions=[0,1,2].filter(i=>proposed.includes(String(i)));
+if(!permissions.length)permissions.push(0,1);
+const token=params.get('id');
+let acceptedHere=false, sampleOverride=false;
+const storageKey='remata-t1b:'+token;
+function actualState(){
+  if(!token)return 'ready';
+  try{return localStorage.getItem(storageKey)||'ready';}catch{return acceptedHere?'used':'ready';}
+}
+function markUsed(){
+  acceptedHere=true;
+  if(token){try{localStorage.setItem(storageKey,'used');}catch{/* Sin almacenamiento, solo se conserva el estado de esta vista. */}}
+}
+const button=(a,t,pri=false)=>'<button class="btn'+(pri?' pri':'')+'" data-action="'+a+'">'+t+'</button>';
+const configurations={
+  ready:['Valeria te invitó a ayudar','Vas a ayudar a Valeria Rojas en este live.',button('enter','Aceptar y entrar',true)+button('decline','Ahora no')],
+  signin:['Iniciá sesión para ayudar','Valeria Rojas te invitó a ayudar. Iniciá sesión y volvé a esta invitación.',button('account','Iniciar sesión',true)+button('decline','Ahora no')],
+  verify:['Verificá tu celular','Valeria Rojas te invitó a ayudar. Verificá tu celular para poder aceptar.',button('account','Verificar celular',true)+button('decline','Ahora no')],
+  used:['Este enlace ya se usó','Cada enlace sirve para una sola persona. Si todavía necesitás entrar, pedile a Valeria otro enlace.',button('lives','Volver a Lives',true)],
+  canceled:['Valeria anuló este enlace','Ya no se puede aceptar. Si todavía te necesita, pedile a Valeria otra invitación.',button('lives','Volver a Lives',true)],
+  ended:['Este live terminó','La invitación ya no sirve. Podés pedirle a Valeria que te sume al próximo live.',button('lives','Volver a Lives',true)],
+  waiting:['El live todavía no empezó','Ya aceptaste la invitación de Valeria Rojas. '+(permissions.includes(1)?'Ya podés preparar productos.':'Esperá a que Valeria empiece para ayudar.'),(permissions.includes(1)?button('prepare','Preparar productos',true):'')+button('lives','Volver a Lives',!permissions.includes(1))],
+  declined:['No aceptaste la invitación','Podés volver a abrir el enlace si cambiás de idea y el live sigue disponible.',button('back','Volver a la invitación',true)+button('lives','Ir a Lives')],
+  lives:['Lives','Saliste de la invitación. Desde Lives podés buscar otras transmisiones.',button('back','Volver a la invitación',true)]
+};
+let source=actualState(), state=source;
+function render(next,{focus=false,notice=''}={}){
+  state=next;
+  const [title,copy,actions]=configurations[next];
+  const showDetails=['ready','signin','verify','waiting'].includes(next);
+  $('#page-title').textContent=title;$('#explanation').textContent=copy;
+  $('#live-title').hidden=next==='lives';
+  $('#eyebrow').textContent=next==='lives'?'Remata':'Invitación para ayudar';
+  $('#invitation-stage').hidden=next==='lives';
+  $('.entry-card').style.marginTop=next==='lives'?'.75rem':'';
+  $('#allowed').hidden=$('#purchase-note').hidden=!showDetails;
+  $('#actions').innerHTML=actions;
+  const chip=$('#live-chip');chip.hidden=next==='used'||next==='canceled'||next==='declined';
+  chip.textContent=next==='ended'?'Terminado':next==='waiting'?'Por empezar':'En vivo';
+  chip.className=['ended','waiting'].includes(next)?'scene-label':'live';
+  $('#state-notice').hidden=!notice;$('#state-notice').textContent=notice;
+  if(focus)$('#page-title').focus();
+}
+$('#perms-list').innerHTML=permissions.map(i=>'<li><h3>'+definitions[i][0]+'</h3><p class="meta">'+definitions[i][1]+'</p></li>').join('');
+$('#sample-state').value=source;
+$('#sample-state').addEventListener('change',e=>{sampleOverride=true;source=e.target.value;render(source);});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const a=b.dataset.action;
+  if(a==='enter'||a==='prepare'){
+    if(a==='enter'){
+      if(!sampleOverride&&actualState()!=='ready'){syncLink(true);return;}
+      markUsed();
+    }
+    const next=new URL('03-moderador.html',location.href);
+    next.hash=new URLSearchParams({permisos:permissions.join(','),...(a==='prepare'?{preparar:'1'}:{})});
+    location.assign(next);
+  }
+  if(a==='decline')render('declined',{focus:true});
+  if(a==='lives')render('lives',{focus:true});
+  if(a==='back')render(source,{focus:true});
+  if(a==='account'){
+    const signin=state==='signin';
+    $('#account-title').textContent=signin?'Iniciar sesión':'Verificar celular';
+    $('#account-copy').textContent=signin?'Después de iniciar sesión, podés volver a la invitación.':'Después de verificar tu celular, podés aceptar.';
+    $('#account-action').textContent=signin?'Simular sesión iniciada':'Simular celular verificado';
+    openSheet('#account-sheet',b);
+  }
+});
+$('#account-action').addEventListener('click',()=>{
+  const notice=state==='signin'?'Sesión iniciada. Ya podés aceptar.':'Celular verificado. Ya podés aceptar.';
+  source='ready';$('#sample-state').value=source;
+  render(source,{notice});
+  $('#account-sheet').returnTo=$('[data-action="enter"]');
+  $('#account-sheet').close();
+});
+function syncLink(focus=false){
+  const actual=actualState();
+  if(sampleOverride||actual==='ready'||actual===state)return;
+  if($('#account-sheet').open){$('#account-sheet').returnTo=$('#page-title');$('#account-sheet').close();}
+  source=actual;$('#sample-state').value=source;render(source,{focus});
+}
+addEventListener('pageshow',e=>{if(e.persisted)syncLink();});
+addEventListener('storage',e=>{if(token&&e.key===storageKey)syncLink($('#actions').contains(document.activeElement));});
+render(source);
+
+</script></body></html>
