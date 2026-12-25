@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **planificado, sin empezar** (guardado el 2026-12-24 para otra sesión). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **en curso**, T2 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -28,7 +28,8 @@ Estado: **planificado, sin empezar** (guardado el 2026-12-24 para otra sesión).
 
 La lista va primero porque sirve sin ayuda y el moderador de productos trabaja sobre ella.
 
-- [ ] T1 · P2, P3 · Diseño: lista en la preparación y en el estudio ("Ahora", "Siguientes", "Ya pasaron"), y pantalla del moderador
+- [x] T1 · P2, P3 · Diseño de la lista en `design/lives-lista/`: preparación, estudio ("Ahora", "Siguientes", "Ya pasaron") y comprador ("Próximamente")
+- [ ] T1b · P1, P4 · Diseño de la pantalla del moderador, después de D1, D5 y D6
 - [ ] T2 · P2, P3 · Base: orden de la lista, pasar al siguiente, volver a mostrar, reordenar y quitar; descripción en la carga rápida; pgTAP
 - [ ] T3 · P2, P3 · Estudio: armar y ordenar la lista antes y durante el vivo, botón "Pasar al siguiente", editar y quitar
 - [ ] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
@@ -37,14 +38,22 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - [ ] T7 · P4 · Marcar vendido por un moderador, según la respuesta a D1
 - [ ] T8 · todo · Recorrido completo con vendedor, moderadores y comprador; documentación (`docs/lives.md`, `CLAUDE.md`, `DECISIONS.md`)
 
-## Decisiones pendientes del usuario
+## Decisiones del usuario (pendientes: D1, D5, D6)
 
 - D1: ¿un moderador puede marcar vendido? No se deshace, y el dinero llega a la cuenta del vendedor. Propuesta: solo si el vendedor le da ese permiso.
-- D2: ¿"cuando vende" es cuando alguien toca "Comprar" o cuando se confirma el pago? Propuesta: al tocar "Comprar", para no esperar hasta 15 minutos. Si no paga, el producto vuelve a la lista.
-- D3: ¿el siguiente entra solo o el vendedor toca un botón? Propuesta: entra solo tras unos segundos, con opción de frenarlo.
-- D4: ¿los "siguientes" se ven antes de su turno, y se pueden comprar? Propuesta: se ven como "Próximamente" y se compran recién cuando salen. Cambia lo de hoy.
+- D2 (**decidido** 2026-12-24): se pasa al siguiente cuando alguien toca "Comprar". Si no paga, el producto vuelve a la lista.
+- D3 (**decidido** 2026-12-24): el siguiente entra solo tras unos segundos; el vendedor puede frenarlo o adelantarlo.
+- D4 (**decidido** 2026-12-24): los siguientes se ven como "Próximamente" y se compran recién cuando salen. Cambia lo de hoy.
 - D5: ¿máximo 2 moderadores en total o 2 de cada tipo? ¿Una persona puede tener los dos permisos? Propuesta: 2 en total, con permisos combinables.
 - D6: ¿el permiso vale para un live o para todos los del vendedor? Propuesta: un live.
+
+## Reglas de la lista (aprobadas el 2026-12-25 con el diseño)
+
+- Tras una compra, el siguiente entra a los 5 segundos, con "Esperar" y "Pasar ya".
+- Un producto reservado que no se paga vuelve al final de "Siguientes" y se avisa al vendedor.
+- Un producto que ya salió y no se vendió se puede seguir comprando: solo los que no salieron esperan su turno.
+- El orden se cambia con botones de subir y bajar, que sirven con el dedo y con teclado.
+- Comprar un producto que ya pasó no mueve el que está en pantalla.
 
 ## Propuestas del agente, sin confirmar
 
@@ -56,3 +65,9 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 ## Límites vigentes
 
 Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue siguen sin autorización.
+
+## Log
+
+- 2026-12-24: el usuario decidió D2, D3 y D4 según lo propuesto. Empieza T1; la pantalla del moderador pasa a T1b.
+- 2026-12-24: T1 diseñada en `design/lives-lista/` (`01-preparar-lista.html`, `02-estudio-lista.html`, `03-comprador-proximos.html`). Falta la aprobación del usuario. La primera versión usó los colores viejos de `design/system.md`; se corrigió con los valores de `apps/web/app/globals.css`. `design/system.md` sigue desactualizado. Propuesta nueva: comprar un producto que ya pasó no mueve el que está en pantalla.
+- 2026-12-25: el usuario vio las pantallas y las reglas y respondió "Está perfecto". T1 cerrada. También se actualiza `design/system.md` con los tokens actuales.

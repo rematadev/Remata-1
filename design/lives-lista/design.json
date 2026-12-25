@@ -1,0 +1,28 @@
+{
+  "title": "Lista de productos para lives",
+  "brief": "Un recorrido para preparar la lista, pasar de producto al aire y mostrarle al comprador qué sale después.",
+  "feature": "odd/tasks/lives-lista-y-moderadores.md",
+  "artboards": [
+    {
+      "file": "01-preparar-lista.html",
+      "title": "Preparar la lista",
+      "tradeoff": "Prioriza el orden de salida con controles visibles en cada fila; los detalles se editan en una hoja.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-estudio-lista.html",
+      "title": "Estudio en vivo",
+      "tradeoff": "Deja a mano el siguiente producto, los pagos y el chat; la lista completa se abre aparte.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-comprador-proximos.html",
+      "title": "Ahora y próximamente",
+      "tradeoff": "Da prioridad al video y a la compra del producto en pantalla; el resto se consulta en el catálogo.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
