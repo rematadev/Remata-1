@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestionModeradores, useGestionModeradores } from '@/components/lives/moderadores/gestion';
+import { AvisosReservas } from '@/components/lives/avisos-reservas';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
 import { aislar } from '@/lib/lives/estudio/aislar';
@@ -570,6 +571,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   return (
     <div ref={raiz} className={styles.raiz}>
       {contenido}
+      {equipoHabilitado && userId && habilitada && (
+        <AvisosReservas columna="vendedor_id" id={userId} comoConfirmar="Revisá tu cuenta y confirmalo en «Por cobrar»." />
+      )}
       {abridorEquipo && habilitada && !terminado && !cerrado && live && <GestionModeradores gestion={equipo} userId={userId} cerrar={() => setAbridorEquipo(null)} abridor={abridorEquipo} />}
       {dialogo?.tipo === 'pago' && (
         <ConfirmarPago

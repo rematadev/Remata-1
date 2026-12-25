@@ -605,6 +605,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      live_avisos: {
+        Row: {
+          id: string;
+          live_id: string;
+          vendedor_id: string;
+          reserva_id: string;
+          tipo: 'compra' | 'pago' | 'cancelacion';
+          titulo: string;
+          comprador_nombre: string | null;
+          precio: number;
+          moneda: string;
+          created_at: string;
+        };
+        /** Solo la escribe la base, con cada cambio de una reserva. */
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       live_actividad: {
         Row: {
           id: string;

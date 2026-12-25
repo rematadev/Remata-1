@@ -100,3 +100,12 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 - Una invitación sin enlace aparece al entrar o recargar `/lives`, sin aviso en el momento.
 - Dos dispositivos del mismo vendedor transmitiendo a la vez solo generan una advertencia.
 - Sin probar: IVS real, teléfonos reales, Safari y las fotos HEIC.
+
+## Avisos de compras
+
+Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda un aviso en `live_avisos` (disparador `live_reservas_avisar`). Lo leen el vendedor y cualquier moderador activo mientras dure el live, sin importar sus permisos. No incluye teléfono ni id del comprador.
+
+- `components/lives/avisos-reservas.tsx` lo muestra como cartel en el estudio y en la pantalla del moderador: hasta tres a la vez, 12 segundos cada uno, con vibración si el teléfono la permite y sin sonido, porque el micrófono lo pasaría al live.
+- Llega por Realtime y se relee cada 10 segundos. Al entrar no se repiten los avisos viejos.
+- Si vence el plazo sin pago no hay aviso de cancelación: el vendedor ya lo ve en el estudio.
+- Solo aparece con esas pantallas abiertas. No hay notificaciones del teléfono con Remata cerrada.

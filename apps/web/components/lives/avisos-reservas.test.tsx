@@ -1,0 +1,73 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AvisoReserva, FuenteAvisos } from '@/lib/lives/avisos-reservas';
+import { AvisosReservas, DURACION_MS } from './avisos-reservas';
+
+const aviso = (id: string, tipo: AvisoReserva['tipo'], reserva = id): AvisoReserva => ({
+  id, reserva_id: reserva, tipo, titulo: 'Torta', comprador_nombre: 'Ana P.', precio: 60, moneda: 'BOB',
+});
+
+function montar(iniciales: AvisoReserva[] = []) {
+  let filas = iniciales;
+  let avisar = () => {};
+  const fuente: FuenteAvisos = { leer: vi.fn(async () => [...filas]), suscribir: (fn) => { avisar = fn; return () => {}; } };
+  render(<AvisosReservas columna="live_id" id="l1" comoConfirmar="Confirmalo." fuente={fuente} />);
+  const llegar = (...nuevos: AvisoReserva[]) => act(async () => { filas = [...filas, ...nuevos]; avisar(); });
+  return { fuente, llegar };
+}
+const carteles = () => screen.queryAllByRole('listitem').map((li) => li.textContent);
+
+describe('AvisosReservas', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('no repite los viejos al entrar y muestra los tres avisos nuevos', async () => {
+    const { llegar } = montar([aviso('v', 'compra')]);
+    await act(async () => {});
+    expect(carteles()).toEqual([]);
+    await llegar(aviso('a', 'compra'), aviso('b', 'pago'), aviso('c', 'cancelacion'));
+    expect(carteles()).toEqual([
+      expect.stringMatching(/^Ana P\. compró Torta.*60.*Falta que pague\./),
+      expect.stringMatching(/^Ana P\. avisó que pagó Torta.*60.*Confirmalo\./),
+      expect.stringMatching(/^Ana P\. ya no quiere Torta.*60.*Se canceló la reserva\./),
+    ]);
+  });
+
+  it('deja solo lo último de una misma compra', async () => {
+    const { llegar } = montar();
+    await act(async () => {});
+    await llegar(aviso('a', 'compra', 'r1'));
+    await llegar(aviso('b', 'pago', 'r1'));
+    expect(carteles()).toEqual([expect.stringContaining('avisó que pagó')]);
+    expect(screen.getByRole('status').textContent).toContain('avisó que pagó');
+  });
+
+  it('muestra tres a la vez y el resto espera su turno', async () => {
+    const { llegar } = montar();
+    await act(async () => {});
+    await llegar(...['a', 'b', 'c', 'd'].map((id) => aviso(id, 'compra')));
+    expect(carteles()).toHaveLength(3);
+    act(() => { vi.advanceTimersByTime(DURACION_MS); });
+    expect(carteles()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar aviso/ }));
+    expect(carteles()).toHaveLength(0);
+  });
+
+  it('sin Realtime se entera al releer', async () => {
+    const { fuente } = montar();
+    await act(async () => {});
+    vi.mocked(fuente.leer).mockResolvedValue([aviso('a', 'pago')]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(carteles()).toHaveLength(1);
+  });
+
+  it('un corte no muestra nada y se recupera', async () => {
+    const { fuente, llegar } = montar();
+    await act(async () => {});
+    vi.mocked(fuente.leer).mockRejectedValueOnce(Error('sin red'));
+    await llegar(aviso('a', 'pago'));
+    expect(carteles()).toHaveLength(0);
+    await llegar();
+    expect(carteles()).toHaveLength(1);
+  });
+});

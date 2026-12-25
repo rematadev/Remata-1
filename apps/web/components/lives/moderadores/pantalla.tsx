@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { AvisosReservas } from '@/components/lives/avisos-reservas';
 import { EscribirChat } from '@/components/lives/estudio/escribir-chat';
 import { HojaModeracion as Hoja } from './hoja-moderacion';
 import { Video } from '@/components/lives/feed/video';
@@ -129,6 +130,8 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
 
   const vendedor = live.vendedor;
   return <main className={`${styles.pagina} ${styles.vista}`}>
+    {!mock && <AvisosReservas columna="live_id" id={liveId} comoConfirmar={tienePagos && !pagosDenegados
+      ? `Si la plata llegó a ${vendedor.split(' ')[0]}, confirmalo en «Pagos para confirmar».` : `Falta que ${vendedor.split(' ')[0]} lo confirme.`} />}
     <section className={styles.escenario} aria-label={`Video de ${vendedor}`}>
       {live.estado === 'en_vivo' && (mock ? (live.poster && <img src={live.poster} alt="" />)
         : <Video url={live.playback} silenciado={!sonido} crearReproductor={crearReproductor} onSonidoBloqueado={() => setSonido(false)} />)}
