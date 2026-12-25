@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type RefObject } from 'react';
 import { Camera, ImagePlus, Video } from 'lucide-react';
 import { Hoja } from '@/components/lives/feed/hoja';
 import { rutaDeFoto, uuid } from '@/lib/lives/carga-rapida/foto';
@@ -24,7 +24,12 @@ export type CargaRapidaProps = {
   girarCamara?(): void;
   /** El live abierto, creándolo si hace falta. Tiene que poder repetirse sin crear otro. */
   obtenerLiveId(): Promise<Resultado>;
-  mostrar(liveId: string, liveProductoId: string): Promise<Resultado>;
+  mostrar?(liveId: string, liveProductoId: string): Promise<Resultado>;
+  /** Carga para el vendedor, sin controles de su transmisión. */
+  vendedorModerado?: string;
+  hoja?: typeof Hoja;
+  abridor?: HTMLElement | null;
+  alternativa?: ComponentProps<typeof Hoja>['alternativa'];
   /** El producto ya está en el live. No cierres el diálogo acá: de eso avisa onCerrar. */
   onCreado(producto: ProductoCreado): void;
   onCerrar(): void;
@@ -54,18 +59,23 @@ const CAMPO_DE_CODIGO: Record<string, Campo> = {
 export function CargaRapida({ servicios: dados, ...props }: CargaRapidaProps) {
   const [servicios] = useState(() => (dados === undefined ? crearServicios() : dados));
   if (!servicios) {
+    const Shell = props.hoja ?? Hoja;
     return (
-      <Hoja titulo="Carga rápida" etiquetaCerrar="Cerrar" onCerrar={props.onCerrar}>
+      <Shell titulo="Carga rápida" etiquetaCerrar="Cerrar" onCerrar={props.onCerrar} abridor={props.abridor} alternativa={props.alternativa}>
         <p role="alert">No pudimos abrir la carga rápida. Probá de nuevo en un rato.</p>
-      </Hoja>
+      </Shell>
     );
   }
   return <Formulario servicios={servicios} {...props} />;
 }
 
 function Formulario({
-  userId, alAire, stream, girarCamara, obtenerLiveId, mostrar, onCreado, onCerrar, servicios,
+  userId, alAire, stream, girarCamara, obtenerLiveId, mostrar, vendedorModerado, hoja: Shell = Hoja,
+  abridor, alternativa, onCreado, onCerrar, servicios,
 }: Omit<CargaRapidaProps, 'servicios'> & { servicios: ServiciosCarga }) {
+  const delModerador = vendedorModerado !== undefined;
+  const permiteMostrar = alAire && !delModerador && Boolean(mostrar);
+  const camaraPropia = !alAire || delModerador;
   const id = useId();
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -86,6 +96,11 @@ function Formulario({
   const subida = useRef<{ ruta: string; hecha: boolean } | null>(null);
   const ocupado = useRef(false);
   const turnoFoto = useRef(0);
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    return () => { montado.current = false; ++turnoFoto.current; };
+  }, []);
   /** Ya se pidió crear el producto alguna vez: sin respuesta, puede haber quedado guardado. */
   const pedido = useRef(false);
 
@@ -161,7 +176,7 @@ function Formulario({
 
   function marcar(nuevos: Errores) {
     setErrores(nuevos);
-    const primero = (['foto', 'titulo', 'precio', 'condicion'] as const).find((c) => nuevos[c]);
+    const primero = (['foto', 'titulo', 'descripcion', 'precio', 'condicion'] as const).find((c) => nuevos[c]);
     if (primero) (primero === 'foto' && verCamara ? botonCapturar : campos[primero]).current?.focus();
   }
 
@@ -196,6 +211,7 @@ function Formulario({
   }
 
   async function mostrarProducto(liveId: string, liveProductoId: string): Promise<boolean> {
+    if (!permiteMostrar || !mostrar) return false;
     let error = 'Revisá tu conexión.';
     try {
       const salida = await conLimite(mostrar(liveId, liveProductoId));
@@ -229,7 +245,7 @@ function Formulario({
   function guardar(mostrarlo: boolean) {
     if (ocupado.current) return;
     if (procesando) return setMensaje(ESPERAR_FOTO);
-    const revisado = validarFormulario({ titulo, descripcion, precio, condicion, hayFoto: foto !== null });
+    const revisado = validarFormulario({ titulo, descripcion, precio, condicion, hayFoto: foto !== null, requiereDescripcion: delModerador });
     if (!revisado.ok) return marcar(revisado.errores);
     if (!foto) return;
     setErrores({});
@@ -243,6 +259,7 @@ function Formulario({
         }
         liveRef.current = live.id;
       }
+      if (!montado.current) return false;
       const liveId = liveRef.current;
       const ruta = subida.current?.ruta ?? rutaDeFoto(userId ?? 'muestra', foto);
       if (!ruta) {
@@ -258,11 +275,13 @@ function Formulario({
         }
         subida.current.hecha = true;
       }
+      if (!montado.current) return false;
       pedido.current = true;
       const salida = await conLimite(
         servicios.crear({ liveId, solicitudId, ...revisado.datos, fotoRuta: ruta }),
         LIMITE_CREAR_MS,
       );
+      if (!montado.current) return false;
       if (!salida.ok) {
         const campo = CAMPO_DE_CODIGO[salida.codigo];
         if (salida.codigo === 'FOTO_INVALIDA') {
@@ -295,7 +314,7 @@ function Formulario({
   });
   const secundario = `${styles.btn} ${styles.sec}`;
   // El error de la foto y el foco van al primer botón de foto que haya.
-  const primeroDeFoto = !alAire ? 'camara' : stream ? 'video' : 'galeria';
+  const primeroDeFoto = camaraPropia ? 'camara' : stream ? 'video' : 'galeria';
   const fotoPrimero = (cual: typeof primeroDeFoto) => (cual === primeroDeFoto ? { ref: botonFoto, ...aria('foto') } : {});
   const delVideo = (boton: HTMLButtonElement | null) => {
     botonVideo.current = boton;
@@ -303,7 +322,7 @@ function Formulario({
   };
 
   return (
-    <Hoja titulo="Carga rápida" etiquetaCerrar="Cerrar" onCerrar={cerrar}>
+    <Shell titulo={delModerador ? 'Cargar nuevo' : 'Carga rápida'} etiquetaCerrar="Cerrar" onCerrar={cerrar} abridor={abridor} alternativa={alternativa}>
       <div ref={contenido} className={styles.carga}>
         {fase.tipo === 'repetida' && (
           <>
@@ -373,12 +392,12 @@ function Formulario({
                 <Fragment key="foto">
                   {foto && vista && <img className={styles.previa} src={vista} alt="Foto del producto" />}
                   <div className={styles.dos}>
-                    {!alAire && (
+                    {camaraPropia && (
                       <button {...fotoPrimero('camara')} type="button" className={secundario} onClick={() => camaraInput.current?.click()}>
                         <Camera aria-hidden="true" size={20} /> Tomar una foto
                       </button>
                     )}
-                    {stream && (
+                    {!delModerador && stream && (
                       <button {...(primeroDeFoto === 'video' ? aria('foto') : {})} ref={delVideo} type="button" className={secundario} onClick={() => setCapturando(true)}>
                         <Video aria-hidden="true" size={20} /> {alAire ? 'Sacar foto con la cámara del live' : 'Sacar foto de la vista previa'}
                       </button>
@@ -389,12 +408,13 @@ function Formulario({
                   </div>
                 </Fragment>
               )}
-              {alAire && (
+              {delModerador && <p className={styles.meta}>El producto queda a nombre de {vendedorModerado}.</p>}
+              {alAire && !delModerador && (
                 <p className={styles.meta}>
                   Si abrís la galería, tu video puede cortarse unos segundos. No elijas “Cámara” desde ahí: le quitaría la cámara al live.
                 </p>
               )}
-              {!alAire && (
+              {camaraPropia && (
                 <input ref={camaraInput} type="file" accept="image/*" capture="environment" hidden aria-label="Foto con la cámara del teléfono" onChange={(e) => elegirArchivo(e.target)} />
               )}
               <input ref={galeriaInput} type="file" accept="image/*" hidden aria-label="Foto de la galería" onChange={(e) => elegirArchivo(e.target)} />
@@ -410,7 +430,7 @@ function Formulario({
             </div>
             <div className={styles.bloque}>
               <label className={styles.campo}>
-                Descripción (opcional)
+                {delModerador ? 'Descripción' : 'Descripción (opcional)'}
                 <textarea ref={descripcionRef} rows={3} value={descripcion} readOnly={enviando} {...aria('descripcion')} onChange={(e) => { setDescripcion(e.target.value); corregir('descripcion'); }} />
               </label>
               {error('descripcion')}
@@ -441,7 +461,7 @@ function Formulario({
                 <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={enviando}>
                   Guardar en la lista
                 </button>
-                {alAire && (
+                {permiteMostrar && (
                   <button type="button" className={secundario} aria-disabled={enviando} onClick={() => guardar(true)}>
                     Guardar y mostrar
                   </button>
@@ -451,6 +471,6 @@ function Formulario({
           </form>
         )}
       </div>
-    </Hoja>
+    </Shell>
   );
 }

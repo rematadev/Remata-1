@@ -13,6 +13,7 @@ import { crearFuenteModeracion, type Ayuda, type FuenteModeracion } from '@/lib/
 import { crearModeracionMock } from '@/lib/lives/moderadores/mock';
 import { estadoModerador, falloModeracion, nombresPermisos, UUID } from '@/lib/lives/moderadores/modelo';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { ProductosModerador } from './productos';
 import { useConsulta } from './use-consulta';
 import styles from './moderadores.module.css';
 
@@ -25,7 +26,7 @@ export function PantallaModerador({ liveId, acceso, userId, mock = false, inicia
     if (acceso !== 'listo') return;
     const cliente = createBrowserSupabaseClient();
     if (cliente && userId) setFuente(crearFuenteModeracion(cliente, userId));
-    else if (mock) setFuente(crearModeracionMock());
+    else if (mock && process.env.NODE_ENV !== 'production') setFuente(crearModeracionMock());
   }, [acceso, mock, userId]);
   if (acceso !== 'listo') {
     // El retorno de Auth pasa por una ruta del live admitida por su lista exacta.
@@ -59,6 +60,7 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const [salio, setSalio] = useState(false);
   const [sonido, setSonido] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [productosDenegados, setProductosDenegados] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const enCurso = useRef(false);
   const encabezado = useRef<HTMLHeadingElement>(null);
@@ -69,6 +71,14 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const { live, miembro, mensajes } = datos ?? { live: null, miembro: null, mensajes: [] };
   const estado = estadoModerador(live?.estado ?? null, miembro);
   const puedeChat = estado === 'en_vivo' && miembro?.puede_chat && !fallo;
+  const tieneProductos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_productos;
+  const focoProductos = useCallback(() => encabezado.current, []);
+  const productosPerdidos = useCallback(() => {
+    setProductosDenegados(true);
+    setAviso('Ya no tenés permiso para: Productos.');
+    void refrescar();
+  }, [refrescar]);
+  useEffect(() => { if (!tieneProductos) setProductosDenegados(false); }, [tieneProductos]);
   const ultimo = mensajes.at(-1)?.id;
 
   useEffect(() => {
@@ -128,12 +138,12 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
       <header className={styles.pila}>
         <p className="eyebrow">{live.titulo}</p>
         <h1 ref={encabezado} tabIndex={-1}>Estás ayudando a {vendedor.split(' ')[0]}</h1>
-        <p className={styles.meta}>Tus permisos: {nombresPermisos(miembro).join(' · ')}</p>
+        <p className={styles.meta}>Tus permisos: {nombresPermisos({ ...miembro, puede_productos: Boolean(tieneProductos && !productosDenegados) }).join(' · ')}</p>
         <p role="status">{fallo ? 'No pudimos actualizar tus permisos. Reintentamos solos.' : dialogo ? '' : aviso}</p>
       </header>
       {estado === 'espera' && <section className={styles.pila}>
         <h2 className={styles.subtitulo}>El live todavía no empezó</h2>
-        <p>Esperá a que {vendedor.split(' ')[0]} empiece para ayudar.</p>
+        <p>{tieneProductos && !productosDenegados ? 'Ya podés preparar productos.' : `Esperá a que ${vendedor.split(' ')[0]} empiece para ayudar.`}</p>
       </section>}
       {puedeChat && <section className={styles.pila} onFocusCapture={() => { chatTeniaFoco.current = true; }}
         onBlurCapture={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) chatTeniaFoco.current = false; }}>
@@ -160,10 +170,8 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
           return r.ok ? null : r.error;
         }} />
       </section>}
-      {miembro.puede_productos && <section className={styles.pila}>
-        <h2 className={styles.subtitulo}>Productos del live</h2>
-        <p>Por ahora, solo el vendedor puede administrar los productos desde su estudio.</p>
-      </section>}
+      {fuente && tieneProductos && !productosDenegados && <ProductosModerador fuente={fuente} liveId={liveId}
+        vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'} permisoPerdido={productosPerdidos} focoAlternativo={focoProductos} />}
       {miembro.puede_vendido && <section className={styles.pila}>
         <h2 className={styles.subtitulo}>Marcar vendido</h2>
         <p>Por ahora, solo el vendedor puede confirmar los pagos.</p>

@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **en curso**, T5 hecha; sigue T6 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **en curso**, T6 hecha; sigue T7 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -34,7 +34,7 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - [x] T3 · P2, P3 · Estudio: armar y ordenar la lista antes y durante el vivo, botón "Pasar al siguiente", editar y quitar
 - [x] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
 - [x] T5 · P1 · Moderador de chat: invitación y pantalla propia con el video, escribir y ocultar mensajes
-- [ ] T6 · P1 · Moderador de productos: agregar, quitar y modificar productos de la lista
+- [x] T6 · P1 · Moderador de productos: agregar, quitar y modificar productos de la lista
 - [ ] T7 · P4 · Marcar vendido por un moderador, según la respuesta a D1
 - [ ] T8 · todo · Recorrido completo con vendedor, moderadores y comprador; documentación (`docs/lives.md`, `CLAUDE.md`, `DECISIONS.md`)
 
@@ -91,3 +91,4 @@ Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue 
 - 2026-12-25: hallazgo previo, sin tocar: `productos_select_public` (abril de 2026) deja leer a cualquiera los productos en borrador, incluso sin sesión. Falta que el usuario decida si se cierra.
 - 2026-12-25: el usuario aprobó cerrar la lectura de borradores ("Si, hacelo"). Hecho en `20261229100000_borradores_privados.sql` y `40_borradores_privados.test.sql`: un borrador lo ve su dueño; los demás, solo si está en un live al aire, si ya tuvo subasta (sin ganador vuelve a borrador y su página es pública) o si lo reservaron. Suite: 40 archivos, 1276 pruebas. En la base publicada sigue abierto hasta que se autorice subir las migraciones.
 - 2026-12-25: T5 hecha. Gestión de moderadores en el estudio, invitación por enlace (el código va en el fragmento de la URL, no llega al servidor al abrir la página) y dirigida, pantalla del moderador con chat, etiqueta "ayuda" y bloqueo de compra a quien modera. En la revisión se bajó la altura del video en el celular para que se vea el chat y se corrigió el texto de la actividad propia. `test:web` 125 archivos y 1279 pruebas, tipos y lint en verde; recorrido en Chrome con datos de muestra a 320, 390 y 1280 px. Sin probar con Supabase, Realtime ni video reales: queda para T8.
+- 2026-12-25: T6 hecha. El moderador con "Productos" agrega del catálogo del vendedor, carga con foto en su propia carpeta, edita, quita y ordena; no tiene controles de pantalla y ve por qué no puede tocar un reservado o vendido. Al perder el permiso se cierran las hojas y se avisa. Si vendedor y moderador reordenan a la vez los mismos productos, queda el último guardado (`LISTA_CAMBIO` solo salta si cambió el conjunto). `test:web` 127 archivos y 1286 pruebas, tipos y lint en verde; recorrido en Chrome con datos de muestra a 320, 390 y 1280 px. Sin probar con Supabase ni Realtime reales: queda para T8.

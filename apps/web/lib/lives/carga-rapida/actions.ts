@@ -14,8 +14,9 @@ type CrearRpc = (
 ) => PromiseLike<{ data: Json | null; error: { code?: string; message: string } | null }>;
 
 /**
- * Server Action: crea un producto y lo agrega al live propio. La foto ya tiene que estar subida
- * (ver rutaDeFoto). Recibe un CargaRapidaInput. Reintentar con el mismo solicitudId no duplica el producto.
+ * La RPC agrega al live del vendedor y verifica si quien llama es el dueño o tiene permiso Productos.
+ * La foto tiene que estar subida a la carpeta de quien llama, no a la del vendedor.
+ * Reintentar con el mismo solicitudId no duplica el producto.
  */
 export async function crearProductoLive(input: unknown): Promise<CrearProductoLiveResult> {
   const parsed = cargaRapidaSchema.safeParse(input);
@@ -29,6 +30,8 @@ export async function crearProductoLive(input: unknown): Promise<CrearProductoLi
     if (!supabase) return FALLO;
     const { data: sesion, error: errorSesion } = await supabase.auth.getUser();
     if (errorSesion || !sesion.user) return { ok: false, codigo: 'SIN_SESION', error: 'Necesitás iniciar sesión.' };
+
+    if (!datos.fotoRuta.startsWith(`${sesion.user.id}/`)) return { ok: false, codigo: 'FOTO_INVALIDA', error: 'Volvé a subir la foto.' };
 
     const rpc = supabase.rpc.bind(supabase) as CrearRpc;
     const { data, error } = await rpc('crear_producto_live', {

@@ -5,6 +5,7 @@ import type { EventosLive, FuenteEstudio, Live, Mensaje, ProductoCatalogo, Reser
 
 export type OpcionesMock = {
   almacen?: Pick<Storage, 'getItem' | 'setItem'>;
+  semilla?: Live;
   /** Cuánto tarda el comprador simulado en reservar y en avisar el pago. 0 lo apaga. */
   demoraMs?: number;
   moderacion?: { guardar(live: Live, chat: Mensaje[]): void; mensajes(id: string): Mensaje[]; observar(id: string, cambiar: () => void): () => void };
@@ -36,9 +37,16 @@ const no = (codigo: string, error: string) => ({ ok: false as const, codigo, err
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
 
 /** Solo para desarrollo sin Supabase. Persiste para poder recargar en medio de un live. */
-export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion }: OpcionesMock = {}): FuenteEstudio {
-  const guardado = almacen?.getItem(CLAVE);
-  const estado: Estado = guardado ? (JSON.parse(guardado) as Estado) : { live: null, reservas: [], vendidos: [], mensajes: [], serie: 0 };
+export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, semilla }: OpcionesMock = {}): FuenteEstudio {
+  let guardado = almacen?.getItem(CLAVE);
+  let estado: Estado = guardado ? (JSON.parse(guardado) as Estado) : { live: semilla ?? null, reservas: [], vendidos: [], mensajes: [], serie: 0 };
+  if (!guardado && semilla) {
+    estado.creados = semilla.productos.filter((p) => !CATALOGO.some((c) => c.id === p.productoId)).map((p) => ({
+      id: p.productoId, titulo: p.titulo, foto: p.foto, detalle: p.detalle, descripcion: p.descripcion,
+      precioBase: p.precio, moneda: p.moneda, enSubasta: p.pujaMasAlta !== null, pujaMasAlta: p.pujaMasAlta,
+    }));
+    estado.vendidos = semilla.productos.filter((p) => p.estado === 'vendido').map((p) => p.productoId);
+  }
   // Las sesiones de muestra anteriores a la lista no guardaban estos campos.
   if (estado.live) {
     const live = estado.live;
@@ -52,7 +60,8 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion }:
   const oyentesReservas = new Set<() => void>();
 
   const guardar = () => {
-    almacen?.setItem(CLAVE, JSON.stringify(estado));
+    guardado = JSON.stringify(estado);
+    almacen?.setItem(CLAVE, guardado);
     if (estado.live) moderacion?.guardar(estado.live, estado.mensajes);
   };
   if (estado.live) moderacion?.guardar(estado.live, estado.mensajes);
@@ -191,7 +200,14 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion }:
     suscribirLive(liveId, eventos) {
       const oyente = { liveId, eventos };
       oyentes.add(oyente);
-      const dejar = moderacion?.observar(liveId, eventos.onSincronizar);
+      const dejar = moderacion?.observar(liveId, () => {
+        const nueva = almacen?.getItem(CLAVE);
+        if (nueva && nueva !== guardado) {
+          const otro = JSON.parse(nueva) as Estado;
+          if (otro.live?.id === liveId) { estado = otro; guardado = nueva; }
+        }
+        eventos.onSincronizar();
+      });
       return () => { dejar?.(); oyentes.delete(oyente); };
     },
     async catalogo() {

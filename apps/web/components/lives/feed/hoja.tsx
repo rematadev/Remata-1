@@ -9,6 +9,8 @@ type Props = {
   bajada?: string;
   etiquetaCerrar: string;
   encabezadoFijo?: boolean;
+  /** Cuando otra hoja está encima, no compite por el foco. */
+  enSegundoPlano?: boolean;
   onCerrar(): void;
   children: ReactNode;
   /** Quién abrió la hoja, si al montarla ya perdió el foco. */
@@ -21,7 +23,7 @@ const enfocable = (e: Element | null | undefined): e is HTMLElement =>
   e instanceof HTMLElement && e !== document.body && e.isConnected && !e.matches(':disabled') && !e.closest('[inert]');
 
 /** Hoja inferior sobre <dialog> nativo: atrapa el foco y cierra con Escape. */
-export function Hoja({ titulo, bajada, etiquetaCerrar, encabezadoFijo, onCerrar, children, abridor, alternativa }: Props) {
+export function Hoja({ titulo, bajada, etiquetaCerrar, encabezadoFijo, enSegundoPlano, onCerrar, children, abridor, alternativa }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const vuelta = useRef({ abridor, alternativa });
@@ -47,7 +49,7 @@ export function Hoja({ titulo, bajada, etiquetaCerrar, encabezadoFijo, onCerrar,
   useEffect(() => {
     const dialogo = ref.current;
     const foco = document.activeElement;
-    if (dialogo && (!dialogo.contains(foco) || foco?.matches(':disabled'))) {
+    if (!enSegundoPlano && dialogo && (!dialogo.contains(foco) || foco?.matches(':disabled'))) {
       dialogo.querySelector<HTMLElement>('[data-cerrar]')?.focus();
     }
   });
@@ -57,6 +59,7 @@ export function Hoja({ titulo, bajada, etiquetaCerrar, encabezadoFijo, onCerrar,
       ref={ref}
       className={styles.dialogo}
       aria-labelledby={id}
+      inert={enSegundoPlano}
       onCancel={(e) => {
         e.preventDefault();
         onCerrar();

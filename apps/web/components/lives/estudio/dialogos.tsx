@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { Hoja } from '@/components/lives/feed/hoja';
 import { descripcionLive } from '@/lib/lives/carga-rapida/schema';
 import { errorDePrecio } from '@/lib/lives/estudio/salir';
@@ -33,8 +33,11 @@ function useGuardar(onCerrar: () => void) {
   return { enviando, error, setError, enviar, cerrar: () => { if (!pendiente.current) onCerrar(); } };
 }
 
-export function EditarProducto({ producto, guardar, onCerrar }: {
+type MarcoHoja = Pick<ComponentProps<typeof Hoja>, 'abridor' | 'alternativa'> & { hoja?: typeof Hoja };
+
+export function EditarProducto({ producto, guardar, onCerrar, bloqueo, hoja: Shell = Hoja, ...marco }: MarcoHoja & {
   producto: ProductoLive;
+  bloqueo?: string;
   guardar(precio: number, descripcion: string): Promise<Resultado>;
   onCerrar(): void;
 }) {
@@ -48,7 +51,7 @@ export function EditarProducto({ producto, guardar, onCerrar }: {
 
   function enviar(e: FormEvent) {
     e.preventDefault();
-    if (accion.enviando) return;
+    if (accion.enviando || bloqueo) return;
     const desc = descripcionLive.safeParse(descripcion);
     if (!desc.success) {
       setInvalido('descripcion');
@@ -68,7 +71,7 @@ export function EditarProducto({ producto, guardar, onCerrar }: {
   }
 
   return (
-    <Hoja titulo="Editar producto" bajada={producto.titulo} etiquetaCerrar="Cerrar sin guardar" onCerrar={accion.cerrar}>
+    <Shell titulo="Editar producto" bajada={producto.titulo} etiquetaCerrar="Cerrar sin guardar" onCerrar={accion.cerrar} {...marco}>
       <form className={styles.form} onSubmit={enviar} noValidate>
         <label className={styles.campo}>
           Descripción
@@ -84,30 +87,33 @@ export function EditarProducto({ producto, guardar, onCerrar }: {
         </label>
         {producto.pujaMasAlta !== null && <p className={styles.meta}>{ayudaSubasta(producto.pujaMasAlta)}</p>}
         {accion.error && <p id={errorId} role="alert" className={styles.error}>{accion.error}</p>}
-        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando}>Guardar cambios</button>
+        {bloqueo ? <p role="status">{bloqueo}</p> :
+          <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando}>Guardar cambios</button>}
       </form>
-    </Hoja>
+    </Shell>
   );
 }
 
-export function QuitarProducto({ producto, quitar, onCerrar, alternativa }: {
-  producto: ProductoLive; quitar(): Promise<Resultado>; onCerrar(): void; alternativa(): HTMLElement | null;
+export function QuitarProducto({ producto, quitar, onCerrar, vendedorModerado, bloqueo, hoja: Shell = Hoja, ...marco }: MarcoHoja & {
+  producto: ProductoLive; quitar(): Promise<Resultado>; onCerrar(): void; vendedorModerado?: string; bloqueo?: string;
 }) {
   const accion = useGuardar(onCerrar);
   return (
-    <Hoja titulo="¿Quitar de la lista?" etiquetaCerrar="Cerrar sin quitar" onCerrar={accion.cerrar} alternativa={alternativa}>
-      <p>Vas a quitar <b>{producto.titulo}</b> del live. Va a seguir en Mis publicaciones.</p>
+    <Shell titulo="¿Quitar de la lista?" etiquetaCerrar="Cerrar sin quitar" onCerrar={accion.cerrar} {...marco}>
+      <p>Vas a quitar <b>{producto.titulo}</b> del live. Va a seguir en {vendedorModerado ? `las publicaciones de ${vendedorModerado}` : 'Mis publicaciones'}.</p>
       {accion.error && <p role="alert" className={styles.error}>{accion.error}</p>}
-      <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando} onClick={() => void accion.enviar(quitar)}>
-        Quitar de la lista
-      </button>
+      {bloqueo ? <p role="status">{bloqueo}</p> :
+        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={accion.enviando} onClick={() => void accion.enviar(quitar)}>
+          Quitar de la lista
+        </button>}
       <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={accion.enviando} onClick={accion.cerrar}>Conservar</button>
-    </Hoja>
+    </Shell>
   );
 }
 
-export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
+export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar, vendedorModerado, hoja: Shell = Hoja, ...marco }: MarcoHoja & {
   disponibles: ProductoCatalogo[];
+  vendedorModerado?: string;
   agregar(productoId: string, precio: number): Promise<Resultado>;
   onCerrar(): void;
   onCargar(): void;
@@ -125,13 +131,13 @@ export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
   }
 
   return (
-    <Hoja titulo="Agregar de tu catálogo" etiquetaCerrar="Cerrar catálogo" onCerrar={accion.cerrar}>
+    <Shell titulo={vendedorModerado ? `Agregar del catálogo de ${vendedorModerado}` : 'Agregar de tu catálogo'} etiquetaCerrar="Cerrar catálogo" onCerrar={accion.cerrar} {...marco}>
       <p className={styles.meta}>Elegí un producto y poné su precio para el live.</p>
       <button type="button" className={`${styles.btn} ${styles.sec}`} disabled={enviando} onClick={onCargar}>
         Cargar nuevo
       </button>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {!disponibles.length && <p className={styles.meta}>No quedan productos de tu catálogo para agregar.</p>}
+      {!disponibles.length && <p className={styles.meta}>No quedan productos {vendedorModerado ? `del catálogo de ${vendedorModerado}` : 'de tu catálogo'} para agregar.</p>}
       <ul className={styles.lista}>
         {disponibles.map((p) => (
           <li key={p.id} className={styles.fila}>
@@ -159,7 +165,7 @@ export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar }: {
           </li>
         ))}
       </ul>
-    </Hoja>
+    </Shell>
   );
 }
 

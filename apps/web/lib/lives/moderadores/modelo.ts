@@ -61,6 +61,7 @@ const ERRORES: Record<string, string> = {
   MODERADOR_NO_ENCONTRADO: 'Ya no estás ayudando en este live o no encontramos a esa persona.',
   MODERADOR_NO_PUEDE_COMPRAR: 'No podés reservar productos mientras ayudás en este live.',
   MODERADOR_NO_PUEDE_MOSTRAR: 'Solo el vendedor puede decidir qué se muestra.',
+  LISTA_CAMBIO: 'La lista cambió. Actualizala y volvé a intentar.',
   ESTADO_LIVE: 'Este live ya finalizó.',
   LIVE_NO_ENCONTRADO: 'No encontramos este live.',
   LIVE_NO_ACTIVO: 'El live no está al aire.',

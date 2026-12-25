@@ -17,7 +17,7 @@ const servicios = {
   crear: vi.fn<ServiciosCarga['crear']>(),
 };
 const obtenerLiveId = vi.fn<CargaRapidaProps['obtenerLiveId']>();
-const mostrar = vi.fn<CargaRapidaProps['mostrar']>();
+const mostrar = vi.fn<NonNullable<CargaRapidaProps['mostrar']>>();
 const onCreado = vi.fn();
 const onCerrar = vi.fn();
 
@@ -101,6 +101,22 @@ describe('formulario', () => {
 });
 
 describe('foto', () => {
+  it('el moderador sube a su carpeta, exige descripción y no puede mostrar al guardar', async () => {
+    montar({ alAire: true, vendedorModerado: 'Valeria' });
+    expect(screen.getByText('El producto queda a nombre de Valeria.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Guardar y mostrar/ })).not.toBeInTheDocument();
+    await llenar();
+    await tocar('Guardar en la lista');
+    const descripcion = screen.getByLabelText('Descripción');
+    expect(descripcion).toHaveFocus();
+    expect(servicios.subir).not.toHaveBeenCalled();
+    fireEvent.change(descripcion, { target: { value: 'Florero usado en buen estado.' } });
+    await tocar('Guardar en la lista');
+    expect(servicios.subir).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${USUARIO}/[0-9a-f-]{36}\\.jpg$`)), PROCESADA);
+    expect(servicios.crear).toHaveBeenCalledWith(expect.objectContaining({ liveId: 'live-1', descripcion: 'Florero usado en buen estado.', fotoRuta: servicios.subir.mock.calls[0][0] }));
+    expect(mostrar).not.toHaveBeenCalled();
+    expect(onCerrar).toHaveBeenCalledOnce();
+  });
   it('sube la versión procesada, nunca el original, y muestra la vista previa', async () => {
     montar();
     await llenar();

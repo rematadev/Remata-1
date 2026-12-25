@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { crearLivesMock, MOCK_LIVE_CASA } from '@/lib/mocks/lives';
-import { CASOS_INVITACION_MOCK, crearModeracionMock, guardarLiveModeracionMock } from './mock';
+import { agruparProductosLive } from '../feed/lista-productos';
+import { crearFuenteEstudioMock } from '../estudio/fuente-mock';
+import { almacenEstudioModeracionMock, CASOS_INVITACION_MOCK, crearModeracionMock, guardarLiveModeracionMock,
+  mensajesModeracionMock, observarModeracionMock } from './mock';
 import { estadoModerador, SIN_PERMISOS } from './modelo';
 
 const chat = { ...SIN_PERMISOS, puede_chat: true };
@@ -12,7 +15,7 @@ const guardar = (estado: 'preparando' | 'en_vivo' | 'finalizado') => {
   guardarLiveModeracionMock({ ...lives[0], titulo, estado }, mensajes[id]);
 };
 
-afterEach(() => window.localStorage.removeItem('remata.lives.moderacion.mock'));
+afterEach(() => window.localStorage.clear());
 
 describe('fuente de muestra de moderadores', () => {
   it('invita, consume una vez, cambia permisos y muestra una baja en la misma suscripción', async () => {
@@ -57,6 +60,45 @@ describe('fuente de muestra de moderadores', () => {
       expect(await mock.ver(token)).toEqual(r);
     }
     expect((await mock.gestion(id)).actividad).toEqual([]);
+  });
+
+  it('comparte la lista y la actividad con el estudio sin autorizar cambios al perder Productos', async () => {
+    const estudio = crearFuenteEstudioMock({ almacen: almacenEstudioModeracionMock, demoraMs: 0,
+      moderacion: { guardar: guardarLiveModeracionMock, mensajes: mensajesModeracionMock, observar: observarModeracionMock } });
+    const creado = await estudio.crearLive('Live para el equipo');
+    if (!creado.ok || !creado.id) throw Error('Falta el live');
+    const liveId = creado.id;
+    const vendedor = crearModeracionMock(true);
+    const ayuda = crearModeracionMock();
+    const cambios: string[] = [];
+    const dejar = estudio.suscribirLive(liveId, { onLive() {}, onProducto() {}, onMensaje() {}, onSincronizar() { cambios.push('cambio'); } });
+    const invitacion = await vendedor.gestionar(liveId, { tipo: 'crear', permisos: productos, nota: '' });
+    if (!invitacion.ok || !invitacion.token) throw Error('Falta la invitación');
+    expect(await ayuda.aceptar({ token: invitacion.token })).toEqual({ ok: true, live_id: liveId });
+    const catalogo = await ayuda.catalogoProductos(liveId);
+    if (!catalogo.ok) throw Error(catalogo.error);
+    const [uno, dos] = catalogo.productos;
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'agregar', id: uno.id, precio: uno.precioBase })).toEqual({ ok: true });
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'agregar', id: dos.id, precio: dos.precioBase })).toEqual({ ok: true });
+    const lista = agruparProductosLive((await estudio.obtener(liveId))!).siguientes;
+    expect(lista.map((p) => p.productoId)).toEqual([uno.id, dos.id]);
+    const [a, b] = lista;
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'ordenar', ids: [b.id, a.id] })).toEqual({ ok: true });
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'editar', id: a.id, precio: 950, descripcion: 'Lista para entregar.' })).toEqual({ ok: true });
+    expect(agruparProductosLive((await estudio.obtener(liveId))!).siguientes).toMatchObject([{ id: b.id }, { id: a.id, precio: 950, descripcion: 'Lista para entregar.' }]);
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'quitar', id: b.id })).toEqual({ ok: true });
+    expect((await estudio.obtener(liveId))?.productos).toMatchObject([{ id: a.id }]);
+    expect((await ayuda.catalogoProductos(liveId))).toMatchObject({ productos: expect.arrayContaining([expect.objectContaining({ id: dos.id })]) });
+    const miembro = (await ayuda.ayuda(liveId)).miembro!;
+    expect((await vendedor.gestion(liveId)).actividad.slice(0, 5).map(({ accion, actor_id }) => [accion, actor_id])).toEqual(
+      ['producto_quitado', 'producto_editado', 'productos_reordenados', 'producto_agregado', 'producto_agregado'].map((accion) => [accion, miembro.usuario_id]));
+    await vendedor.gestionar(liveId, { tipo: 'permisos', usuario: miembro.usuario_id, permisos: chat });
+    const antes = { actividad: (await vendedor.gestion(liveId)).actividad, live: await estudio.obtener(liveId), cambios: cambios.length };
+    expect(await ayuda.listaProductos(liveId)).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
+    expect(await ayuda.catalogoProductos(liveId)).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
+    expect(await ayuda.gestionarProducto(liveId, { tipo: 'quitar', id: a.id })).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
+    expect({ actividad: (await vendedor.gestion(liveId)).actividad, live: await estudio.obtener(liveId), cambios: cambios.length }).toEqual(antes);
+    dejar();
   });
 
   it('al volver a sumar sin elección no activa Vendido; rechazar retira la invitación dirigida', async () => {

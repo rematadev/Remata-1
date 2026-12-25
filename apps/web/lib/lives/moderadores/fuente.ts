@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { SupabasePublicClient } from '@/lib/supabase/server';
 import type { Database, Json } from '@/lib/supabase/types';
-import type { Mensaje } from '../feed/types';
+import { CONDICION_LABELS } from '@/lib/subastas/types';
+import type { ProductoCatalogo } from '../estudio/types';
+import type { Live, Mensaje } from '../feed/types';
+import type { ServiciosCarga } from '../carga-rapida/servicios';
 import { argsPermisos, falloModeracion, type Permisos, type RespuestaModeracion } from './modelo';
 
 type Tablas = Database['public']['Tables'];
@@ -29,7 +32,17 @@ export type AccionVendedor =
   | { tipo: 'permisos_invitacion'; id: string; permisos: Permisos }
   | { tipo: 'anular'; id: string }
   | { tipo: 'quitar'; usuario: string };
+export type AccionProducto =
+  | { tipo: 'agregar'; id: string; precio: number }
+  | { tipo: 'editar'; id: string; precio: number; descripcion: string }
+  | { tipo: 'quitar'; id: string }
+  | { tipo: 'ordenar'; ids: string[] };
+export type ListaProductos = Pick<Live, 'productos' | 'productoMostradoId'>;
 export type FuenteModeracion = {
+  listaProductos(liveId: string): Promise<RespuestaModeracion<ListaProductos>>;
+  catalogoProductos(liveId: string): Promise<RespuestaModeracion<{ productos: ProductoCatalogo[] }>>;
+  gestionarProducto(liveId: string, accion: AccionProducto): Promise<RespuestaModeracion>;
+  serviciosCarga?: ServiciosCarga;
   gestion(liveId: string): Promise<Gestion>;
   dirigidas(): Promise<Dirigida[]>;
   ayuda(liveId: string): Promise<Ayuda>;
@@ -41,7 +54,7 @@ export type FuenteModeracion = {
   salir(liveId: string): Promise<RespuestaModeracion>;
   enviar(liveId: string, texto: string): Promise<RespuestaModeracion>;
   ocultar(liveId: string, mensajeId: string): Promise<RespuestaModeracion>;
-  suscribir(liveId: string, alcance: 'gestion' | 'ayuda' | 'membresia', cambiar: () => void): () => void;
+  suscribir(liveId: string, alcance: 'gestion' | 'ayuda' | 'membresia' | 'productos', cambiar: () => void): () => void;
 };
 
 const ok = z.object({});
@@ -49,16 +62,27 @@ const token = z.object({ token: z.string().regex(/^[0-9a-f]{32}$/).optional() })
 const aceptada = z.object({ live_id: z.string().uuid() });
 const conPrevios = z.object({ personas: z.array(previa) });
 const conDirigidas = z.object({ invitaciones: z.array(dirigida) });
-const errorRpc = z.object({ codigo: z.string() });
+const errorRpc = z.object({ codigo: z.string(), error: z.string().optional() });
+const fotos = z.array(z.string()).nullish();
+const numero = z.number();
+const catalogo = z.object({ productos: z.array(z.object({
+  producto_id: z.string().uuid(), titulo: z.string(), fotos, precio_base: numero, puja_mas_alta: numero.nullable(),
+})) });
+const lista = z.object({ productos: z.array(z.object({
+  live_producto_id: z.string().uuid(), producto_id: z.string().uuid(), titulo: z.string(), descripcion: z.string(), fotos,
+  condicion: z.custom<keyof typeof CONDICION_LABELS>((v) => typeof v === 'string' && Object.hasOwn(CONDICION_LABELS, v)),
+  precio: numero, moneda: z.string(), estado: z.enum(['disponible', 'reservado', 'vendido']), orden: numero, salio_en: z.string().nullable(),
+})) });
 
 type Rpc = PromiseLike<{ data: Json | null; error: unknown }>;
-async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T>): Promise<RespuestaModeracion<T>> {
+async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T>, productos = false): Promise<RespuestaModeracion<T>> {
   // No se imprime el error del transporte ni sus argumentos: una invitación lleva un token.
   try {
     const { data, error } = await pedido;
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) return falloModeracion();
     if (data.ok !== true) {
       const fallo = errorRpc.safeParse(data);
+      if (productos && fallo.success && fallo.data.error) return { ok: false, codigo: fallo.data.codigo, error: fallo.data.error };
       return falloModeracion(fallo.success ? fallo.data.codigo : undefined);
     }
     const salida = forma.safeParse(data);
@@ -79,6 +103,50 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
     return Object.fromEntries(data.map((f) => [f.id, f.nombre_completo]));
   }
   return {
+    async listaProductos(id) {
+      const r = await resultado(db.rpc('listar_productos_moderacion_live', pLive(id)), lista, true);
+      if (!r.ok) return r;
+      const ids = r.productos.map((p) => p.producto_id);
+      // La lista moderada incluye borradores en preparación. Solo complementamos datos públicos bajo RLS.
+      const [live, productos, subastas] = await Promise.all([
+        db.from('lives').select('producto_mostrado_id').eq('id', id).maybeSingle(),
+        ids.length ? db.from('productos').select('id, estado').in('id', ids) : null,
+        ids.length ? db.from('subastas').select('producto_id, precio_actual, total_pujas, estado, finaliza_en').in('producto_id', ids) : null,
+      ]);
+      if (live.error || productos?.error || subastas?.error) return falloModeracion();
+      if (!live.data) return falloModeracion('LIVE_NO_ENCONTRADO');
+      const estados = new Map(productos?.data?.map((p) => [p.id, p.estado]));
+      const pujas = new Map<string, number>();
+      const cierres = new Map<string, string>();
+      for (const s of subastas?.data ?? []) {
+        if (s.total_pujas > 0) pujas.set(s.producto_id, Math.max(pujas.get(s.producto_id) ?? 0, s.precio_actual));
+        if (s.estado === 'activa') cierres.set(s.producto_id, s.finaliza_en);
+      }
+      return { ok: true, productoMostradoId: live.data.producto_mostrado_id, productos: r.productos.map((p) => {
+        const estado = estados.get(p.producto_id);
+        const vendido = p.estado === 'vendido' || estado === 'vendido' || estado === 'vendido_externamente';
+        const reservado = p.estado === 'reservado' || estado === 'reservado';
+        return { id: p.live_producto_id, productoId: p.producto_id, liveId: id, titulo: p.titulo, descripcion: p.descripcion,
+          foto: p.fotos?.[0] ?? null, detalle: CONDICION_LABELS[p.condicion], precio: p.precio, moneda: p.moneda,
+          estado: vendido ? 'vendido' : reservado ? 'reservado' : 'disponible', orden: p.orden, salioEn: p.salio_en,
+          pujaMasAlta: pujas.get(p.producto_id) ?? null, subastaCierraEn: cierres.get(p.producto_id) ?? null,
+          venceEn: null, compradorNombre: null };
+      }) };
+    },
+    async catalogoProductos(id) {
+      const r = await resultado(db.rpc('listar_catalogo_moderacion_live', pLive(id)), catalogo, true);
+      if (!r.ok) return r;
+      return { ok: true, productos: r.productos.map((p) => ({ id: p.producto_id, titulo: p.titulo, foto: p.fotos?.[0] ?? null,
+        precioBase: p.precio_base, pujaMasAlta: p.puja_mas_alta, enSubasta: p.puja_mas_alta !== null, detalle: '', moneda: 'BOB' })) };
+    },
+    gestionarProducto(id, a) {
+      switch (a.tipo) {
+        case 'agregar': return resultado(db.rpc('agregar_producto_live', { ...pLive(id), p_producto_id: a.id, p_precio: a.precio }), ok, true);
+        case 'editar': return resultado(db.rpc('editar_producto_live', { p_live_producto_id: a.id, p_precio: a.precio, p_descripcion: a.descripcion }), ok, true);
+        case 'quitar': return resultado(db.rpc('quitar_producto_live', { p_live_producto_id: a.id }), ok, true);
+        case 'ordenar': return resultado(db.rpc('reordenar_productos_live', { ...pLive(id), p_ids: a.ids }), ok, true);
+      }
+    },
     ver: (id) => resultado(db.rpc('ver_invitacion_live', { p_token: id }), ver),
     aceptar: (clave) => resultado(db.rpc('aceptar_invitacion_live', 'token' in clave ? { p_token: clave.token } : { p_invitacion_id: clave.id }), aceptada),
     rechazar: (id) => resultado(db.rpc('rechazar_invitacion_live', { p_invitacion_id: id }), ok),
@@ -160,7 +228,8 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
         canal = cliente.channel(`mod-${alcance}-${id}-${crypto.randomUUID()}`)
           .on('postgres_changes', { schema: 'public', table: 'live_moderadores', event: '*', filter: filtro }, cambiar);
         if (alcance === 'gestion') canal = canal
-          .on('postgres_changes', { schema: 'public', table: 'live_invitaciones', event: '*', filter: filtro }, cambiar)
+          .on('postgres_changes', { schema: 'public', table: 'live_invitaciones', event: '*', filter: filtro }, cambiar);
+        if (alcance === 'gestion' || alcance === 'productos') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'live_productos', event: '*', filter: filtro }, cambiar);
         if (alcance === 'ayuda') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'live_mensajes', event: 'INSERT', filter: filtro }, cambiar);

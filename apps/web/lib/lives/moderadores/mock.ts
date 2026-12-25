@@ -1,4 +1,6 @@
 import { crearLivesMock, MOCK_LIVE_MUSICA, MOCK_LIVE_ZAPAS } from '@/lib/mocks/lives';
+import { crearFuenteEstudioMock } from '../estudio/fuente-mock';
+import type { Resultado } from '../estudio/types';
 import type { Live, Mensaje } from '../feed/types';
 import type { Actividad, FuenteModeracion, Invitacion, Miembro } from './fuente';
 import { falloModeracion, nombresPermisos, SIN_PERMISOS, type Permisos } from './modelo';
@@ -22,6 +24,12 @@ const ok = { ok: true as const };
 type Estado = { lives: Record<string, Live>; baseChat: Record<string, Mensaje[]>; chat: Record<string, Mensaje[]>;
   ocultos: Record<string, string[]>; miembros: Miembro[]; invitaciones: Invitacion[]; actividad: Actividad[] };
 const muestra = crearLivesMock(Date.now());
+const CARPETA_MOCK = `${YO}/`;
+const prefijoEstudio = 'remata-estudio-compartido:';
+export const almacenEstudioModeracionMock = {
+  getItem: (clave: string) => window.localStorage.getItem(prefijoEstudio + clave),
+  setItem: (clave: string, valor: string) => window.localStorage.setItem(prefijoEstudio + clave, valor),
+};
 
 function nuevaInvitacion(live: string, permisos: Permisos, destinatario: string | null, token: string | null, nota: string | null): Invitacion {
   const { puede_chat, puede_productos, puede_vendido } = permisos;
@@ -29,7 +37,10 @@ function nuevaInvitacion(live: string, permisos: Permisos, destinatario: string 
     estado: 'pendiente', created_at: ahora(), resuelta_en: null };
 }
 function inicial(): Estado {
-  const live = muestra.lives[0];
+  const casa = muestra.lives[0];
+  const reservado = muestra.lives.flatMap((l) => l.productos).find((p) => p.estado === 'reservado');
+  const live = reservado ? { ...casa, productos: [...casa.productos, { ...reservado, liveId: casa.id, orden: casa.productos.length + 1,
+    salioEn: ahora() }] } : casa;
   const fin = { ...live, id: LIVE_FINAL, estado: 'finalizado' as const };
   const t = CASOS_INVITACION_MOCK;
   const invitaciones: Invitacion[] = [
@@ -45,7 +56,7 @@ function inicial(): Estado {
   ];
   // Las filas dirigidas necesitan IDs estables incluso antes de la primera escritura.
   invitaciones.forEach((i, k) => { i.id = `55555555-5555-4555-8555-${String(k).padStart(12, '0')}`; });
-  return { lives: Object.fromEntries([...muestra.lives, fin].map((l) => [l.id, l])), baseChat: muestra.mensajes, chat: {}, ocultos: {}, miembros: [], invitaciones, actividad: [] };
+  return { lives: Object.fromEntries([live, ...muestra.lives.slice(1), fin].map((l) => [l.id, l])), baseChat: muestra.mensajes, chat: {}, ocultos: {}, miembros: [], invitaciones, actividad: [] };
 }
 const plantilla = inicial();
 function leer(): Estado {
@@ -73,13 +84,17 @@ export function guardarMensajeCompradorMock(id: string, mensaje: Mensaje) {
 }
 export const moderaMock = (id: string) => miembroActivo(leer(), id, YO) !== undefined;
 export const livesModeracionMock = () => Object.values(leer().lives).filter((l) => l.vendedorId === VENDEDOR);
-export function guardarLiveModeracionMock(live: Live, chat: Mensaje[]) {
-  const e = leer();
-  e.lives[live.id] = { ...live, vendedorNombre: 'Valeria Rojas', poster: live.poster ?? muestra.lives[0].poster };
-  e.baseChat[live.id] = chat;
+function reflejarLive(e: Estado, live: Live) {
+  e.lives[live.id] = { ...live, vendedorNombre: live.vendedorId === VENDEDOR ? 'Valeria Rojas' : live.vendedorNombre,
+    poster: live.poster ?? muestra.lives[0].poster };
   if (live.estado === 'finalizado') e.invitaciones.forEach((i) => {
     if (i.live_id === live.id && i.estado === 'pendiente') resolver(i, 'caducada');
   });
+}
+export function guardarLiveModeracionMock(live: Live, chat: Mensaje[]) {
+  const e = leer();
+  reflejarLive(e, live);
+  e.baseChat[live.id] = chat;
   guardar(e, live.id);
 }
 export function observarModeracionMock(id: string, cambiar: () => void) {
@@ -93,9 +108,10 @@ function miembroActivo(e: Estado, live: string, persona: string) {
   if (!e.lives[live] || e.lives[live].estado === 'finalizado') return undefined;
   return e.miembros.find((m) => m.live_id === live && m.usuario_id === persona && !m.quitado_en);
 }
-function seguir(e: Estado, id: string, actor: string, accion: string, persona: string | null = null, invitacion: string | null = null) {
+function seguir(e: Estado, id: string, actor: string, accion: string, persona: string | null = null, invitacion: string | null = null,
+  item: Pick<Actividad, 'live_producto_id' | 'producto_id'> = { live_producto_id: null, producto_id: null }) {
   e.actividad.unshift({ id: crypto.randomUUID(), live_id: id, actor_id: actor, accion, moderador_id: persona,
-    invitacion_id: invitacion, created_at: ahora(), live_producto_id: null, producto_id: null, mensaje_id: null });
+    invitacion_id: invitacion, created_at: ahora(), ...item, mensaje_id: null });
   guardar(e, id);
 }
 const errorEstado = { pendiente: null, aceptada: 'INVITACION_USADA', anulada: 'INVITACION_ANULADA',
@@ -110,7 +126,72 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
     return { estado: i.estado, vendedor_nombre: l.vendedorNombre, live_titulo: l.titulo, live_estado: l.estado,
       puede_chat: i.puede_chat, puede_productos: i.puede_productos, puede_vendido: i.puede_vendido };
   };
+  const autorizado = (e: Estado, id: string) => esVendedor ? e.lives[id]?.estado !== 'finalizado' && Boolean(e.lives[id])
+    : miembroActivo(e, id, YO)?.puede_productos === true;
+  const editor = (live: Live) => crearFuenteEstudioMock({ demoraMs: 0, semilla: live,
+    almacen: live.vendedorId === VENDEDOR ? almacenEstudioModeracionMock : {
+      getItem: (k) => almacenEstudioModeracionMock.getItem(`${live.id}:${k}`),
+      setItem: (k, v) => almacenEstudioModeracionMock.setItem(`${live.id}:${k}`, v),
+    } });
+  const negado = () => falloModeracion('LIVE_NO_ENCONTRADO');
+  const actor = esVendedor ? VENDEDOR : YO;
+  function productoCambiado(id: string, live: Live, accion: string, item?: Live['productos'][number]) {
+    const e = leer();
+    reflejarLive(e, live);
+    seguir(e, id, actor, accion, null, null, { live_producto_id: item?.id ?? null, producto_id: item?.productoId ?? null });
+  }
+  const subidas = new Set<string>();
   return {
+    async listaProductos(id) {
+      const e = leer();
+      if (!autorizado(e, id)) return negado();
+      const { productos, productoMostradoId } = e.lives[id];
+      return { ok: true, productos, productoMostradoId };
+    },
+    async catalogoProductos(id) {
+      const e = leer();
+      if (!autorizado(e, id)) return negado();
+      const live = e.lives[id];
+      const enElLive = new Set(live.productos.map((p) => p.productoId));
+      return { ok: true, productos: (await editor(live).catalogo()).filter((p) => !enElLive.has(p.id)) };
+    },
+    async gestionarProducto(id, a) {
+      const e = leer();
+      if (!autorizado(e, id)) return negado();
+      const live = e.lives[id];
+      const item = 'id' in a ? live.productos.find((p) => p.id === a.id) : undefined;
+      if (a.tipo === 'quitar' && !esVendedor && live.productoMostradoId === a.id) return falloModeracion('MODERADOR_NO_PUEDE_MOSTRAR');
+      const fuente = editor(live);
+      const resultado: Resultado = await (a.tipo === 'agregar' ? fuente.agregarProducto(id, a.id, a.precio)
+        : a.tipo === 'editar' ? fuente.editar(a.id, a.precio, a.descripcion)
+          : a.tipo === 'quitar' ? fuente.quitar(a.id) : fuente.reordenar(id, a.ids));
+      if (!resultado.ok) return { ...resultado, codigo: resultado.codigo ?? 'ERROR' };
+      const nuevo = (await fuente.obtener(id))!;
+      const hechos = { agregar: 'producto_agregado', editar: 'producto_editado', quitar: 'producto_quitado', ordenar: 'productos_reordenados' };
+      productoCambiado(id, nuevo, hechos[a.tipo], a.tipo === 'agregar' ? nuevo.productos.find((p) => p.id === resultado.id) : item);
+      return ok;
+    },
+    serviciosCarga: {
+      async subir(ruta) {
+        if (!ruta.startsWith(CARPETA_MOCK)) return { ok: false, error: 'Subí la foto a tu carpeta.' };
+        subidas.add(ruta);
+        return ok;
+      },
+      async crear(datos) {
+        const id = datos.liveId;
+        const e = leer();
+        if (!autorizado(e, id)) return negado();
+        if (!subidas.has(datos.fotoRuta)) return { ok: false, codigo: 'FOTO_INVALIDA', error: 'Volvé a subir la foto.' };
+        const fuente = editor(e.lives[id]);
+        const anterior = (await fuente.obtener(id))?.productos.some((p) => p.productoId === datos.solicitudId);
+        const r = await fuente.serviciosCarga!.crear(datos);
+        if (r.ok && !anterior) {
+          const live = (await fuente.obtener(id))!;
+          productoCambiado(id, live, 'producto_creado', live.productos.find((p) => p.id === r.liveProductoId));
+        }
+        return r;
+      },
+    },
     async gestion(id) {
       const e = leer();
       return { miembros: e.miembros.filter((m) => m.live_id === id), invitaciones: e.invitaciones.filter((i) => i.live_id === id && i.estado === 'pendiente'),
