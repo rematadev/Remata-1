@@ -34,7 +34,7 @@ El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se 
 | Marcar vendido | Confirmar que llegó un pago. **No se deshace.** Empieza apagado |
 
 - Se invita con un enlace para una sola persona, que deja de servir al aceptarlo, anularlo o terminar el live. A quien ya ayudó se lo vuelve a sumar sin enlace: lo acepta en `/lives`.
-- Qué sale en pantalla lo decide **solo el vendedor**. Las publicaciones, las ventas y la comisión quedan a su nombre.
+- Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
 - Quien modera no puede comprar en ese live. Al confirmar pagos ve producto, precio y nombre corto del comprador, nunca su teléfono ni la orden.
 - El vendedor cambia permisos o quita a alguien con efecto inmediato, y ve quién hizo cada cambio en "Actividad reciente". Terminado el live, solo él puede confirmar los pagos pendientes.
 
@@ -77,7 +77,7 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva.
 2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
 3. **Vercel**: cargar las variables de arriba.
-4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20261230100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
+4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20261231100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
 5. **Corte automático del video y limpieza diaria de fotos**: en el SQL Editor, con la dirección pública de la app y el mismo secreto de `LIVES_LIMPIEZA_SECRET`:
 
    ```sql

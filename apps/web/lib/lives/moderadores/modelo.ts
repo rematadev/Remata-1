@@ -7,7 +7,7 @@ export type Permisos = { puede_chat: boolean; puede_productos: boolean; puede_ve
 export const SIN_PERMISOS: Permisos = { puede_chat: false, puede_productos: false, puede_vendido: false };
 export const PERMISOS = [
   { clave: 'puede_chat', nombre: 'Chat', detalle: 'Escribir como ayuda y ocultar mensajes.' },
-  { clave: 'puede_productos', nombre: 'Productos', detalle: 'Agregar, editar, ordenar y quitar productos.' },
+  { clave: 'puede_productos', nombre: 'Productos', detalle: 'Agregar, editar, ordenar y quitar productos, y elegir cuál sale en pantalla.' },
   { clave: 'puede_vendido', nombre: 'Marcar vendido', detalle: 'Confirmar que llegó el pago.' },
 ] as const;
 export const AVISO_VENDIDO = 'No se deshace. La plata llega a tu cuenta. Dáselo solo a quien pueda comprobar el pago.';
@@ -60,7 +60,7 @@ const ERRORES: Record<string, string> = {
   MODERADOR_SIN_HISTORIAL: 'Esta persona todavía no te ayudó en otro live.',
   MODERADOR_NO_ENCONTRADO: 'Ya no estás ayudando en este live o no encontramos a esa persona.',
   MODERADOR_NO_PUEDE_COMPRAR: 'No podés reservar productos mientras ayudás en este live.',
-  MODERADOR_NO_PUEDE_MOSTRAR: 'Solo el vendedor puede decidir qué se muestra.',
+  MODERADOR_NO_PUEDE_MOSTRAR: 'Mostrá otro producto antes de quitar el que está en pantalla.',
   LISTA_CAMBIO: 'La lista cambió. Actualizala y volvé a intentar.',
   RESERVA_NO_ENCONTRADA: 'No encontramos esta reserva o ya no tenés permiso para confirmarla.',
   RESERVA_VENCIDA: 'La reserva venció.',

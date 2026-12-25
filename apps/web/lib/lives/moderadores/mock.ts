@@ -256,16 +256,22 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
       const e = leer();
       if (!autorizado(e, id)) return negado();
       const live = e.lives[id];
+      const antes = live.productoMostradoId;
       const item = 'id' in a ? live.productos.find((p) => p.id === a.id) : undefined;
       if (a.tipo === 'quitar' && !esVendedor && live.productoMostradoId === a.id) return falloModeracion('MODERADOR_NO_PUEDE_MOSTRAR');
       const fuente = editor(live);
-      const resultado: Resultado = await (a.tipo === 'agregar' ? fuente.agregarProducto(id, a.id, a.precio)
+      const resultado: Resultado | Awaited<ReturnType<typeof fuente.pasarSiguiente>> = await (a.tipo === 'agregar' ? fuente.agregarProducto(id, a.id, a.precio)
         : a.tipo === 'editar' ? fuente.editar(a.id, a.precio, a.descripcion)
-          : a.tipo === 'quitar' ? fuente.quitar(a.id) : fuente.reordenar(id, a.ids));
+          : a.tipo === 'quitar' ? fuente.quitar(a.id)
+            : a.tipo === 'mostrar' ? fuente.mostrar(id, a.id)
+              : a.tipo === 'pasar' ? fuente.pasarSiguiente(id, a.desde) : fuente.reordenar(id, a.ids));
       if (!resultado.ok) return { ...resultado, codigo: resultado.codigo ?? 'ERROR' };
       const nuevo = (await fuente.obtener(id))!;
-      const hechos = { agregar: 'producto_agregado', editar: 'producto_editado', quitar: 'producto_quitado', ordenar: 'productos_reordenados' };
-      productoCambiado(id, nuevo, hechos[a.tipo], a.tipo === 'agregar' ? nuevo.productos.find((p) => p.id === resultado.id) : item);
+      const hechos = { agregar: 'producto_agregado', editar: 'producto_editado', quitar: 'producto_quitado', ordenar: 'productos_reordenados',
+        mostrar: 'producto_mostrado', pasar: nuevo.productoMostradoId ? 'producto_mostrado' : 'producto_ocultado' };
+      if ((a.tipo === 'pasar' || a.tipo === 'mostrar') && nuevo.productoMostradoId === antes) return ok;
+      productoCambiado(id, nuevo, hechos[a.tipo], a.tipo === 'agregar' ? nuevo.productos.find((p) => p.id === resultado.id)
+        : a.tipo === 'pasar' ? nuevo.productos.find((p) => p.id === (nuevo.productoMostradoId ?? antes)) : item);
       return ok;
     },
     serviciosCarga: {

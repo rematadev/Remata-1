@@ -190,8 +190,8 @@ select is(public.editar_producto_live(pg_temp.item('item1'),70,'Descripción edi
 select is(public.actualizar_precio_live(pg_temp.item('item1'),65),'{"ok":true,"precio":65}'::jsonb,'edita únicamente el precio por la firma histórica');
 select is(public.reordenar_productos_live(pg_temp.uid(3930),array[pg_temp.item('item2'),pg_temp.item('item1'),pg_temp.item('item3')]),'{"ok":true}'::jsonb,'reordena el conjunto válido');
 select is(public.quitar_producto_live(pg_temp.item('item3')),'{"ok":true}'::jsonb,'quita sin borrar la publicación');
-select is(public.mostrar_producto_live(pg_temp.uid(3930),pg_temp.item('item1'))->>'codigo','LIVE_NO_ENCONTRADO','productos no decide qué se muestra');
-select is(public.pasar_siguiente_live(pg_temp.uid(3930),null)->>'codigo','LIVE_NO_ENCONTRADO','productos no pasa el producto');
+select is(public.mostrar_producto_live(pg_temp.uid(3930),pg_temp.item('item3'))->>'codigo','PRODUCTO_QUITADO','productos no muestra uno que ya quitó');
+select is(public.pasar_siguiente_live(pg_temp.uid(3930),null)->>'codigo','LIVE_NO_ACTIVO','productos no pasa el producto antes de salir en vivo');
 select is(public.iniciar_live(pg_temp.uid(3930))->>'codigo','LIVE_NO_ENCONTRADO','productos no inicia el live');
 select is(public.finalizar_live(pg_temp.uid(3930))->>'codigo','LIVE_NO_ENCONTRADO','productos no termina el live');
 select is(public.publicar_borrador(pg_temp.uid(3923),'Producto listo','Descripción válida.','otros','otros-otros','buen_estado',80,10,'1d')->>'ok','false','productos no publica el borrador del vendedor');

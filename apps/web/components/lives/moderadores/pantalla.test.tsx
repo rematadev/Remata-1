@@ -68,13 +68,33 @@ it('muestra por qué no se edita ni se quita un reservado o vendido y por qué n
   const ahora = within(hoja.getByRole('region', { name: 'Ahora en pantalla' }));
   expect(ahora.getByRole('button', { name: /^Editar/ })).toBeVisible();
   expect(ahora.queryByRole('button', { name: /^Quitar/ })).not.toBeInTheDocument();
-  expect(ahora.getByText('Solo el vendedor decide qué sale en pantalla.')).toBeVisible();
+  expect(ahora.getByText('Para quitarlo, primero mostrá otro producto.')).toBeVisible();
   const historial = within(hoja.getByRole('region', { name: 'Ya salieron' }));
   for (const texto of ['No podés cambiar ni quitar un producto reservado.', 'No podés cambiar ni quitar un producto vendido.']) {
     const fila = within(historial.getByText(texto).closest('li')!);
     expect(fila.queryByRole('button', { name: /Editar|Quitar/ })).not.toBeInTheDocument();
   }
-  expect(hoja.queryByRole('button', { name: /Mostrar|Esperar|Pasar al siguiente/i })).not.toBeInTheDocument();
+  // Esperar o adelantar el pase automático sigue siendo del vendedor.
+  expect(hoja.queryByRole('button', { name: /Esperar|Pasar ya/i })).not.toBeInTheDocument();
+});
+
+it('pasa al siguiente desde lo que se ve y muestra uno elegido de la lista', async () => {
+  const { id, moderador } = await abrir();
+  const accion = vi.spyOn(moderador, 'gestionarProducto');
+  const antes = await moderador.listaProductos(id);
+  if (!antes.ok) throw Error(antes.error);
+  const boton = await screen.findByRole('button', { name: 'Pasar al siguiente' });
+  await act(async () => { fireEvent.click(boton); fireEvent.click(boton); });
+  expect(accion).toHaveBeenCalledTimes(1);
+  expect(accion).toHaveBeenCalledWith(id, { tipo: 'pasar', desde: antes.productoMostradoId });
+  const pasado = await moderador.listaProductos(id);
+  if (!pasado.ok) throw Error(pasado.error);
+  expect(pasado.productoMostradoId).not.toBe(antes.productoMostradoId);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+  const elegir = within(await screen.findByRole('dialog', { name: 'Lista del live' })).getAllByRole('button', { name: /^(Mostrar|Volver a mostrar) / })[0];
+  await act(async () => { fireEvent.click(elegir); });
+  expect(accion).toHaveBeenLastCalledWith(id, { tipo: 'mostrar', id: expect.any(String) });
 });
 
 it('recarga y avisa ante LISTA_CAMBIO; una actualización no pisa la descripción que se está escribiendo', async () => {

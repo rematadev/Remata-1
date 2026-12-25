@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImagePlus, Plus } from 'lucide-react';
+import { ImagePlus, Plus, SkipForward } from 'lucide-react';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { AgregarProducto, EditarProducto, QuitarProducto } from '@/components/lives/estudio/dialogos';
 import { bloqueoEnPantalla, bloqueoProductoModerado, estadoProducto, FichaProducto, HojaLista } from '@/components/lives/estudio/lista-productos';
@@ -34,6 +34,8 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [aviso, setAviso] = useState('');
   const [errorOrden, setErrorOrden] = useState('');
+  const [cambiandoPantalla, setCambiandoPantalla] = useState(false);
+  const pasando = useRef(false);
   const [servicios] = useState(() => fuente.serviciosCarga ?? crearServicios());
   const seccion = useRef<HTMLElement>(null);
   const listaBtn = useRef<HTMLButtonElement>(null);
@@ -96,22 +98,43 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
     return r;
   }
 
+  /** `desde` es lo que se veía al tocar: si el vendedor ya pasó de producto, no se saltea otro. */
+  async function pantalla(accion: Extract<AccionProducto, { tipo: 'mostrar' | 'pasar' }>, mensaje: string) {
+    if (pasando.current) return false;
+    pasando.current = true;
+    setCambiandoPantalla(true);
+    setAviso('');
+    const r = await cambiar(accion, mensaje);
+    pasando.current = false;
+    if (!montado.current) return r.ok;
+    setCambiandoPantalla(false);
+    if (!r.ok) setAviso(r.error);
+    return r.ok;
+  }
+  const sigue = grupos.siguientes[0];
+
   // Incluye las hojas: si se pierde el acceso y desaparece su disparador, el foco vuelve al título de la sala.
   return <section ref={seccion} className={`${styles.pila} ${styles.productos}`} aria-labelledby="productos-moderacion"
     onFocusCapture={() => { focoDentro.current = true; }}
     onBlurCapture={(e) => { if (e.relatedTarget && !seccion.current?.contains(e.relatedTarget)) focoDentro.current = false; }}>
     <div>
       <h2 id="productos-moderacion" className={styles.subtitulo}>Productos del live</h2>
-      <p className={styles.meta}>{nombre} decide qué sale en pantalla.</p>
+      <p className={styles.meta}>{nombre} y vos eligen qué sale en pantalla.</p>
     </div>
     {errorLista ? <p role="alert">No pudimos actualizar la lista. <button type="button" className={styles.boton} onClick={() => void refrescarLista()}>Reintentar</button></p> :
       !disponible ? <p role="status">Cargando la lista…</p> : <div className={styles.pila}>
         <p className="eyebrow">Ahora en pantalla</p>
         {grupos.ahora ? <FichaProducto producto={grupos.ahora} estado={estadoProducto(grupos.ahora, 'En venta', ahoraMs)} /> :
           <p className={styles.meta}>No hay ningún producto en pantalla.</p>}
+        {alAire && sigue && <>
+          <p className={styles.meta}>Sigue: <b>{sigue.titulo}</b></p>
+          <button className={`${styles.boton} ${styles.pri}`} type="button" disabled={cambiandoPantalla}
+            onClick={() => void pantalla({ tipo: 'pasar', desde: datos.productoMostradoId }, 'Cambió el producto en pantalla.')}>
+            <SkipForward size={18} aria-hidden="true" /> Pasar al siguiente</button>
+        </>}
       </div>}
     <div className={styles.acciones}>
-      <button ref={listaBtn} className={`${styles.boton} ${styles.pri}`} type="button" disabled={!disponible}
+      <button ref={listaBtn} className={styles.boton} type="button" disabled={!disponible}
         onClick={(e) => abrirHoja('lista', e.currentTarget)}>Ver lista</button>
       <button className={styles.boton} type="button" onClick={(e) => abrirHoja('catalogo', e.currentTarget)}>
         <Plus size={18} aria-hidden="true" /> Agregar</button>
@@ -121,6 +144,8 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
     {!hoja && <p role="status">{aviso}</p>}
     {hoja?.tipo === 'lista' && <HojaLista {...marco} moderador abridor={hoja.abridor} onCerrar={cerrar} enSegundoPlano={Boolean(editor)}
       grupos={{ ...grupos, siguientes: orden.productos }} ahoraMs={ahoraMs} ordenando={orden.actualizando} onMover={orden.mover}
+      cambiandoPantalla={cambiandoPantalla}
+      onMostrar={(id) => pantalla({ tipo: 'mostrar', id }, `Ahora: ${datos.productos.find((p) => p.id === id)?.titulo ?? 'otro producto'}.`)}
       onEditar={(p) => abrirEditor('editar', p)} onQuitar={(p) => abrirEditor('quitar', p)} pie={null}
       feedback={<>{errorOrden && <p className={styles.aviso} role="alert">{errorOrden}</p>}
         {errorLista && <p role="alert">No pudimos actualizar la lista.</p>}

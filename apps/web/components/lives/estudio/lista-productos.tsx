@@ -54,7 +54,7 @@ export const estadoProducto = (p: ProductoLive, lugar: string, ahora: number) =>
 
 export const bloqueoProductoModerado = (p: ProductoLive) => p.estado === 'disponible' ? '' :
   `No podés cambiar ni quitar un producto ${p.estado}.`;
-export const bloqueoEnPantalla = 'Solo el vendedor decide qué sale en pantalla.';
+export const bloqueoEnPantalla = 'Para quitarlo, primero mostrá otro producto.';
 
 export function AccionesProducto({ producto: p, onEditar, onQuitar, onMostrar, cambiandoPantalla, ahoraMs, pasado, moderador, enPantalla }: Controles & {
   producto: ProductoLive; pasado?: boolean; enPantalla?: boolean;

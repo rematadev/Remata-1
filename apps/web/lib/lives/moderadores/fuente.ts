@@ -36,7 +36,9 @@ export type AccionProducto =
   | { tipo: 'agregar'; id: string; precio: number }
   | { tipo: 'editar'; id: string; precio: number; descripcion: string }
   | { tipo: 'quitar'; id: string }
-  | { tipo: 'ordenar'; ids: string[] };
+  | { tipo: 'ordenar'; ids: string[] }
+  | { tipo: 'mostrar'; id: string }
+  | { tipo: 'pasar'; desde: string | null };
 export type ListaProductos = Pick<Live, 'productos' | 'productoMostradoId'>;
 const pago = z.object({
   reserva_id: z.string().uuid(), live_producto_id: z.string().uuid(), titulo: z.string(), foto: z.string().nullable(),
@@ -156,6 +158,8 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
         case 'editar': return resultado(db.rpc('editar_producto_live', { p_live_producto_id: a.id, p_precio: a.precio, p_descripcion: a.descripcion }), ok, true);
         case 'quitar': return resultado(db.rpc('quitar_producto_live', { p_live_producto_id: a.id }), ok, true);
         case 'ordenar': return resultado(db.rpc('reordenar_productos_live', { ...pLive(id), p_ids: a.ids }), ok, true);
+        case 'mostrar': return resultado(db.rpc('mostrar_producto_live', { ...pLive(id), p_live_producto_id: a.id }), ok, true);
+        case 'pasar': return resultado(db.rpc('pasar_siguiente_live', { ...pLive(id), p_desde: a.desde }), ok, true);
       }
     },
     ver: (id) => resultado(db.rpc('ver_invitacion_live', { p_token: id }), ver),
