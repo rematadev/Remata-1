@@ -36,8 +36,11 @@
 .quien p { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lado { position: absolute; z-index: 2; right: max(0.75rem, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 4.75rem); display: grid; gap: 0.5rem; }
 
-.salir { position: absolute; z-index: 2; left: max(0.75rem, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 4.75rem); display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 1rem 0 0.75rem; border-radius: 9999px; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 700; }
+.accesos { position: absolute; z-index: 2; left: max(0.75rem, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 4.75rem); display: flex; gap: 0.5rem; }
+.salir, .nuevo { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 1rem 0 0.75rem; border-radius: 9999px; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 700; }
 .salir:hover { background: var(--color-remata-surface-muted); }
+.nuevo { background: var(--color-remata-accent); color: var(--color-remata-white); }
+.nuevo:hover { background: var(--color-remata-accent-hover); }
 
 /* Empieza debajo de los controles: el chat cede alto y los huecos dejan pasar el toque. */
 .pie { position: absolute; z-index: 2; inset: calc(env(safe-area-inset-top) + 21rem) 0 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.6rem; pointer-events: none; overflow: hidden; padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
@@ -111,8 +114,8 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
 .lista .btn { padding-inline: 0.8rem; white-space: nowrap; }
 
 @media (max-width: 359px) {
-  .salir { padding: 0; }
-  .salir span { display: none; }
+  .salir, .nuevo { padding: 0; }
+  .salir span, .nuevo span { display: none; }
   .avatar { display: none; }
   .thumb { width: 3rem; height: 3rem; }
   .prod .btn { padding-inline: 0.75rem; }
@@ -128,9 +131,13 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
 /* En pantallas bajas los controles van en fila para dejarle alto al pie. */
 @media (max-height: 700px) {
   .lado { grid-auto-flow: column; gap: 0.25rem; top: calc(env(safe-area-inset-top) + 4rem); }
-  .salir { top: calc(env(safe-area-inset-top) + 4rem); }
+  .accesos { top: calc(env(safe-area-inset-top) + 4rem); }
   .pie { top: calc(env(safe-area-inset-top) + 7rem); }
   .estadoVideo { inset: calc(env(safe-area-inset-top) + 7.25rem) 1rem auto; }
+}
+@media (max-height: 700px) and (max-width: 429px) {
+  .salir { padding: 0; }
+  .salir span { display: none; }
 }
 /* Celular acostado: controles a la izquierda y compra a la derecha. */
 @media (orientation: landscape) and (max-height: 480px) {
@@ -139,7 +146,7 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
   .top { right: 58%; padding-right: 0; }
   .lado { right: auto; left: max(0.75rem, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 5rem); grid-template-columns: repeat(3, auto); grid-auto-flow: row; }
   .lado { grid-auto-flow: column; grid-template-columns: none; top: calc(env(safe-area-inset-top) + 8.25rem); }
-  .salir { top: calc(env(safe-area-inset-top) + 5rem); }
+  .accesos { top: calc(env(safe-area-inset-top) + 5rem); }
   .estadoVideo { inset: auto 58% max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
   .pie { top: 0; left: 42%; gap: 0.4rem; padding-top: max(0.75rem, env(safe-area-inset-top)); }
   .pie > .chat { min-height: 0; }
@@ -155,6 +162,9 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
   .app { height: calc(100dvh - 4rem - 1px); }
   .salir { display: none; }
 }
+/* Sin lives quedan la barra de arriba y, en el celular, el menú de abajo. */
+.pantalla:not([data-lives-feed]) .app { height: auto; min-height: calc(100dvh - 8rem - 1px); }
+.pantalla:not([data-lives-feed]) .vacio { flex: 1; height: auto; }
 @media (prefers-reduced-motion: reduce) {
   .app, .app * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
