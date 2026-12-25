@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearLivesMock, MOCK_LIVE_CASA } from '@/lib/mocks/lives';
 import { agruparProductosLive } from '../feed/lista-productos';
 import { crearFuenteEstudioMock } from '../estudio/fuente-mock';
@@ -99,6 +99,48 @@ describe('fuente de muestra de moderadores', () => {
     expect(await ayuda.gestionarProducto(liveId, { tipo: 'quitar', id: a.id })).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
     expect({ actividad: (await vendedor.gestion(liveId)).actividad, live: await estudio.obtener(liveId), cambios: cambios.length }).toEqual(antes);
     dejar();
+  });
+
+  it.each([false, true])('comparte la reserva y registra el actor de una venta del estudio (vendedor: %s)', async (vende) => {
+    vi.useFakeTimers();
+    try {
+      const estudio = crearFuenteEstudioMock({ almacen: almacenEstudioModeracionMock, demoraMs: 100,
+        moderacion: { guardar: guardarLiveModeracionMock, mensajes: mensajesModeracionMock, observar: observarModeracionMock } });
+      const creado = await estudio.crearLive('Live para confirmar pagos');
+      if (!creado.ok || !creado.id) throw Error('Falta el live');
+      const liveId = creado.id;
+      const vendedor = crearModeracionMock(true);
+      const ayuda = crearModeracionMock();
+      const dejar = estudio.suscribirLive(liveId, { onLive() {}, onProducto() {}, onMensaje() {}, onSincronizar() {} });
+      try {
+        const invitacion = await vendedor.gestionar(liveId, { tipo: 'crear', permisos: productos, nota: '' });
+        if (!invitacion.ok || !invitacion.token) throw Error('Falta la invitación');
+        expect(await ayuda.aceptar({ token: invitacion.token })).toEqual({ ok: true, live_id: liveId });
+        const usuario = (await ayuda.ayuda(liveId)).miembro!.usuario_id;
+        expect(await estudio.agregarProducto(liveId, 'lampara', 120)).toMatchObject({ ok: true });
+        expect(await estudio.iniciar(liveId)).toEqual({ ok: true });
+        await vi.advanceTimersByTimeAsync(100);
+        const [reserva] = await estudio.reservas();
+        const antes = (await vendedor.gestion(liveId)).actividad;
+        expect(await ayuda.listaPagos(liveId)).toMatchObject({ ok: false, codigo: 'LIVE_NO_ENCONTRADO' });
+        expect(await ayuda.confirmarPago(reserva.id)).toMatchObject({ ok: false, codigo: 'RESERVA_NO_ENCONTRADA' });
+        expect(await estudio.reservas()).toEqual([reserva]);
+        expect((await vendedor.gestion(liveId)).actividad).toEqual(antes);
+        expect(await vendedor.gestionar(liveId, { tipo: 'permisos', usuario, permisos: { ...productos, puede_vendido: true } })).toEqual({ ok: true });
+        expect(await ayuda.listaPagos(liveId)).toMatchObject({ ok: true, pagos: [{ reserva_id: reserva.id, pago_reportado_en: null, vendido: false }] });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(await ayuda.listaPagos(liveId)).toMatchObject({ ok: true, pagos: [{ reserva_id: reserva.id, pago_reportado_en: expect.any(String) }] });
+        expect(await (vende ? estudio : ayuda).confirmarPago(reserva.id)).toEqual({ ok: true });
+        expect(await estudio.reservas()).toEqual([]);
+        expect((await estudio.obtener(liveId))?.productos).toMatchObject([{ id: reserva.liveProductoId, estado: 'vendido', venceEn: null }]);
+        expect(await ayuda.listaProductos(liveId)).toMatchObject({ ok: true, productos: [{ id: reserva.liveProductoId, estado: 'vendido' }] });
+        expect(await ayuda.listaPagos(liveId)).toMatchObject({ ok: true, pagos: [{ reserva_id: reserva.id, vendido: true }] });
+        expect(await ayuda.confirmarPago(reserva.id)).toMatchObject({ ok: false, codigo: 'RESERVA_CERRADA' });
+        expect((await vendedor.gestion(liveId)).actividad.filter((a) => a.accion === 'producto_vendido')).toMatchObject([
+          { actor_id: vende ? 'muestra' : usuario, live_producto_id: reserva.liveProductoId },
+        ]);
+      } finally { dejar(); }
+    } finally { vi.useRealTimers(); }
   });
 
   it('al volver a sumar sin elección no activa Vendido; rechazar retira la invitación dirigida', async () => {

@@ -38,6 +38,7 @@ const eventos: Record<string, string> = {
   producto_mostrado: 'mostró un producto.', producto_ocultado: 'dejó de mostrar un producto.', producto_agregado: 'agregó un producto.',
   producto_creado: 'cargó un producto.', producto_precio: 'cambió el precio de un producto.', producto_editado: 'editó un producto.',
   productos_reordenados: 'reordenó la lista.', producto_quitado: 'quitó un producto de la lista.', mensaje_ocultado: 'ocultó un mensaje.',
+  producto_vendido: 'marcó vendido un producto.',
 };
 function actividad(a: Actividad, nombres: Gestion['nombres'], userId: string | null) {
   const persona = (a.moderador_id && nombres[a.moderador_id]) || 'una persona';
@@ -91,7 +92,7 @@ function FormPermisos({ inicial, conNota, boton, ocupado, guardar }: {
         }} aria-describedby={`${id}-${p.clave}${p.clave === 'puede_vendido' && permisos.puede_vendido ? ` ${id}-vendido` : ''}`} />
         <span><b>{p.nombre}</b><span className={styles.meta} id={`${id}-${p.clave}`}>{p.detalle}</span></span>
       </label>)}
-      {permisos.puede_vendido && <p id={`${id}-vendido`} className={styles.aviso}>{AVISO_VENDIDO}<br />Todavía no habilita la confirmación de pagos.</p>}
+      {permisos.puede_vendido && <p id={`${id}-vendido`} className={styles.aviso}>{AVISO_VENDIDO}</p>}
     </fieldset>
     {conNota && <><label className={styles.campo}>¿Para quién es? (opcional)<input ref={notaRef} autoComplete="off" maxLength={60} value={nota}
       onChange={(e) => setNota(e.target.value)} aria-describedby={`${id}-nota`} /></label>

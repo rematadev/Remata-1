@@ -843,6 +843,10 @@ export type Database = {
         Args: { p_live_id: string };
         Returns: Json;
       };
+      listar_pagos_moderacion_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
       listar_productos_moderacion_live: {
         Args: { p_live_id: string };
         Returns: Json;

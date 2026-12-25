@@ -14,6 +14,7 @@ import { crearModeracionMock } from '@/lib/lives/moderadores/mock';
 import { estadoModerador, falloModeracion, nombresPermisos, UUID } from '@/lib/lives/moderadores/modelo';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { ProductosModerador } from './productos';
+import { PagosModerador } from './pagos';
 import { useConsulta } from './use-consulta';
 import styles from './moderadores.module.css';
 
@@ -61,6 +62,7 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const [sonido, setSonido] = useState(false);
   const [aviso, setAviso] = useState('');
   const [productosDenegados, setProductosDenegados] = useState(false);
+  const [pagosDenegados, setPagosDenegados] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const enCurso = useRef(false);
   const encabezado = useRef<HTMLHeadingElement>(null);
@@ -72,13 +74,20 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const estado = estadoModerador(live?.estado ?? null, miembro);
   const puedeChat = estado === 'en_vivo' && miembro?.puede_chat && !fallo;
   const tieneProductos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_productos;
-  const focoProductos = useCallback(() => encabezado.current, []);
+  const tienePagos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_vendido;
+  const focoSala = useCallback(() => encabezado.current, []);
+  const pagosPerdidos = useCallback(() => {
+    setPagosDenegados(true);
+    setAviso('Ya no tenés permiso para: Marcar vendido.');
+    void refrescar();
+  }, [refrescar]);
   const productosPerdidos = useCallback(() => {
     setProductosDenegados(true);
     setAviso('Ya no tenés permiso para: Productos.');
     void refrescar();
   }, [refrescar]);
   useEffect(() => { if (!tieneProductos) setProductosDenegados(false); }, [tieneProductos]);
+  useEffect(() => { if (!tienePagos) setPagosDenegados(false); }, [tienePagos]);
   const ultimo = mensajes.at(-1)?.id;
 
   useEffect(() => {
@@ -138,7 +147,8 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
       <header className={styles.pila}>
         <p className="eyebrow">{live.titulo}</p>
         <h1 ref={encabezado} tabIndex={-1}>Estás ayudando a {vendedor.split(' ')[0]}</h1>
-        <p className={styles.meta}>Tus permisos: {nombresPermisos({ ...miembro, puede_productos: Boolean(tieneProductos && !productosDenegados) }).join(' · ')}</p>
+        <p className={styles.meta}>Tus permisos: {nombresPermisos({ ...miembro, puede_productos: Boolean(tieneProductos && !productosDenegados),
+          puede_vendido: Boolean(tienePagos && !pagosDenegados) }).join(' · ')}</p>
         <p role="status">{fallo ? 'No pudimos actualizar tus permisos. Reintentamos solos.' : dialogo ? '' : aviso}</p>
       </header>
       {estado === 'espera' && <section className={styles.pila}>
@@ -171,11 +181,9 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
         }} />
       </section>}
       {fuente && tieneProductos && !productosDenegados && <ProductosModerador fuente={fuente} liveId={liveId}
-        vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'} permisoPerdido={productosPerdidos} focoAlternativo={focoProductos} />}
-      {miembro.puede_vendido && <section className={styles.pila}>
-        <h2 className={styles.subtitulo}>Marcar vendido</h2>
-        <p>Por ahora, solo el vendedor puede confirmar los pagos.</p>
-      </section>}
+        vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'} permisoPerdido={productosPerdidos} focoAlternativo={focoSala} />}
+      {fuente && tienePagos && !pagosDenegados && <PagosModerador key={liveId} fuente={fuente} liveId={liveId} vendedor={vendedor}
+        permisoPerdido={pagosPerdidos} focoAlternativo={focoSala} />}
     </div>
     {dialogo && <Hoja titulo="¿Dejar de ayudar?" etiquetaCerrar="Cerrar" onCerrar={() => { if (!ocupado) setDialogo(false); }}>
       <p>Vas a salir del live y dejar de ayudar a {vendedor}.</p>

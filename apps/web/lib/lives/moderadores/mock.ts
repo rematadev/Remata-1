@@ -1,8 +1,8 @@
 import { crearLivesMock, MOCK_LIVE_MUSICA, MOCK_LIVE_ZAPAS } from '@/lib/mocks/lives';
 import { crearFuenteEstudioMock } from '../estudio/fuente-mock';
-import type { Resultado } from '../estudio/types';
-import type { Live, Mensaje } from '../feed/types';
-import type { Actividad, FuenteModeracion, Invitacion, Miembro } from './fuente';
+import type { ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from '../estudio/types';
+import type { Live, Mensaje, ProductoLive } from '../feed/types';
+import type { Actividad, FuenteModeracion, Invitacion, Miembro, PagoModeracion } from './fuente';
 import { falloModeracion, nombresPermisos, SIN_PERMISOS, type Permisos } from './modelo';
 
 const CLAVE = 'remata.lives.moderacion.mock';
@@ -22,14 +22,50 @@ const LIVE_FINAL = '44444444-4444-4444-8444-444444444444';
 const ahora = () => new Date().toISOString();
 const ok = { ok: true as const };
 type Estado = { lives: Record<string, Live>; baseChat: Record<string, Mensaje[]>; chat: Record<string, Mensaje[]>;
-  ocultos: Record<string, string[]>; miembros: Miembro[]; invitaciones: Invitacion[]; actividad: Actividad[] };
+  ocultos: Record<string, string[]>; miembros: Miembro[]; invitaciones: Invitacion[]; actividad: Actividad[];
+  pagados: Record<string, PagoModeracion[]> };
 const muestra = crearLivesMock(Date.now());
 const CARPETA_MOCK = `${YO}/`;
 const prefijoEstudio = 'remata-estudio-compartido:';
-export const almacenEstudioModeracionMock = {
-  getItem: (clave: string) => window.localStorage.getItem(prefijoEstudio + clave),
-  setItem: (clave: string, valor: string) => window.localStorage.setItem(prefijoEstudio + clave, valor),
-};
+const claveEstudio = 'remata-estudio-muestra';
+// El estudio ya persiste acá sus reservas y la lista. El adaptador solo guarda el historial que deja de devolver al cobrar.
+type EstadoEstudio = { live: Live | null; reservas: ReservaVendedor[]; vencidas?: ReservaVencida[];
+  vendidos: string[]; mensajes: Mensaje[]; serie: number; creados?: ProductoCatalogo[] };
+const prefijoLive = (live: Live) => live.vendedorId === VENDEDOR ? '' : `${live.id}:`;
+const estadoEstudio = (valor: string | null) => valor ? JSON.parse(valor) as EstadoEstudio : null;
+function almacenEstudio(prefijo: string, actor?: string, semilla?: EstadoEstudio) {
+  const ruta = (clave: string) => prefijoEstudio + prefijo + clave;
+  let inicial = semilla;
+  const getItem = (clave: string) => inicial ? JSON.stringify(inicial) : window.localStorage.getItem(ruta(clave));
+  return {
+    getItem,
+    setItem(clave: string, valor: string) {
+      const previo = actor ? estadoEstudio(getItem(clave)) : null;
+      window.localStorage.setItem(ruta(clave), valor);
+      inicial = undefined;
+      if (previo && actor) registrarVenta(previo, JSON.parse(valor) as EstadoEstudio, actor);
+    },
+  };
+}
+export const almacenEstudioModeracionMock = almacenEstudio('', VENDEDOR);
+
+function reservaMuestra(p: ProductoLive, comprador: string, venceEn: string): ReservaVendedor {
+  return { id: `reserva-muestra-${p.liveId}-${p.id}`, liveId: p.liveId, liveProductoId: p.id,
+    titulo: p.titulo, foto: p.foto, precio: p.precio, moneda: p.moneda, compradorNombre: comprador,
+    venceEn, pagoReportadoEn: p.salioEn, enSubasta: p.pujaMasAlta !== null };
+}
+function pago(r: ReservaVendedor, vendido: boolean): PagoModeracion {
+  return { reserva_id: r.id, live_producto_id: r.liveProductoId, titulo: r.titulo, foto: r.foto, precio: r.precio,
+    moneda: r.moneda, comprador_nombre: r.compradorNombre, vendido, pago_reportado_en: r.pagoReportadoEn, vence_en: r.venceEn };
+}
+function reservasDelLive(live: Live, estudio: EstadoEstudio | null) {
+  const reservas = estudio?.live?.id === live.id ? estudio.reservas : [];
+  if (live.vendedorId === VENDEDOR) return reservas;
+  // Los lives de ejemplo del feed ya traen productos reservados, antes de abrir cualquier estudio.
+  return [...reservas, ...live.productos.flatMap((p) =>
+    p.estado === 'reservado' && p.venceEn && p.compradorNombre && !reservas.some((r) => r.liveProductoId === p.id)
+      ? [reservaMuestra(p, p.compradorNombre, p.venceEn)] : [])];
+}
 
 function nuevaInvitacion(live: string, permisos: Permisos, destinatario: string | null, token: string | null, nota: string | null): Invitacion {
   const { puede_chat, puede_productos, puede_vendido } = permisos;
@@ -56,12 +92,17 @@ function inicial(): Estado {
   ];
   // Las filas dirigidas necesitan IDs estables incluso antes de la primera escritura.
   invitaciones.forEach((i, k) => { i.id = `55555555-5555-4555-8555-${String(k).padStart(12, '0')}`; });
-  return { lives: Object.fromEntries([live, ...muestra.lives.slice(1), fin].map((l) => [l.id, l])), baseChat: muestra.mensajes, chat: {}, ocultos: {}, miembros: [], invitaciones, actividad: [] };
+  const velador = live.productos.find((p) => p.id === 'velador');
+  const pagados = velador?.salioEn ? { [live.id]: [pago(reservaMuestra(velador, 'Carla M.', velador.salioEn), true)] } : {};
+  return { lives: Object.fromEntries([live, ...muestra.lives.slice(1), fin].map((l) => [l.id, l])), baseChat: muestra.mensajes, chat: {}, ocultos: {}, miembros: [], invitaciones, actividad: [], pagados };
 }
 const plantilla = inicial();
 function leer(): Estado {
   const guardado = window.localStorage.getItem(CLAVE);
-  return guardado ? JSON.parse(guardado) as Estado : structuredClone(plantilla);
+  if (!guardado) return structuredClone(plantilla);
+  const estado = JSON.parse(guardado) as Estado;
+  estado.pagados ??= structuredClone(plantilla.pagados);
+  return estado;
 }
 function guardar(e: Estado, id: string) {
   window.localStorage.setItem(CLAVE, JSON.stringify(e));
@@ -114,6 +155,19 @@ function seguir(e: Estado, id: string, actor: string, accion: string, persona: s
     invitacion_id: invitacion, created_at: ahora(), ...item, mensaje_id: null });
   guardar(e, id);
 }
+function registrarVenta(antes: EstadoEstudio, despues: EstadoEstudio, actor: string) {
+  const live = despues.live;
+  if (!live || antes.live?.id !== live.id) return;
+  const reserva = antes.reservas.find((r) => !despues.reservas.some((s) => s.id === r.id) &&
+    live.productos.some((p) => p.id === r.liveProductoId && p.estado === 'vendido'));
+  if (!reserva) return;
+  const e = leer();
+  reflejarLive(e, live);
+  (e.pagados[live.id] ??= []).push(pago(reserva, true));
+  seguir(e, live.id, actor, 'producto_vendido', null, null, {
+    live_producto_id: reserva.liveProductoId, producto_id: live.productos.find((p) => p.id === reserva.liveProductoId)?.productoId ?? null,
+  });
+}
 const errorEstado = { pendiente: null, aceptada: 'INVITACION_USADA', anulada: 'INVITACION_ANULADA',
   rechazada: 'INVITACION_RECHAZADA', caducada: 'INVITACION_CADUCADA' };
 function resolver(i: Invitacion, estado: Invitacion['estado']) { i.estado = estado; i.resuelta_en = ahora(); }
@@ -128,11 +182,10 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
   };
   const autorizado = (e: Estado, id: string) => esVendedor ? e.lives[id]?.estado !== 'finalizado' && Boolean(e.lives[id])
     : miembroActivo(e, id, YO)?.puede_productos === true;
-  const editor = (live: Live) => crearFuenteEstudioMock({ demoraMs: 0, semilla: live,
-    almacen: live.vendedorId === VENDEDOR ? almacenEstudioModeracionMock : {
-      getItem: (k) => almacenEstudioModeracionMock.getItem(`${live.id}:${k}`),
-      setItem: (k, v) => almacenEstudioModeracionMock.setItem(`${live.id}:${k}`, v),
-    } });
+  const editor = (live: Live) => crearFuenteEstudioMock({ demoraMs: 0, semilla: live, almacen: almacenEstudio(prefijoLive(live)) });
+  const almacenado = (live: Live) => estadoEstudio(almacenEstudio(prefijoLive(live)).getItem(claveEstudio));
+  const puedeVendido = (e: Estado, id: string) => miembroActivo(e, id, YO)?.puede_vendido === true;
+  const noEncontrada = () => falloModeracion('RESERVA_NO_ENCONTRADA');
   const negado = () => falloModeracion('LIVE_NO_ENCONTRADO');
   const actor = esVendedor ? VENDEDOR : YO;
   function productoCambiado(id: string, live: Live, accion: string, item?: Live['productos'][number]) {
@@ -142,6 +195,50 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
   }
   const subidas = new Set<string>();
   return {
+    async listaPagos(id) {
+      const e = leer();
+      if (esVendedor || !puedeVendido(e, id)) return negado();
+      const live = e.lives[id];
+      const abiertas = reservasDelLive(live, almacenado(live)).filter((r) => Date.parse(r.venceEn) > Date.now());
+      const pagos = [...abiertas.map((r) => pago(r, false)), ...(e.pagados[id] ?? [])];
+      return { ok: true, pagos: pagos.sort((a, b) => Number(a.vendido) - Number(b.vendido) ||
+        Number(!a.pago_reportado_en) - Number(!b.pago_reportado_en) || Date.parse(a.vence_en) - Date.parse(b.vence_en)) };
+    },
+    async confirmarPago(id) {
+      const e = leer();
+      const live = Object.values(e.lives).find((l) => {
+        if (esVendedor ? l.vendedorId !== VENDEDOR : !puedeVendido(e, l.id)) return false;
+        const estudio = almacenado(l);
+        return reservasDelLive(l, estudio).some((r) => r.id === id) ||
+          estudio?.vencidas?.some((r) => r.id === id && r.liveId === l.id) || e.pagados[l.id]?.some((r) => r.reserva_id === id);
+      });
+      if (!live) return noEncontrada();
+      // Los productos de ejemplo necesitan un catálogo inicial; el editor ya sabe armarlo.
+      const creados = !almacenado(live) && live.vendedorId !== VENDEDOR
+        ? (await editor(live).catalogo()).filter((p) => live.productos.some((l) => l.productoId === p.id)) : [];
+      const fresco = leer();
+      if (!esVendedor && !puedeVendido(fresco, live.id)) return noEncontrada();
+      if (fresco.pagados[live.id]?.some((r) => r.reserva_id === id)) return falloModeracion('RESERVA_CERRADA');
+      const lista = fresco.lives[live.id];
+      const estudio = almacenado(lista);
+      if (estudio?.vencidas?.some((r) => r.id === id && r.liveId === live.id && r.estado !== 'liberada')) return falloModeracion('RESERVA_VENCIDA');
+      const reservas = reservasDelLive(lista, estudio);
+      if (!reservas.some((r) => r.id === id)) return falloModeracion('RESERVA_CERRADA');
+      const semilla = lista.vendedorId === VENDEDOR ? undefined : {
+        vendidos: lista.productos.filter((p) => p.estado === 'vendido').map((p) => p.productoId), mensajes: [], serie: 0, creados,
+        ...estudio, live: lista, reservas,
+      };
+      const fuente = crearFuenteEstudioMock({ demoraMs: 0, semilla: lista, almacen: almacenEstudio(prefijoLive(lista), actor, semilla) });
+      const r = await fuente.confirmarPago(id);
+      if (r.ok) return ok;
+      if (r.codigo === 'RESERVA_VENCIDA') {
+        const nuevo = (await fuente.obtener(live.id))!;
+        const estado = leer();
+        reflejarLive(estado, nuevo);
+        guardar(estado, live.id);
+      }
+      return falloModeracion(r.codigo ?? undefined);
+    },
     async listaProductos(id) {
       const e = leer();
       if (!autorizado(e, id)) return negado();

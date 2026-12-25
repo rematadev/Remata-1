@@ -38,8 +38,17 @@ export type AccionProducto =
   | { tipo: 'quitar'; id: string }
   | { tipo: 'ordenar'; ids: string[] };
 export type ListaProductos = Pick<Live, 'productos' | 'productoMostradoId'>;
+const pago = z.object({
+  reserva_id: z.string().uuid(), live_producto_id: z.string().uuid(), titulo: z.string(), foto: z.string().nullable(),
+  precio: z.number().positive(), moneda: z.string(), comprador_nombre: z.string().nullable(), vendido: z.boolean(),
+  pago_reportado_en: z.string().datetime({ offset: true }).nullable(), vence_en: z.string().datetime({ offset: true }),
+});
+const listaPagos = z.object({ pagos: z.array(pago) });
+export type PagoModeracion = z.infer<typeof pago>;
 export type FuenteModeracion = {
   listaProductos(liveId: string): Promise<RespuestaModeracion<ListaProductos>>;
+  listaPagos(liveId: string): Promise<RespuestaModeracion<{ pagos: PagoModeracion[] }>>;
+  confirmarPago(reservaId: string): Promise<RespuestaModeracion>;
   catalogoProductos(liveId: string): Promise<RespuestaModeracion<{ productos: ProductoCatalogo[] }>>;
   gestionarProducto(liveId: string, accion: AccionProducto): Promise<RespuestaModeracion>;
   serviciosCarga?: ServiciosCarga;
@@ -54,7 +63,7 @@ export type FuenteModeracion = {
   salir(liveId: string): Promise<RespuestaModeracion>;
   enviar(liveId: string, texto: string): Promise<RespuestaModeracion>;
   ocultar(liveId: string, mensajeId: string): Promise<RespuestaModeracion>;
-  suscribir(liveId: string, alcance: 'gestion' | 'ayuda' | 'membresia' | 'productos', cambiar: () => void): () => void;
+  suscribir(liveId: string, alcance: 'gestion' | 'ayuda' | 'membresia' | 'productos' | 'pagos', cambiar: () => void): () => void;
 };
 
 const ok = z.object({});
@@ -103,6 +112,8 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
     return Object.fromEntries(data.map((f) => [f.id, f.nombre_completo]));
   }
   return {
+    listaPagos: (id) => resultado(db.rpc('listar_pagos_moderacion_live', pLive(id)).abortSignal(AbortSignal.timeout(9_000)), listaPagos),
+    confirmarPago: (id) => resultado(db.rpc('confirmar_pago_reserva', { p_reserva_id: id }), ok),
     async listaProductos(id) {
       const r = await resultado(db.rpc('listar_productos_moderacion_live', pLive(id)), lista, true);
       if (!r.ok) return r;
@@ -229,9 +240,9 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
           .on('postgres_changes', { schema: 'public', table: 'live_moderadores', event: '*', filter: filtro }, cambiar);
         if (alcance === 'gestion') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'live_invitaciones', event: '*', filter: filtro }, cambiar);
-        if (alcance === 'gestion' || alcance === 'productos') canal = canal
+        if (alcance === 'gestion' || alcance === 'productos' || alcance === 'pagos') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'live_productos', event: '*', filter: filtro }, cambiar);
-        if (alcance === 'ayuda') canal = canal
+        if (alcance === 'ayuda' || alcance === 'pagos') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'live_mensajes', event: 'INSERT', filter: filtro }, cambiar);
         if (alcance !== 'membresia') canal = canal
           .on('postgres_changes', { schema: 'public', table: 'lives', event: 'UPDATE', filter: `id=eq.${id}` }, cambiar);
