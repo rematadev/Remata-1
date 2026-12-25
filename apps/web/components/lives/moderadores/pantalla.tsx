@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { AvisosReservas } from '@/components/lives/avisos-reservas';
 import { EscribirChat } from '@/components/lives/estudio/escribir-chat';
+import { MisAyudas } from './dirigidas';
 import { HojaModeracion as Hoja } from './hoja-moderacion';
 import { Video } from '@/components/lives/feed/video';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
@@ -44,10 +45,14 @@ export function PantallaModerador({ liveId, acceso, userId, mock = false, inicia
   return <Sala liveId={liveId} inicial={inicial} fuente={fuente} mock={mock} />;
 }
 
-function Final({ titulo, texto, children, foco }: { titulo: string; texto: string; children?: React.ReactNode; foco?: boolean }) {
+/** Con `fuente` sigue atenta: si el vendedor invita a otro live, aparece acá sin recargar. */
+function Final({ titulo, texto, children, foco, fuente }: {
+  titulo: string; texto: string; children?: React.ReactNode; foco?: boolean; fuente?: FuenteModeracion | null;
+}) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (foco) ref.current?.focus(); }, [foco]);
-  return <main className={`${styles.pagina} ${styles.entrada}`}>
+  return <main className={`${styles.pagina} ${styles.entrada} ${styles.pila}`}>
+    {fuente && <MisAyudas fuente={fuente} enPagina />}
     <section className={`${styles.tarjeta} ${styles.pila}`}>
       <h1 ref={ref} tabIndex={-1}>{titulo}</h1><p role="status">{texto}</p>
       <div className={styles.acciones}>{children}<a className={children ? styles.boton : pri} href="/lives">Volver a Lives</a></div>
@@ -122,11 +127,11 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
     if (r.ok) { setSalio(true); setDialogo(false); } else { setAviso(r.error); void refrescar(); }
   }
 
-  if (salio) return <Final titulo="Dejaste de ayudar" texto="Saliste del live." foco />;
-  if (estado === 'baja') return <Final titulo="Ya no estás ayudando en este live" texto="El vendedor te quitó del equipo. Podés volver a ver otros lives." foco />;
-  if (estado === 'final') return <Final titulo="Este live terminó" texto="Ya no hay nada más para moderar. Gracias por ayudar." foco />;
+  if (salio) return <Final titulo="Dejaste de ayudar" texto="Saliste del live." foco fuente={fuente} />;
+  if (estado === 'baja') return <Final titulo="Ya no estás ayudando en este live" texto="El vendedor te quitó del equipo. Podés volver a ver otros lives." foco fuente={fuente} />;
+  if (estado === 'final') return <Final titulo="Este live terminó" texto="Ya no hay nada más para moderar. Gracias por ayudar." foco fuente={fuente} />;
   if (!datos && !fallo) return <main className={styles.pagina}><p role="status">Revisando tu acceso…</p></main>;
-  if (!live || !miembro) return <Final titulo="Ayuda en el live" texto={fallo ? 'No pudimos revisar tu acceso.' : 'No tenés acceso como moderador a este live.'} />;
+  if (!live || !miembro) return <Final titulo="Ayuda en el live" texto={fallo ? 'No pudimos revisar tu acceso.' : 'No tenés acceso como moderador a este live.'} fuente={fuente} />;
 
   const vendedor = live.vendedor;
   return <main className={`${styles.pagina} ${styles.vista}`}>

@@ -193,7 +193,7 @@ live_productos    → productos, precio y orden dentro de un live (quitar es una
 live_mensajes     → chat del live (usuario_id no se expone)
 live_reservas     → reservas de 15 minutos
 live_moderadores  → quién ayuda en cada live y con qué permisos
-live_avisos       → compra, aviso de pago y cancelación para el vendedor y quienes moderan
+live_avisos       → compra, aviso de pago, cancelación y venta (cierra el cartel) para el vendedor y quienes moderan
 live_invitaciones → enlaces e invitaciones para moderar
 live_actividad    → quién hizo cada cambio (solo lo ve el vendedor)
 avisos_postores   → aviso de subasta cancelada por una venta en un live

@@ -632,6 +632,23 @@ describe('reserva vencida', () => {
     expect(within(dialogo).queryByRole('button', { name: 'Confirmar venta' })).toBeNull();
   });
 
+  it('el diálogo se cierra solo cuando un moderador marca el producto como vendido', async () => {
+    const { fuente, datos, avisar, liveId, items } = await conReservas();
+    datos.abiertas = [reserva({ liveId, liveProductoId: items[0].id })];
+    montar(fuente);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pago de Rodrigo G.' }));
+    expect(screen.getByRole('dialog', { name: '¿Te llegó la plata?' })).toBeTruthy();
+    const obtener = fuente.obtener.bind(fuente);
+    vi.spyOn(fuente, 'obtener').mockImplementation(async (id) => {
+      const live = await obtener(id);
+      return live && { ...live, productos: live.productos.map((p) => (p.id === items[0].id ? { ...p, estado: 'vendido' as const } : p)) };
+    });
+    datos.abiertas = [];
+    await avisar();
+    expect(await screen.findByText(/se marcó como vendido\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '¿Te llegó la plata?' })).toBeNull();
+  });
+
   describe('si se pierde la respuesta de la confirmación', () => {
     const sinRespuesta = { ok: false as const, codigo: null, error: 'Sin respuesta.' };
     async function confirmarSinRespuesta(respuesta: () => Promise<Resultado>, cambios: Partial<ReservaVendedor> = {}) {

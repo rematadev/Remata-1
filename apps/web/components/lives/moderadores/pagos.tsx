@@ -26,6 +26,7 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
   const enCurso = useRef(false);
   const seccion = useRef<HTMLElement>(null);
   const focoDentro = useRef(false);
+  const sinVender = useRef(new Set<string>());
   const leer = useCallback(() => fuente.listaPagos(liveId), [fuente, liveId]);
   const { datos, fallo, refrescar } = useConsulta(leer, null, true);
   const pagos = datos?.ok ? datos.pagos : sinPagos;
@@ -57,6 +58,19 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
     }
   }, [confirmacion, datos]);
 
+  // Al marcar vendido la hoja se cierra sola, lo haya hecho esta persona o el vendedor desde su pantalla.
+  useEffect(() => {
+    if (!datos?.ok) return;
+    const vendido = datos.pagos.find((p) => p.vendido && sinVender.current.has(p.reserva_id));
+    sinVender.current = new Set(datos.pagos.filter((p) => !p.vendido).map((p) => p.reserva_id));
+    // Si está confirmando otro producto, no se le saca la hoja de abajo.
+    if (!vendido || (confirmacion && confirmacion.pago.reserva_id !== vendido.reserva_id)) return;
+    setConfirmacion(null);
+    setLista(null);
+    setResultado(null);
+    setAviso(`${vendido.titulo} se marcó como vendido.`);
+  }, [confirmacion, datos]);
+
   const focoLista = () => seccion.current?.querySelector<HTMLButtonElement>('dialog[open]:not([inert]) [data-cerrar]') ?? focoAlternativo();
   const reserva = confirmacion && pagos.find((p) => p.reserva_id === confirmacion.pago.reserva_id && !p.vendido);
   async function confirmar() {
@@ -66,6 +80,7 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
     const respuesta = await conLimite(fuente.confirmarPago(reserva.reserva_id)).catch(() => falloModeracion());
     if (!montado.current) return;
     setConfirmacion(null);
+    if (respuesta.ok) setLista(null);
     setResultado({ pago: reserva, respuesta });
     await refrescar();
     enCurso.current = false;
@@ -97,6 +112,7 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
     }}>
       Ver reservas {datos?.ok && !error && <span className={styles.cuenta}>{reportados} {reportados === 1 ? 'avisado' : 'avisados'}</span>}
     </button>
+    {!lista && mensaje && <p role="status">{mensaje}</p>}
     {!lista && estadoLista}
     {lista && <Hoja titulo="Pagos para confirmar" etiquetaCerrar="Cerrar pagos" enSegundoPlano={Boolean(confirmacion)}
       abridor={lista} alternativa={focoAlternativo} onCerrar={() => setLista(null)}>

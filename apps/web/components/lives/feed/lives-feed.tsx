@@ -222,6 +222,7 @@ export function LivesFeed({
           vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá.', 'Actualizar')
         ) : (
           <div
+            key={feed.tanda}
             ref={contenedor}
             className={styles.feed}
             tabIndex={0}

@@ -611,7 +611,7 @@ export type Database = {
           live_id: string;
           vendedor_id: string;
           reserva_id: string;
-          tipo: 'compra' | 'pago' | 'cancelacion';
+          tipo: 'compra' | 'pago' | 'cancelacion' | 'venta';
           titulo: string;
           comprador_nombre: string | null;
           precio: number;

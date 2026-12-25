@@ -33,7 +33,7 @@ El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se 
 | Productos | Agregar del catálogo del vendedor, cargar nuevos, editar, quitar y ordenar |
 | Marcar vendido | Confirmar que llegó un pago. **No se deshace.** Empieza apagado |
 
-- Se invita **por nombre de usuario**, sin mandar nada: a la persona le aparece una franja en cualquier página de Remata (se revisa cada 30 segundos), en `/lives` y en `/lives/ayudar`. Desde ahí acepta y vuelve a entrar cuando quiera; a `/lives/ayudar` también se llega desde el perfil.
+- Se invita **por nombre de usuario**, sin mandar nada: a la persona le aparece una franja en cualquier página de Remata (se revisa cada 10 segundos) y, revisando cada 5, en `/lives`, en `/lives/ayudar` y en la pantalla de un live donde ya no ayuda. Desde ahí acepta y vuelve a entrar cuando quiera; a `/lives/ayudar` también se llega desde el perfil.
 - Quien rechaza no puede ser invitado otra vez por usuario a ese live; le queda el enlace.
 - También se puede invitar con un enlace para una sola persona, que deja de servir al aceptarlo, anularlo o terminar el live. A quien ya ayudó se lo vuelve a sumar con un toque.
 - Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
@@ -97,7 +97,9 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 - El pase automático corre en el estudio: si el vendedor lo cierra, el siguiente no entra solo.
 - Si el vendedor y un moderador ordenan la lista a la vez, queda el último cambio guardado.
 - Las fotos de los productos se pueden ver con el enlace exacto, aunque el producto sea un borrador.
-- Una invitación sin enlace aparece al entrar o recargar `/lives`, sin aviso en el momento.
+- Una invitación sin enlace no usa Realtime: aparece en la relectura siguiente, sin recargar (hasta 10 segundos).
+- Un live que empieza con `/lives` ya abierto aparece solo. Sin nada para ver, llega por Realtime y pasa al frente; mirando otro, se suma al final con una revisión cada 10 segundos (`alAire` y `suscribirAlAire` en la fuente del feed).
+- Al marcar vendido se cierran solas las hojas de pago del vendedor, del moderador y del comprador, lo haya hecho quien lo haya hecho. Si el moderador está confirmando otro producto, su hoja queda abierta.
 - Dos dispositivos del mismo vendedor transmitiendo a la vez solo generan una advertencia.
 - Sin probar: IVS real, teléfonos reales, Safari y las fotos HEIC.
 
@@ -106,6 +108,7 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda un aviso en `live_avisos` (disparador `live_reservas_avisar`). Lo leen el vendedor y cualquier moderador activo mientras dure el live, sin importar sus permisos. No incluye teléfono ni id del comprador.
 
 - `components/lives/avisos-reservas.tsx` lo muestra como cartel en el estudio y en la pantalla del moderador: hasta tres a la vez, 12 segundos cada uno, con vibración si el teléfono la permite y sin sonido, porque el micrófono lo pasaría al live.
+- Al confirmarse la venta se guarda un aviso `venta` (`20270103100000_lives_avisos_venta.sql`): no se muestra, cierra el cartel de esa compra.
 - Llega por Realtime y se relee cada 10 segundos. Al entrar no se repiten los avisos viejos.
 - Si vence el plazo sin pago no hay aviso de cancelación: el vendedor ya lo ve en el estudio.
 - Solo aparece con esas pantallas abiertas. No hay notificaciones del teléfono con Remata cerrada.

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { crearFuenteAvisos, textoAviso, type AlcanceAvisos, type AvisoReserva, type FuenteAvisos } from '@/lib/lives/avisos-reservas';
+import { crearFuenteAvisos, textoAviso, type AlcanceAvisos, type AvisoReserva, type AvisoVisible, type FuenteAvisos } from '@/lib/lives/avisos-reservas';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import styles from './avisos-reservas.module.css';
 
 const RELECTURA_MS = 10_000;
 export const DURACION_MS = 12_000;
 const A_LA_VEZ = 3;
+const seMuestra = (a: AvisoReserva): a is AvisoVisible => a.tipo !== 'venta';
 
 type Props = AlcanceAvisos & {
   /** Qué tiene que hacer esta persona cuando alguien avisa que pagó. */
@@ -18,7 +19,7 @@ type Props = AlcanceAvisos & {
 
 /** Carteles para quien vende o modera: compra, aviso de pago y cancelación. Al entrar no repite los viejos. */
 export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada }: Props) {
-  const [avisos, setAvisos] = useState<AvisoReserva[]>([]);
+  const [avisos, setAvisos] = useState<AvisoVisible[]>([]);
   const [voz, setVoz] = useState('');
   const caja = useRef<HTMLDivElement>(null);
   const cerrar = useCallback((aviso: string) => setAvisos((lista) => lista.filter((a) => a.id !== aviso)), []);
@@ -37,10 +38,10 @@ export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada 
         vistos ??= new Set();
         for (const a of ultimos) vistos.add(a.id);
         if (!nuevos.length) return;
-        // De una misma compra queda solo lo último que pasó.
-        setAvisos((lista) => [...lista, ...nuevos].filter((a, i, todos) => !todos.slice(i + 1).some((b) => b.reserva_id === a.reserva_id)));
+        // De una misma compra queda solo lo último que pasó; si ya se vendió, nada.
+        setAvisos((lista) => [...lista, ...nuevos].filter((a, i, todos) => !todos.slice(i + 1).some((b) => b.reserva_id === a.reserva_id)).filter(seMuestra));
         // Sin sonido: el micrófono del vendedor lo pasaría al live.
-        navigator.vibrate?.(200);
+        if (nuevos.some(seMuestra)) navigator.vibrate?.(200);
       } catch { /* Es un aviso: se reintenta solo y las reservas siguen en su lista. */ }
     }
     void leer();
@@ -55,6 +56,8 @@ export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada 
   const ultimo = visibles.at(-1);
   useEffect(() => {
     const nodo = caja.current;
+    // Sin carteles no queda un texto viejo para el lector de pantalla.
+    if (!ultimo) setVoz('');
     if (!nodo || !ultimo) return;
     const { titulo, detalle } = textoAviso(ultimo, comoConfirmar);
     setVoz(`${titulo}. ${detalle}`);
@@ -81,7 +84,7 @@ export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada 
   );
 }
 
-function Cartel({ aviso, comoConfirmar, cerrar }: { aviso: AvisoReserva; comoConfirmar: string; cerrar(id: string): void }) {
+function Cartel({ aviso, comoConfirmar, cerrar }: { aviso: AvisoVisible; comoConfirmar: string; cerrar(id: string): void }) {
   const { id } = aviso;
   useEffect(() => {
     let espera: ReturnType<typeof setTimeout> | undefined;

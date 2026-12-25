@@ -21,6 +21,7 @@ function unir(consultados: Mensaje[], llegados: Mensaje[]) {
 const AGRUPAR_EVENTOS_MS = 32;
 const PAUSA_RELEER_MS = 15_000;
 const PAUSA_SIN_AVISOS_MS = 10_000;
+const PAUSA_NUEVOS_MS = 10_000;
 const PAUSA_SUBASTA_MS = 60_000;
 
 export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: string | undefined, userId: string | null) {
@@ -28,6 +29,8 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const [errorCarga, setErrorCarga] = useState(false);
   const [intento, setIntento] = useState(0);
   const [indice, setIndice] = useState(0);
+  /** Cambia cuando la lista se reemplaza por lives nuevos: la pantalla vuelve al primero. */
+  const [tanda, setTanda] = useState(0);
   const [mensajes, setMensajes] = useState<Record<string, Mensaje[]>>({});
   const [reservas, setReservas] = useState<Reserva[]>([]);
   const [bloqueoModerador, setBloqueoModerador] = useState<string | null>(null);
@@ -163,6 +166,51 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       vigente = false;
     };
   }, [fuente, primeroId, userId, intento]);
+
+  // Lives que empiezan con la pantalla ya abierta. Mirando uno, se suman al final; sin nada que ver, pasan al frente.
+  const cargados = lives !== null;
+  const sinNadaQueVer = cargados && (!activo || activo.estado === 'finalizado');
+  useEffect(() => {
+    if (!fuente || !cargados) return;
+    let vigente = true;
+    let buscando = false;
+    let pendiente = false;
+    async function buscar() {
+      if (buscando) { pendiente = true; return; }
+      buscando = true;
+      try {
+        const conocido = (id: string) => livesRef.current?.some((l) => l.id === id);
+        if ((await conLimite(fuente!.alAire())).some((id) => !conocido(id))) {
+          const lista = await conLimite(fuente!.listar());
+          const nuevos = lista.filter((l) => l.estado === 'en_vivo' && !conocido(l.id));
+          if (!vigente || !nuevos.length) return;
+          const viendo = livesRef.current?.find((l) => l.id === activoRef.current);
+          if (viendo && viendo.estado !== 'finalizado') setLives((actual) => [...(actual ?? []), ...nuevos]);
+          else {
+            setLives((actual) => [...nuevos, ...(actual ?? []).filter((l) => l.estado !== 'finalizado')]);
+            setIndice(0);
+            setTanda((t) => t + 1);
+          }
+        }
+      } catch (error) {
+        console.error('feed: no se pudo revisar si hay lives nuevos', error);
+      } finally {
+        buscando = false;
+        if (pendiente && vigente) { pendiente = false; void buscar(); }
+      }
+    }
+    const siSeVe = () => { if (document.visibilityState === 'visible') void buscar(); };
+    // El aviso inmediato solo hace falta sin nada que ver: mirando un live alcanza con la revisión periódica.
+    const salir = sinNadaQueVer ? fuente.suscribirAlAire(() => void buscar()) : undefined;
+    const reloj = setInterval(siSeVe, PAUSA_NUEVOS_MS);
+    document.addEventListener('visibilitychange', siSeVe);
+    return () => {
+      vigente = false;
+      salir?.();
+      clearInterval(reloj);
+      document.removeEventListener('visibilitychange', siSeVe);
+    };
+  }, [fuente, cargados, sinNadaQueVer]);
 
   useEffect(() => {
     if (!fuente || !usuario) return;
@@ -393,7 +441,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
 
   return {
     usuario, sesionPerdida,
-    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
+    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
     reintentar: () => setIntento((i) => i + 1),
   };

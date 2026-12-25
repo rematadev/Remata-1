@@ -4,6 +4,8 @@ import { formatPrecioCentavos } from '@/lib/subastas/format';
 
 export type AvisoReserva = Pick<Database['public']['Tables']['live_avisos']['Row'],
   'id' | 'reserva_id' | 'tipo' | 'titulo' | 'comprador_nombre' | 'precio' | 'moneda'>;
+/** `venta` no se muestra: solo cierra el cartel de esa compra. */
+export type AvisoVisible = AvisoReserva & { tipo: Exclude<AvisoReserva['tipo'], 'venta'> };
 /** El vendedor recibe los de todos sus lives; quien modera, los del live donde ayuda. */
 export type AlcanceAvisos = { columna: 'vendedor_id' | 'live_id'; id: string };
 export type FuenteAvisos = {
@@ -12,7 +14,7 @@ export type FuenteAvisos = {
   suscribir(alCambiar: () => void): () => void;
 };
 
-export function textoAviso(aviso: AvisoReserva, comoConfirmar: string) {
+export function textoAviso(aviso: AvisoVisible, comoConfirmar: string) {
   const quien = aviso.comprador_nombre ?? 'Alguien';
   const precio = formatPrecioCentavos(Number(aviso.precio), aviso.moneda);
   switch (aviso.tipo) {

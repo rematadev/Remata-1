@@ -49,7 +49,7 @@ select pg_temp.como(4401);
 select is(pg_temp.avisos(),'compra:Producto 4421,compra:Producto 4422,compra:Producto 4423,pago:Producto 4421,cancelacion:Producto 4422',
   'el vendedor recibe un solo aviso por cada paso');
 select is(public.confirmar_pago_reserva(pg_temp.r('r1'))->>'ok','true','el vendedor confirma la venta');
-select is((select count(*) from public.live_avisos where live_id = pg_temp.uid(4430)),5::bigint,'confirmar no genera otro aviso');
+select is((select string_agg(tipo, ',' order by created_at) from public.live_avisos where reserva_id = pg_temp.r('r1')),'compra,pago,venta','confirmar avisa que la compra quedó resuelta');
 
 select pg_temp.como(4404);
 select is(pg_temp.avisos(),'','quien modera otro live no los ve');
@@ -64,7 +64,7 @@ select throws_ok($$insert into public.live_avisos(live_id,vendedor_id,reserva_id
 reset role;
 update public.live_reservas set vence_en = now() - interval '1 minute' where id = pg_temp.r('r3');
 select public.vencer_reservas_live();
-select is((select count(*) from public.live_avisos where live_id = pg_temp.uid(4430)),5::bigint,'vencer el plazo no se avisa como cancelación');
+select is((select count(*) from public.live_avisos where live_id = pg_temp.uid(4430)),6::bigint,'vencer el plazo no se avisa como cancelación');
 update public.lives set estado = 'finalizado', finalizado_en = now() where id = pg_temp.uid(4430);
 set local role authenticated;
 select pg_temp.como(4402);

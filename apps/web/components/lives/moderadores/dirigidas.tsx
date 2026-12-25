@@ -10,7 +10,7 @@ import { useConsulta } from './use-consulta';
 import styles from './moderadores.module.css';
 
 const pri = `${styles.boton} ${styles.pri}`;
-const RELECTURA_MS = 10_000;
+const RELECTURA_MS = 5_000;
 
 /** Las invitaciones para aceptar y los lives donde la persona ya ayuda. `children` es lo que se ve si no hay nada. */
 export function MisAyudas({ fuente, enPagina, children }: { fuente: FuenteModeracion; enPagina?: boolean; children?: React.ReactNode }) {
@@ -41,7 +41,7 @@ export function MisAyudas({ fuente, enPagina, children }: { fuente: FuenteModera
   }
 
   const nada = datos && !datos.invitaciones.length && !datos.ayudando.length;
-  if (!enPagina && (!datos || nada) && !aviso && !fallo) return null;
+  if (!children && (!datos || nada) && !aviso && !fallo) return null;
   return <section className={enPagina ? styles.pila : styles.dirigidas} aria-label="Invitaciones para ayudar">
     {!datos && !fallo && <p role="status">Cargando…</p>}
     {datos?.ayudando.map((a) => <article className={`${styles.tarjeta} ${styles.encabezado}`} key={a.live_id}>

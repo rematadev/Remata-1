@@ -154,11 +154,29 @@ it('solo consulta y muestra pagos con el permiso independiente; cancela y confir
   const botonConfirmar = within(confirmacion()).getByRole('button', { name: 'Sí, marcar vendido' });
   act(() => { botonConfirmar.click(); botonConfirmar.click(); });
   expect(confirmar).toHaveBeenCalledTimes(1);
-  expect(await within(listaPagos()).findByText('Guitarra criolla con funda se marcó como vendido.')).toBeVisible();
+  // La hoja se cierra sola; el aviso queda en la pantalla y la venta, en la lista.
+  expect(await screen.findByText('Guitarra criolla con funda se marcó como vendido.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Estás ayudando/ })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: /Ver reservas/ }));
   const fila = within(within(listaPagos()).getByText('Guitarra criolla con funda').closest('li')!);
   expect(fila.getByText('Vendido')).toBeVisible();
   expect(fila.queryByRole('button')).not.toBeInTheDocument();
-  expect(within(listaPagos()).getByRole('button', { name: 'Cerrar pagos' })).toHaveFocus();
+});
+
+it('si el vendedor marca vendido desde su pantalla, las hojas del moderador se cierran solas', async () => {
+  const { moderador } = await abrir(conPagos);
+  abrirConfirmacion();
+  // El vendedor confirma por su lado: acá solo llega el aviso de que cambió.
+  const guitarra = async () => {
+    const r = await moderador.listaPagos((await moderador.misAyudas()).ayudando[0].live_id);
+    if (!r.ok) throw Error(r.error);
+    return r.pagos.find((p) => p.titulo.startsWith('Guitarra'))!;
+  };
+  const { reserva_id } = await guitarra();
+  await act(async () => { expect(await crearModeracionMock(false).confirmarPago(reserva_id)).toEqual({ ok: true }); });
+  expect(await screen.findByText('Guitarra criolla con funda se marcó como vendido.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it.each([
@@ -188,9 +206,11 @@ it('si la red falla después del cobro, relee y muestra vendido sin repetir la c
   });
   const leer = vi.spyOn(moderador, 'listaPagos');
   fireEvent.click(abrirConfirmacion());
-  expect(await within(listaPagos()).findByText('No recibimos la respuesta. El producto figura como vendido.')).toBeVisible();
+  expect(await screen.findByText('Guitarra criolla con funda se marcó como vendido.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(leer).toHaveBeenCalledWith(id);
   expect(intento).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: /Ver reservas/ }));
   expect(within(listaPagos()).queryByRole('button', { name: /^Marcar vendido Guitarra/ })).not.toBeInTheDocument();
 });
 

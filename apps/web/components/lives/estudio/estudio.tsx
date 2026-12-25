@@ -580,6 +580,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           reserva={dialogo.reserva}
           vencida={Date.parse(dialogo.reserva.venceEn) <= ahora}
           cerrada={!estudio.reservas.some((r) => r.id === dialogo.reserva.id)}
+          vendida={live?.productos.find((p) => p.id === dialogo.reserva.liveProductoId)?.estado === 'vendido'}
           dudosa={dudosas.includes(dialogo.reserva.id)}
           onDuda={(id, hay) => setDudosas((lista) => [...lista.filter((x) => x !== id), ...(hay ? [id] : [])])}
           confirmar={(id) => fuente.confirmarPago(id)}
@@ -587,6 +588,10 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
             setDialogo(null);
             setAviso(`Venta confirmada: ${r.titulo} para ${r.compradorNombre}.`);
             void releer();
+          }}
+          onVendidaAfuera={(r) => {
+            setDialogo(null);
+            setAviso(`${r.titulo} se marcó como vendido.`);
           }}
           onCerrar={() => {
             setDialogo(null);

@@ -200,6 +200,46 @@ describe('pantalla sin lives', () => {
   });
 });
 
+describe('un live que empieza con la pantalla ya abierta', () => {
+  const regiones = () => screen.queryAllByRole('region', { name: /^Live de/ });
+
+  it('aparece solo, sin recargar, cuando no había nada para ver', async () => {
+    let empezo = false;
+    let avisar = () => {};
+    montar((f) => {
+      const listar = f.listar.bind(f);
+      const alAire = f.alAire.bind(f);
+      vi.spyOn(f, 'listar').mockImplementation(async (id) => (empezo ? listar(id) : []));
+      vi.spyOn(f, 'alAire').mockImplementation(async () => (empezo ? alAire() : []));
+      vi.spyOn(f, 'suscribirAlAire').mockImplementation((fn) => { avisar = fn; return () => {}; });
+    });
+    expect(await screen.findByText('No hay lives ahora')).toBeTruthy();
+    empezo = true;
+    await act(async () => avisar());
+    expect(await valeria()).toBeTruthy();
+  });
+
+  it('mirando otro se suma al final, sin moverlo ni pedir la lista entera de más', async () => {
+    let empezo = false;
+    const { fuente } = montar((f) => {
+      const listar = f.listar.bind(f);
+      const alAire = f.alAire.bind(f);
+      vi.spyOn(f, 'listar').mockImplementation(async (id) => { const todos = await listar(id); return empezo ? todos.reverse() : todos.slice(0, 1); });
+      vi.spyOn(f, 'alAire').mockImplementation(async () => { const todos = await alAire(); return empezo ? todos : todos.slice(0, 1); });
+    });
+    await waitFor(() => expect(regiones()).toHaveLength(1));
+    const primero = regiones()[0].getAttribute('aria-label');
+    const volverAVer = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    const listadas = vi.mocked(fuente.listar).mock.calls.length;
+    await volverAVer();
+    expect(fuente.listar).toHaveBeenCalledTimes(listadas);
+    empezo = true;
+    await volverAVer();
+    await waitFor(() => expect(regiones().length).toBeGreaterThan(1));
+    expect(regiones()[0].getAttribute('aria-label')).toBe(primero);
+  });
+});
+
 describe('la subasta del producto se cierra durante el live', () => {
   it('la tarjeta queda no disponible sin tocarla', async () => {
     let cerrada = false;

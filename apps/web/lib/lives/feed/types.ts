@@ -84,6 +84,10 @@ export type EventosLive = {
 export interface FuenteLives {
   /** Lives al aire; `primeroId` va primero aunque ya haya terminado. */
   listar(primeroId?: string): Promise<Live[]>;
+  /** Solo los ids de los que están al aire: consulta liviana para saber si empezó otro. */
+  alAire(): Promise<string[]>;
+  /** Avisa cuando puede haber empezado un live. */
+  suscribirAlAire(alCambiar: () => void): () => void;
   obtener(liveId: string): Promise<Live | null>;
   mensajes(liveId: string): Promise<Mensaje[]>;
   /** false si la cuenta está restringida: no ve lives ni puede comprar. */

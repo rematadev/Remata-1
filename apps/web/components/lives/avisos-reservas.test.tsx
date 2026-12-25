@@ -42,6 +42,18 @@ describe('AvisosReservas', () => {
     expect(screen.getByRole('status').textContent).toContain('avisó que pagó');
   });
 
+  it('al venderse se va el cartel de esa compra y quedan los demás', async () => {
+    const { llegar } = montar();
+    await act(async () => {});
+    await llegar(aviso('a', 'pago', 'r1'), aviso('b', 'compra', 'r2'));
+    expect(carteles()).toHaveLength(2);
+    await llegar(aviso('c', 'venta', 'r1'));
+    expect(carteles()).toEqual([expect.stringContaining('compró Torta')]);
+    await llegar(aviso('d', 'venta', 'r2'));
+    expect(carteles()).toEqual([]);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
   it('muestra tres a la vez y el resto espera su turno', async () => {
     const { llegar } = montar();
     await act(async () => {});

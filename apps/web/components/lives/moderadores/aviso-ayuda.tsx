@@ -7,7 +7,7 @@ import type { MisAyudas } from '@/lib/lives/moderadores/fuente';
 import { RUTA_AYUDAR, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
-const RELECTURA_MS = 30_000;
+const RELECTURA_MS = 10_000;
 
 /** Franja bajo la barra de Remata: avisa que hay una invitación o lleva de vuelta al live donde se ayuda. */
 export function AvisoAyuda({ userId }: { userId: string }) {

@@ -154,6 +154,12 @@ export function crearFuenteMock({
       const pedido = primeroId ? buscarLive(primeroId) : undefined;
       return copia(pedido ? [pedido, ...alAire.filter((l) => l.id !== pedido.id)] : alAire);
     },
+    async alAire() {
+      return [...estado.lives, ...(moderacion?.lives() ?? [])].filter((l) => l.estado === 'en_vivo').map((l) => l.id);
+    },
+    suscribirAlAire() {
+      return () => {};
+    },
     async obtener(liveId) {
       return copia(buscarLive(liveId) ?? null);
     },

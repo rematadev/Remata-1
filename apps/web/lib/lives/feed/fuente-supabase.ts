@@ -265,6 +265,19 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         : undefined;
       return componer(pedido ? [pedido, ...alAire.filter((l) => l.id !== pedido.id)] : alAire);
     },
+    async alAire() {
+      const filas = await leer<Pick<FilaLive, 'id'>>(
+        cliente.from('lives').select('id').eq('estado', 'en_vivo').order('iniciado_en', { ascending: false }).limit(20),
+      );
+      return filas.map((f) => f.id);
+    },
+    suscribirAlAire(alCambiar) {
+      return suscribir(
+        'lives-al-aire',
+        (canal) => canal.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lives', filter: 'estado=eq.en_vivo' }, () => alCambiar()),
+        alCambiar,
+      );
+    },
     async obtener(liveId) {
       return (await componer(await unLive(liveId)))[0] ?? null;
     },
