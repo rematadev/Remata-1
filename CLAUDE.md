@@ -104,6 +104,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 7. El vendedor **NO puede pujar** en su propia subasta (cualquier usuario puede vender: se compara con `subastas.vendedor_id`; no hay rol vendedor y la tienda es opcional)
 8. La foto de entrega es **OBLIGATORIA** para liberar fondos
 9. En un live **no hay pujas**: el primero que toca "Comprar" reserva y el vendedor no elige a quién vender
+10. Un moderador de live solo hace lo que el vendedor le habilitó, en ese live y mientras dure. La venta es siempre del vendedor, y quien modera no compra ahí (DEC-012)
 
 ---
 
@@ -117,6 +118,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/subastas/[id]` | Detalle con Realtime, countdown, puja form, historial + SEO | ✅ Construida |
 | `/tiendas/[slug]` | Tienda pública con tabs activas/finalizadas + SEO | ✅ Construida |
 | `/lives`, `/lives/[id]` | Feed vertical de lives: video, chat, catálogo y compra | ✅ Construida (falta video y pago reales) |
+| `/lives/[id]/moderador` | Moderador del live: chat, lista de productos y confirmar pagos, según sus permisos | ✅ Construida |
 | `/auth` | Login con nombre de usuario + contraseña | ✅ Construida |
 | `/auth/registro` | Alta: usuario, celular, contraseña → código SMS | ✅ Construida |
 | `/auth/verificar` | Código SMS (registro o cuentas anteriores) | ✅ Construida |
@@ -186,9 +188,12 @@ ofertas           → negociación en precio fijo
 ordenes           → una por subasta con ganador (subasta_id único); la crea finalizar_subastas_vencidas(). O una por venta en un live (live_reserva_id único); la crea confirmar_pago_reserva()
 lives             → transmisiones (preparando, en_vivo, finalizado)
 live_canales      → canal de video; solo service_role
-live_productos    → productos y precio dentro de un live
+live_productos    → productos, precio y orden dentro de un live (quitar es una marca: quitado_en)
 live_mensajes     → chat del live (usuario_id no se expone)
 live_reservas     → reservas de 15 minutos
+live_moderadores  → quién ayuda en cada live y con qué permisos
+live_invitaciones → enlaces e invitaciones para moderar
+live_actividad    → quién hizo cada cambio (solo lo ve el vendedor)
 avisos_postores   → aviso de subasta cancelada por una venta en un live
 coordinacion_entrega → propuesta de entrega + confirmación dual (proponer_entrega / confirmar_entrega con revision)
 mensajes          → chat acotado por orden

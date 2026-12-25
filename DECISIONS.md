@@ -109,3 +109,12 @@
 **Fecha:** 2026-12  
 **Decisión:** Un canal IVS `BASIC` por live, en `us-east-1`, detrás de un adaptador con proveedor simulado (como el de delivery).  
 **Alternativa descartada:** IVS Real-Time. Menos demora, pero cerca del doble de costo estimado para 100 espectadores durante una hora (USD 8,48 contra 4,40 a precio de lista).
+
+---
+
+### DEC-012 — Moderadores de lives con permisos por live
+**Fecha:** 2026-12  
+**Decisión:** El vendedor suma ayudantes con tres permisos combinables: chat, productos y marcar vendido. Valen para un solo live y terminan con él. Qué sale en pantalla lo decide solo el vendedor.  
+**Razón:** Quien vende en vivo suele tener ayuda para el chat y los cobros, y así no tiene que compartir su cuenta.  
+**Alternativa descartada:** Moderadores permanentes de la cuenta. Un permiso olvidado seguiría dando acceso a los cobros de lives futuros.  
+**Riesgo aceptado:** Un ayudante con "Marcar vendido" puede confirmar un pago que no llegó, y no se deshace. Por eso empieza apagado, muestra una advertencia y queda registrado quién lo hizo.

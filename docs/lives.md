@@ -1,7 +1,7 @@
 # Lives: ventas en vivo
 
 Cómo funcionan, cómo verlos en tu computadora y qué hace falta para activarlos.
-Historial de decisiones y pruebas: `odd/tasks/lives-venta.md`. Diseños: `design/lives-venta/`.
+Historial de decisiones y pruebas: `odd/tasks/lives-venta.md` y `odd/tasks/lives-lista-y-moderadores.md`. Diseños: `design/lives-venta/`, `design/lives-lista/` y `design/lives-moderadores/`.
 
 ## Reglas de venta
 
@@ -15,7 +15,32 @@ Historial de decisiones y pruebas: `odd/tasks/lives-venta.md`. Diseños: `design
 - El precio del live tiene que superar la puja más alta. Si cambia antes de que llegue el toque, no se reserva y se muestra el precio nuevo.
 - Lo que se carga rápido y no se vende queda en "Mis publicaciones" como **"Sin publicar"**, con un botón para subastarlo.
 
-Topes: 3 reservas abiertas por comprador, 10 lives por vendedor en 24 h, 5 mensajes cada 10 s, 5 MB por foto y 60 fotos por usuario en 24 h.
+## Lista de productos
+
+- El vendedor arma la lista antes de empezar o durante el live, con precio y descripción, y la ordena con botones de subir y bajar.
+- Cuando alguien toca "Comprar", el siguiente entra solo a los **5 segundos**. El vendedor puede frenarlo ("Esperar") o adelantarlo ("Pasar ya"), y también pasar o mostrar otro cuando quiera.
+- Los siguientes se ven como **"Próximamente"** y no se pueden comprar hasta que salen. Lo que ya salió y no se vendió se puede seguir comprando sin cambiar la pantalla.
+- Si no se paga y ya se había pasado a otro producto, vuelve al final de "Siguientes" y se avisa al vendedor.
+- Un producto reservado o vendido no se edita ni se quita. Quitar uno de la lista no borra la publicación.
+
+## Moderadores
+
+El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se combinan y valen **para un solo live**:
+
+| Permiso | Qué puede hacer |
+|---|---|
+| Chat | Escribir con la etiqueta "ayuda" y ocultar mensajes, salvo los del vendedor |
+| Productos | Agregar del catálogo del vendedor, cargar nuevos, editar, quitar y ordenar |
+| Marcar vendido | Confirmar que llegó un pago. **No se deshace.** Empieza apagado |
+
+- Se invita con un enlace para una sola persona, que deja de servir al aceptarlo, anularlo o terminar el live. A quien ya ayudó se lo vuelve a sumar sin enlace: lo acepta en `/lives`.
+- Qué sale en pantalla lo decide **solo el vendedor**. Las publicaciones, las ventas y la comisión quedan a su nombre.
+- Quien modera no puede comprar en ese live. Al confirmar pagos ve producto, precio y nombre corto del comprador, nunca su teléfono ni la orden.
+- El vendedor cambia permisos o quita a alguien con efecto inmediato, y ve quién hizo cada cambio en "Actividad reciente". Terminado el live, solo él puede confirmar los pagos pendientes.
+
+## Topes
+
+3 reservas abiertas por comprador, 10 lives por vendedor en 24 h, 5 mensajes cada 10 s, 5 MB por foto y 60 fotos por usuario en 24 h.
 
 ## Verlo en tu computadora (datos de muestra)
 
@@ -52,7 +77,7 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva.
 2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
 3. **Vercel**: cargar las variables de arriba.
-4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20261226100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
+4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20261230100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
 5. **Corte automático del video y limpieza diaria de fotos**: en el SQL Editor, con la dirección pública de la app y el mismo secreto de `LIVES_LIMPIEZA_SECRET`:
 
    ```sql
@@ -67,5 +92,9 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 
 - Si el vendedor no confirma dentro de los 15 minutos, un comprador que pagó a tiempo igual pierde el producto. Un proveedor con aviso automático de pago lo resolvería.
 - Si AWS crea un canal y la respuesta se pierde, puede quedar un canal sin dueño. El registro dice `Revisar remata-live-<id>.`: hay que borrarlo a mano.
+- El pase automático corre en el estudio: si el vendedor lo cierra, el siguiente no entra solo.
+- Si el vendedor y un moderador ordenan la lista a la vez, queda el último cambio guardado.
+- Las fotos de los productos se pueden ver con el enlace exacto, aunque el producto sea un borrador.
+- Una invitación sin enlace aparece al entrar o recargar `/lives`, sin aviso en el momento.
 - Dos dispositivos del mismo vendedor transmitiendo a la vez solo generan una advertencia.
 - Sin probar: IVS real, teléfonos reales, Safari y las fotos HEIC.
