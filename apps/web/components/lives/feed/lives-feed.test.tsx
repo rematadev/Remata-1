@@ -440,16 +440,14 @@ describe('feed de lives', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await screen.findByText('No hay lives ahora');
     expect(listar).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('link', { name: 'Transmitir en vivo' }).getAttribute('href')).toBe('/lives/estudio');
     // Sin lives no se tapa el menú de Remata.
     expect(document.querySelector('[data-lives-feed]')).toBeNull();
   });
 
-  it('desde un live se puede volver a Remata y empezar uno propio', async () => {
+  it('desde un live se puede volver a Remata', async () => {
     montar();
     const region = within(await valeria());
     expect(region.getByRole('link', { name: 'Volver a Remata' }).getAttribute('href')).toBe('/');
-    expect(region.getByRole('link', { name: 'Empezar un live' }).getAttribute('href')).toBe('/lives/estudio');
     expect(document.querySelector('[data-lives-feed]')).not.toBeNull();
   });
 });

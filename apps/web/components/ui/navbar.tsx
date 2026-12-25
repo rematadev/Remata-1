@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import type { Route } from 'next';
+import { Video } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { NavLink } from './nav-link';
 import { NavbarMobile } from './navbar-mobile';
@@ -16,7 +18,7 @@ export async function Navbar() {
         data-navbar
         className="sticky top-0 z-50 border-b border-remata-stone/10 bg-remata-canvas/90 backdrop-blur-md"
       >
-        <div className="container-shell flex h-16 items-center justify-between gap-4">
+        <div className="container-shell flex h-16 items-center justify-between gap-2 md:gap-4">
           {/* Logo — ahora con Playfair Display */}
           <Link href="/" className="flex items-center">
             <span
@@ -38,10 +40,22 @@ export async function Navbar() {
 
           {/* Acciones derecha */}
           <div className="flex items-center gap-2.5">
+            {/* Empezar un live: siempre a mano, fuera de la sección Lives, que es para mirar. */}
+            {isAuth && (
+              <Link
+                href={'/lives/estudio' as Route}
+                aria-label="Transmitir en vivo"
+                title="Transmitir en vivo"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-remata-control-outline bg-white px-3 text-sm font-medium text-remata-ink transition-all hover:border-remata-orange hover:text-remata-orange sm:min-h-9 sm:min-w-9 sm:px-2 lg:px-4"
+              >
+                <Video size={18} aria-hidden="true" />
+                <span className="sm:hidden lg:inline">Transmitir</span>
+              </Link>
+            )}
             {isAuth && (
               <Link
                 href="/publicar"
-                className="hidden items-center gap-1.5 rounded-full bg-remata-orange px-4 py-2 text-sm font-medium text-white shadow-[var(--shadow-amber)] transition-all hover:bg-remata-amber-dark hover:-translate-y-0.5 sm:inline-flex"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-remata-orange px-3 py-2 text-sm font-medium text-white shadow-[var(--shadow-amber)] transition-all hover:bg-remata-amber-dark hover:-translate-y-0.5 sm:inline-flex lg:px-4"
               >
                 + Publicar
               </Link>

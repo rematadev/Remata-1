@@ -188,15 +188,14 @@ export function LivesFeed({
     contenedor.current ??
     principal.current;
 
-  const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar, transmitir = false) => (
+  const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar) => (
     <div className={styles.vacio}>
       <h2>{titulo}</h2>
       <p>{texto}</p>
       {feed.sesionPerdida && <SesionCerrada destino="/lives" />}
       {aviso && <p className={styles.toast} role="status">{aviso}</p>}
       <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} onVerTodos={verPagos} />
-      {transmitir && <Link className={`${styles.btn} ${styles.pri}`} href={'/lives/estudio' as Route}>Transmitir en vivo</Link>}
-      <button ref={principal} type="button" className={`${styles.btn} ${transmitir ? styles.sec : styles.pri}`} onClick={alTocar}>{boton}</button>
+      <button ref={principal} type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
       <Link className={`${styles.btn} ${styles.sec}`} href={'/subastas' as Route}>Ver subastas</Link>
     </div>
   );
@@ -221,7 +220,7 @@ export function LivesFeed({
         ) : total === 0 && feed.restringida ? (
           vacio('Tu cuenta no puede usar lives', 'Mientras esté restringida no podés ver, comprar ni chatear en lives.', 'Actualizar')
         ) : total === 0 ? (
-          vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá. También podés empezar el tuyo.', 'Actualizar', undefined, true)
+          vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá.', 'Actualizar')
         ) : (
           <div
             ref={contenedor}

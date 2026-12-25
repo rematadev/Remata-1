@@ -67,6 +67,9 @@ describe("Navbar", () => {
 		expect(within(header).queryByText("Mis subastas")).toBeNull();
 		expect(within(header).queryByText("Mis órdenes")).toBeNull();
 		expect(within(header).getByRole("link", { name: "+ Publicar" }).getAttribute("href")).toBe("/publicar");
+		expect(within(header).getByRole("link", { name: "Transmitir en vivo" }).getAttribute("href")).toBe(
+			"/lives/estudio",
+		);
 
 		const bottomNav = container.querySelector<HTMLElement>("[data-bottomnav]");
 		if (!bottomNav) throw new Error("bottom nav not found");
@@ -130,6 +133,7 @@ describe("Navbar", () => {
 		const { container } = render(await Navbar());
 
 		expect(hrefs(container)).not.toContain("/publicar");
+		expect(hrefs(container)).not.toContain("/lives/estudio");
 		expect(hrefs(container)).not.toContain("/mis-subastas");
 		expect(hrefs(container)).not.toContain("/tienda/editar");
 		expect(container.textContent).not.toContain("Mi tienda");

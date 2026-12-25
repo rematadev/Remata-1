@@ -27,7 +27,7 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
       href={href as Route}
       prefetch={false}
       aria-current={activo ? 'page' : undefined}
-      className={`rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-remata-sand/40 hover:text-remata-ink ${
+      className={`rounded-full px-1.5 py-2 text-sm font-medium transition-colors lg:px-4 hover:bg-remata-sand/40 hover:text-remata-ink ${
         activo ? 'text-remata-ink' : 'text-remata-stone'
       }`}
     >
