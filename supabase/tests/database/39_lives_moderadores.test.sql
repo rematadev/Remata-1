@@ -252,8 +252,8 @@ select pg_temp.guardar('reserva',public.reservar_producto_live(pg_temp.item('ite
 select ok(pg_temp.item('reserva') is not null,'espectador reserva normalmente');
 select is(pg_temp.aceptar('extra')->>'codigo','MODERADOR_CON_RESERVA','reserva abierta impide aceptar');
 select pg_temp.como(3905);
-select is((select count(*) from public.live_reservas where id=pg_temp.item('reserva')),0::bigint,'vendido aún no permite leer reservas');
-select is(public.confirmar_pago_reserva(pg_temp.item('reserva'))->>'ok','false','vendido aún no permite confirmar pagos');
+select is((select count(*) from public.live_reservas where id=pg_temp.item('reserva')),0::bigint,'vendido no abre la tabla de reservas');
+select is(jsonb_array_length(public.listar_pagos_moderacion_live(pg_temp.uid(3930))->'pagos'),1,'vendido ve el pago por confirmar');
 select is(public.editar_producto_live(pg_temp.item('item2'),60,'Descripción válida.')->>'codigo','PRODUCTO_RESERVADO','moderador tampoco edita un reservado');
 select pg_temp.como(3901);
 select is(public.ocultar_mensaje_live(pg_temp.item('prod_msj')),'{"ok":true}'::jsonb,'vendedor conserva ocultar e igualmente audita');
@@ -335,7 +335,7 @@ select is((select array[puede_chat,puede_productos,puede_vendido] from public.li
 select pg_temp.como(3902);
 select is(public.aceptar_invitacion_live(p_invitacion_id=>pg_temp.item('dir_solo_vendido'))->>'ok','true','se puede aceptar una dirigida nueva después de la baja');
 select is((select count(*) from public.live_reservas where id=pg_temp.item('reserva')),0::bigint,'solo vendido no da acceso a las reservas');
-select is(public.confirmar_pago_reserva(pg_temp.item('reserva'))->>'ok','false','solo vendido no permite confirmar pagos en T4');
+select is(public.confirmar_pago_reserva(pg_temp.item('reserva')),'{"ok":true}'::jsonb,'solo vendido alcanza para confirmar el pago');
 select pg_temp.como(3901);
 select is(public.finalizar_live(pg_temp.uid(3930)),'{"ok":true}'::jsonb,'vendedor conserva finalizar');
 select pg_temp.como(3902);
