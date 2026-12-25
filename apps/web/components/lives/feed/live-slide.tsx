@@ -153,7 +153,7 @@ export function LiveSlide(props: SlideProps) {
           onFocus={() => { fichaTeniaFoco.current = true; }}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) fichaTeniaFoco.current = false; }}
         >
-          <p className={styles.ahora} id={`ahora-${live.id}`}>Ahora en pantalla</p>
+          <p className={styles.ahora} id={`ahora-${live.id}`}>{terminado ? 'Último en pantalla' : 'Ahora en pantalla'}</p>
           {item && estado ? (
             <>
               <div className={styles.productoResumen}>
@@ -174,11 +174,11 @@ export function LiveSlide(props: SlideProps) {
             </>
           ) : (
             <>
-              <p>No hay un producto en pantalla.</p>
-              <p className={styles.meta}>Abrí Productos para ver qué sigue disponible.</p>
+              <p>{terminado ? 'Ya no hay productos en pantalla.' : 'No hay un producto en pantalla.'}</p>
+              {!terminado && <p className={styles.meta}>Abrí Productos para ver qué sigue disponible.</p>}
             </>
           )}
-          {activo && <p className={styles.sr} role="status">{item ? `Ahora: ${item.titulo}` : 'No hay un producto en pantalla.'}</p>}
+          {activo && !terminado && <p className={styles.sr} role="status">{item ? `Ahora: ${item.titulo}` : 'No hay un producto en pantalla.'}</p>}
         </section>
         <FormChat live={live} userId={userId} onEnviar={props.onEnviar}>
           <button type="button" className={`${styles.btn} ${styles.sec}`} data-catalogo="" onClick={props.onCatalogo}>

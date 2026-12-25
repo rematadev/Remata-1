@@ -146,7 +146,8 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
 
     return lives.map((live) => {
       const propios: ProductoLive[] = visibles
-        .filter((i) => i.live_id === live.id)
+        // Al terminar el live, los borradores que no se vendieron dejan de ser visibles: no se listan sin nombre.
+        .filter((i) => i.live_id === live.id && porProducto.has(i.producto_id))
         .map((i) => {
           const producto = porProducto.get(i.producto_id);
           return {

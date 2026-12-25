@@ -102,6 +102,13 @@ describe('fuente Supabase', () => {
     salir();
   });
 
+  it('al terminar no lista sin nombre el borrador que dejó de ser visible', async () => {
+    const [visible] = FILAS.live_productos!;
+    const oculto = { ...visible, id: 'oculto', producto_id: 'borrador-ajeno' };
+    const { cliente } = clienteFalso({ ...FILAS, live_productos: [visible!, oculto] });
+    expect((await fuenteDe(cliente).obtener('l1'))?.productos.map((p) => p.id)).toEqual(['lp1']);
+  });
+
   it('si falla la lectura del live pedido lo informa, y si no existe muestra los demás', async () => {
     const { cliente } = clienteFalso(FILAS);
     expect((await fuenteDe(cliente).listar('no-existe')).map((l) => l.id)).toEqual(['l1']);

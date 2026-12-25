@@ -89,6 +89,9 @@
   .aire { flex-direction: row; }
   .escenario { flex: 1; }
   .panel { flex: 0 0 24rem; }
+  /* En fila, el aviso del pase va al pie del panel: suelto tomaría una columna propia. */
+  .aire > .pase { position: absolute; right: 0; bottom: 0; width: 24rem; }
+  .aire:has(> .pase) .panel { padding-bottom: 11rem; }
   .pie { bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
