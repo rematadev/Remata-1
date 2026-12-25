@@ -16,10 +16,12 @@ select ('00000000-0000-0000-0000-00000000' || n)::uuid,
 insert into public.lives(id,vendedor_id,titulo,estado) values
   ('00000000-0000-0000-0000-000000003230','00000000-0000-0000-0000-000000003201','Live uno','en_vivo'),
   ('00000000-0000-0000-0000-000000003231','00000000-0000-0000-0000-000000003204','Live dos','en_vivo');
-insert into public.live_productos(id,live_id,producto_id,precio)
+-- Ya se mostraron antes de los casos de reserva.
+insert into public.live_productos(id,live_id,producto_id,precio,orden,salio_en)
 select ('00000000-0000-0000-0000-00000000' || (n + 30))::uuid,
        (case when n < 3215 then '00000000-0000-0000-0000-000000003230' else '00000000-0000-0000-0000-000000003231' end)::uuid,
-       ('00000000-0000-0000-0000-00000000' || n)::uuid, 50
+       ('00000000-0000-0000-0000-00000000' || n)::uuid, 50,
+       n - case when n < 3215 then 3209 else 3214 end, now()
   from generate_series(3210,3216) as n;
 
 create function pg_temp.reservar(n int) returns jsonb language sql

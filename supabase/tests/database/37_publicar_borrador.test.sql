@@ -31,10 +31,10 @@ values (pg_temp.uid(3709), pg_temp.uid(3701), 'tienda-3701');
 insert into public.lives(id, vendedor_id, titulo, estado) values
   (pg_temp.uid(3740), pg_temp.uid(3701), 'Live abierto', 'preparando'),
   (pg_temp.uid(3742), pg_temp.uid(3701), 'Live terminado', 'finalizado');
-insert into public.live_productos(id, live_id, producto_id, precio) values
-  (pg_temp.uid(3750), pg_temp.uid(3740), pg_temp.uid(3720), 50),
-  (pg_temp.uid(3751), pg_temp.uid(3742), pg_temp.uid(3721), 50),
-  (pg_temp.uid(3752), pg_temp.uid(3742), pg_temp.uid(3722), 50);
+insert into public.live_productos(id, live_id, producto_id, precio, orden) values
+  (pg_temp.uid(3750), pg_temp.uid(3740), pg_temp.uid(3720), 50, 1),
+  (pg_temp.uid(3751), pg_temp.uid(3742), pg_temp.uid(3721), 50, 1),
+  (pg_temp.uid(3752), pg_temp.uid(3742), pg_temp.uid(3722), 50, 2);
 
 -- 3722: reserva todavía abierta de un live terminado. 3723 y 3724: ya tuvieron subasta.
 insert into public.live_reservas(live_id, live_producto_id, producto_id, vendedor_id, comprador_id, precio, moneda,

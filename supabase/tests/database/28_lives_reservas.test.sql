@@ -21,10 +21,12 @@ insert into public.pujas(subasta_id,comprador_id,monto) values
   ('00000000-0000-0000-0000-000000002821','00000000-0000-0000-0000-000000002804',180);
 insert into public.lives(id,vendedor_id,titulo,estado) values
   ('00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002801','Live reservas','en_vivo');
-insert into public.live_productos(id,live_id,producto_id,precio) values
-  ('00000000-0000-0000-0000-000000002840','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002810',90),
-  ('00000000-0000-0000-0000-000000002841','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002811',200),
-  ('00000000-0000-0000-0000-000000002842','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002812',50);
+-- Ya se mostraron antes de los casos de reserva.
+insert into public.live_productos(id,live_id,producto_id,precio,orden,salio_en) values
+  ('00000000-0000-0000-0000-000000002840','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002810',90,2,now()),
+  ('00000000-0000-0000-0000-000000002841','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002811',200,3,now()),
+  ('00000000-0000-0000-0000-000000002842','00000000-0000-0000-0000-000000002830','00000000-0000-0000-0000-000000002812',50,3,now());
+update public.lives set producto_mostrado_id='00000000-0000-0000-0000-000000002841' where id='00000000-0000-0000-0000-000000002830';
 
 select has_table('public','live_reservas','live_reservas existe');
 
@@ -109,6 +111,7 @@ select results_eq($$select p.estado::text, lp.estado::text, lp.comprador_nombre,
   $$values ('en_subasta'::text,'disponible'::text,null::text,null::timestamptz)$$, 'producto vuelve a la venta');
 
 -- "Ya pagué" no detiene el reloj y bloquea liberar.
+update public.lives set producto_mostrado_id='00000000-0000-0000-0000-000000002840' where id='00000000-0000-0000-0000-000000002830';
 set local role authenticated;
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002803"}';
 select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002840',90)->>'ok', 'true', 'reserva sin subasta');
@@ -136,6 +139,9 @@ set local role authenticated;
 select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002840',90)->>'codigo', 'RESERVA_VENCIDA_PREVIA', 'el vencido no reserva de nuevo');
 
 -- Una vencida sin cron no bloquea al siguiente.
+reset role;
+update public.lives set producto_mostrado_id='00000000-0000-0000-0000-000000002841' where id='00000000-0000-0000-0000-000000002830';
+set local role authenticated;
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002802"}';
 select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002841',200)->>'codigo', 'RESERVA_VENCIDA_PREVIA', 'quien liberó no reserva de nuevo');
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002804"}';
@@ -177,9 +183,11 @@ insert into public.subastas(id,producto_id,vendedor_id,estado,precio_actual,inic
 values ('00000000-0000-0000-0000-000000002823','00000000-0000-0000-0000-000000002813','00000000-0000-0000-0000-000000002801',
   'programada',100,now()+interval '1 hour',now()+interval '2 hours');
 update public.lives set estado='en_vivo' where estado='preparando' and vendedor_id='00000000-0000-0000-0000-000000002801';
-insert into public.live_productos(id,live_id,producto_id,precio)
-select '00000000-0000-0000-0000-000000002843', id, '00000000-0000-0000-0000-000000002813', 70
+insert into public.live_productos(id,live_id,producto_id,precio,orden,salio_en)
+select '00000000-0000-0000-0000-000000002843', id, '00000000-0000-0000-0000-000000002813', 70, 1, now()
   from public.lives where estado='en_vivo' and vendedor_id='00000000-0000-0000-0000-000000002801';
+update public.lives set producto_mostrado_id='00000000-0000-0000-0000-000000002843'
+ where estado='en_vivo' and vendedor_id='00000000-0000-0000-0000-000000002801';
 set local role authenticated;
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002802"}';
 select is(public.reservar_producto_live('00000000-0000-0000-0000-000000002843',70)->>'ok', 'true', 'reserva con subasta programada');

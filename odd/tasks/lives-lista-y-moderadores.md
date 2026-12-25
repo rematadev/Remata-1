@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **en curso**, T2 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **en curso**, T3 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -30,7 +30,7 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 
 - [x] T1 · P2, P3 · Diseño de la lista en `design/lives-lista/`: preparación, estudio ("Ahora", "Siguientes", "Ya pasaron") y comprador ("Próximamente")
 - [ ] T1b · P1, P4 · Diseño de la pantalla del moderador, después de D1, D5 y D6
-- [ ] T2 · P2, P3 · Base: orden de la lista, pasar al siguiente, volver a mostrar, reordenar y quitar; descripción en la carga rápida; pgTAP
+- [x] T2 · P2, P3 · Base: orden de la lista, pasar al siguiente, volver a mostrar, reordenar y quitar; descripción en la carga rápida; pgTAP
 - [ ] T3 · P2, P3 · Estudio: armar y ordenar la lista antes y durante el vivo, botón "Pasar al siguiente", editar y quitar
 - [ ] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
 - [ ] T5 · P1 · Moderador de chat: invitación y pantalla propia con el video, escribir y ocultar mensajes
@@ -71,3 +71,4 @@ Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue 
 - 2026-12-24: el usuario decidió D2, D3 y D4 según lo propuesto. Empieza T1; la pantalla del moderador pasa a T1b.
 - 2026-12-24: T1 diseñada en `design/lives-lista/` (`01-preparar-lista.html`, `02-estudio-lista.html`, `03-comprador-proximos.html`). Falta la aprobación del usuario. La primera versión usó los colores viejos de `design/system.md`; se corrigió con los valores de `apps/web/app/globals.css`. `design/system.md` sigue desactualizado. Propuesta nueva: comprar un producto que ya pasó no mueve el que está en pantalla.
 - 2026-12-25: el usuario vio las pantallas y las reglas y respondió "Está perfecto". T1 cerrada. También se actualiza `design/system.md` con los tokens actuales.
+- 2026-12-25: T2 hecha en `20261227100000_lives_lista.sql` y `38_lives_lista.test.sql`. pgTAP completo: 38 archivos, 1084 pruebas, en una base temporal aparte (`Seminario` ocupa los puertos locales). Decisiones: quitar es una marca (`quitado_en`), porque las reservas apuntan a la fila; un producto quitado ya se puede publicar como subasta aunque el live siga abierto; si no se paga y el producto sigue en pantalla, se queda ahí disponible en vez de ir al final. En la revisión se reprodujo un bloqueo mutuo entre `vencer_reservas_live` y una compra, y se corrigió salteando las reservas ocupadas. No se probó Realtime de punta a punta: queda para T8.
