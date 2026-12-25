@@ -332,10 +332,14 @@ body {
     padding-bottom: 0 !important;
   }
 
-  /* ── Feed de lives fullscreen ── */
-  body:has([data-lives-feed]) [data-navbar],
+  /* ── Feed de lives: pantalla completa en el celular; con lugar, queda la barra de Remata ── */
   body:has([data-lives-feed]) [data-bottomnav] {
     display: none !important;
+  }
+  @media (max-width: 767px), (max-height: 599px) {
+    body:has([data-lives-feed]) [data-navbar] {
+      display: none !important;
+    }
   }
   body:has([data-lives-feed]) .pb-16 {
     padding-bottom: 0 !important;

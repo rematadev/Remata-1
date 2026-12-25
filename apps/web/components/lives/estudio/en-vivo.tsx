@@ -84,7 +84,7 @@ export function EnVivo(props: Props) {
             {[...visibles].reverse().map((m) => (
               <li key={m.id}>
                 <p>
-                  <b>{m.esVendedor ? 'Vos' : m.autorNombre}{m.esModerador ? ' · ayuda' : ''}</b> {m.texto}
+                  <b className={m.esVendedor ? styles.vende : undefined}>{m.esVendedor ? 'Vos' : m.autorNombre}{m.esModerador ? ' · ayuda' : ''}</b> {m.texto}
                 </p>
                 <button type="button" className={styles.ocultar} aria-label={`Ocultar mensaje de ${m.autorNombre}`} onClick={() => props.onOcultar(m.id)}>
                   Ocultar

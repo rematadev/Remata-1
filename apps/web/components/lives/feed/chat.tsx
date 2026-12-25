@@ -51,7 +51,7 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
     >
       {visibles.map((m) => (
         <li key={m.id}>
-          <b>
+          <b className={m.esVendedor ? styles.vende : undefined}>
             {propios.includes(m.id) ? 'Vos' : m.autorNombre}
             {m.esVendedor ? ' · vende' : m.esModerador ? ' · ayuda' : ''}
           </b>{' '}

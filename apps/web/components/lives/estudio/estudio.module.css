@@ -61,6 +61,8 @@
 .chat { position: absolute; left: 0.5rem; right: 3.75rem; bottom: 0.5rem; display: flex; flex-direction: column-reverse; gap: 0.3rem; max-height: 55%; overflow-y: auto; }
 .chat li { display: flex; align-items: center; gap: 0.4rem; justify-content: space-between; flex: none; padding: 0 0 0 0.6rem; border-radius: 0.75rem; background: rgba(15, 23, 42, 0.78); font-size: 0.875rem; }
 .chat p { min-width: 0; overflow-wrap: anywhere; }
+.chat p b { display: inline-block; margin-right: 0.15rem; padding: 0 0.5rem; border-radius: 9999px; background: var(--color-remata-surface-ice); color: var(--color-remata-ink); font-size: 0.875rem; font-weight: 700; }
+.chat p b.vende { background: var(--color-remata-accent); color: var(--color-remata-white); }
 .ocultar { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.6rem; border: 0; background: transparent; color: var(--color-remata-white); text-decoration: underline; cursor: pointer; flex: none; }
 .panel { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-content: start; padding: 0.75rem 0.75rem max(1rem, env(safe-area-inset-bottom)); }
 /* Queda a mano, y arriba del teclado del teléfono, aunque se recorran los productos. */

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Route } from 'next';
-import { ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
@@ -114,8 +114,11 @@ export function LiveSlide(props: SlideProps) {
         )}
       </header>
 
+      <Link className={styles.salir} href={'/' as Route} aria-label="Volver a Remata">
+        <ArrowLeft aria-hidden="true" size={21} /><span aria-hidden="true">Remata</span>
+      </Link>
+
       <div className={styles.lado}>
-        <Link className={styles.ico} href={'/' as Route} aria-label="Salir de lives"><X aria-hidden="true" size={21} /></Link>
         <button type="button" className={styles.ico} aria-label={conSonido ? 'Silenciar' : 'Activar sonido'} onClick={() => props.onSonido(!conSonido)}>
           {conSonido ? <Volume2 aria-hidden="true" size={21} /> : <VolumeX aria-hidden="true" size={21} />}
         </button>

@@ -36,6 +36,7 @@
 .chat { display: grid; gap: .45rem; max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; }
 .chat li { display: flex; gap: .4rem; align-items: center; justify-content: space-between; border-radius: .65rem; padding: .4rem .55rem; background: var(--color-remata-surface-soft); }
 .chat p { min-width: 0; overflow-wrap: anywhere; }
+.chat b { color: var(--color-remata-accent); }
 .chat .boton { flex: none; white-space: nowrap; }
 .dirigidas { min-width: 0; max-height: 45%; overflow: auto; flex: none; padding: .45rem; background: var(--color-remata-ink); color: var(--color-remata-ink); }
 .dirigidas .tarjeta { padding: .65rem; }
