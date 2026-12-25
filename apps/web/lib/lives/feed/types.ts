@@ -77,6 +77,8 @@ export type EventosLive = {
   onMensaje(mensaje: Mensaje): void;
   /** Cada vez que el canal queda conectado, también después de una caída. */
   onSincronizar(): void;
+  /** Falso mientras no lleguen avisos: hay que volver a consultar cada tanto. */
+  onConexion?(conectado: boolean): void;
 };
 
 export interface FuenteLives {

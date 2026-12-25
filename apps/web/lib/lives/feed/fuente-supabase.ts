@@ -181,11 +181,12 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
   const unLive = (id: string) => leer<FilaLive>(cliente.from('lives').select(COLUMNAS_LIVE).eq('id', id));
 
   /** Con sesión autentica antes de unirse: un canal anónimo no puede filtrar por comprador_id. */
-  function suscribir(base: string, preparar: (canal: Canal) => Canal, alConectar: () => void) {
+  function suscribir(base: string, preparar: (canal: Canal) => Canal, alConectar: () => void, alCambiarConexion?: (conectado: boolean) => void) {
     let canal: Canal | null = null;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let fallos = 0;
     let cerrado = false;
+    alCambiarConexion?.(false);
 
     function abrir() {
       const nuevo = preparar(cliente.channel(nombreCanal(base)));
@@ -196,16 +197,20 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
           if (canal !== nuevo) return;
           if (aviso.status !== 'error') {
             fallos = 0;
+            alCambiarConexion?.(true);
             alConectar();
             return;
           }
           console.error(`feed: Realtime rechazó ${base}`, aviso.message);
           canal = null;
+          alCambiarConexion?.(false);
           void cliente.removeChannel(nuevo);
           espera = setTimeout(conectar, Math.min(1000 * 2 ** fallos++, 30_000));
         })
         .subscribe((estado) => {
-          if (estado === 'SUBSCRIBED' && canal === nuevo) alConectar();
+          if (canal !== nuevo) return;
+          if (estado === 'SUBSCRIBED') alConectar();
+          else alCambiarConexion?.(false);
         });
     }
 
@@ -322,6 +327,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
               eventos.onMensaje(aMensaje(p.new as FilaMensaje)),
             ),
         eventos.onSincronizar,
+        eventos.onConexion,
       );
     },
     suscribirReservas(alCambiar) {

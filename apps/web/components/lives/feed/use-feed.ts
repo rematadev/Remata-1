@@ -20,6 +20,7 @@ function unir(consultados: Mensaje[], llegados: Mensaje[]) {
 
 const AGRUPAR_EVENTOS_MS = 32;
 const PAUSA_RELEER_MS = 15_000;
+const PAUSA_SIN_AVISOS_MS = 10_000;
 const PAUSA_SUBASTA_MS = 60_000;
 
 export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: string | undefined, userId: string | null) {
@@ -201,6 +202,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
     let leyendo = false;
     let pendiente = false;
     let vigente = true;
+    let conectado = true;
     const releer = () => {
       pendiente = true;
       if (leyendo || espera !== undefined || !vigente) return;
@@ -244,13 +246,19 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         });
       },
       onSincronizar: sincronizar,
+      onConexion(valor) { conectado = valor; },
     });
+    // Sin avisos en vivo, la pantalla no puede quedarse en un producto viejo.
+    const respaldo = setInterval(() => {
+      if (!conectado && document.visibilityState === 'visible') releer();
+    }, PAUSA_SIN_AVISOS_MS);
     const alVolver = () => document.visibilityState === 'visible' && sincronizar();
     document.addEventListener('visibilitychange', alVolver);
     window.addEventListener('online', sincronizar);
     return () => {
       vigente = false;
       clearTimeout(espera);
+      clearInterval(respaldo);
       salir();
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('online', sincronizar);
