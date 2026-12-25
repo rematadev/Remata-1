@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { Video } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
+import { AvisoAyuda } from '@/components/lives/moderadores/aviso-ayuda';
 import { NavLink } from './nav-link';
 import { NavbarMobile } from './navbar-mobile';
 
@@ -79,6 +80,7 @@ export async function Navbar() {
             )}
           </div>
         </div>
+        {isAuth && <AvisoAyuda userId={currentUser.user.id} />}
       </header>
 
       {/* ── Mobile bottom nav ──────────────────────────────────── */}

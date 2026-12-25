@@ -151,11 +151,43 @@ describe('fuente de muestra de moderadores', () => {
     const anterior = lista.previos.find((p) => p.nombre === 'Diego M.');
     if (!anterior) throw Error('Falta un moderador previo');
     expect(await vendedor.gestionar(id, { tipo: 'volver', usuario: anterior.usuario_id })).toMatchObject({ ok: true });
-    const dirigida = (await ayuda.dirigidas()).find((i) => i.live_id === id);
+    const dirigida = (await ayuda.misAyudas()).invitaciones.find((i) => i.live_id === id);
     expect(dirigida).toMatchObject(chat);
     if (!dirigida) throw Error('Falta la invitación dirigida');
     expect(await ayuda.rechazar(dirigida.invitacion_id)).toEqual({ ok: true });
-    expect((await ayuda.dirigidas()).map((i) => i.invitacion_id)).not.toContain(dirigida.invitacion_id);
+    expect((await ayuda.misAyudas()).invitaciones.map((i) => i.invitacion_id)).not.toContain(dirigida.invitacion_id);
     expect((await vendedor.gestion(id)).actividad[0].accion).toBe('invitacion_rechazada');
+  });
+
+  it('invita por nombre de usuario; la persona acepta sin enlace y el live le queda a mano', async () => {
+    guardar('preparando');
+    const vendedor = crearModeracionMock(true);
+    const ayuda = crearModeracionMock();
+    const invitar = (nombreUsuario: string) => vendedor.gestionar(id, { tipo: 'usuario', nombreUsuario, permisos: { ...SIN_PERMISOS, puede_chat: true } });
+    expect(await invitar('nadie')).toMatchObject({ codigo: 'USUARIO_NO_ENCONTRADO' });
+    expect(await invitar('valeria')).toMatchObject({ codigo: 'MODERADOR_ES_VENDEDOR' });
+    const r = await invitar(' @Diego ');
+    expect(r).toMatchObject({ ok: true });
+    expect('token' in r && r.token).toBeFalsy();
+    expect(await invitar('diego')).toMatchObject({ codigo: 'INVITACION_YA_PENDIENTE' });
+    const invitacion = (await ayuda.misAyudas()).invitaciones.find((i) => i.live_id === id);
+    if (!invitacion) throw Error('Falta la invitación');
+    expect(await ayuda.aceptar({ id: invitacion.invitacion_id })).toEqual({ ok: true, live_id: id });
+    const despues = await ayuda.misAyudas();
+    expect(despues.invitaciones.some((i) => i.live_id === id)).toBe(false);
+    expect(despues.ayudando.map((a) => a.live_id)).toContain(id);
+    expect(await invitar('diego')).toMatchObject({ codigo: 'MODERADOR_YA_ACTIVO' });
+  });
+
+  it('no deja insistir por usuario con quien rechazó', async () => {
+    guardar('preparando');
+    const vendedor = crearModeracionMock(true);
+    const ayuda = crearModeracionMock();
+    const accion = { tipo: 'usuario' as const, nombreUsuario: 'diego', permisos: { ...SIN_PERMISOS, puede_chat: true } };
+    await vendedor.gestionar(id, accion);
+    const invitacion = (await ayuda.misAyudas()).invitaciones.find((i) => i.live_id === id);
+    if (!invitacion) throw Error('Falta la invitación');
+    await ayuda.rechazar(invitacion.invitacion_id);
+    expect(await vendedor.gestionar(id, accion)).toMatchObject({ codigo: 'MODERADOR_RECHAZO' });
   });
 });

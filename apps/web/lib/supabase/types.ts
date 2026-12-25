@@ -799,6 +799,10 @@ export type Database = {
         Args: { p_live_id: string; p_usuario_id: string; p_chat?: boolean | null; p_productos?: boolean | null; p_vendido?: boolean | null; p_nota?: string | null };
         Returns: Json;
       };
+      invitar_moderador_por_usuario_live: {
+        Args: { p_live_id: string; p_nombre_usuario: string; p_chat: boolean; p_productos: boolean; p_vendido: boolean };
+        Returns: Json;
+      };
       listar_exmoderadores_live: {
         Args: { p_live_id: string };
         Returns: Json;

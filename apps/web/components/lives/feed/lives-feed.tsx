@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { Route } from 'next';
-import { InvitacionesDirigidas, useCompraModeracion } from '@/components/lives/moderadores/dirigidas';
+import { MisAyudas, useCompraModeracion } from '@/components/lives/moderadores/dirigidas';
 import { crearFuenteModeracion, type FuenteModeracion } from '@/lib/lives/moderadores/fuente';
 import { crearModeracionMock, guardarMensajeCompradorMock, livesModeracionMock, mensajesModeracionMock, moderaMock, observarModeracionMock, ocultosModeracionMock } from '@/lib/lives/moderadores/mock';
 import { useEffect, useRef, useState } from 'react';
@@ -23,7 +23,6 @@ import styles from './lives-feed.module.css';
 type Props = {
   userId: string | null;
   primeroId?: string;
-  mostrarInvitaciones?: boolean;
   /** Hora del servidor al generar la página: la primera referencia del reloj. */
   ahoraServidor: number;
   fuente?: FuenteLives;
@@ -54,7 +53,7 @@ function fuenteDelNavegador(userId: string | null): FuenteLives | null {
 }
 
 export function LivesFeed({
-  userId, primeroId, ahoraServidor, mostrarInvitaciones, fuente: fuenteDada, reloj: relojDado,
+  userId, primeroId, ahoraServidor, fuente: fuenteDada, reloj: relojDado,
   crearReproductor = reproductorReal, sincronizarReloj = sincronizarConServidor,
 }: Props) {
   const [reloj] = useState(() => relojDado ?? crearReloj());
@@ -207,7 +206,7 @@ export function LivesFeed({
     <main className={styles.pantalla} data-lives-feed={completa ? '' : undefined}>
       <div className={styles.app}>
         <h1 className={styles.sr}>Lives de Remata</h1>
-        {mostrarInvitaciones && moderacion && <InvitacionesDirigidas fuente={moderacion} />}
+        {moderacion && <MisAyudas fuente={moderacion} />}
         {sinFuente ? (
           vacio('Los lives no están disponibles.', 'Probá de nuevo en unos minutos.', 'Reintentar', () => window.location.reload())
         ) : feed.errorCarga ? (

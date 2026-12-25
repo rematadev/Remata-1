@@ -28,6 +28,7 @@
 .check input { width: 1.2rem; height: 1.2rem; flex: none; accent-color: var(--color-remata-orange); }
 .check span { display: block; }
 .permisos { min-width: 0; }
+.ayudando { flex: 1 1 12rem; }
 .vista { display: grid; gap: 1rem; align-items: start; }
 .escenario { position: relative; isolation: isolate; min-height: 15rem; aspect-ratio: 4 / 5; max-height: 34rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; padding: .8rem; overflow: hidden; border-radius: 1rem; background: var(--color-remata-ink); color: var(--color-remata-white); }
 .escenario > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

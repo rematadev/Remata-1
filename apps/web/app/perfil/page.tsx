@@ -101,6 +101,7 @@ export default async function PerfilPage() {
 							accent
 						/>
 						<NavRow href="/mis-ordenes" label="Mis pujas" />
+						<NavRow href="/lives/ayudar" label="Ayudar en un live" />
 					</nav>
 				</section>
 
@@ -109,7 +110,7 @@ export default async function PerfilPage() {
 	);
 }
 
-type NavHref = "/mis-subastas" | "/publicar" | "/mis-ordenes";
+type NavHref = "/mis-subastas" | "/publicar" | "/mis-ordenes" | "/lives/ayudar";
 
 function NavRow({
 	href,

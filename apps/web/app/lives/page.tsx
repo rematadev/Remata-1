@@ -11,5 +11,5 @@ export const metadata: Metadata = { title: 'Lives | Remata' };
 export default async function LivesPage({ searchParams }: { searchParams: Promise<{ invitacion?: string }> }) {
   if ((await searchParams).invitacion === '1') redirect(RUTA_INVITACION);
   const actual = await getCurrentUser();
-  return <LivesFeed mostrarInvitaciones userId={actual.status === 'authenticated' ? actual.user.id : null} ahoraServidor={Date.now()} />;
+  return <LivesFeed userId={actual.status === 'authenticated' ? actual.user.id : null} ahoraServidor={Date.now()} />;
 }

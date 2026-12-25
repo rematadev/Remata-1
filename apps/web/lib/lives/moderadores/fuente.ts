@@ -5,7 +5,7 @@ import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { ProductoCatalogo } from '../estudio/types';
 import type { Live, Mensaje } from '../feed/types';
 import type { ServiciosCarga } from '../carga-rapida/servicios';
-import { argsPermisos, falloModeracion, type Permisos, type RespuestaModeracion } from './modelo';
+import { argsPermisos, falloModeracion, limpiarUsuario, type Permisos, type RespuestaModeracion } from './modelo';
 
 type Tablas = Database['public']['Tables'];
 export type Miembro = Tablas['live_moderadores']['Row'];
@@ -16,9 +16,12 @@ const liveEstado = z.enum(['preparando', 'en_vivo', 'finalizado']);
 const invitacionPublica = permisos.extend({ vendedor_nombre: z.string().nullable(), live_titulo: z.string(), live_estado: liveEstado });
 const ver = invitacionPublica.extend({ estado: z.enum(['pendiente', 'aceptada', 'anulada', 'rechazada', 'caducada']) });
 const dirigida = invitacionPublica.extend({ live_id: z.string().uuid(), invitacion_id: z.string().uuid() });
+const ayudando = invitacionPublica.extend({ live_id: z.string().uuid() });
 const previa = permisos.extend({ usuario_id: z.string().uuid(), nombre: z.string().nullable() });
 export type InvitacionPublica = z.infer<typeof ver>;
 export type Dirigida = z.infer<typeof dirigida>;
+export type Ayudando = z.infer<typeof ayudando>;
+export type MisAyudas = { invitaciones: Dirigida[]; ayudando: Ayudando[] };
 export type Previa = z.infer<typeof previa>;
 export type Gestion = { miembros: Miembro[]; invitaciones: Invitacion[]; previos: Previa[]; actividad: Actividad[]; nombres: Record<string, string> };
 export type DatosLive = {
@@ -27,6 +30,7 @@ export type DatosLive = {
 export type Ayuda = { miembro: Miembro | null; live: DatosLive | null; mensajes: Mensaje[] };
 export type AccionVendedor =
   | { tipo: 'crear'; permisos: Permisos; nota: string }
+  | { tipo: 'usuario'; nombreUsuario: string; permisos: Permisos }
   | { tipo: 'volver'; usuario: string; permisos?: Permisos }
   | { tipo: 'permisos'; usuario: string; permisos: Permisos }
   | { tipo: 'permisos_invitacion'; id: string; permisos: Permisos }
@@ -55,7 +59,8 @@ export type FuenteModeracion = {
   gestionarProducto(liveId: string, accion: AccionProducto): Promise<RespuestaModeracion>;
   serviciosCarga?: ServiciosCarga;
   gestion(liveId: string): Promise<Gestion>;
-  dirigidas(): Promise<Dirigida[]>;
+  /** Lo que la persona tiene para aceptar y los lives donde ya ayuda. */
+  misAyudas(): Promise<MisAyudas>;
   ayuda(liveId: string): Promise<Ayuda>;
   moderando(liveId: string): Promise<boolean>;
   ver(token: string): Promise<RespuestaModeracion<InvitacionPublica>>;
@@ -72,7 +77,7 @@ const ok = z.object({});
 const token = z.object({ token: z.string().regex(/^[0-9a-f]{32}$/).optional() });
 const aceptada = z.object({ live_id: z.string().uuid() });
 const conPrevios = z.object({ personas: z.array(previa) });
-const conDirigidas = z.object({ invitaciones: z.array(dirigida) });
+const conAyudas = z.object({ invitaciones: z.array(dirigida), ayudando: z.array(ayudando) });
 const errorRpc = z.object({ codigo: z.string(), error: z.string().optional() });
 const fotos = z.array(z.string()).nullish();
 const numero = z.number();
@@ -172,6 +177,9 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
       const base = pLive(id);
       switch (a.tipo) {
         case 'crear': return resultado(db.rpc('crear_invitacion_live', { ...base, ...argsPermisos(a.permisos), p_nota: a.nota }), token);
+        case 'usuario': return resultado(db.rpc('invitar_moderador_por_usuario_live', {
+          ...base, p_nombre_usuario: limpiarUsuario(a.nombreUsuario), ...argsPermisos(a.permisos),
+        }), token);
         case 'volver': return resultado(db.rpc('volver_a_sumar_moderador_live', {
           ...base, p_usuario_id: a.usuario, ...(a.permisos ? argsPermisos(a.permisos) : {}),
         }), token);
@@ -181,10 +189,10 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
         case 'quitar': return resultado(db.rpc('quitar_moderador_live', { ...base, p_usuario_id: a.usuario }), token);
       }
     },
-    async dirigidas() {
-      const r = await resultado(db.rpc('listar_mis_invitaciones_live'), conDirigidas);
-      if (r.ok) return r.invitaciones;
-      if (r.codigo === 'SIN_SESION' || r.codigo === 'CUENTA_RESTRINGIDA') return [];
+    async misAyudas() {
+      const r = await resultado(db.rpc('listar_mis_invitaciones_live'), conAyudas);
+      if (r.ok) return { invitaciones: r.invitaciones, ayudando: r.ayudando };
+      if (r.codigo === 'SIN_SESION' || r.codigo === 'CUENTA_RESTRINGIDA') return { invitaciones: [], ayudando: [] };
       throw Error(r.error);
     },
     async gestion(id) {

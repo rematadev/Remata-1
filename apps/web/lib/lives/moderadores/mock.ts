@@ -3,7 +3,7 @@ import { crearFuenteEstudioMock } from '../estudio/fuente-mock';
 import type { ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from '../estudio/types';
 import type { Live, Mensaje, ProductoLive } from '../feed/types';
 import type { Actividad, FuenteModeracion, Invitacion, Miembro, PagoModeracion } from './fuente';
-import { falloModeracion, nombresPermisos, SIN_PERMISOS, type Permisos } from './modelo';
+import { falloModeracion, limpiarUsuario, nombresPermisos, SIN_PERMISOS, type Permisos } from './modelo';
 
 const CLAVE = 'remata.lives.moderacion.mock';
 const YO = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -13,6 +13,8 @@ export const VENDEDOR = 'muestra';
 const CHAT = { ...SIN_PERMISOS, puede_chat: true };
 const VENDIDO = { ...SIN_PERMISOS, puede_vendido: true };
 const NOMBRES: Record<string, string> = { [YO]: 'Diego M.', [MARTIN]: 'Martín A.', [SOFIA]: 'Sofía L.', [VENDEDOR]: 'Vos' };
+
+export const USUARIOS_MOCK: Record<string, string> = { diego: YO, martin: MARTIN, sofia: SOFIA, valeria: VENDEDOR };
 
 export const CASOS_INVITACION_MOCK = {
   pendiente: '1'.repeat(32), usada: '2'.repeat(32), anulada: '3'.repeat(32), terminada: '4'.repeat(32),
@@ -300,10 +302,16 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
       return { miembros: e.miembros.filter((m) => m.live_id === id), invitaciones: e.invitaciones.filter((i) => i.live_id === id && i.estado === 'pendiente'),
         actividad: e.actividad.filter((a) => a.live_id === id).slice(0, 30), previos, nombres: NOMBRES };
     },
-    async dirigidas() {
+    async misAyudas() {
       const e = leer();
-      return e.invitaciones.filter((i) => i.destinatario_id === YO && i.estado === 'pendiente' && e.lives[i.live_id].estado !== 'finalizado')
+      const invitaciones = e.invitaciones.filter((i) => i.destinatario_id === YO && i.estado === 'pendiente' && e.lives[i.live_id].estado !== 'finalizado')
         .map((i) => ({ ...publica(e, i), invitacion_id: i.id, live_id: i.live_id }));
+      const ayudando = e.miembros.filter((m) => m.usuario_id === YO && miembroActivo(e, m.live_id, YO)).map((m) => {
+        const live = e.lives[m.live_id];
+        return { live_id: m.live_id, vendedor_nombre: live.vendedorNombre, live_titulo: live.titulo, live_estado: live.estado,
+          puede_chat: m.puede_chat, puede_productos: m.puede_productos, puede_vendido: m.puede_vendido };
+      });
+      return { invitaciones, ayudando };
     },
     async moderando(id) { return moderaMock(id); },
     async ayuda(id) {
@@ -351,14 +359,19 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
       if (!esVendedor || !e.lives[id]) return falloModeracion('LIVE_NO_ENCONTRADO');
       if (e.lives[id].estado === 'finalizado') return falloModeracion('ESTADO_LIVE');
       if ('permisos' in a && a.permisos && !nombresPermisos(a.permisos).length) return falloModeracion('PERMISOS_REQUERIDOS');
-      if (a.tipo === 'crear' || a.tipo === 'volver') {
+      if (a.tipo === 'crear' || a.tipo === 'volver' || a.tipo === 'usuario') {
         const nota = a.tipo === 'crear' ? a.nota : '';
-        const destino = a.tipo === 'volver' ? a.usuario : null;
+        const usuario = a.tipo === 'usuario' ? limpiarUsuario(a.nombreUsuario) : null;
+        if (usuario !== null && !Object.hasOwn(USUARIOS_MOCK, usuario)) return falloModeracion('USUARIO_NO_ENCONTRADO');
+        const destino = usuario !== null ? USUARIOS_MOCK[usuario] : a.tipo === 'volver' ? a.usuario : null;
+        if (destino === VENDEDOR) return falloModeracion('MODERADOR_ES_VENDEDOR');
         const previo = previos.find((p) => p.usuario_id === destino);
-        if (destino && !previo) return falloModeracion('MODERADOR_SIN_HISTORIAL');
+        if (a.tipo === 'volver' && !previo) return falloModeracion('MODERADOR_SIN_HISTORIAL');
         if (destino && miembroActivo(e, id, destino)) return falloModeracion('MODERADOR_YA_ACTIVO');
         if (destino && e.invitaciones.some((i) => i.live_id === id && i.destinatario_id === destino && i.estado === 'pendiente'))
           return falloModeracion('INVITACION_YA_PENDIENTE');
+        if (usuario !== null && e.invitaciones.some((i) => i.live_id === id && i.destinatario_id === destino && i.estado === 'rechazada'))
+          return falloModeracion('MODERADOR_RECHAZO');
         if ([...nota].length > 60) return falloModeracion('NOTA_INVALIDA');
         const permisos = a.permisos ?? { ...SIN_PERMISOS, puede_chat: previo?.puede_chat ?? false, puede_productos: previo?.puede_productos ?? false };
         if (!nombresPermisos(permisos).length) return falloModeracion('PERMISOS_REQUERIDOS');

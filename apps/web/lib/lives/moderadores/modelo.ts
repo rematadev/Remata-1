@@ -15,6 +15,10 @@ export const nombresPermisos = (p: Permisos) => PERMISOS.filter(({ clave }) => p
 export const elegirParaVolver = (p: Permisos) => p.puede_chat || p.puede_productos ? 'automatico' : 'manual';
 export const argsPermisos = (p: Permisos) => ({ p_chat: p.puede_chat, p_productos: p.puede_productos, p_vendido: p.puede_vendido });
 
+/** «@Ayuda » → «ayuda»: la gente copia el usuario con arroba, espacios o mayúsculas. */
+export const limpiarUsuario = (texto: string) => texto.trim().toLowerCase().replace(/^@+/, '');
+export const RUTA_AYUDAR = '/lives/ayudar' as Route;
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const TOKEN = /^[0-9a-f]{32}$/;
 export const RUTA_INVITACION = '/lives/invitacion';
@@ -58,6 +62,8 @@ const ERRORES: Record<string, string> = {
   MODERADOR_YA_ACTIVO: 'Ya estás ayudando en este live.',
   MODERADOR_CON_RESERVA: 'No podés ayudar mientras tenés una reserva abierta en este live.',
   MODERADOR_SIN_HISTORIAL: 'Esta persona todavía no te ayudó en otro live.',
+  USUARIO_NO_ENCONTRADO: 'No encontramos a nadie con ese nombre de usuario.',
+  MODERADOR_RECHAZO: 'Esta persona rechazó la invitación. Si cambió de idea, mandale un enlace.',
   MODERADOR_NO_ENCONTRADO: 'Ya no estás ayudando en este live o no encontramos a esa persona.',
   MODERADOR_NO_PUEDE_COMPRAR: 'No podés reservar productos mientras ayudás en este live.',
   MODERADOR_NO_PUEDE_MOSTRAR: 'Mostrá otro producto antes de quitar el que está en pantalla.',

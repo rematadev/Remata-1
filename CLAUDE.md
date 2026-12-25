@@ -118,6 +118,7 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/subastas/[id]` | Detalle con Realtime, countdown, puja form, historial + SEO | ✅ Construida |
 | `/tiendas/[slug]` | Tienda pública con tabs activas/finalizadas + SEO | ✅ Construida |
 | `/lives`, `/lives/[id]` | Feed vertical de lives: video, chat, catálogo y compra | ✅ Construida (falta video y pago reales) |
+| `/lives/ayudar` | Invitaciones para ayudar en lives y acceso a los lives donde ya ayuda | ✅ Construida |
 | `/lives/[id]/moderador` | Moderador del live: chat, lista de productos y confirmar pagos, según sus permisos | ✅ Construida |
 | `/auth` | Login con nombre de usuario + contraseña | ✅ Construida |
 | `/auth/registro` | Alta: usuario, celular, contraseña → código SMS | ✅ Construida |
