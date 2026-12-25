@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **en curso**, T3 y T1b hechas; sigue T4 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **en curso**, T4 hecha; sigue T5 (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -32,7 +32,7 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - [x] T1b · P1, P4 · Diseño en `design/lives-moderadores/`: invitar y dar permisos, aceptar la invitación y pantalla del moderador
 - [x] T2 · P2, P3 · Base: orden de la lista, pasar al siguiente, volver a mostrar, reordenar y quitar; descripción en la carga rápida; pgTAP
 - [x] T3 · P2, P3 · Estudio: armar y ordenar la lista antes y durante el vivo, botón "Pasar al siguiente", editar y quitar
-- [ ] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
+- [x] T4 · P1, P4 · Base: moderadores del live con permisos separados (chat, productos), alta y baja, registro de quién hizo cada cambio; pgTAP de accesos
 - [ ] T5 · P1 · Moderador de chat: invitación y pantalla propia con el video, escribir y ocultar mensajes
 - [ ] T6 · P1 · Moderador de productos: agregar, quitar y modificar productos de la lista
 - [ ] T7 · P4 · Marcar vendido por un moderador, según la respuesta a D1
@@ -86,3 +86,6 @@ Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue 
 - 2026-12-25: T3 hecha, comprador y estudio. Se recorrió con datos de muestra en Chrome a 320 y 390 px: armar, ordenar, abrir editar y quitar, salir en vivo, pase automático y "Esperar". En ese recorrido el aviso del pase quedaba fuera de la vista al desplazar el panel o con la lista abierta; ahora queda siempre visible. El panel de cobros sigue como estaba, sin pasar a la hoja del prototipo. `vencer_reservas_live` conserva el permiso público que ya tenía desde `20261223130000_lives_reservas.sql`. No se probó contra Supabase real ni en un teléfono: queda para T8.
 - 2026-12-25: el usuario respondió D1 ("Si"), D5 ("Sin límite") y D6 ("Lo que veas más conveniente en tu lógica"). Empieza T1b.
 - 2026-12-25: T1b aprobada por el usuario en `design/lives-moderadores/`, con el campo "¿Para quién es?" agregado. Recorrida en Chrome a 320, 390 y 1280 px.
+- 2026-12-25: T4 hecha, en `20261228100000_lives_moderadores.sql` y `39_lives_moderadores.test.sql` (172 pruebas; suite completa: 39 archivos, 1256). Una revisión de código encontró 5 defectos y 2 pruebas flojas, ya corregidos. La revisión de accesos por subagente no llegó a correr (la cortó un filtro del proveedor); la hizo el agente principal en la base temporal: 45 acciones con 11 tipos de persona, live terminado, y unas 1.300 operaciones simultáneas sin deadlock.
+- 2026-12-25: "Marcar vendido" se guarda pero no habilita nada hasta T7. El moderador no puede quitar el producto en pantalla ni reactivarse con un enlace anterior a su baja. La persona invitada ve la invitación dirigida al entrar o recargar `/lives`.
+- 2026-12-25: hallazgo previo, sin tocar: `productos_select_public` (abril de 2026) deja leer a cualquiera los productos en borrador, incluso sin sesión. Falta que el usuario decida si se cierra.
