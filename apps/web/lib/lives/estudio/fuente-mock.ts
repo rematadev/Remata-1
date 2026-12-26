@@ -1,4 +1,4 @@
-import { descripcionLive, descripcionOpcionalLive } from '../carga-rapida/schema';
+import { descripcionOpcionalLive } from '../carga-rapida/schema';
 import { agruparProductosLive } from '../feed/lista-productos';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EventosLive, FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado } from './types';
@@ -286,9 +286,9 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
       return editar(id, precio);
     },
     async editar(id, precio, descripcion) {
-      const valida = descripcionLive.safeParse(descripcion);
+      const valida = descripcionOpcionalLive.safeParse(descripcion);
       if (!valida.success) return no('DESCRIPCION_INVALIDA', valida.error.issues[0].message);
-      return editar(id, precio, valida.data);
+      return editar(id, precio, valida.data ?? '');
     },
     async quitar(id) {
       const error = errorItem(id, 'No podés quitar un producto reservado.');

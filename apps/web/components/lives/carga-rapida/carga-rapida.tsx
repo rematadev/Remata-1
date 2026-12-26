@@ -245,7 +245,7 @@ function Formulario({
   function guardar(mostrarlo: boolean) {
     if (ocupado.current) return;
     if (procesando) return setMensaje(ESPERAR_FOTO);
-    const revisado = validarFormulario({ titulo, descripcion, precio, condicion, hayFoto: foto !== null, requiereDescripcion: delModerador });
+    const revisado = validarFormulario({ titulo, descripcion, precio, condicion, hayFoto: foto !== null });
     if (!revisado.ok) return marcar(revisado.errores);
     if (!foto) return;
     setErrores({});
@@ -430,7 +430,7 @@ function Formulario({
             </div>
             <div className={styles.bloque}>
               <label className={styles.campo}>
-                {delModerador ? 'Descripción' : 'Descripción (opcional)'}
+                Descripción (opcional)
                 <textarea ref={descripcionRef} rows={3} value={descripcion} readOnly={enviando} {...aria('descripcion')} onChange={(e) => { setDescripcion(e.target.value); corregir('descripcion'); }} />
               </label>
               {error('descripcion')}

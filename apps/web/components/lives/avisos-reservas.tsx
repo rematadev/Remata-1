@@ -98,7 +98,7 @@ export function AvisosReservas({ columna, id, comoConfirmar, accion, fuente: fue
   return (
     <>
       <p role="status" className="sr-only">{voz}</p>
-      <div ref={casa} />
+      <div ref={casa} className={styles.casa} />
       {caja && hay && createPortal(
         <ul className={styles.lista} aria-label="Avisos de compras">
           {visibles.map((a) => <Cartel key={a.id} aviso={a} comoConfirmar={comoConfirmar} accion={accion?.(a) ?? null} cerrar={cerrar} />)}

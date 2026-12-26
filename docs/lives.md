@@ -17,7 +17,7 @@ Historial de decisiones y pruebas: `odd/tasks/lives-venta.md` y `odd/tasks/lives
 
 ## Lista de productos
 
-- El vendedor arma la lista antes de empezar o durante el live, con precio y descripción, y la ordena con botones de subir y bajar.
+- El vendedor arma la lista antes de empezar o durante el live, con precio y descripción, y la ordena con botones de subir y bajar. La descripción es opcional para el vendedor y para quien modera; solo la exige un producto ya publicado en Remata.
 - Cuando alguien toca "Comprar", el siguiente entra solo a los **5 segundos**. El vendedor puede frenarlo ("Esperar") o adelantarlo ("Pasar ya"), y también pasar o mostrar otro cuando quiera.
 - Los siguientes se ven como **"Próximamente"** y no se pueden comprar hasta que salen. Lo que ya salió y no se vendió se puede seguir comprando sin cambiar la pantalla.
 - Si no se paga y ya se había pasado a otro producto, vuelve al final de "Siguientes" y se avisa al vendedor.

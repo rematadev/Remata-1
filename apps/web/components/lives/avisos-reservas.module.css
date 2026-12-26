@@ -1,3 +1,5 @@
+/* Vacía casi siempre: fuera del flujo no ocupa una columna ni un espacio de la pantalla que la contiene. */
+.casa { position: absolute; }
 /* El display va en la lista: en la caja anularía el ocultamiento del popover cerrado. */
 .caja { position: fixed; z-index: 70; inset: calc(env(safe-area-inset-top) + 4.5rem) 0 auto; width: min(100% - 1.5rem, 26rem); max-width: none; margin: 0 auto; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; }
 .lista { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }

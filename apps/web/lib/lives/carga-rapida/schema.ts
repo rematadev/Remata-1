@@ -14,7 +14,6 @@ const longitudDescripcion = (texto: string) => {
   const largo = Array.from(texto).length;
   return largo >= 10 && largo <= 2000 && !texto.includes('\0');
 };
-export const descripcionLive = textoDescripcion.refine(longitudDescripcion, DESCRIPCION_INVALIDA);
 export const descripcionOpcionalLive = textoDescripcion
   .refine((texto) => !texto || longitudDescripcion(texto), DESCRIPCION_INVALIDA)
   .transform((texto) => texto || undefined)

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { Hoja } from '@/components/lives/feed/hoja';
-import { descripcionLive } from '@/lib/lives/carga-rapida/schema';
+import { descripcionOpcionalLive } from '@/lib/lives/carga-rapida/schema';
 import { errorDePrecio } from '@/lib/lives/estudio/salir';
 import type { ProductoCatalogo, Resultado } from '@/lib/lives/estudio/types';
 import type { ProductoLive } from '@/lib/lives/feed/types';
@@ -52,7 +52,7 @@ export function EditarProducto({ producto, guardar, onCerrar, bloqueo, hoja: She
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (accion.enviando || bloqueo) return;
-    const desc = descripcionLive.safeParse(descripcion);
+    const desc = descripcionOpcionalLive.safeParse(descripcion);
     if (!desc.success) {
       setInvalido('descripcion');
       accion.setError(desc.error.issues[0].message);
@@ -67,14 +67,14 @@ export function EditarProducto({ producto, guardar, onCerrar, bloqueo, hoja: She
       return;
     }
     setInvalido(null);
-    void accion.enviar(() => guardar(Number(precio), desc.data));
+    void accion.enviar(() => guardar(Number(precio), desc.data ?? ''));
   }
 
   return (
     <Shell titulo="Editar producto" bajada={producto.titulo} etiquetaCerrar="Cerrar sin guardar" onCerrar={accion.cerrar} {...marco}>
       <form className={styles.form} onSubmit={enviar} noValidate>
         <label className={styles.campo}>
-          Descripción
+          Descripción (opcional)
           <textarea ref={descripcionRef} rows={3} value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
             readOnly={accion.enviando} aria-invalid={invalido === 'descripcion' || undefined}
             aria-describedby={invalido === 'descripcion' ? errorId : undefined} />

@@ -101,19 +101,20 @@ describe('formulario', () => {
 });
 
 describe('foto', () => {
-  it('el moderador sube a su carpeta, exige descripción y no puede mostrar al guardar', async () => {
+  it('el moderador sube a su carpeta, puede no describirlo y no puede mostrar al guardar', async () => {
     montar({ alAire: true, vendedorModerado: 'Valeria' });
     expect(screen.getByText('El producto queda a nombre de Valeria.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Guardar y mostrar/ })).not.toBeInTheDocument();
     await llenar();
+    const descripcion = screen.getByLabelText('Descripción (opcional)');
+    fireEvent.change(descripcion, { target: { value: 'Corta' } });
     await tocar('Guardar en la lista');
-    const descripcion = screen.getByLabelText('Descripción');
     expect(descripcion).toHaveFocus();
     expect(servicios.subir).not.toHaveBeenCalled();
-    fireEvent.change(descripcion, { target: { value: 'Florero usado en buen estado.' } });
+    fireEvent.change(descripcion, { target: { value: '' } });
     await tocar('Guardar en la lista');
     expect(servicios.subir).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${USUARIO}/[0-9a-f-]{36}\\.jpg$`)), PROCESADA);
-    expect(servicios.crear).toHaveBeenCalledWith(expect.objectContaining({ liveId: 'live-1', descripcion: 'Florero usado en buen estado.', fotoRuta: servicios.subir.mock.calls[0][0] }));
+    expect(servicios.crear).toHaveBeenCalledWith(expect.objectContaining({ liveId: 'live-1', descripcion: undefined, fotoRuta: servicios.subir.mock.calls[0][0] }));
     expect(mostrar).not.toHaveBeenCalled();
     expect(onCerrar).toHaveBeenCalledOnce();
   });

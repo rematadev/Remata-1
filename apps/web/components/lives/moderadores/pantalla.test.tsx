@@ -133,7 +133,7 @@ it('recarga y avisa ante LISTA_CAMBIO; una actualización no pisa la descripció
   expect(leer.mock.calls.length).toBeGreaterThan(0);
   const lecturasTrasConflicto = leer.mock.calls.length;
   fireEvent.click(screen.getAllByRole('button', { name: /^Editar/ })[0]);
-  const descripcion = await screen.findByRole('textbox', { name: 'Descripción' });
+  const descripcion = await screen.findByRole('textbox', { name: 'Descripción (opcional)' });
   fireEvent.change(descripcion, { target: { value: 'Este borrador no se pierde' } });
   const { gestionarProducto } = crearModeracionMock();
   const productos = await moderador.listaProductos(id);
