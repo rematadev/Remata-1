@@ -46,9 +46,27 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const [restringida, setRestringida] = useState(false);
   const [propios, setPropios] = useState<string[]>([]);
   const [, setTic] = useState(0);
+  const [conQr, setConQr] = useState(false);
   const [perdidaDe, setPerdidaDe] = useState<string | null>(null);
   const sesionPerdida = userId !== null && perdidaDe === userId;
   const usuario = sesionPerdida ? null : userId;
+  const pagos = usuario ? fuente?.pagos : undefined;
+  const conQrRef = useRef(conQr);
+  conQrRef.current = conQr;
+  // Se vuelve a preguntar al abrir un pago, por si la primera consulta falló.
+  useEffect(() => {
+    if (!pagos) {
+      setConQr(false);
+      return;
+    }
+    let vigente = true;
+    conLimite(pagos.activos())
+      .then((activos) => vigente && setConQr(activos))
+      .catch((error: unknown) => console.error('feed: no se pudo saber si hay pago con QR', error));
+    return () => {
+      vigente = false;
+    };
+  }, [pagos, pagoId]);
 
   const previas = useRef(new Map<string, Reserva['estado'] | 'habilitada'>());
   const versiones = useRef(new Map<string, number>());
@@ -116,10 +134,12 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
           setAviso(`Ya podés volver a comprar ${r.titulo}.`, { productosDe: r.liveId });
           continue;
         }
-        if (previas.current.get(r.id) !== 'abierta' || r.estado === 'abierta') continue;
+        const tardia = previas.current.get(r.id) === 'vencida' && r.estado === 'pagada';
+        if (!tardia && (previas.current.get(r.id) !== 'abierta' || r.estado === 'abierta')) continue;
         resuelta = true;
         if (r.estado === 'pagada') {
-          setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`, 'compras');
+          const quien = conQrRef.current ? 'Recibimos' : `${r.vendedorNombre.split(' ')[0]} confirmó`;
+          setAviso(`${quien} tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`, 'compras');
         } else if (r.estado === 'vencida') {
           setAviso(`Se venció tu plazo para pagar ${r.titulo}.`, { productosDe: r.liveId });
         } else if (r.estado === 'liberada') {
@@ -451,7 +471,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   );
 
   return {
-    usuario, sesionPerdida,
+    usuario, sesionPerdida, pagos: conQr ? pagos : undefined, recargarReservas: cargarReservas,
     lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
     reintentar: () => setIntento((i) => i + 1),

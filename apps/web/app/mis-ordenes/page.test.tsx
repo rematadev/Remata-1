@@ -12,6 +12,8 @@ vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
     vendedor: { nombreCompleto: 'Carlos Vera', tiendaSlug: null },
   }],
 }));
+const devoluciones = vi.hoisted(() => ({ lista: [] as object[] }));
+vi.mock('@/lib/pagos/queries', () => ({ getDevoluciones: async () => devoluciones.lista }));
 vi.mock('@/lib/subastas/avisos', () => ({
   getAvisosSinLeer: async () => falla.avisos ? null : [{ id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' }],
 }));
@@ -25,6 +27,7 @@ afterEach(() => {
   cleanup();
   falla.ordenes = false;
   falla.avisos = false;
+  devoluciones.lista = [];
 });
 
 describe('/mis-ordenes', () => {
@@ -62,6 +65,22 @@ describe('/mis-ordenes', () => {
     expect(screen.queryByText('Todavía no ganaste ninguna subasta')).toBeNull();
     expect(screen.getByRole('link', { name: /Ganadas/ }).textContent).toContain('–');
     expect(screen.getByRole('button', { name: 'Marcar como leído' })).toBeTruthy();
+  });
+
+  it('avisa en cualquier pestaña que un pago tardío se devuelve, o que ya se devolvió', async () => {
+    devoluciones.lista = [
+      { pagoId: 'p1', titulo: 'Mesa', monto: 350, moneda: 'BOB', estado: 'a_devolver' },
+      { pagoId: 'p2', titulo: 'Silla', monto: 80, moneda: 'BOB', estado: 'devuelto' },
+    ];
+    await pagina({});
+    const region = screen.getByRole('region', { name: 'Devoluciones' });
+    expect(region.textContent).toContain('Tu pago de Mesa llegó tarde. Te devolvemos los Bs 350 completos.');
+    expect(region.textContent).toContain('Ya te devolvimos los Bs 80 de Silla.');
+  });
+
+  it('sin devoluciones no agrega nada', async () => {
+    await pagina({});
+    expect(screen.queryByRole('region', { name: 'Devoluciones' })).toBeNull();
   });
 
   it('avisa si no se pudo marcar', async () => {

@@ -8,13 +8,15 @@ import { crearModeracionMock, guardarMensajeCompradorMock, livesModeracionMock, 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
-import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
+import { crearReloj, sincronizarConServidor, type Reloj } from '@/lib/lives/feed/reloj';
 import { crearReproductor as reproductorReal, type CrearReproductor } from '@/lib/lives/feed/reproductor';
 import type { FuenteLives, Live, ProductoLive } from '@/lib/lives/feed/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { CatalogoHoja } from './catalogo-hoja';
 import { LiveSlide } from './live-slide';
+import { NovedadPago, useNovedadPago } from './novedad-pago';
 import { PagoHoja } from './pago-hoja';
+import { PagoQrHoja } from './pago-qr-hoja';
 import { ListaPagos, PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
 import { useFeed } from './use-feed';
@@ -31,22 +33,14 @@ type Props = {
   sincronizarReloj?: (reloj: Reloj) => Promise<void>;
 };
 
-async function sincronizarConServidor(reloj: Reloj) {
-  try {
-    const enviado = performance.now();
-    const respuesta = await fetch('/lives/hora', { cache: 'no-store' });
-    const { ahora } = (await respuesta.json()) as { ahora: number };
-    if (respuesta.ok && Number.isFinite(ahora)) reloj.ajustar(ahora, performance.now() - enviado);
-  } catch (error) {
-    console.error('feed: no se pudo sincronizar la hora', error);
-  }
-}
-
 /** Sin Supabase hay datos de muestra, pero nunca en producción. */
 function fuenteDelNavegador(userId: string | null): FuenteLives | null {
   const cliente = createBrowserSupabaseClient();
   if (cliente) return crearFuenteSupabase(cliente as unknown as ClienteLives, userId);
-  return process.env.NODE_ENV === 'production' ? null : crearFuenteMock({ almacen: window.sessionStorage, moderacion: {
+  // En desarrollo, /lives?pagos=qr|falla|vence|tarde muestra el pago con QR con datos de muestra.
+  const pedido = new URLSearchParams(window.location.search).get('pagos');
+  const pagos = (['qr', 'falla', 'vence', 'tarde'] as const).find((e) => e === pedido);
+  return process.env.NODE_ENV === 'production' ? null : crearFuenteMock({ almacen: window.sessionStorage, pagos, moderacion: {
     modera: moderaMock, mensajes: mensajesModeracionMock, lives: livesModeracionMock, observar: observarModeracionMock,
     ocultos: ocultosModeracionMock, guardarMensaje: guardarMensajeCompradorMock,
   } });
@@ -156,7 +150,10 @@ export function LivesFeed({
   }
 
   const catalogo = lives?.find((l) => l.id === catalogoId);
-  const pago = feed.reservas.find((r) => r.id === feed.pagoId && r.estado === 'abierta');
+  // Con QR la hoja sigue abierta para mostrar cómo terminó el pago.
+  const conHoja = feed.pagos ? ['abierta', 'vencida', 'pagada'] : ['abierta'];
+  const pago = feed.reservas.find((r) => r.id === feed.pagoId && conHoja.includes(r.estado));
+  const { novedad, cerrar: cerrarNovedad } = useNovedadPago(feed.pagos, pago?.id ?? null);
   const hayPendientes = feed.reservas.some((r) => r.estado === 'abierta');
   useEffect(() => {
     if (!hayPendientes) setListaPagos(false);
@@ -301,7 +298,31 @@ export function LivesFeed({
             alternativa={() => botonDePago()}
           />
         )}
-        {pago && fuente && (
+        {novedad && feed.pagos && !pago && (
+          <NovedadPago
+            key={novedad.id}
+            pago={novedad}
+            pagos={feed.pagos}
+            reserva={feed.reservas.find((r) => r.id === novedad.reservaId)}
+            ahora={reloj.ahora}
+            onCerrar={() => cerrarNovedad(novedad)}
+          />
+        )}
+        {pago && fuente && feed.pagos && (
+          <PagoQrHoja
+            key={pago.id}
+            reserva={pago}
+            pagos={feed.pagos}
+            ahora={reloj.ahora}
+            onCerrar={() => feed.setPagoId(null)}
+            onLiberar={() => fuente.liberar(pago.id)}
+            accion={feed.accion}
+            onCambio={() => void feed.recargarReservas()}
+            abridor={abridorPago.current}
+            alternativa={() => botonDePago(pago.id)}
+          />
+        )}
+        {pago && fuente && !feed.pagos && (
           <PagoHoja
             key={pago.id}
             reserva={pago}

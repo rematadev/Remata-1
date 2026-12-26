@@ -1,4 +1,5 @@
 import { crearLivesMock } from '@/lib/mocks/lives';
+import type { Origen, Pago, ProveedorPagos } from '@/lib/pagos/types';
 import { agruparProductosLive } from './lista-productos';
 import type { EventosLive, FuenteLives, Live, Mensaje, ProductoLive, Reserva, Respuesta } from './types';
 
@@ -10,7 +11,12 @@ type Estado = {
   reservas: Reserva[];
   subastasTerminadas: string[];
   productosQuitados?: string[];
+  pagos?: Pago[];
 };
+
+/** `vence` y `tarde` acortan el plazo para ver los momentos 4 y 5 sin esperar. */
+export type EscenarioPagos = 'qr' | 'falla' | 'vence' | 'tarde';
+const PLAZO_CORTO_MS = 20_000;
 
 const ALMACEN_ID = 'remata.lives.mock.v2';
 const PLAZO_MS = 15 * 60 * 1000;
@@ -23,7 +29,8 @@ export function crearFuenteMock({
   ahora = () => Date.now(),
   confirmarEnMs = 4000,
   moderacion,
-}: { almacen?: AlmacenMock; ahora?: () => number; confirmarEnMs?: number; moderacion?: {
+  pagos: escenario,
+}: { pagos?: EscenarioPagos; almacen?: AlmacenMock; ahora?: () => number; confirmarEnMs?: number; moderacion?: {
   modera(id: string): boolean; mensajes(id: string): Mensaje[]; lives(): Live[]; observar(id: string, cambiar: () => void): () => void;
   ocultos(id: string): string[]; guardarMensaje(id: string, mensaje: Mensaje): void;
 } } = {}) {
@@ -87,8 +94,28 @@ export function crearFuenteMock({
     return { salioEn: null, orden: Math.max(...live.productos.map((p) => p.orden ?? 0)) + 1 };
   }
 
+  const cobros = (estado.pagos ??= []);
+  const oyentesPagos = new Set<() => void>();
+  let fallar = escenario === 'falla';
+  const avisarPagos = () => {
+    guardar();
+    oyentesPagos.forEach((fn) => fn());
+  };
+
   function resolver(reserva: Reserva, est: Reserva['estado']) {
     reserva.estado = est;
+    for (const p of cobros) {
+      if (p.reservaId === reserva.id && p.estado === 'pendiente') p.estado = est === 'vencida' ? 'vencido' : 'anulado';
+    }
+    avisarPagos();
+    if (escenario === 'tarde' && est === 'vencida') {
+      setTimeout(() => {
+        const pago = cobros.find((p) => p.reservaId === reserva.id);
+        if (!pago) return;
+        venderAOtro(reserva.liveProductoId);
+        acreditar(pago.id);
+      }, 3000);
+    }
     const item = buscarItem(reserva.liveProductoId);
     if (item) {
       cambiarItem(item, est === 'pagada' ? { estado: 'vendido', venceEn: null } : {
@@ -97,6 +124,24 @@ export function crearFuenteMock({
     }
     guardar();
     oyentesReservas.forEach((fn) => fn());
+  }
+
+  function venderAOtro(liveProductoId: string) {
+    const item = buscarItem(liveProductoId);
+    if (item) cambiarItem(item, { estado: 'vendido', venceEn: null, compradorNombre: 'Otra persona' });
+  }
+
+  function acreditar(pagoId: string) {
+    const pago = cobros.find((p) => p.id === pagoId);
+    const reserva = estado.reservas.find((r) => r.id === pago?.reservaId);
+    if (!pago || !reserva || ['pagado', 'a_devolver', 'devuelto'].includes(pago.estado)) return;
+    const vende = reserva.estado === 'abierta' || (reserva.estado !== 'pagada' &&
+      buscarItem(reserva.liveProductoId)?.estado === 'disponible' &&
+      !estado.reservas.some((r) => r.liveProductoId === reserva.liveProductoId && ['abierta', 'pagada'].includes(r.estado)));
+    pago.estado = vende ? 'pagado' : 'a_devolver';
+    pago.pagadoEn = new Date(ahora()).toISOString();
+    if (vende) resolver(reserva, 'pagada');
+    else avisarPagos();
   }
 
   function confirmarPago(liveProductoId: string) {
@@ -219,6 +264,7 @@ export function crearFuenteMock({
       return { ok: true, reservaId: reserva.id, venceEn };
     },
     async reportarPago(reservaId) {
+      if (escenario) return fallo('PAGO_AUTOMATICO', 'El pago se confirma solo cuando entra.');
       const reserva = reservaAbierta(reservaId);
       if ('ok' in reserva) return reserva;
       reserva.pagoReportadoEn ??= new Date(ahora()).toISOString();
@@ -282,5 +328,59 @@ export function crearFuenteMock({
     },
   };
 
-  return { ...fuente, simular };
+  const delOrigen = (p: Pago, origen: Origen) =>
+    'reservaId' in origen ? p.reservaId === origen.reservaId : p.ordenId === origen.ordenId;
+
+  const pagos: ProveedorPagos | undefined = escenario && {
+    async activos() {
+      return true;
+    },
+    async crear(origen) {
+      if (fallar) {
+        fallar = false;
+        return { ok: false, codigo: null, error: 'El servicio de pagos no responde.' };
+      }
+      const reserva = 'reservaId' in origen ? reservaAbierta(origen.reservaId) : null;
+      if (!reserva || 'ok' in reserva) return { ok: false, codigo: 'RESERVA_CERRADA', error: 'La reserva ya está cerrada.' };
+      let pago = cobros.find((p) => p.reservaId === reserva.id && p.estado === 'pendiente');
+      if (!pago) {
+        const plazo = escenario === 'qr' || escenario === 'falla' ? PLAZO_MS : PLAZO_CORTO_MS;
+        reserva.venceEn = new Date(ahora() + plazo).toISOString();
+        const item = buscarItem(reserva.liveProductoId);
+        if (item) cambiarItem(item, { venceEn: reserva.venceEn });
+        secuencia += 1;
+        pago = {
+          id: `pago-${ahora()}-${secuencia}`, reservaId: reserva.id, ordenId: null, productoId: reserva.productoId,
+          monto: reserva.precio, moneda: reserva.moneda, proveedor: 'simulado', estado: 'pendiente',
+          venceEn: reserva.venceEn, pagadoEn: null,
+        };
+        cobros.push(pago);
+        guardar();
+        oyentesReservas.forEach((fn) => fn());
+      }
+      return {
+        ok: true,
+        cobro: {
+          pagoId: pago.id, monto: pago.monto, moneda: pago.moneda,
+          contenidoQr: `REMATA-SIMULADO:${pago.id}`, venceEn: pago.venceEn,
+        },
+      };
+    },
+    async listar(origen) {
+      return copia(cobros.filter((p) => !origen || delOrigen(p, origen)).reverse());
+    },
+    async ordenDeReserva() {
+      return null;
+    },
+    suscribir(alCambiar) {
+      oyentesPagos.add(alCambiar);
+      return () => void oyentesPagos.delete(alCambiar);
+    },
+    simulador: () => async (pagoId) => {
+      acreditar(pagoId);
+      return { ok: true };
+    },
+  };
+
+  return { ...fuente, pagos, simular: { ...simular, acreditar, venderAOtro } };
 }

@@ -2,7 +2,9 @@ import { redirect, notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
-import { getOrdenDetalle } from '@/lib/subastas/queries';
+import { getOrdenDetalle, getOrdenPorSubasta } from '@/lib/subastas/queries';
+import { pagosActivos } from '@/lib/pagos/queries';
+import { PagoOrden } from '@/components/pagos/pago-orden';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -41,6 +43,8 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
   });
 
   const estadoActual = orden.estado;
+  const conQr = await pagosActivos();
+  const ordenId = conQr ? (await getOrdenPorSubasta(id))?.id : undefined;
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -122,6 +126,17 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
           </div>
         </section>
 
+        {ordenId && (
+          <div className="mt-6">
+            <PagoOrden
+              ordenId={ordenId}
+              estado={estadoActual}
+              usuarioId={currentUser.user.id}
+              compra={{ titulo: orden.producto.titulo, foto: orden.producto.fotos[0], vendedor: orden.vendedor.nombreCompleto, monto: orden.precioFinal }}
+            />
+          </div>
+        )}
+
         {/* Timeline + Info lateral */}
         <div className="mt-6 grid gap-4 sm:grid-cols-5">
           {/* Timeline — ocupa 3 columnas */}
@@ -160,10 +175,12 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             </section>
 
             {/* Próximo paso */}
-            <section className="rounded-2xl border border-remata-orange/20 bg-remata-peach/20 p-5">
-              <h2 className="text-sm font-bold text-remata-ink">Siguiente paso</h2>
-              <ProximoPaso estado={estadoActual} />
-            </section>
+            {!(ordenId && estadoActual === 'pago_pendiente') && (
+              <section className="rounded-2xl border border-remata-orange/20 bg-remata-peach/20 p-5">
+                <h2 className="text-sm font-bold text-remata-ink">Siguiente paso</h2>
+                <ProximoPaso estado={estadoActual} />
+              </section>
+            )}
 
             {/* Resumen de pago */}
             <section className="rounded-2xl border border-black/[0.06] bg-white p-5">

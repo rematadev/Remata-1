@@ -7,6 +7,8 @@ import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
 import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
 import { getAvisosSinLeer } from '@/lib/subastas/avisos';
+import { getDevoluciones } from '@/lib/pagos/queries';
+import { Devoluciones } from '@/components/pagos/devoluciones';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
 import { AvisosPostor } from '@/components/ordenes/avisos-postor';
 import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
@@ -36,11 +38,12 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
   const userId = currentUser.user.id;
 
-  const [pujando, ganadas, ordenesLive, avisos] = await Promise.all([
+  const [pujando, ganadas, ordenesLive, avisos, devoluciones] = await Promise.all([
     getSubastasDondePuje(userId),
     getSubastasGanadas(userId),
     getOrdenesLive(userId, 'comprador'),
     getAvisosSinLeer(userId),
+    getDevoluciones(userId),
   ]);
 
   // Tab activo
@@ -77,6 +80,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
             No pudimos marcar el aviso. Intentá de nuevo.
           </p>
         )}
+        <Devoluciones lista={devoluciones} />
         {await ReservasPendientes({ userId, rol: 'comprador' })}
         <AvisosPostor avisos={avisos} tab={tabActivo} />
 

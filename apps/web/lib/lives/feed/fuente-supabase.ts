@@ -1,3 +1,4 @@
+import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Database, Json } from '@/lib/supabase/types';
 import {
@@ -258,6 +259,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
   }
 
   return {
+    pagos: userId ? crearPagosBase(cliente as unknown as ClientePagos, userId) : undefined,
     async listar(primeroId) {
       const alAire = await leer<FilaLive>(
         cliente.from('lives').select(COLUMNAS_LIVE).eq('estado', 'en_vivo').order('iniciado_en', { ascending: false }).limit(20),

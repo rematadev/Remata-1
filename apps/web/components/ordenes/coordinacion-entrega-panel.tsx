@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useMemo } from 'react';
 import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
+import { PagoOrden } from '@/components/pagos/pago-orden';
 import { confirmarEntrega, proponerEntrega } from '@/lib/entrega/actions';
 import { initialEntregaActionState, type EntregaActionState } from '@/lib/entrega/action-state';
 import { derivarAccionCoordinacion } from '@/lib/entrega/pasos';
@@ -38,6 +39,7 @@ export function CoordinacionEntregaPanel({
   const accion = derivarAccionCoordinacion({ estado, coordinacion, usuarioId, esComprador });
 
   return (
+    <>
     <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
       <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
       <p className="mt-2 text-sm leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador, pagada)}</p>
@@ -60,6 +62,9 @@ export function CoordinacionEntregaPanel({
         />
       )}
     </section>
+    {/* Las órdenes de un live nacen pagadas: solo se paga acá una subasta. */}
+    {esComprador && subastaId && ordenId && <PagoOrden ordenId={ordenId} estado={estado} usuarioId={usuarioId} />}
+    </>
   );
 }
 

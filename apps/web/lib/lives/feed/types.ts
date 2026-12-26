@@ -1,3 +1,4 @@
+import type { ProveedorPagos } from '@/lib/pagos/types';
 import type { EstadoLive, EstadoLiveProducto, EstadoReservaLive } from '@/lib/supabase/types';
 
 export type ProductoLive = {
@@ -86,6 +87,8 @@ export type EventosLive = {
 };
 
 export interface FuenteLives {
+  /** Ausente sin sesión o sin pago con QR. */
+  readonly pagos?: ProveedorPagos;
   /** Lives al aire; `primeroId` va primero aunque ya haya terminado. */
   listar(primeroId?: string): Promise<Live[]>;
   /** Solo los ids de los que están al aire: consulta liviana para saber si empezó otro. */
