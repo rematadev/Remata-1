@@ -36,7 +36,7 @@ El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se 
 - Se invita **por nombre de usuario**, sin mandar nada: a la persona le aparece una franja en cualquier página de Remata (se revisa cada 10 segundos) y, revisando cada 5, en `/lives`, en `/lives/ayudar` y en la pantalla de un live donde ya no ayuda. Desde ahí acepta y vuelve a entrar cuando quiera; a `/lives/ayudar` también se llega desde el perfil.
 - Quien rechaza no puede ser invitado otra vez por usuario a ese live; le queda el enlace.
 - También se puede invitar con un enlace para una sola persona, que deja de servir al aceptarlo, anularlo o terminar el live. A quien ya ayudó se lo vuelve a sumar con un toque.
-- Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
+- Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. En la pantalla del moderador el botón "Pasar al siguiente" está siempre a la vista: sin productos nuevos, recorre los que ya salieron y no se vendieron; si no queda ninguno, se apaga y lo explica. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
 - Quien modera no puede comprar en ese live. Al confirmar pagos ve producto, precio y nombre corto del comprador, nunca su teléfono ni la orden.
 - El vendedor cambia permisos o quita a alguien con efecto inmediato, y ve quién hizo cada cambio en "Actividad reciente". Terminado el live, solo él puede confirmar los pagos pendientes.
 

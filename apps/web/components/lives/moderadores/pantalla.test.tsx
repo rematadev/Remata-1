@@ -97,6 +97,32 @@ it('pasa al siguiente desde lo que se ve y muestra uno elegido de la lista', asy
   expect(accion).toHaveBeenLastCalledWith(id, { tipo: 'mostrar', id: expect.any(String) });
 });
 
+it('sin productos nuevos, "Pasar al siguiente" sigue a la vista y recorre los que ya salieron sin venderse', async () => {
+  let vendidos = false;
+  const { id, moderador } = await abrir(ambos, (f) => {
+    const leer = f.listaProductos.bind(f);
+    vi.spyOn(f, 'listaProductos').mockImplementation(async (live) => {
+      const r = await leer(live);
+      if (!r.ok) return r;
+      const base = r.productos.find((p) => p.id === r.productoMostradoId)!;
+      const otro = (letra: string, orden: number, estado: 'disponible' | 'vendido') => ({
+        ...base, id: letra, productoId: letra, titulo: `Producto ${letra}`, orden, estado, salioEn: '2026-01-01T00:00:00Z', noDisponible: false, pujaMasAlta: null, subastaCierraEn: null,
+      });
+      return { ...r, productoMostradoId: 'B', productos: [
+        otro('A', 1, vendidos ? 'vendido' : 'disponible'), otro('B', 2, 'vendido'), otro('C', 3, 'vendido'), otro('D', 4, vendidos ? 'vendido' : 'disponible'),
+      ] };
+    });
+  });
+  const accion = vi.spyOn(moderador, 'gestionarProducto').mockResolvedValue({ ok: true });
+  expect(await screen.findByText('Producto D')).toBeVisible();
+  expect(screen.getByText(/ya salió y no se vendió/)).toBeVisible();
+  vendidos = true;
+  await act(async () => { fireEvent.click(boton('Pasar al siguiente')); });
+  expect(accion).toHaveBeenCalledWith(id, { tipo: 'mostrar', id: 'D' });
+  expect(screen.getByText('No queda otro producto para mostrar. Podés agregar más.')).toBeVisible();
+  expect(boton('Pasar al siguiente')).toBeDisabled();
+});
+
 it('recarga y avisa ante LISTA_CAMBIO; una actualización no pisa la descripción que se está escribiendo', async () => {
   const { moderador, id } = await abrir();
   const leer = vi.spyOn(moderador, 'listaProductos');
