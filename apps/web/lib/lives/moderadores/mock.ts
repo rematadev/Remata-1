@@ -241,6 +241,16 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
       }
       return falloModeracion(r.codigo ?? undefined);
     },
+    async sinRecompra(id) {
+      const e = leer();
+      return autorizado(e, id) ? { ok: true, personas: await editor(e.lives[id]).sinRecompra(id) } : negado();
+    },
+    async permitirRecompra(id, reserva) {
+      const e = leer();
+      if (!autorizado(e, id)) return negado();
+      const r = await editor(e.lives[id]).permitirRecompra(reserva);
+      return r.ok ? ok : falloModeracion(r.codigo ?? undefined);
+    },
     async listaProductos(id) {
       const e = leer();
       if (!autorizado(e, id)) return negado();

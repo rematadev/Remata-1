@@ -50,7 +50,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const sesionPerdida = userId !== null && perdidaDe === userId;
   const usuario = sesionPerdida ? null : userId;
 
-  const previas = useRef(new Map<string, Reserva['estado']>());
+  const previas = useRef(new Map<string, Reserva['estado'] | 'habilitada'>());
   const versiones = useRef(new Map<string, number>());
   const ultimoVencer = useRef(Number.NEGATIVE_INFINITY);
   const cierresLeidos = useRef(new Map<string, number>());
@@ -110,6 +110,12 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       aplicada.current = pedido;
       let resuelta = false;
       for (const r of nuevas) {
+        if (r.puedeVolver && previas.current.has(r.id) && previas.current.get(r.id) !== 'habilitada') {
+          resuelta = true;
+          setBloqueados((b) => b.filter((id) => id !== r.liveProductoId));
+          setAviso(`Ya podés volver a comprar ${r.titulo}.`, { productosDe: r.liveId });
+          continue;
+        }
         if (previas.current.get(r.id) !== 'abierta' || r.estado === 'abierta') continue;
         resuelta = true;
         if (r.estado === 'pagada') {
@@ -122,7 +128,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
           setAviso(`Se canceló tu reserva de ${r.titulo}.`, { productosDe: r.liveId });
         }
       }
-      previas.current = new Map(nuevas.map((r) => [r.id, r.estado]));
+      previas.current = new Map(nuevas.map((r) => [r.id, r.puedeVolver ? 'habilitada' : r.estado]));
       setReservas(nuevas);
       if (resuelta && activoRef.current) void refrescar(activoRef.current);
     } catch (error) {

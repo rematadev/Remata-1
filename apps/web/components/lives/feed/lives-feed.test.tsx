@@ -151,7 +151,7 @@ describe('feed de lives', () => {
     await comprarSillon();
     const dialogo = await dialogoPago();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Ya no lo quiero' }));
-    expect(dialogo.textContent).toContain('No vas a poder volver a reservar este producto en este live.');
+    expect(dialogo.textContent).toContain('Para volver a comprarlo en este live, vas a necesitar que quien vende te lo permita.');
     expect(liberar).not.toHaveBeenCalled();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir con mi reserva' }));
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Ya no lo quiero' }));
@@ -159,6 +159,12 @@ describe('feed de lives', () => {
     const boton = await within(await valeria()).findByRole('button', { name: 'No disponible: Sillón tapizado azul' });
     expect((boton as HTMLButtonElement).disabled).toBe(true);
     expect(liberar).toHaveBeenCalledTimes(1);
+
+    const reservas = fuente.reservas;
+    vi.spyOn(fuente, 'reservas').mockImplementation(async () => (await reservas()).map((r) => ({ ...r, puedeVolver: true })));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(await screen.findByText('Ya podés volver a comprar Sillón tapizado azul.')).toBeTruthy();
+    expect(within(await valeria()).queryByRole('button', { name: 'No disponible: Sillón tapizado azul' })).toBeNull();
   });
 
   it('PRECIO_CAMBIO muestra el precio nuevo y no reserva', async () => {

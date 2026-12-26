@@ -5,6 +5,7 @@ import { ImagePlus, Plus, SkipForward } from 'lucide-react';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { AgregarProducto, EditarProducto, QuitarProducto } from '@/components/lives/estudio/dialogos';
 import { bloqueoEnPantalla, bloqueoProductoModerado, estadoProducto, elegirSiguiente, FichaProducto, HojaLista, nadaParaMostrar } from '@/components/lives/estudio/lista-productos';
+import { VolverAComprar } from '@/components/lives/estudio/volver-a-comprar';
 import { useOrdenDeLista } from '@/components/lives/estudio/use-orden-de-lista';
 import { crearServicios } from '@/lib/lives/carga-rapida/servicios';
 import { conLimite } from '@/lib/lives/feed/con-limite';
@@ -55,9 +56,12 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
   const lista = useConsulta(leer);
   const leerCatalogo = useCallback(() => leerSinBorrar(fuente.catalogoProductos(liveId)), [fuente, liveId]);
   const catalogo = useConsulta(hoja?.tipo === 'catalogo' ? leerCatalogo : null);
+  const leerPersonas = useCallback(() => leerSinBorrar(fuente.sinRecompra(liveId)), [fuente, liveId]);
+  const personas = useConsulta(alAire ? leerPersonas : null);
+  const refrescarPersonas = personas.refrescar;
   const refrescarLista = lista.refrescar;
   const refrescarCatalogo = catalogo.refrescar;
-  const refrescar = useCallback(() => Promise.all([refrescarLista(), refrescarCatalogo()]), [refrescarLista, refrescarCatalogo]);
+  const refrescar = useCallback(() => Promise.all([refrescarLista(), refrescarCatalogo(), refrescarPersonas()]), [refrescarLista, refrescarCatalogo, refrescarPersonas]);
   useEffect(() => fuente.suscribir(liveId, 'productos', () => void refrescar()), [fuente, liveId, refrescar]);
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === 'visible') void refrescar(); }, 15_000);
@@ -118,6 +122,11 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
     if (!r.ok) setAviso(r.error);
     return r.ok;
   }
+  const volver = <VolverAComprar personas={personas.datos?.ok ? personas.datos.personas : []} permitir={async (id) => {
+    const r = await conLimite(fuente.permitirRecompra(liveId, id)).catch(() => falloModeracion());
+    if (montado.current) await refrescar();
+    return r;
+  }} />;
   const { nuevo, repetido } = elegirSiguiente(grupos, ahoraMs);
   const sigue = nuevo ?? repetido;
   const pasar = () => void (nuevo || !repetido
@@ -152,6 +161,7 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
         <ImagePlus size={18} aria-hidden="true" /> Cargar nuevo</button>
     </div>
     {!hoja && <p role="status">{aviso}</p>}
+    {hoja?.tipo !== 'lista' && volver}
     {hoja?.tipo === 'lista' && <HojaLista {...marco} moderador abridor={hoja.abridor} onCerrar={cerrar} enSegundoPlano={Boolean(editor)}
       grupos={{ ...grupos, siguientes: orden.productos }} ahoraMs={ahoraMs} ordenando={orden.actualizando} onMover={orden.mover}
       cambiandoPantalla={cambiandoPantalla}
@@ -159,7 +169,7 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
       onEditar={(p) => abrirEditor('editar', p)} onQuitar={(p) => abrirEditor('quitar', p)} pie={null}
       feedback={<>{errorOrden && <p className={styles.aviso} role="alert">{errorOrden}</p>}
         {errorLista && <p role="alert">No pudimos actualizar la lista.</p>}
-        <p role="status">{aviso}</p></>} />}
+        <p role="status">{aviso}</p>{volver}</>} />}
     {editor?.tipo === 'editar' && <EditarProducto hoja={Hoja} producto={actual ?? editor.producto} abridor={editor.abridor}
       alternativa={focoEditor} bloqueo={bloqueo} onCerrar={cerrarEditor}
       guardar={(precio, descripcion) => cambiar({ tipo: 'editar', id: editor.producto.id, precio, descripcion }, 'Se guardaron los cambios.')} />}

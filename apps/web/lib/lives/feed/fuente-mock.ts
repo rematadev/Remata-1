@@ -198,7 +198,7 @@ export function crearFuenteMock({
       if (!item.salioEn) return fallo('PRODUCTO_PROXIMAMENTE', 'Este producto todavía no salió. Esperá a que aparezca en el live.');
       if (item.estado === 'vendido') return fallo('PRODUCTO_VENDIDO', 'Este producto ya se vendió.');
       if (item.estado === 'reservado') return fallo('PRODUCTO_RESERVADO', 'Otra persona lo reservó primero.');
-      if (estado.reservas.some((r) => r.liveProductoId === item.id && ['vencida', 'liberada'].includes(r.estado))) {
+      if (estado.reservas.some((r) => r.liveProductoId === item.id && !r.puedeVolver && ['vencida', 'liberada'].includes(r.estado))) {
         return fallo('RESERVA_VENCIDA_PREVIA', 'No podés volver a reservar este producto en este live.');
       }
       if (precioVisto !== item.precio) return fallo('PRECIO_CAMBIO', 'El precio cambió. Revisá el nuevo precio.', item.precio);

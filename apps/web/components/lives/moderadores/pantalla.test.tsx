@@ -123,6 +123,23 @@ it('sin productos nuevos, "Pasar al siguiente" sigue a la vista y recorre los qu
   expect(boton('Pasar al siguiente')).toBeDisabled();
 });
 
+it('con Productos deja que vuelva a comprar quien canceló; sin ese permiso no lo ve', async () => {
+  const persona = { id: 'r1', titulo: 'Guitarra', compradorNombre: 'Caro L.', estado: 'liberada' as const };
+  let personas = [persona];
+  const { cambiar, id, moderador } = await abrir(ambos, (f) => {
+    vi.spyOn(f, 'sinRecompra').mockImplementation(async () => ({ ok: true, personas }));
+    vi.spyOn(f, 'permitirRecompra').mockImplementation(async () => { personas = []; return { ok: true }; });
+  });
+  const nombre = 'Dejar que Caro L. vuelva a comprar Guitarra';
+  fireEvent.click(await screen.findByRole('button', { name: nombre }));
+  expect(await screen.findByText('Caro L. ya puede volver a comprar Guitarra.')).toBeVisible();
+  expect(moderador.permitirRecompra).toHaveBeenCalledWith(id, 'r1');
+  expect(screen.queryByRole('button', { name: nombre })).not.toBeInTheDocument();
+  personas = [persona];
+  await act(async () => { await cambiar(chat); });
+  expect(screen.queryByRole('button', { name: nombre })).not.toBeInTheDocument();
+});
+
 it('recarga y avisa ante LISTA_CAMBIO; una actualización no pisa la descripción que se está escribiendo', async () => {
   const { moderador, id } = await abrir();
   const leer = vi.spyOn(moderador, 'listaProductos');

@@ -25,6 +25,7 @@ import { EnVivo } from './en-vivo';
 import { elegirSiguiente, HojaLista, vendible } from './lista-productos';
 import { AvisoPase, ProductosAlAire } from './productos-al-aire';
 import { AvisoUrgente, PorCobrar, Vencidas } from './por-cobrar';
+import { VolverAComprar } from './volver-a-comprar';
 import { Preparar } from './preparar';
 import { useAlAire } from './use-al-aire';
 import { useCamara } from './use-camara';
@@ -452,7 +453,10 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     </>
   );
   const avisoPase = <AvisoPase ahora={grupos.ahora} auto={auto} siguiente={siguiente?.titulo} />;
-  const avisoReservas = <Vencidas vencidas={estudio.vencidas} live={live} onQuitar={estudio.quitarVencida} />;
+  const avisoReservas = <>
+    <Vencidas vencidas={estudio.vencidas} live={live} onQuitar={estudio.quitarVencida} />
+    <VolverAComprar personas={estudio.sinRecompra} permitir={(id) => accion(() => fuente.permitirRecompra(id))} />
+  </>;
   const confirmar = setPago;
   const cerrarPago = (r: ReservaVendedor) => setPago((actual) => (actual?.id === r.id ? null : actual));
   function accionAviso(a: AvisoVisible) {

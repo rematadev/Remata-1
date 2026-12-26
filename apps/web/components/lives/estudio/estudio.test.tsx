@@ -592,6 +592,24 @@ describe('reserva vencida', () => {
     expect(screen.getAllByText(new RegExp(texto))).toHaveLength(1);
   });
 
+  it('deja que vuelva a comprar quien soltó un producto y muestra el error si no se pudo', async () => {
+    const { fuente, liveId } = await conReservas();
+    let personas = [{ id: 'r1', titulo: 'Sillón tapizado azul', compradorNombre: 'Caro L.', estado: 'liberada' as const }];
+    fuente.sinRecompra = async (id) => id === liveId ? personas : [];
+    const permitir = vi.fn<typeof fuente.permitirRecompra>().mockResolvedValueOnce({ ok: false, codigo: null, error: 'No se pudo.' })
+      .mockImplementation(async () => { personas = []; return { ok: true }; });
+    fuente.permitirRecompra = permitir;
+    montar(fuente);
+    const nombre = 'Dejar que Caro L. vuelva a comprar Sillón tapizado azul';
+    fireEvent.click(await screen.findByRole('button', { name: nombre }));
+    expect(await screen.findByText('No se pudo.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver lista' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: nombre }));
+    expect(await screen.findByText('Caro L. ya puede volver a comprar Sillón tapizado azul.')).toBeVisible();
+    expect(permitir).toHaveBeenLastCalledWith('r1');
+    expect(screen.queryByRole('button', { name: nombre })).toBeNull();
+  });
+
   it('deja un aviso con comprador, producto y monto hasta que se descarta, también tras recargar', async () => {
     const { fuente, datos, avisar } = await conReservas();
     datos.abiertas = [reserva()];

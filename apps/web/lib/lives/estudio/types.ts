@@ -42,8 +42,12 @@ export type ReservaVencida = {
   liveId?: string;
   liveProductoId?: string;
   estado?: 'vencida' | 'liberada';
+  puedeVolver?: boolean;
   resueltaEn?: string;
 };
+
+/** Alguien que soltó un producto o dejó vencer el pago y ya no puede comprarlo en este live. */
+export type SinRecompra = { id: string; titulo: string; compradorNombre: string; estado: 'vencida' | 'liberada' };
 
 type Fallo = { ok: false; codigo: string | null; error: string };
 export type Resultado = { ok: true; id?: string } | Fallo;
@@ -59,6 +63,8 @@ export interface FuenteEstudio {
   catalogo(): Promise<ProductoCatalogo[]>;
   reservas(): Promise<ReservaVendedor[]>;
   vencidas(): Promise<ReservaVencida[]>;
+  sinRecompra(liveId: string): Promise<SinRecompra[]>;
+  permitirRecompra(reservaId: string): Promise<Resultado>;
   suscribirReservas(alCambiar: () => void): () => void;
   crearLive(titulo: string): Promise<Resultado>;
   agregarProducto(liveId: string, productoId: string, precio: number): Promise<Resultado>;

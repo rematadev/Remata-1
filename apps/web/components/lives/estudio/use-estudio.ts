@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { conLimite } from '@/lib/lives/feed/con-limite';
 import { quitarAviso, recordarNombres, sinQuitar } from '@/lib/lives/estudio/avisos-vencidas';
 import type { Reloj } from '@/lib/lives/feed/reloj';
-import type { FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVencida, ReservaVendedor } from '@/lib/lives/estudio/types';
+import type { FuenteEstudio, Live, Mensaje, ProductoCatalogo, ReservaVencida, ReservaVendedor, SinRecompra } from '@/lib/lives/estudio/types';
 
 const PAUSA_RELEER_MS = 8000;
 const PAUSA_VENCER_MS = 5000;
@@ -19,10 +19,11 @@ export type Datos = {
   catalogo: ProductoCatalogo[];
   reservas: ReservaVendedor[];
   vencidas: ReservaVencida[];
+  sinRecompra: SinRecompra[];
   mensajes: Mensaje[];
 };
 
-const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, live: null, catalogo: [], reservas: [], vencidas: [], mensajes: [] };
+const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, live: null, catalogo: [], reservas: [], vencidas: [], sinRecompra: [], mensajes: [] };
 
 export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
   const [datos, setDatos] = useState<Datos>(INICIAL);
@@ -49,6 +50,7 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
           id ? fuente.mensajes(id) : Promise.resolve([]),
         ]),
       );
+      const sinRecompra = live?.estado === 'en_vivo' ? await conLimite(fuente.sinRecompra(live.id)) : [];
       if (mio !== turno.current) return;
       if (live) seguido.current = live.id;
       recordarNombres(abiertas);
@@ -62,6 +64,7 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
         catalogo,
         reservas: abiertas,
         vencidas: avisos,
+        sinRecompra,
         mensajes,
       }));
     } catch (error) {

@@ -105,6 +105,8 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 
 ## Avisos de compras
 
+Quien toca "Ya no lo quiero" o deja vencer el pago no puede reservar otra vez ese producto en ese live. El vendedor y los moderadores con "Productos" ven a esas personas en "No pueden volver a comprar" y las habilitan con "Dejar que vuelva a comprar" (`listar_sin_recompra_live`, `permitir_recompra_live`; marca `live_reservas.rehabilitada_en`). Quien compra recibe el aviso sin recargar. Si vuelve a soltarlo, queda bloqueado de nuevo.
+
 Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda un aviso en `live_avisos` (disparador `live_reservas_avisar`). Lo leen el vendedor y cualquier moderador activo mientras dure el live, sin importar sus permisos. No incluye teléfono ni id del comprador.
 
 - `components/lives/avisos-reservas.tsx` lo muestra como cartel en el estudio y en la pantalla del moderador: hasta tres a la vez, 12 segundos cada uno, con vibración si el teléfono la permite y sin sonido, porque el micrófono lo pasaría al live.

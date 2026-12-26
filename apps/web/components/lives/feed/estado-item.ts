@@ -20,7 +20,7 @@ export function estadoItem(
   if (item.estado === 'vendido') return { tipo: 'vendido', reserva: propias.find((r) => r.estado === 'pagada') };
   if (item.estado === 'reservado') return { tipo: 'otro' };
   if (live.estado !== 'en_vivo') return { tipo: 'terminado' };
-  if (subastaCerrada(item, ahora) || bloqueados.includes(item.id) || propias.some((r) => r.estado === 'vencida' || r.estado === 'liberada')) {
+  if (subastaCerrada(item, ahora) || bloqueados.includes(item.id) || propias.some((r) => !r.puedeVolver && (r.estado === 'vencida' || r.estado === 'liberada'))) {
     return { tipo: 'no_disponible' };
   }
   if (userId === live.vendedorId) return { tipo: 'propio' };

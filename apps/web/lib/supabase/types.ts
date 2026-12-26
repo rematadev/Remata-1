@@ -714,6 +714,8 @@ export type Database = {
           vence_en: string;
           pago_reportado_en: string | null;
           resuelta_en: string | null;
+          /** Se le permitió volver a comprar este producto en el mismo live. */
+          rehabilitada_en: string | null;
           producto_estado_previo: EstadoProducto;
           subasta_estado_previo: EstadoSubasta | null;
           tiempo_restante: string | null;
@@ -863,6 +865,14 @@ export type Database = {
       };
       listar_catalogo_moderacion_live: {
         Args: { p_live_id: string };
+        Returns: Json;
+      };
+      listar_sin_recompra_live: {
+        Args: { p_live_id: string };
+        Returns: Json;
+      };
+      permitir_recompra_live: {
+        Args: { p_reserva_id: string };
         Returns: Json;
       };
       listar_pagos_moderacion_live: {

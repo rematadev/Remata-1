@@ -2,7 +2,7 @@ import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-
 import type { FinalizarLiveResult, PrepararCanalResult } from '@/lib/lives/action-state';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Json } from '@/lib/supabase/types';
-import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado, ResultadoPase } from './types';
+import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado, ResultadoPase, SinRecompra } from './types';
 
 export type AccionesLive = {
   prepararCanalLive(liveId: string): Promise<PrepararCanalResult>;
@@ -147,6 +147,15 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
         };
       });
     },
+    async sinRecompra(liveId) {
+      const { data, error } = await cliente.rpc('listar_sin_recompra_live', { p_live_id: liveId });
+      const personas = data && typeof data === 'object' && !Array.isArray(data) ? data.personas : null;
+      if (error || !Array.isArray(personas)) throw new Error(error?.message ?? 'No pudimos leer quiénes no pueden volver a comprar.');
+      return (personas as { reserva_id: string; titulo: string; estado: SinRecompra['estado']; comprador_nombre: string | null }[]).map((p) => ({
+        id: p.reserva_id, titulo: p.titulo, estado: p.estado, compradorNombre: p.comprador_nombre ?? 'Un comprador',
+      }));
+    },
+    permitirRecompra: (id) => rpc('permitir_recompra_live', { p_reserva_id: id }),
     async vencidas() {
       const ultimas = await leer<Pick<FilaReserva, 'id' | 'live_id' | 'live_producto_id' | 'producto_id' | 'precio' | 'moneda' | 'pago_reportado_en'> &
         { resuelta_en: string; estado: 'vencida' | 'liberada' }>(

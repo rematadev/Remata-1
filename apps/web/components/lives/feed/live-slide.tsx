@@ -79,7 +79,7 @@ export function LiveSlide(props: SlideProps) {
       return `${item.compradorNombre ?? 'Otra persona'} lo está pagando${resta}`;
     }
     if (subastaCerrada(item, ahora)) return item.pujaMasAlta ? 'La subasta ya terminó' : 'Ya no está disponible';
-    if (estado.tipo === 'no_disponible') return 'No podés reservarlo en este live';
+    if (estado.tipo === 'no_disponible') return 'Para volver a comprarlo, pedíselo a quien vende';
     return item.pujaMasAlta ? `En subasta · puja más alta ${formatPrecio(item.pujaMasAlta, item.moneda)}` : item.descripcion || item.detalle;
   };
 

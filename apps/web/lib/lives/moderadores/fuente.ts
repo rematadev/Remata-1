@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { SupabasePublicClient } from '@/lib/supabase/server';
 import type { Database, Json } from '@/lib/supabase/types';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
-import type { ProductoCatalogo } from '../estudio/types';
+import type { ProductoCatalogo, SinRecompra } from '../estudio/types';
 import type { Live, Mensaje } from '../feed/types';
 import type { ServiciosCarga } from '../carga-rapida/servicios';
 import { argsPermisos, falloModeracion, limpiarUsuario, type Permisos, type RespuestaModeracion } from './modelo';
@@ -51,7 +51,12 @@ const pago = z.object({
 });
 const listaPagos = z.object({ pagos: z.array(pago) });
 export type PagoModeracion = z.infer<typeof pago>;
+const sinRecompra = z.object({ personas: z.array(z.object({
+  reserva_id: z.string().uuid(), titulo: z.string(), estado: z.enum(['vencida', 'liberada']), comprador_nombre: z.string().nullable(),
+}).transform((p): SinRecompra => ({ id: p.reserva_id, titulo: p.titulo, estado: p.estado, compradorNombre: p.comprador_nombre ?? 'Un comprador' }))) });
 export type FuenteModeracion = {
+  sinRecompra(liveId: string): Promise<RespuestaModeracion<{ personas: SinRecompra[] }>>;
+  permitirRecompra(liveId: string, reservaId: string): Promise<RespuestaModeracion>;
   listaProductos(liveId: string): Promise<RespuestaModeracion<ListaProductos>>;
   listaPagos(liveId: string): Promise<RespuestaModeracion<{ pagos: PagoModeracion[] }>>;
   confirmarPago(reservaId: string): Promise<RespuestaModeracion>;
@@ -91,7 +96,7 @@ const lista = z.object({ productos: z.array(z.object({
 })) });
 
 type Rpc = PromiseLike<{ data: Json | null; error: unknown }>;
-async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T>, productos = false): Promise<RespuestaModeracion<T>> {
+async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T, z.ZodTypeDef, unknown>, productos = false): Promise<RespuestaModeracion<T>> {
   // No se imprime el error del transporte ni sus argumentos: una invitación lleva un token.
   try {
     const { data, error } = await pedido;
@@ -119,6 +124,8 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
     return Object.fromEntries(data.map((f) => [f.id, f.nombre_completo]));
   }
   return {
+    sinRecompra: (id) => resultado(db.rpc('listar_sin_recompra_live', pLive(id)), sinRecompra),
+    permitirRecompra: (_id, reserva) => resultado(db.rpc('permitir_recompra_live', { p_reserva_id: reserva }), ok, true),
     listaPagos: (id) => resultado(db.rpc('listar_pagos_moderacion_live', pLive(id)).abortSignal(AbortSignal.timeout(9_000)), listaPagos),
     confirmarPago: (id) => resultado(db.rpc('confirmar_pago_reserva', { p_reserva_id: id }), ok),
     async listaProductos(id) {

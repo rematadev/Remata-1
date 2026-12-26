@@ -57,6 +57,8 @@ export type Reserva = {
   estado: EstadoReservaLive;
   venceEn: string;
   pagoReportadoEn: string | null;
+  /** La soltó o se le venció, pero le permitieron volver a comprar. */
+  puedeVolver?: boolean;
   titulo: string;
   foto: string | null;
   vendedorNombre: string;

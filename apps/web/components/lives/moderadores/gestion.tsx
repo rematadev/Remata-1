@@ -38,7 +38,7 @@ const eventos: Record<string, string> = {
   producto_mostrado: 'mostró un producto.', producto_ocultado: 'dejó de mostrar un producto.', producto_agregado: 'agregó un producto.',
   producto_creado: 'cargó un producto.', producto_precio: 'cambió el precio de un producto.', producto_editado: 'editó un producto.',
   productos_reordenados: 'reordenó la lista.', producto_quitado: 'quitó un producto de la lista.', mensaje_ocultado: 'ocultó un mensaje.',
-  producto_vendido: 'marcó vendido un producto.',
+  producto_vendido: 'marcó vendido un producto.', recompra_permitida: 'dejó que alguien vuelva a comprar un producto.',
 };
 function actividad(a: Actividad, nombres: Gestion['nombres'], userId: string | null) {
   const persona = (a.moderador_id && nombres[a.moderador_id]) || 'una persona';

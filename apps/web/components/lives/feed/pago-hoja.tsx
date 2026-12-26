@@ -55,7 +55,7 @@ export function PagoHoja({ reserva, ahora, onCerrar, onReportar, onLiberar, acci
       {error && <p className={styles.error} role="alert">{error}</p>}
       {confirmando ? (
         <>
-          <p><strong>¿Soltar este producto?</strong> No vas a poder volver a reservar este producto en este live.</p>
+          <p><strong>¿Soltar este producto?</strong> Para volver a comprarlo en este live, vas a necesitar que quien vende te lo permita.</p>
           <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={enviando} onClick={() => ejecutar(onLiberar)}>
             Sí, soltarlo
           </button>

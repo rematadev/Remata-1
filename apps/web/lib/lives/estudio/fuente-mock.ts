@@ -139,7 +139,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
     setTimeout(() => {
       const producto = item(liveProductoId);
       if (estado.live?.estado !== 'en_vivo' || !producto?.salioEn || !vendible(producto) ||
-        estado.vencidas?.some((r) => r.liveProductoId === liveProductoId)) return;
+        estado.vencidas?.some((r) => r.liveProductoId === liveProductoId && !r.puedeVolver)) return;
       const venceEn = new Date(Date.now() + PLAZO_MS).toISOString();
       const reserva: ReservaVendedor = {
         id: `reserva-${++estado.serie}`,
@@ -215,6 +215,17 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
     },
     async reservas() {
       return copia(estado.reservas);
+    },
+    async sinRecompra(liveId) {
+      return (estado.vencidas ?? []).filter((r) => r.liveId === liveId && !r.puedeVolver && item(r.liveProductoId ?? '')?.estado !== 'vendido')
+        .map((r) => ({ id: r.id, titulo: r.titulo, compradorNombre: r.compradorNombre ?? 'Un comprador', estado: r.estado ?? 'vencida' }));
+    },
+    async permitirRecompra(id) {
+      const reserva = estado.vencidas?.find((r) => r.id === id);
+      if (!reserva) return no('RESERVA_NO_ENCONTRADA', 'Reserva no encontrada.');
+      reserva.puedeVolver = true;
+      avisar();
+      return { ok: true };
     },
     async vencidas() {
       return copia(estado.vencidas ?? []);

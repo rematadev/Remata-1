@@ -298,7 +298,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       const filas = await leer<FilaReserva>(
         cliente
           .from('live_reservas')
-          .select('id, live_id, live_producto_id, producto_id, vendedor_id, precio, moneda, estado, vence_en, pago_reportado_en')
+          .select('id, live_id, live_producto_id, producto_id, vendedor_id, precio, moneda, estado, vence_en, pago_reportado_en, rehabilitada_en')
           .eq('comprador_id', userId)
           .order('created_at', { ascending: false })
           .limit(20),
@@ -318,6 +318,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
           estado: f.estado,
           venceEn: f.vence_en,
           pagoReportadoEn: f.pago_reportado_en,
+          puedeVolver: f.rehabilitada_en !== null,
           titulo: porProducto.get(f.producto_id)?.titulo ?? 'Producto',
           foto: porProducto.get(f.producto_id)?.fotos?.[0] ?? null,
           vendedorNombre: porVendedor.get(f.vendedor_id)?.nombre_completo ?? 'Vendedor',
