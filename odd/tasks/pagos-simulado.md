@@ -27,7 +27,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
 - [x] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
 - [x] T8 · P1, P2 · Panel de Remata (`05`)
-- [ ] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
+- [x] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
 - [ ] T10 · Recorrido completo en Chrome con comprador, vendedor y Remata; documentación
 
 ## Detalles de T1
@@ -45,7 +45,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 ## Pendientes que dejó T1
 
 - T4: avisarle al comprador que su pago tardío se devuelve.
-- T9: una venta por pago tardío no crea aviso en `live_avisos` ni actividad.
+- Una venta por pago tardío no queda en la actividad del live. El aviso a vendedor y moderadores se resolvió en T9.
 - Empresa real: si Postgres corta la acreditación por un interbloqueo, reintentar. El vencimiento tiene que consultar antes el estado del QR (marcado en la migración).
 
 ## Detalles de T2
@@ -100,6 +100,12 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - Si la imagen del QR no coincide con el código o no se puede leer, no se puede aprobar: solo rechazar.
 - Al publicar hay que configurar el borrado (`docs/pagos-retencion.md`); sin eso, los carnets no se borran.
 
+## Pendientes que dejó T9
+
+- Si con el QR activo se guardan los permisos de un moderador, pierde "Marcar vendido"; si después se apagan los pagos, hay que volver a dárselo.
+- Quien ya tenía la pantalla abierta se entera de que los pagos se activaron en la relectura siguiente. Si antes intenta confirmar, la base lo rechaza y la pantalla lo explica.
+- Los avisos salen solo con el estudio o la pantalla de moderador abiertos, igual que antes.
+
 ## Propuesto por el agente, sin confirmar
 
 - "No me llegó" antes de la entrega: desde el horario acordado o, si nunca acordaron uno, a los 3 días de pagar.
@@ -125,3 +131,4 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 - 2026-12-26: T5 hecha (`lib/recepcion/`, `components/recepcion/`). Recorrido en Chrome contra la base local, sin fallas: entrega que aparece sola, reclamo con un corte de red en el medio, versión del vendedor, información agregada, devolución, confirmar, liberación a las 24 horas, compra de un live, pagos apagados y orden sin pago con QR.
 - 2026-12-26: T7 hecha (`app/perfil/cobros/`, `components/cobros/mis-cobros.tsx`). Recorrido en Chrome contra la base local, sin fallas: todos los grupos, total sin lo frenado, entrega y versión con foto, reintento sin repetir la subida, enlace directo a un cobro y pagos apagados. La barra fija tapaba el cobro al llegar por el enlace: corregido.
 - 2026-12-26: T8 hecha (`app/admin/pagos/`, `components/admin/`, `lib/admin/pagos.ts`; borrado en `app/api/pagos/limpieza/`, `lib/limpieza-fotos/` y `20270110100000_pagos_limpieza.sql`). Suite de la base desde cero: 51 archivos, 1971 pruebas. Recorrido en Chrome contra la base local, sin fallas: reclamos, venta trabada, devolución, QR propio, ajeno y que no coincide, cuenta suspendida, corte de red y caso resuelto por otra persona. Borrado real por la API de Storage, avisado por la base: carnets y foto sin usar borrados, las fotos en uso intactas.
+- 2026-12-26: T9 hecha (`20270111100000_pagos_avisos.sql`, `lib/lives/pagos-activos.ts`, `components/lives/estudio/` y `moderadores/`). Aviso `pago_qr` a vendedor y moderadores cuando entra el pago, también si llega tarde. Suite de la base desde cero: 51 archivos, 1973 pruebas. Recorrido en Chrome contra la base local, sin fallas: venta automática, avisos y a dónde llevan, pago tardío, permisos, moderador que solo marcaba vendido, pagos que se activan con la pantalla abierta y pagos apagados.

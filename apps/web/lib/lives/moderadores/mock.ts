@@ -23,6 +23,8 @@ export const CASOS_INVITACION_MOCK = {
 const LIVE_FINAL = '44444444-4444-4444-8444-444444444444';
 const ahora = () => new Date().toISOString();
 const ok = { ok: true as const };
+// En desarrollo, ?pagos=qr muestra el modo con QR.
+const conQr = () => new URLSearchParams(window.location.search).get('pagos') === 'qr';
 type Estado = { lives: Record<string, Live>; baseChat: Record<string, Mensaje[]>; chat: Record<string, Mensaje[]>;
   ocultos: Record<string, string[]>; miembros: Miembro[]; invitaciones: Invitacion[]; actividad: Actividad[];
   pagados: Record<string, PagoModeracion[]> };
@@ -197,6 +199,9 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
   }
   const subidas = new Set<string>();
   return {
+    async pagosActivos() {
+      return conQr();
+    },
     async listaPagos(id) {
       const e = leer();
       if (esVendedor || !puedeVendido(e, id)) return negado();
@@ -207,6 +212,7 @@ export function crearModeracionMock(esVendedor = false, reservaAbierta: (liveId:
         Number(!a.pago_reportado_en) - Number(!b.pago_reportado_en) || Date.parse(a.vence_en) - Date.parse(b.vence_en)) };
     },
     async confirmarPago(id) {
+      if (conQr()) return falloModeracion('PAGO_AUTOMATICO');
       const e = leer();
       const live = Object.values(e.lives).find((l) => {
         if (esVendedor ? l.vendedorId !== VENDEDOR : !puedeVendido(e, l.id)) return false;

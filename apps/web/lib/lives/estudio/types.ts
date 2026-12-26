@@ -56,6 +56,8 @@ export type ResultadoPase = { ok: true; id: string | null } | Fallo;
 export interface FuenteEstudio {
   /** false si la cuenta está restringida. */
   habilitada(): Promise<boolean>;
+  /** El cobro con QR marca las ventas solo. null: no se pudo saber. */
+  pagosActivos(): Promise<boolean | null>;
   liveAbierto(): Promise<Live | null>;
   obtener(liveId: string): Promise<Live | null>;
   mensajes(liveId: string): Promise<Mensaje[]>;

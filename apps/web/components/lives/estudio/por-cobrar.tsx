@@ -61,12 +61,12 @@ export function Vencidas({ vencidas, live, onQuitar }: { vencidas: ReservaVencid
   );
 }
 
-export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {
+export function PorCobrar({ reservas, ahora, conQr, onConfirmar }: Props & { conQr: boolean }) {
   if (!reservas.length) return null;
   return (
     <section className={styles.bloque} aria-labelledby="por-cobrar">
       <h2 id="por-cobrar">Por cobrar ({reservas.length})</h2>
-      <p className={styles.meta}>Confirmá antes de que venza el plazo. Si vence, el producto se libera.</p>
+      <p className={styles.meta}>{conQr ? 'Se marca vendido solo cuando entra el pago.' : 'Confirmá antes de que venza el plazo. Si vence, el producto se libera.'}</p>
       <ul className={styles.lista}>
         {ordenar(reservas).map((r) => {
           const resta = Date.parse(r.venceEn) - ahora;
@@ -77,8 +77,8 @@ export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {
                   {r.compradorNombre} · {formatPrecioCentavos(r.precio, r.moneda)}
                 </b>
                 <p className={styles.meta}>{r.titulo}</p>
-                <p className={r.pagoReportadoEn ? styles.avisado : styles.meta}>
-                  {r.pagoReportadoEn ? 'Avisó que pagó' : 'Todavía no avisó el pago'}
+                <p className={!conQr && r.pagoReportadoEn ? styles.avisado : styles.meta}>
+                  {conQr ? 'Esperando el pago' : r.pagoReportadoEn ? 'Avisó que pagó' : 'Todavía no avisó el pago'}
                 </p>
                 <p className={styles.cuenta}>
                   {resta > 0 ? (
@@ -90,7 +90,7 @@ export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {
                   )}
                 </p>
               </div>
-              <button
+              {!conQr && <button
                 type="button"
                 className={`${styles.btn} ${r.pagoReportadoEn ? styles.pri : styles.sec}`}
                 aria-label={`Confirmar pago de ${r.compradorNombre}`}
@@ -98,7 +98,7 @@ export function PorCobrar({ reservas, ahora, onConfirmar }: Props) {
                 onClick={() => onConfirmar(r)}
               >
                 Confirmar
-              </button>
+              </button>}
             </li>
           );
         })}

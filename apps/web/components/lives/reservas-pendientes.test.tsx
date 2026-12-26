@@ -1,14 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const db = vi.hoisted(() => ({ salida: {} as object, llamadas: [] as unknown[][] }));
+const db = vi.hoisted(() => ({ salida: {} as object, llamadas: [] as unknown[][], conQr: false }));
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: async () => {
     const consulta: Record<string, unknown> = { then: (listo: (v: object) => void) => listo(db.salida) };
     for (const metodo of ['select', 'eq', 'gt']) {
       consulta[metodo] = (...args: unknown[]) => (db.llamadas.push([metodo, ...args]), consulta);
     }
-    return { from: (tabla: string) => (db.llamadas.push(['from', tabla]), consulta) };
+    return { rpc: async () => ({ data: db.conQr, error: null }), from: (tabla: string) => (db.llamadas.push(['from', tabla]), consulta) };
   },
 }));
 
@@ -18,6 +18,7 @@ const mostrar = async (rol: 'comprador' | 'vendedor') => render(<>{await Reserva
 
 beforeEach(() => {
   db.llamadas = [];
+  db.conQr = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -38,6 +39,17 @@ it('el vendedor vuelve al estudio y solo cuentan las suyas, abiertas y sin vence
   expect(db.llamadas).toEqual(expect.arrayContaining([
     ['from', 'live_reservas'], ['eq', 'vendedor_id', 'u1'], ['eq', 'estado', 'abierta'], ['gt', 'vence_en', expect.any(String)],
   ]));
+});
+
+it('con el cobro por QR no le pide al vendedor que confirme el pago', async () => {
+  db.salida = { count: 1, error: null };
+  await mostrar('vendedor');
+  expect(screen.getByText(/Si no confirmás el pago/)).toBeTruthy();
+  cleanup();
+  db.conQr = true;
+  await mostrar('vendedor');
+  expect(screen.queryByText(/confirmás/)).toBeNull();
+  expect(screen.getByText(/Se marcan vendidas solas cuando entra el pago/)).toBeTruthy();
 });
 
 it('el comprador vuelve a Lives', async () => {

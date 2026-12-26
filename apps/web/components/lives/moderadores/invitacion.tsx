@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccesoEstudio } from '@/lib/lives/estudio/acceso';
 import type { InvitacionPublica } from '@/lib/lives/moderadores/fuente';
 import { aceptarInvitacionLive, verInvitacionLive } from '@/lib/lives/moderadores/invitacion-actions';
 import { CASOS_INVITACION_MOCK, crearModeracionMock } from '@/lib/lives/moderadores/mock';
 import { estadoInvitacion, falloModeracion, PERMISOS, retornoInvitacion, rutaModerador, TOKEN, TOKEN_SESION, tokenDeFragmento } from '@/lib/lives/moderadores/modelo';
+import { leerPagosActivos } from '@/lib/lives/pagos-activos';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { usePagosActivos } from './use-pagos-activos';
 import styles from './moderadores.module.css';
 
 const pri = `${styles.boton} ${styles.pri}`;
@@ -22,6 +25,12 @@ export function InvitacionPorEnlace({ acceso, mock }: { acceso: AccesoEstudio['t
   const ocupado = useRef(false);
   const tokenActual = useRef<string | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const leerQr = useCallback(async () => {
+    if (mock) return crearModeracionMock().pagosActivos();
+    const cliente = createBrowserSupabaseClient();
+    return cliente ? leerPagosActivos(cliente as unknown as Parameters<typeof leerPagosActivos>[0]) : null;
+  }, [mock]);
+  const [conQr] = usePagosActivos(datos ? leerQr : null, datos);
 
   useEffect(() => {
     function leerFragmento() {
@@ -132,9 +141,9 @@ export function InvitacionPorEnlace({ acceso, mock }: { acceso: AccesoEstudio['t
         {datos && <p className={styles.meta}>{datos.live_titulo}</p>}
       </header>
       <p role="status">{detalle}</p>
-      {permisos && datos && <section className={styles.pila}>
+      {permisos && datos && (conQr === false || datos.puede_chat || datos.puede_productos) && <section className={styles.pila}>
         <h2 className={styles.subtitulo}>Qué vas a poder hacer</h2>
-        <ul className={styles.lista}>{PERMISOS.filter((p) => datos[p.clave]).map((p) => <li key={p.clave}>
+        <ul className={styles.lista}>{PERMISOS.filter((p) => datos[p.clave] && (conQr === false || p.clave !== 'puede_vendido')).map((p) => <li key={p.clave}>
           <b>{p.nombre}</b><p className={styles.meta}>{p.detalle}</p>
         </li>)}</ul>
         {datos.live_estado === 'preparando' && <p className={styles.meta}>El live todavía no empezó.</p>}

@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { HojaModeracion as Hoja } from './hoja-moderacion';
 import { conLimite } from '@/lib/lives/feed/con-limite';
 import type { Dirigida, FuenteModeracion } from '@/lib/lives/moderadores/fuente';
-import { falloModeracion, nombresPermisos, rutaModerador } from '@/lib/lives/moderadores/modelo';
+import { falloModeracion, nombresPermisos, rutaModerador, sinMarcarVendido, type Permisos } from '@/lib/lives/moderadores/modelo';
 import { useConsulta } from './use-consulta';
+import { usePagosActivos } from './use-pagos-activos';
 import styles from './moderadores.module.css';
 
 const pri = `${styles.boton} ${styles.pri}`;
@@ -16,6 +17,9 @@ const RELECTURA_MS = 5_000;
 export function MisAyudas({ fuente, enPagina, children }: { fuente: FuenteModeracion; enPagina?: boolean; children?: React.ReactNode }) {
   const leer = useCallback(() => fuente.misAyudas(), [fuente]);
   const { datos, fallo, refrescar } = useConsulta(leer);
+  const leerQr = useCallback(() => fuente.pagosActivos(), [fuente]);
+  const [conQr] = usePagosActivos(leerQr, datos);
+  const permisos = (p: Permisos) => nombresPermisos(conQr === false ? p : sinMarcarVendido(p)).join(' · ');
   const [rechazo, setRechazo] = useState<Dirigida | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [aviso, setAviso] = useState('');
@@ -46,12 +50,12 @@ export function MisAyudas({ fuente, enPagina, children }: { fuente: FuenteModera
     {!datos && !fallo && <p role="status">Cargando…</p>}
     {datos?.ayudando.map((a) => <article className={`${styles.tarjeta} ${styles.encabezado}`} key={a.live_id}>
       <div className={styles.ayudando}><h2 className={styles.subtitulo}>Estás ayudando en «{a.live_titulo}»</h2>
-        <p className={styles.meta}>{a.vendedor_nombre ?? 'El vendedor'} · {nombresPermisos(a).join(' · ')}</p></div>
+        <p className={styles.meta}>{[a.vendedor_nombre ?? 'El vendedor', permisos(a)].filter(Boolean).join(' · ')}</p></div>
       <Link className={pri} href={rutaModerador(a.live_id)}>Entrar a ayudar<span className="sr-only"> en {a.live_titulo}</span></Link>
     </article>)}
     {datos?.invitaciones.map((i) => <article className={`${styles.tarjeta} ${styles.pila}`} key={i.invitacion_id}>
       <div><h2 className={styles.subtitulo}>{i.vendedor_nombre ?? 'El vendedor'} te invitó a ayudar</h2>
-        <p>{i.live_titulo}</p><p className={styles.meta}>{nombresPermisos(i).join(' · ')}</p></div>
+        <p>{i.live_titulo}</p><p className={styles.meta}>{permisos(i)}</p></div>
       <div className={styles.acciones}>
         <button type="button" className={pri} disabled={ocupada !== null} onClick={() => void resolver(i, true)}>Aceptar y entrar</button>
         <button type="button" className={styles.boton} disabled={ocupada !== null} onClick={() => { setAviso(''); setRechazo(i); }}>Rechazar</button>

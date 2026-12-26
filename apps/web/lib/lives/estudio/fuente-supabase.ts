@@ -1,3 +1,4 @@
+import { leerPagosActivos } from '../pagos-activos';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
 import type { FinalizarLiveResult, PrepararCanalResult } from '@/lib/lives/action-state';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -73,6 +74,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
 
   return {
     habilitada: () => feed.habilitada(),
+    pagosActivos: () => leerPagosActivos(cliente),
     obtener: (liveId) => feed.obtener(liveId),
     mensajes: (liveId) => feed.mensajes(liveId),
     suscribirLive: (liveId, eventos) => feed.suscribirLive(liveId, eventos),

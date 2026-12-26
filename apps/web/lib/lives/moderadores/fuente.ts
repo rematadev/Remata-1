@@ -1,3 +1,4 @@
+import { leerPagosActivos } from '../pagos-activos';
 import { z } from 'zod';
 import type { SupabasePublicClient } from '@/lib/supabase/server';
 import type { Database, Json } from '@/lib/supabase/types';
@@ -55,6 +56,8 @@ const sinRecompra = z.object({ personas: z.array(z.object({
   reserva_id: z.string().uuid(), titulo: z.string(), estado: z.enum(['vencida', 'liberada']), comprador_nombre: z.string().nullable(),
 }).transform((p): SinRecompra => ({ id: p.reserva_id, titulo: p.titulo, estado: p.estado, compradorNombre: p.comprador_nombre ?? 'Un comprador' }))) });
 export type FuenteModeracion = {
+  /** null: no se pudo saber. */
+  pagosActivos(): Promise<boolean | null>;
   sinRecompra(liveId: string): Promise<RespuestaModeracion<{ personas: SinRecompra[] }>>;
   permitirRecompra(liveId: string, reservaId: string): Promise<RespuestaModeracion>;
   listaProductos(liveId: string): Promise<RespuestaModeracion<ListaProductos>>;
@@ -124,6 +127,7 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
     return Object.fromEntries(data.map((f) => [f.id, f.nombre_completo]));
   }
   return {
+    pagosActivos: () => leerPagosActivos(db as unknown as Parameters<typeof leerPagosActivos>[0]),
     sinRecompra: (id) => resultado(db.rpc('listar_sin_recompra_live', pLive(id)), sinRecompra),
     permitirRecompra: (_id, reserva) => resultado(db.rpc('permitir_recompra_live', { p_reserva_id: reserva }), ok, true),
     listaPagos: (id) => resultado(db.rpc('listar_pagos_moderacion_live', pLive(id)).abortSignal(AbortSignal.timeout(9_000)), listaPagos),

@@ -14,11 +14,11 @@ const pri = `${styles.boton} ${styles.pri}`;
 const sinPagos: PagoModeracion[] = [];
 const monto = (p: PagoModeracion) => formatPrecioCentavos(p.precio, p.moneda);
 
-export function PagosModerador({ fuente, liveId, vendedor, pedido, alAtender, permisoPerdido, focoAlternativo }: {
+export function PagosModerador({ fuente, liveId, vendedor, pedido, alAtender, permisoPerdido, pagoAutomatico, focoAlternativo }: {
   fuente: FuenteModeracion; liveId: string; vendedor: string;
   /** Reserva que se pidió abrir desde un aviso. */
   pedido: string | null; alAtender(): void;
-  permisoPerdido(): void; focoAlternativo(): HTMLElement | null;
+  permisoPerdido(): void; pagoAutomatico(mensaje: string): void; focoAlternativo(): HTMLElement | null;
 }) {
   const [lista, setLista] = useState<HTMLButtonElement | null>(null);
   const [confirmacion, setConfirmacion] = useState<{ pago: PagoModeracion; abridor: HTMLElement } | null>(null);
@@ -98,6 +98,7 @@ export function PagosModerador({ fuente, liveId, vendedor, pedido, alAtender, pe
     setOcupado(true);
     const respuesta = await conLimite(fuente.confirmarPago(reserva.reserva_id)).catch(() => falloModeracion());
     if (!montado.current) return;
+    if (!respuesta.ok && respuesta.codigo === 'PAGO_AUTOMATICO') return pagoAutomatico(respuesta.error);
     setConfirmacion(null);
     if (respuesta.ok) setLista(null);
     setResultado({ pago: reserva, respuesta });

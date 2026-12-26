@@ -19,6 +19,7 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { ProductosModerador } from './productos';
 import { PagosModerador } from './pagos';
 import { useConsulta } from './use-consulta';
+import { usePagosActivos } from './use-pagos-activos';
 import { MensajeChat } from '../mensaje-chat';
 import styles from './moderadores.module.css';
 
@@ -65,6 +66,10 @@ function Final({ titulo, texto, children, foco, fuente }: {
 function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayuda | null; fuente: FuenteModeracion | null; mock: boolean }) {
   const leer = useCallback(() => fuente!.ayuda(liveId), [fuente, liveId]);
   const { datos, fallo, refrescar } = useConsulta(fuente ? leer : null, inicial);
+  const leerQr = useCallback(() => fuente!.pagosActivos(), [fuente]);
+  const [conQr, marcarConQr] = usePagosActivos(fuente ? leerQr : null, datos);
+  const qr = useRef(conQr);
+  qr.current = conQr;
   const [dialogo, setDialogo] = useState(false);
   // Lo que se pidió tocando un aviso, hasta que la sección que corresponde lo abre.
   const [pedido, setPedido] = useState<{ reserva: string } | 'lista' | null>(null);
@@ -84,7 +89,13 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const estado = estadoModerador(live?.estado ?? null, miembro);
   const puedeChat = estado === 'en_vivo' && miembro?.puede_chat && !fallo;
   const tieneProductos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_productos;
-  const tienePagos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_vendido;
+  // Mientras no se sabe si hay QR no se ofrece: no tiene que aparecer y desaparecer.
+  const tienePagos = (estado === 'en_vivo' || estado === 'espera') && miembro?.puede_vendido && conQr === false;
+  const sinTareas = (estado === 'en_vivo' || estado === 'espera') && conQr && miembro?.puede_vendido && !miembro.puede_chat && !miembro.puede_productos;
+  const pagoAutomatico = useCallback((mensaje: string) => {
+    marcarConQr();
+    setAviso(mensaje);
+  }, [marcarConQr]);
   const focoSala = useCallback(() => encabezado.current, []);
   const pagosPerdidos = useCallback(() => {
     setPagosDenegados(true);
@@ -114,7 +125,11 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
     anterior.current = nuevos;
     if (previo && previo.join() !== nuevos.join()) {
       const perdidos = previo.filter((p) => !nuevos.includes(p));
-      setAviso(perdidos.length ? `Ya no tenés permiso para: ${perdidos.join(', ')}.` : 'El vendedor cambió tus permisos.');
+      // Con QR ese permiso no existe para quien ayuda: no se avisa su cambio.
+      const cambios = [...perdidos, ...nuevos.filter((p) => !previo.includes(p))];
+      if (qr.current && cambios.every((p) => p === 'Marcar vendido')) return;
+      const visibles = perdidos.filter((p) => !qr.current || p !== 'Marcar vendido');
+      setAviso(visibles.length ? `Ya no tenés permiso para: ${visibles.join(', ')}.` : 'El vendedor cambió tus permisos.');
     }
   }, [miembro]);
   useEffect(() => { if (!puedeChat && chatTeniaFoco.current) encabezado.current?.focus(); }, [puedeChat]);
@@ -141,7 +156,7 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
 
   const vendedor = live.vendedor;
   function accionAviso(a: AvisoVisible) {
-    const pago = a.tipo !== 'cancelacion';
+    const pago = a.tipo === 'compra' || a.tipo === 'pago';
     if (pago ? !tienePagos || pagosDenegados : !tieneProductos || productosDenegados) return null;
     return { texto: pago ? 'Registrar el pago' : 'Ver la lista', ir: () => {
       if (!ocupado) setDialogo(false);
@@ -169,11 +184,15 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
       <header className={styles.pila}>
         <p className="eyebrow">{live.titulo}</p>
         <h1 ref={encabezado} tabIndex={-1}>Estás ayudando a {vendedor.split(' ')[0]}</h1>
-        <p className={styles.meta}>Tus permisos: {nombresPermisos({ ...miembro, puede_productos: Boolean(tieneProductos && !productosDenegados),
-          puede_vendido: Boolean(tienePagos && !pagosDenegados) }).join(' · ')}</p>
+        {!sinTareas && <p className={styles.meta}>Tus permisos: {nombresPermisos({ ...miembro, puede_productos: Boolean(tieneProductos && !productosDenegados),
+          puede_vendido: Boolean(tienePagos && !pagosDenegados) }).join(' · ')}</p>}
         <p role="status">{fallo ? 'No pudimos actualizar tus permisos. Reintentamos solos.' : dialogo ? '' : aviso}</p>
       </header>
-      {estado === 'espera' && <section className={styles.pila}>
+      {sinTareas && <section className={styles.pila}>
+        <h2 className={styles.subtitulo}>Por ahora no tenés tareas</h2>
+        <p>Las ventas se marcan solas cuando entra el pago. Si {vendedor.split(' ')[0]} te da otro permiso, aparece acá.</p>
+      </section>}
+      {estado === 'espera' && !sinTareas && <section className={styles.pila}>
         <h2 className={styles.subtitulo}>El live todavía no empezó</h2>
         <p>{tieneProductos && !productosDenegados ? 'Ya podés preparar productos.' : `Esperá a que ${vendedor.split(' ')[0]} empiece para ayudar.`}</p>
       </section>}
@@ -206,7 +225,7 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
         vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'}
         pideLista={pedido === 'lista'} alAtender={atendido} permisoPerdido={productosPerdidos} focoAlternativo={focoSala} />}
       {fuente && tienePagos && !pagosDenegados && <PagosModerador key={liveId} fuente={fuente} liveId={liveId} vendedor={vendedor}
-        pedido={pedido && pedido !== 'lista' ? pedido.reserva : null} alAtender={atendido} permisoPerdido={pagosPerdidos} focoAlternativo={focoSala} />}
+        pedido={pedido && pedido !== 'lista' ? pedido.reserva : null} alAtender={atendido} permisoPerdido={pagosPerdidos} pagoAutomatico={pagoAutomatico} focoAlternativo={focoSala} />}
     </div>
     {dialogo && <Hoja titulo="¿Dejar de ayudar?" etiquetaCerrar="Cerrar" onCerrar={() => { if (!ocupado) setDialogo(false); }}>
       <p>Vas a salir del live y dejar de ayudar a {vendedor}.</p>

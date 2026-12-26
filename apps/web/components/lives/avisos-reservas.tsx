@@ -27,7 +27,7 @@ function crearCaja() {
   return caja;
 }
 
-/** Carteles para quien vende o modera: compra, aviso de pago y cancelación. Al entrar no repite los viejos. */
+/** Carteles para quien vende o modera: compra, aviso de pago, pago con QR y cancelación. Al entrar no repite los viejos. */
 export function AvisosReservas({ columna, id, comoConfirmar, accion, fuente: fuenteDada }: Props) {
   const [avisos, setAvisos] = useState<AvisoVisible[]>([]);
   const [voz, setVoz] = useState('');
@@ -70,9 +70,9 @@ export function AvisosReservas({ columna, id, comoConfirmar, accion, fuente: fue
     // Sin carteles no queda un texto viejo para el lector de pantalla.
     if (!ultimo) setVoz('');
     if (!ultimo) return;
-    const { titulo, detalle } = textoAviso(ultimo, comoConfirmar);
+    const { titulo, detalle } = textoAviso(ultimo, comoConfirmar, columna === 'vendedor_id');
     setVoz(`${titulo}. ${detalle}`);
-  }, [comoConfirmar, ultimo]);
+  }, [columna, comoConfirmar, ultimo]);
 
   const hay = visibles.length > 0;
   useEffect(() => {
@@ -101,14 +101,14 @@ export function AvisosReservas({ columna, id, comoConfirmar, accion, fuente: fue
       <div ref={casa} className={styles.casa} />
       {caja && hay && createPortal(
         <ul className={styles.lista} aria-label="Avisos de compras">
-          {visibles.map((a) => <Cartel key={a.id} aviso={a} comoConfirmar={comoConfirmar} accion={accion?.(a) ?? null} cerrar={cerrar} />)}
+          {visibles.map((a) => <Cartel key={a.id} aviso={a} esVendedor={columna === 'vendedor_id'} comoConfirmar={comoConfirmar} accion={accion?.(a) ?? null} cerrar={cerrar} />)}
         </ul>, caja)}
     </>
   );
 }
 
-function Cartel({ aviso, comoConfirmar, accion, cerrar }: {
-  aviso: AvisoVisible; comoConfirmar: string; accion: AccionAviso | null; cerrar(id: string): void;
+function Cartel({ aviso, comoConfirmar, esVendedor, accion, cerrar }: {
+  aviso: AvisoVisible; comoConfirmar: string; esVendedor: boolean; accion: AccionAviso | null; cerrar(id: string): void;
 }) {
   const { id } = aviso;
   useEffect(() => {
@@ -122,7 +122,7 @@ function Cartel({ aviso, comoConfirmar, accion, cerrar }: {
     document.addEventListener('visibilitychange', contar);
     return () => { clearTimeout(espera); document.removeEventListener('visibilitychange', contar); };
   }, [cerrar, id]);
-  const { titulo, detalle } = textoAviso(aviso, comoConfirmar);
+  const { titulo, detalle } = textoAviso(aviso, comoConfirmar, esVendedor);
   const texto = <><b>{titulo}</b>{' '}<span className={styles.detalle}>{detalle}</span></>;
   return (
     <li className={`${styles.cartel} ${aviso.tipo === 'pago' ? styles.pago : ''}`}>

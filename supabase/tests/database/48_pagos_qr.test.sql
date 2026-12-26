@@ -148,7 +148,7 @@ select is(pg_temp.aviso('a'),'pagado','repetido responde igual');
 select is(array[pg_temp.pago('a'), pg_temp.reserva('r4822'), pg_temp.producto(4822)], array['pagado','pagada','vendido'], 'cierra la venta');
 select is(pg_temp.ordenes(4822),1,'una sola orden');
 select is((select estado::text || ':' || comision from public.ordenes where producto_id = pg_temp.uid(4822)),'pendiente_coordinacion:7.00','como al confirmar a mano: falta coordinar');
-select is((select count(*)::int from public.live_avisos where reserva_id = pg_temp.r('r4822') and tipo = 'venta'),1,'avisa la venta una vez');
+select is((select string_agg(tipo, ',' order by tipo) from public.live_avisos where reserva_id = pg_temp.r('r4822')),'compra,pago_qr','avisa una vez que pagó con QR');
 
 -- Soltar y vencer.
 set local role authenticated;
@@ -173,6 +173,8 @@ select is(pg_temp.ordenes(4824),1,'sin orden doble');
 reset role;
 select is((select estado::text || ':' || (comprador_nombre is not null) from public.live_productos where id = pg_temp.uid(4844)),
   'vendido:true','el ítem del live queda vendido con su comprador');
+select is((select count(*)::int from public.live_avisos where reserva_id in (pg_temp.r('r4823'), pg_temp.r('r4824')) and tipo = 'pago_qr'),
+  2,'el pago tardío que vende también avisa');
 
 -- Ya vendido a otra persona.
 set local role authenticated;
@@ -203,6 +205,10 @@ select pg_temp.qr('h','r4826');
 select pg_temp.simular('h');
 select pg_temp.como(4802);
 select is(pg_temp.simular('g'),'a_devolver','ya vendido a otra persona se devuelve');
+reset role;
+select is((select count(*)::int from public.live_avisos where reserva_id = pg_temp.r('r4826') and tipo = 'pago_qr'),
+  1,'un pago que se devuelve no avisa una venta');
+set local role authenticated;
 select is(pg_temp.simular('g'),'a_devolver','repetido responde igual');
 reset role;
 select is((select r.estado::text from public.pagos p join public.live_reservas r on r.id = p.live_reserva_id

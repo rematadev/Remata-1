@@ -14,12 +14,13 @@ export type FuenteAvisos = {
   suscribir(alCambiar: () => void): () => void;
 };
 
-export function textoAviso(aviso: AvisoVisible, comoConfirmar: string) {
+export function textoAviso(aviso: AvisoVisible, comoConfirmar: string, esVendedor = false) {
   const quien = aviso.comprador_nombre ?? 'Alguien';
   const precio = formatPrecioCentavos(Number(aviso.precio), aviso.moneda);
   switch (aviso.tipo) {
     case 'compra': return { titulo: `${quien} compró ${aviso.titulo}`, detalle: `${precio} · Falta que pague.` };
     case 'pago': return { titulo: `${quien} avisó que pagó ${aviso.titulo}`, detalle: `${precio} · ${comoConfirmar}` };
+    case 'pago_qr': return { titulo: `${quien} pagó ${aviso.titulo}`, detalle: `${precio} · Quedó vendido.${esVendedor ? ' Tu plata está asegurada.' : ''}` };
     case 'cancelacion': return { titulo: `${quien} ya no quiere ${aviso.titulo}`, detalle: `${precio} · Se canceló la reserva.` };
   }
 }

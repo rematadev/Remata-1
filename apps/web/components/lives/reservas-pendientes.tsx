@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import { contarReservasAbiertas } from '@/lib/lives/reservas-abiertas';
+import { pagosActivos } from '@/lib/pagos/queries';
 
 const ROLES = {
   vendedor: {
@@ -26,6 +27,10 @@ export async function ReservasPendientes({ userId, rol }: { userId: string; rol:
   const cantidad = await contarReservasAbiertas(userId, rol);
   if (cantidad === 0) return null;
   const textos = ROLES[rol];
+  // Con QR el vendedor no confirma nada: la venta se marca sola.
+  const detalle = rol === 'vendedor' && cantidad !== null && await pagosActivos()
+    ? 'Se marcan vendidas solas cuando entra el pago. Si no pagan a tiempo, el producto vuelve a estar en venta.'
+    : textos.detalle;
   return (
     <section
       aria-label="Reservas de lives"
@@ -36,7 +41,7 @@ export async function ReservasPendientes({ userId, rol }: { userId: string; rol:
       ) : (
         <div>
           <p className="text-sm font-bold text-remata-ink">{cantidad === 1 ? textos.una : textos.varias(cantidad)}</p>
-          <p className="text-sm text-remata-stone">{textos.detalle}</p>
+          <p className="text-sm text-remata-stone">{detalle}</p>
         </div>
       )}
       <Link href={textos.href} className="button-primary shrink-0 px-5">{textos.boton}</Link>

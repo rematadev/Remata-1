@@ -191,6 +191,15 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     return () => clearTimeout(espera);
   }, [estudio.reservas, reservaPedida]);
 
+  // Con QR nadie confirma: si se activó con la hoja abierta o pedida, se cierra y se explica.
+  const { conQr, marcarConQr } = estudio;
+  useEffect(() => {
+    if (!conQr || (!pago && !reservaPedida)) return;
+    setPago(null);
+    setReservaPedida(null);
+    setAviso('El pago se confirma solo cuando entra.');
+  }, [conQr, pago, reservaPedida]);
+
   // Cierre que no pidió esta pantalla: otro dispositivo o moderación.
   useEffect(() => {
     if (!habilitada) {
@@ -460,8 +469,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const confirmar = setPago;
   const cerrarPago = (r: ReservaVendedor) => setPago((actual) => (actual?.id === r.id ? null : actual));
   function accionAviso(a: AvisoVisible) {
-    if (a.tipo !== 'cancelacion') {
-      return { texto: 'Registrar el pago', ir: () => { setReservaPedida(a.reserva_id); void releer(); } };
+    if (a.tipo === 'compra' || a.tipo === 'pago') {
+      return conQr ? null : { texto: 'Registrar el pago', ir: () => { setReservaPedida(a.reserva_id); void releer(); } };
     }
     // Con una ventana abierta, la lista aparece al cerrarla.
     return alAireEnPantalla
@@ -472,8 +481,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     <>
       <p role="status" className={aviso ? styles.aviso : styles.sr}>{aviso}</p>
       {!listaVisible && avisoReservas}
-      <AvisoUrgente reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
-      <PorCobrar reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />
+      {!conQr && <AvisoUrgente reservas={estudio.reservas} ahora={ahora} onConfirmar={confirmar} />}
+      <PorCobrar reservas={estudio.reservas} ahora={ahora} conQr={conQr} onConfirmar={confirmar} />
     </>
   );
   const vista = (
@@ -526,7 +535,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         <h1>Tu live terminó</h1>
         <p role="status">{terminado.motivo}</p>
         {cobros}
-        {!estudio.reservas.length && <p>No quedan reservas por confirmar.</p>}
+        {!estudio.reservas.length && <p>No quedan reservas por {conQr ? 'cobrar' : 'confirmar'}.</p>}
         <div className={styles.dos}>
           <button
             type="button"
@@ -669,7 +678,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       {live && dialogo?.tipo === 'terminar' && <TerminarLive terminar={() => terminar(live.id)} onCerrar={() => setDialogo(null)} />}
       {live && dialogo?.tipo === 'descartar' && <DescartarLive descartar={() => descartar(live.id)} onCerrar={() => setDialogo(null)} />}
       {/* Al final: queda delante de cualquier otra ventana. */}
-      {pago && (
+      {pago && !conQr && (
         <ConfirmarPago
           key={pago.id}
           reserva={pago}
@@ -678,7 +687,14 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           vendida={live?.productos.find((p) => p.id === pago.liveProductoId)?.estado === 'vendido'}
           dudosa={dudosas.includes(pago.id)}
           onDuda={(id, hay) => setDudosas((lista) => [...lista.filter((x) => x !== id), ...(hay ? [id] : [])])}
-          confirmar={(id) => fuente.confirmarPago(id)}
+          confirmar={async (id) => {
+            const salida = await fuente.confirmarPago(id);
+            if (!salida.ok && salida.codigo === 'PAGO_AUTOMATICO') {
+              marcarConQr();
+              void releer();
+            }
+            return salida;
+          }}
           onVendido={(r) => {
             cerrarPago(r);
             setAviso(`Venta confirmada: ${r.titulo} para ${r.compradorNombre}.`);

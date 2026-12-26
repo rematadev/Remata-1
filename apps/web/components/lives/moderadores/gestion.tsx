@@ -6,13 +6,14 @@ import { conLimite } from '@/lib/lives/feed/con-limite';
 import type { AccionVendedor, Actividad, Gestion, Invitacion, Previa } from '@/lib/lives/moderadores/fuente';
 import { crearFuenteModeracion } from '@/lib/lives/moderadores/fuente';
 import { crearModeracionMock, VENDEDOR as VENDEDOR_MOCK } from '@/lib/lives/moderadores/mock';
-import { AVISO_VENDIDO, elegirParaVolver, enlaceInvitacion, enSegundaPersona, falloModeracion, limpiarUsuario, mensajeModeracion, nombresPermisos, PERMISOS, SIN_PERMISOS, type Permisos } from '@/lib/lives/moderadores/modelo';
+import { AVISO_VENDIDO, elegirParaVolver, enlaceInvitacion, enSegundaPersona, falloModeracion, limpiarUsuario, mensajeModeracion, nombresPermisos, PERMISOS, SIN_PERMISOS, sinMarcarVendido, type Permisos } from '@/lib/lives/moderadores/modelo';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useConsulta } from './use-consulta';
 import styles from './moderadores.module.css';
 
 const pri = `${styles.boton} ${styles.pri}`;
-const detalle = (permisos: Permisos) => nombresPermisos(permisos).join(' · ');
+const detalle = (permisos: Permisos, conQr: boolean | undefined) =>
+  nombresPermisos(conQr === false ? permisos : sinMarcarVendido(permisos)).join(' · ') || 'Sin tareas mientras se cobre con QR';
 
 export function useGestionModeradores(liveId: string | null, userId: string | null, habilitada: boolean) {
   const [fuente, setFuente] = useState<ReturnType<typeof crearFuenteModeracion> | null>(null);
@@ -22,7 +23,14 @@ export function useGestionModeradores(liveId: string | null, userId: string | nu
     if (cliente && userId) setFuente(crearFuenteModeracion(cliente, userId));
     else if (!cliente && process.env.NODE_ENV !== 'production') setFuente(crearModeracionMock(true));
   }, [habilitada, userId]);
-  const leer = useCallback(async () => fuente && liveId ? { id: liveId, dato: await fuente.gestion(liveId) } : null, [fuente, liveId]);
+  const qr = useRef<boolean | undefined>(undefined);
+  const leer = useCallback(async () => {
+    if (!fuente || !liveId) return null;
+    const [dato, activos] = await Promise.all([fuente.gestion(liveId), fuente.pagosActivos()]);
+    // Si la consulta falla queda lo último que se supo, o el modo de siempre.
+    qr.current = activos ?? qr.current ?? false;
+    return { id: liveId, dato, conQr: qr.current };
+  }, [fuente, liveId]);
   const { datos, fallo, refrescar } = useConsulta(fuente && liveId ? leer : null);
   useEffect(() => fuente && liveId ? fuente.suscribir(liveId, 'gestion', () => void refrescar()) : undefined, [fuente, liveId, refrescar]);
   const gestionar = async (a: AccionVendedor) => {
@@ -31,7 +39,8 @@ export function useGestionModeradores(liveId: string | null, userId: string | nu
     void refrescar();
     return r;
   };
-  return { datos: datos?.id === liveId ? datos?.dato ?? null : null, fallo, refrescar, gestionar };
+  const vigentes = datos?.id === liveId ? datos : null;
+  return { datos: vigentes?.dato ?? null, conQr: vigentes?.conQr, fallo, refrescar, gestionar };
 }
 
 const eventos: Record<string, string> = {
@@ -67,11 +76,12 @@ type Dialogo =
   | { tipo: 'anular'; nombre: string; id: string }
   | { tipo: 'compartir'; url: string };
 
-function FormPermisos({ inicial, conNota, conUsuario, boton, ocupado, guardar }: {
-  inicial: Permisos; conNota?: boolean; conUsuario?: boolean; boton: string; ocupado: boolean;
+function FormPermisos({ inicial, conQr, conNota, conUsuario, boton, ocupado, guardar }: {
+  inicial: Permisos; conQr: boolean | undefined; conNota?: boolean; conUsuario?: boolean; boton: string; ocupado: boolean;
   guardar(p: Permisos, nota: string, usuario: string): void;
 }) {
-  const [permisos, setPermisos] = useState(inicial);
+  const [elegidos, setPermisos] = useState(inicial);
+  const permisos = conQr === false ? elegidos : sinMarcarVendido(elegidos);
   const [nota, setNota] = useState('');
   const [usuario, setUsuario] = useState('');
   const usuarioRef = useRef<HTMLInputElement>(null);
@@ -93,7 +103,7 @@ function FormPermisos({ inicial, conNota, conUsuario, boton, ocupado, guardar }:
     <p className={styles.meta} id={`${id}-usuario`}>Es el que usa para entrar a Remata.</p></>}
     <fieldset className={`${styles.pila} ${styles.permisos}`} aria-describedby={`${id}-error`}>
       <legend>Permisos para este live</legend>
-      {PERMISOS.map((p, i) => <label className={styles.check} key={p.clave}>
+      {PERMISOS.filter((p) => conQr === false || p.clave !== 'puede_vendido').map((p, i) => <label className={styles.check} key={p.clave}>
         <input ref={i === 0 ? primer : undefined} type="checkbox" checked={permisos[p.clave]} onChange={(e) => {
           const elegido = e.target.checked;
           setPermisos((v) => ({ ...v, [p.clave]: elegido })); setError('');
@@ -127,7 +137,7 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
   const focoAlterno = () => cuerpo.current;
   const [abridorInterno, setAbridorInterno] = useState<HTMLElement | null>(null);
   const abrir = (d: Dialogo) => { setAbridorInterno(document.activeElement instanceof HTMLElement ? document.activeElement : null); setAviso(''); setDialogo(d); };
-  const { datos, fallo } = gestion;
+  const { datos, fallo, conQr } = gestion;
   const activos = datos?.miembros.filter((m) => !m.quitado_en) ?? [];
   const pendientes = datos?.invitaciones ?? [];
   const nombre = (id: string) => datos?.nombres[id] ?? datos?.previos.find((p) => p.usuario_id === id)?.nombre ?? 'Invitado';
@@ -187,7 +197,7 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
         <section className={styles.pila}>
           <header className={styles.encabezado}><h3 className={styles.subtitulo}>Te ayudan ahora</h3><span className={styles.cuenta}>{activos.length}</span></header>
           <ul className={styles.lista}>{activos.map((m) => <li className={`${styles.fila} ${styles.pila}`} key={m.id}>
-            <div><b>{nombre(m.usuario_id)}</b><p className={styles.meta}>{detalle(m)}</p></div>
+            <div><b>{nombre(m.usuario_id)}</b><p className={styles.meta}>{detalle(m, conQr)}</p></div>
             <div className={styles.acciones}>
               <button type="button" className={styles.boton} onClick={() => abrir({ tipo: 'permisos', nombre: nombre(m.usuario_id), permisos: m, usuario: m.usuario_id })}>Cambiar permisos<span className="sr-only"> de {nombre(m.usuario_id)}</span></button>
               <button type="button" className={styles.boton} onClick={() => abrir({ tipo: 'quitar', nombre: nombre(m.usuario_id), usuario: m.usuario_id })}>Quitar<span className="sr-only"> a {nombre(m.usuario_id)}</span></button>
@@ -197,7 +207,7 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
         <section className={styles.pila}>
           <h3 className={styles.subtitulo}>Invitaciones pendientes</h3>
           <ul className={styles.lista}>{pendientes.map((i) => <li className={`${styles.fila} ${styles.pila}`} key={i.id}>
-            <div><b>{nombreInv(i)}</b><p className={styles.meta}>{detalle(i)}</p></div>
+            <div><b>{nombreInv(i)}</b><p className={styles.meta}>{detalle(i, conQr)}</p></div>
             {i.destinatario_id && <p className={styles.meta}>Le aparece en Remata. Falta que acepte.</p>}
             <div className={styles.acciones}>
               {i.token && <button type="button" className={styles.boton} onClick={() => i.token && void copiar(url(i.token))}>Copiar enlace<span className="sr-only"> de {nombreInv(i)}</span></button>}
@@ -208,12 +218,12 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
         </section>
         <section className={styles.pila}>
           <h3 className={styles.subtitulo}>Invitar</h3><p className={styles.meta}>La invitación le aparece en Remata. No hace falta mandarle nada.</p>
-          <FormPermisos key={`usuario-${serie}`} inicial={SIN_PERMISOS} conUsuario boton="Mandar invitación" ocupado={ocupado}
+          <FormPermisos key={`usuario-${serie}`} inicial={SIN_PERMISOS} conQr={conQr} conUsuario boton="Mandar invitación" ocupado={ocupado}
             guardar={(permisos, _nota, usuario) => void invitar(usuario, permisos)} />
           {/* El aviso general queda arriba, fuera de la vista desde este formulario. */}
           <p role="status">{dialogo ? '' : invitado || aviso}</p>
           <button type="button" className={styles.boton} aria-expanded={conEnlace} onClick={() => setConEnlace((v) => !v)}>Invitar con un enlace</button>
-          {conEnlace && <FormPermisos key={serie} inicial={SIN_PERMISOS} conNota boton="Crear enlace" ocupado={ocupado} guardar={(permisos, nota) => void hacer({ tipo: 'crear', permisos, nota }, '')} />}
+          {conEnlace && <FormPermisos key={serie} inicial={SIN_PERMISOS} conQr={conQr} conNota boton="Crear enlace" ocupado={ocupado} guardar={(permisos, nota) => void hacer({ tipo: 'crear', permisos, nota }, '')} />}
           {conEnlace && enlace && <div className={`${styles.aviso} ${styles.pila}`}><h3 ref={enlaceRef} tabIndex={-1} className={styles.subtitulo}>Enlace listo</h3>
             <p>Sirve para una sola persona y solo para este live.</p>
             <div className={styles.acciones}>
@@ -223,9 +233,9 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
           </div>}
         </section>
         <section className={styles.pila}>
-          <h3 className={styles.subtitulo}>Ya te ayudaron</h3><p className={styles.meta}>Al volver a sumar a alguien, la invitación le aparece en Remata. Conserva los permisos de la última vez, salvo Marcar vendido.</p>
+          <h3 className={styles.subtitulo}>Ya te ayudaron</h3><p className={styles.meta}>Al volver a sumar a alguien, la invitación le aparece en Remata. Conserva los permisos de la última vez{conQr === false ? ', salvo Marcar vendido' : ''}.</p>
           <ul className={styles.lista}>{previos.map((p) => <li className={`${styles.fila} ${styles.encabezado}`} key={p.usuario_id}>
-            <div><b>{p.nombre ?? nombre(p.usuario_id)}</b><p className={styles.meta}>{detalle(p)}</p></div>
+            <div><b>{p.nombre ?? nombre(p.usuario_id)}</b><p className={styles.meta}>{detalle(p, conQr)}</p></div>
             <button type="button" className={styles.boton} disabled={ocupado} onClick={() => volverASumar(p)}>Volver a sumar<span className="sr-only"> a {p.nombre ?? nombre(p.usuario_id)}</span></button>
           </li>)}{datos && !previos.length && <li className={styles.meta}>No hay personas para volver a sumar.</li>}</ul>
         </section>
@@ -249,7 +259,7 @@ export function GestionModeradores({ gestion, userId, cerrar, abridor }: {
       {dialogo.tipo === 'quitar' ? <p>{dialogo.nombre} va a dejar de ayudar en este live.</p>
         : dialogo.tipo === 'anular' ? <p>Ya no se va a poder aceptar la invitación «{dialogo.nombre}».</p> : <p>{dialogo.nombre}</p>}
       <p role="status">{aviso}</p>
-      {'permisos' in dialogo && <FormPermisos inicial={dialogo.permisos} boton={dialogo.tipo === 'volver' ? 'Mandar invitación' : 'Guardar permisos'} ocupado={ocupado}
+      {'permisos' in dialogo && <FormPermisos inicial={dialogo.permisos} conQr={conQr} boton={dialogo.tipo === 'volver' ? 'Mandar invitación' : 'Guardar permisos'} ocupado={ocupado}
         guardar={(permisos) => void hacer({ ...dialogo, permisos }, dialogo.tipo === 'volver' ? `Le mandamos una invitación a ${dialogo.nombre}.` : 'Permisos guardados.')} />}
       {(dialogo.tipo === 'quitar' || dialogo.tipo === 'anular') && <>
         <button type="button" className={pri} disabled={ocupado} onClick={() => void hacer(dialogo, dialogo.tipo === 'quitar' ? `${dialogo.nombre} ya no ayuda en el live.` : 'Invitación anulada.')}>

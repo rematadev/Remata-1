@@ -12,6 +12,8 @@ export const PERMISOS = [
 ] as const;
 export const AVISO_VENDIDO = 'No se deshace. La plata llega a tu cuenta. Dáselo solo a quien pueda comprobar el pago.';
 export const nombresPermisos = (p: Permisos) => PERMISOS.filter(({ clave }) => p[clave]).map(({ nombre }) => nombre);
+/** Con el cobro con QR las ventas se marcan solas: ese permiso no se muestra ni se da. */
+export const sinMarcarVendido = <T extends Permisos>(p: T): T => ({ ...p, puede_vendido: false });
 export const elegirParaVolver = (p: Permisos) => p.puede_chat || p.puede_productos ? 'automatico' : 'manual';
 export const argsPermisos = (p: Permisos) => ({ p_chat: p.puede_chat, p_productos: p.puede_productos, p_vendido: p.puede_vendido });
 
@@ -71,6 +73,7 @@ const ERRORES: Record<string, string> = {
   RESERVA_NO_ENCONTRADA: 'No encontramos esta reserva o ya no tenés permiso para confirmarla.',
   RESERVA_VENCIDA: 'La reserva venció.',
   RESERVA_CERRADA: 'La reserva ya está cerrada.',
+  PAGO_AUTOMATICO: 'El pago se confirma solo cuando entra.',
   ESTADO_LIVE: 'Este live ya finalizó.',
   LIVE_NO_ENCONTRADO: 'No encontramos este live.',
   LIVE_NO_ACTIVO: 'El live no está al aire.',

@@ -12,7 +12,7 @@ async function montar(pagos: unknown[]) {
   const fuente = { listaPagos: vi.fn(async () => ({ ok: true, pagos })), suscribir: () => () => {} } as unknown as FuenteModeracion;
   const alAtender = vi.fn();
   const vista = (pedido: string | null) => (
-    <PagosModerador fuente={fuente} liveId="l1" vendedor="Valeria" pedido={pedido} alAtender={alAtender} permisoPerdido={nada} focoAlternativo={() => null} />
+    <PagosModerador fuente={fuente} liveId="l1" vendedor="Valeria" pedido={pedido} alAtender={alAtender} permisoPerdido={nada} pagoAutomatico={nada} focoAlternativo={() => null} />
   );
   const { rerender } = render(vista(null));
   await act(async () => {});

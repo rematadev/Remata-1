@@ -14,6 +14,8 @@ export type Datos = {
   /** No se pudo leer: los datos que se ven pueden estar viejos. */
   fallo: boolean;
   habilitada: boolean;
+  /** El cobro con QR está activo: las ventas se marcan solas. */
+  conQr: boolean;
   /** El live abierto, o el que se venía mirando aunque ya haya terminado. */
   live: Live | null;
   catalogo: ProductoCatalogo[];
@@ -23,7 +25,7 @@ export type Datos = {
   mensajes: Mensaje[];
 };
 
-const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, live: null, catalogo: [], reservas: [], vencidas: [], sinRecompra: [], mensajes: [] };
+const INICIAL: Datos = { cargando: true, fallo: false, habilitada: true, conQr: false, live: null, catalogo: [], reservas: [], vencidas: [], sinRecompra: [], mensajes: [] };
 
 export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
   const [datos, setDatos] = useState<Datos>(INICIAL);
@@ -41,8 +43,9 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
         return;
       }
       const id = seguido.current;
-      const [live, catalogo, abiertas, vencidas, mensajes] = await conLimite(
+      const [conQr, live, catalogo, abiertas, vencidas, mensajes] = await conLimite(
         Promise.all([
+          fuente.pagosActivos(),
           id ? fuente.obtener(id) : fuente.liveAbierto(),
           fuente.catalogo(),
           fuente.reservas(),
@@ -60,6 +63,7 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
         cargando: false,
         fallo: false,
         habilitada,
+        conQr: conQr ?? d.conQr,
         live: live ?? (d.live ? { ...d.live, estado: 'finalizado' } : null),
         catalogo,
         reservas: abiertas,
@@ -147,5 +151,7 @@ export function useEstudio(fuente: FuenteEstudio, reloj: Reloj) {
       ? { ...d, live: { ...d.live, productoMostradoId: id } } : d);
   }
 
-  return { ...datos, releer, olvidar, quitarVencida, confirmarPantalla };
+  const marcarConQr = useCallback(() => setDatos((d) => ({ ...d, conQr: true })), []);
+
+  return { ...datos, marcarConQr, releer, olvidar, quitarVencida, confirmarPantalla };
 }

@@ -8,6 +8,8 @@ export type OpcionesMock = {
   semilla?: Live;
   /** Cuánto tarda el comprador simulado en reservar y en avisar el pago. 0 lo apaga. */
   demoraMs?: number;
+  /** Muestra el cobro con QR activo. */
+  conQr?: boolean;
   moderacion?: { guardar(live: Live, chat: Mensaje[]): void; mensajes(id: string): Mensaje[]; observar(id: string, cambiar: () => void): () => void };
 };
 
@@ -37,7 +39,7 @@ const no = (codigo: string, error: string) => ({ ok: false as const, codigo, err
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
 
 /** Solo para desarrollo sin Supabase. Persiste para poder recargar en medio de un live. */
-export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, semilla }: OpcionesMock = {}): FuenteEstudio {
+export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, semilla, conQr = false }: OpcionesMock = {}): FuenteEstudio {
   let guardado = almacen?.getItem(CLAVE);
   let estado: Estado = guardado ? (JSON.parse(guardado) as Estado) : { live: semilla ?? null, reservas: [], vendidos: [], mensajes: [], serie: 0 };
   if (!guardado && semilla) {
@@ -157,6 +159,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
       estado.reservas.push(reserva);
       Object.assign(producto, { estado: 'reservado', venceEn, compradorNombre: 'Rodrigo G.' });
       avisar();
+      if (conQr) return;
       setTimeout(() => {
         const vigente = estado.reservas.find((r) => r.id === reserva.id);
         if (!vigente) return;
@@ -185,6 +188,9 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
   const fuente: FuenteEstudio = {
     async habilitada() {
       return true;
+    },
+    async pagosActivos() {
+      return conQr;
     },
     async liveAbierto() {
       return estado.live && estado.live.estado !== 'finalizado' ? copia(estado.live) : null;
@@ -363,6 +369,7 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
       return { ok: true };
     },
     async confirmarPago(reservaId) {
+      if (conQr) return no('PAGO_AUTOMATICO', 'El pago se confirma solo cuando entra.');
       const reserva = estado.reservas.find((r) => r.id === reservaId);
       if (!reserva) return no('RESERVA_CERRADA', 'La reserva ya está cerrada.');
       if (vencidas().includes(reserva)) {
