@@ -19,7 +19,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 ## Tareas, en orden
 
-- [ ] T1 · P1 · Base del cobro: configuración, `pagos`, crear el QR de una reserva y de una orden de subasta, acreditar, vencer, pago tardío; pgTAP
+- [x] T1 · P1 · Base del cobro: configuración, `pagos`, crear el QR de una reserva y de una orden de subasta, acreditar, vencer, pago tardío; pgTAP
 - [ ] T2 · P1 · Base de la retención: entrega con foto, "Recibí mi producto", liberación a las 24 horas, reclamo, versión del vendedor y resolución de Remata; pgTAP
 - [ ] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
 - [ ] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
@@ -40,8 +40,18 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - Con proveedor activo, `confirmar_pago_reserva` y `reportar_pago_reserva` se rechazan.
 - Cada quien lee solo los pagos en los que es comprador o vendedor. Las escrituras van por funciones.
 
+- La web tiene que listar columnas al leer `pagos`: `contenido_qr` y `referencia` no son legibles, y `select('*')` falla.
+
+## Pendientes que dejó T1
+
+- T2: pasar un pago de `a_devolver` a `devuelto`.
+- T4: avisarle al comprador que su pago tardío se devuelve.
+- T9: una venta por pago tardío no crea aviso en `live_avisos` ni actividad.
+- Empresa real: si Postgres corta la acreditación por un interbloqueo, reintentar. El vencimiento tiene que consultar antes el estado del QR (marcado en la migración).
+
 ## Propuesto por el agente, sin confirmar
 
+- Pago tardío con el producto otra vez en subasta y con pujas: hoy se lo queda quien pagó y la subasta se cancela, igual que en una compra a tiempo. Alternativa: devolverle el dinero si ya hay pujas.
 - Con la retención activa no se ofrece pago contra entrega: ese dinero no pasa por Remata y no se puede proteger.
 - La entrega la registra el vendedor con foto; el caso de Yango queda para cuando esté su integración.
 - En las subastas no hay plazo para pagar: hoy tampoco existe.
@@ -53,3 +63,4 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 ## Log
 
 - 2026-12-26: plan escrito.
+- 2026-12-26: T1 hecha (`20270107100000_pagos_qr.sql`, `48_pagos_qr.test.sql`). Suite completa desde base limpia: 48 archivos, 1531 pruebas. Aparte, 60 choques simultáneos en la base local (pago repetido, tardío, soltar, vencer, dos QR de una orden): nunca dos ventas.
