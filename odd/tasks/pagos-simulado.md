@@ -1,0 +1,55 @@
+# Pagos con QR y retención, con pago simulado
+
+Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-26). Reglas en `docs/pagos-retencion.md`; diseño aprobado en `design/pagos-retencion/`.
+
+## Pedido del usuario
+
+- P1: cobrar con QR y retener el dinero hasta confirmar la entrega, una sola vez para subastas y lives.
+- P2: el vendedor cobra con su QR. Si está a nombre de otra persona, Remata lo revisa con el carnet y una foto de ambas personas.
+- P3 (2026-12-26, sobre las pantallas y el borrado de fotos): "Está perfecto así". Las fotos de la revisión se borran siempre al decidir, también si se rechaza.
+
+## Cómo se arma
+
+- **Proveedor apagado por defecto.** `moderacion.pagos_config` guarda qué proveedor cobra. Sin proveedor, todo sigue como hoy: el vendedor confirma el pago del live a mano. Solo la base local lo pone en `simulado`.
+- **El simulado no puede cobrar en la base publicada.** La función que simula un pago exige que el proveedor sea `simulado`; ninguna migración lo prende.
+- **Un pago por intento de cobro** (`public.pagos`): pertenece a una reserva de live o a una orden de subasta, tiene identificador propio y monto y moneda copiados al crearlo.
+- **Un solo camino para acreditar**: `moderacion.acreditar_pago(...)`, que después usará también el aviso de la empresa real. Compara identificador, monto y moneda; repetido no hace nada.
+- La web habla con un adaptador, como `apps/web/lib/entrega/delivery`.
+- El dinero son estados: nada se mueve de verdad.
+
+## Tareas, en orden
+
+- [ ] T1 · P1 · Base del cobro: configuración, `pagos`, crear el QR de una reserva y de una orden de subasta, acreditar, vencer, pago tardío; pgTAP
+- [ ] T2 · P1 · Base de la retención: entrega con foto, "Recibí mi producto", liberación a las 24 horas, reclamo, versión del vendedor y resolución de Remata; pgTAP
+- [ ] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
+- [ ] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
+- [ ] T5 · P1 · Comprador: recibir, confirmar y reclamar (`02`)
+- [ ] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
+- [ ] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
+- [ ] T8 · P1, P2 · Panel de Remata (`05`)
+- [ ] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
+- [ ] T10 · Recorrido completo en Chrome con comprador, vendedor y Remata; documentación
+
+## Detalles de T1
+
+- Estados del pago: `pendiente`, `pagado`, `vencido`, `anulado`, `a_devolver`, `devuelto`.
+- Reserva de live: el QR vence con la reserva, y los 15 minutos corren desde que el QR está listo. Pagar cierra la venta igual que `confirmar_pago_reserva`: comparten una función interna, no se copia.
+- Orden de subasta: se paga en `pago_pendiente`, después de coordinar. Si el QR vence, el comprador pide otro; la orden no se pierde. Pagar la pasa a `pago_confirmado`.
+- Soltar una reserva anula su QR.
+- Pago tardío en un live: si el producto sigue libre, la venta es de quien pagó; si no, el pago queda `a_devolver`. En una subasta, un segundo pago de la misma orden queda `a_devolver`.
+- Con proveedor activo, `confirmar_pago_reserva` y `reportar_pago_reserva` se rechazan.
+- Cada quien lee solo los pagos en los que es comprador o vendedor. Las escrituras van por funciones.
+
+## Propuesto por el agente, sin confirmar
+
+- Con la retención activa no se ofrece pago contra entrega: ese dinero no pasa por Remata y no se puede proteger.
+- La entrega la registra el vendedor con foto; el caso de Yango queda para cuando esté su integración.
+- En las subastas no hay plazo para pagar: hoy tampoco existe.
+
+## Fuera de esta tarea
+
+Conectar una empresa real, publicar las migraciones, desplegar y notificar con la app cerrada.
+
+## Log
+
+- 2026-12-26: plan escrito.

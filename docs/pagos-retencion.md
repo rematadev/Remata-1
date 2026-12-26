@@ -1,6 +1,6 @@
 # Pagos con QR y retención
 
-Estado: **diseño aprobado en `design/pagos-retencion/`; nada construido** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
+Estado: **diseño aprobado en `design/pagos-retencion/`; pago simulado en curso en `odd/tasks/pagos-simulado.md`** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
 
 ## Idea
 
@@ -40,7 +40,7 @@ Reglas aprobadas por el usuario. Descartó pedirle al titular un código desde s
 5. Remata responde en 24 horas. Mientras tanto se puede vender, pero el dinero queda retenido. Si se rechaza, se explica el motivo y el vendedor carga otro QR: el dinero no se pierde.
 6. Cambiar el QR avisa al vendedor y el nuevo empieza a usarse a las 24 horas, por si le robaron la cuenta. Un QR de otra persona se revisa de nuevo.
 7. El titular puede pedirle a Remata que deje de usarse su QR.
-8. Las fotos son privadas: solo las ve quien revisa, queda registrado quién las abrió y se borran al terminar. Queda el resultado, quién lo aprobó y la fecha. Cuánto hay que guardar lo define el abogado.
+8. Las fotos son privadas: solo las ve quien revisa, queda registrado quién las abrió y se borran siempre al decidir, también si se rechaza: el vendedor las manda de nuevo. Queda el resultado, quién lo aprobó y la fecha. Cuánto hay que guardar lo define el abogado.
 
 ## Muchos lives a la vez (propuesta técnica)
 
@@ -113,5 +113,5 @@ Contarles las reglas a 5 o 10 personas que hoy venden por TikTok o Facebook: "¿
 ## Para retomar
 
 1. Completar las respuestas y elegir empresa.
-2. Aprobar el diseño de `design/pagos-retencion/`: comprador, vendedor y panel de Remata.
-3. Construir con un pago simulado, detrás de un adaptador como el de delivery, y después conectar la empresa. El diseño y el simulado no dependen de la elección.
+2. Terminar el pago simulado (`odd/tasks/pagos-simulado.md`).
+3. Conectar la empresa elegida, detrás del mismo adaptador. El diseño y el simulado no dependen de la elección.
