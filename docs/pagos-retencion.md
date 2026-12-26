@@ -1,6 +1,6 @@
 # Pagos con QR y retención
 
-Estado: **pendiente, nada construido** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
+Estado: **diseño para revisar en `design/pagos-retencion/`; nada construido** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
 
 ## Idea
 
@@ -46,8 +46,10 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 - Si la empresa elegida no puede pagarle a un QR: cambiar de empresa o pagar a mano escaneándolo.
 - Cómo se comprueba que el QR del vendedor es suyo, no tiene monto y vence a los 2 años, y con cuánta anticipación se le avisa para renovarlo.
 - Qué pasa con el permiso "Marcar vendido" de los moderadores, que deja de hacer falta.
-- Plazo de Remata para resolver un reclamo.
-- Quién registra la entrega y sube la foto, sobre todo si no va por Yango.
+- Plazo de Remata para resolver un reclamo. El diseño propone 48 horas, con 24 para que el vendedor cuente su versión.
+- Quién registra la entrega y sube la foto. El diseño propone que lo haga el vendedor; falta el caso de Yango.
+- Si "No me llegó" se acepta sin fotos, como propone el diseño: no hay nada que fotografiar.
+- Adónde se devuelve el dinero al comprador: a la cuenta desde la que pagó, si la empresa puede, o a un QR suyo.
 - Quién paga los costos de cobro, transferencia y devolución.
 - Qué se hace con el pago contra entrega, que hoy ofrece la pantalla de la orden: no pasa por la retención.
 - Qué exige Bolivia para retener dinero de otros: consultar con un abogado o contador.
@@ -70,7 +72,7 @@ Según sus páginas públicas, vistas el 2026-12-26. Ninguna muestra ahí precio
 > 2. ¿Avisan automáticamente a nuestro sistema cuando se paga, con el identificador del QR? ¿Cuánto demora? ¿También podemos consultar el estado de un QR?
 > 3. ¿Pueden retener el dinero hasta que confirmemos la entrega, o lo depositan en nuestra cuenta?
 > 4. ¿Podemos pagar por API a vendedores de distintos bancos y apps, descontando nuestra comisión?
-> 5. ¿Cómo se hacen las devoluciones y qué pasa si alguien paga un QR vencido?
+> 5. ¿Cómo se hacen las devoluciones? ¿Vuelven solas a la cuenta de quien pagó? ¿Qué pasa si alguien paga un QR vencido?
 > 6. ¿Cuánto cuesta cada cobro y cada transferencia? ¿Hay costo fijo o mínimo mensual?
 > 7. ¿Qué requisitos y contrato piden? ¿Tienen un entorno de prueba?
 > 8. Cuando confirmemos la entrega, ¿pueden transferirle automáticamente al vendedor, use el banco o la app que use? ¿Funciona también de noche, fines de semana y feriados? ¿Cuánto tarda en llegarle?
@@ -95,5 +97,5 @@ Contarles las reglas a 5 o 10 personas que hoy venden por TikTok o Facebook: "¿
 ## Para retomar
 
 1. Completar las respuestas y elegir empresa.
-2. Diseñar las pantallas: pago con QR, pago retenido, confirmar entrega, reclamo y QR del vendedor.
+2. Aprobar el diseño de `design/pagos-retencion/`: comprador, vendedor y panel de Remata.
 3. Construir con un pago simulado, detrás de un adaptador como el de delivery, y después conectar la empresa. El diseño y el simulado no dependen de la elección.

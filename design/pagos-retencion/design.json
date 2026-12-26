@@ -1,0 +1,11 @@
+{
+  "title": "Pago con QR y retención",
+  "brief": "Un solo recorrido para pagar con QR, retener el dinero hasta confirmar la entrega, resolver reclamos y pagarle al vendedor en su QR. Sirve para subastas y lives. Reglas en docs/pagos-retencion.md.",
+  "artboards": [
+    { "file": "01-comprador-pagar.html", "title": "Comprador · Pagar con QR", "tradeoff": "Pone el QR y “Guardar QR” primero, porque quien compra paga desde el mismo celular; la explicación queda más abajo.", "width": 390, "height": 844 },
+    { "file": "02-comprador-recibir.html", "title": "Comprador · Recibir y confirmar", "tradeoff": "Confirmar y reclamar tienen el mismo ancho y están juntos; confirmar pide un paso más porque no se deshace.", "width": 390, "height": 844 },
+    { "file": "03-vendedor-su-qr.html", "title": "Vendedor · Su QR para cobrar", "tradeoff": "Pide pocos datos y confía en que el vendedor declare el vencimiento, porque no siempre se puede leer del QR.", "width": 390, "height": 844 },
+    { "file": "04-vendedor-cobros.html", "title": "Vendedor · Mis cobros", "tradeoff": "Agrupa por lo que falta hacer, no por fecha; el desglose de la comisión se abre aparte.", "width": 390, "height": 844 },
+    { "file": "05-remata-panel.html", "title": "Remata · Panel de pagos", "tradeoff": "Muestra solo lo que necesita una decisión; los pagos normales quedan resumidos en números.", "width": 1280, "height": 800 }
+  ]
+}
