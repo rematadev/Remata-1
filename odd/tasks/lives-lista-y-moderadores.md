@@ -1,6 +1,6 @@
 # Lives: lista de productos y moderadores
 
-Estado: **en curso**, T7 hecha; de T8 falta la prueba en un teléfono (planificado el 2026-12-24). Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
+Estado: **hecha** en local el 2026-12-26 (planificado el 2026-12-24); falta publicarla, con autorización del usuario. Sigue a `odd/tasks/lives-venta.md`, en la rama `feat/lives-venta`.
 
 ## Pedido del usuario (textual)
 
@@ -36,7 +36,7 @@ La lista va primero porque sirve sin ayuda y el moderador de productos trabaja s
 - [x] T5 · P1 · Moderador de chat: invitación y pantalla propia con el video, escribir y ocultar mensajes
 - [x] T6 · P1 · Moderador de productos: agregar, quitar y modificar productos de la lista
 - [x] T7 · P4 · Marcar vendido por un moderador, según la respuesta a D1
-- [ ] T8 · todo · Recorrido completo con vendedor, moderadores y comprador; documentación (`docs/lives.md`, `CLAUDE.md`, `DECISIONS.md`)
+- [x] T8 · done · Recorrido completo con vendedor, moderadores y comprador; documentación (`docs/lives.md`, `CLAUDE.md`, `DECISIONS.md`)
 
 ## Decisiones del usuario
 
@@ -107,3 +107,4 @@ Las migraciones de lives en la base publicada, la cuenta de AWS y el despliegue 
 - 2026-12-25: el usuario pidió poder quitarle el bloqueo a quien tocó "Ya no lo quiero". El vendedor y los moderadores con "Productos" tienen "Dejar que vuelva a comprar"; sirve también si se venció el pago (`20270105100000_lives_volver_a_comprar.sql`, `46_lives_volver_a_comprar.test.sql`). Recorrido en Chrome con tres cuentas: el comprador lo ve en menos de 1 segundo. `test:web` 1334 pruebas; pgTAP 46 en verde.
 - 2026-12-25: el usuario pidió la foto de perfil. Se agrega, cambia y quita en `/perfil`, y se ve en la barra, en el live y en el chat (`20270106100000_foto_perfil.sql`, `47_foto_perfil.test.sql`). La prueba 91 de `39_lives_moderadores` ahora descarta las políticas atadas solo a `fotos-perfil`. Recorrido en Chrome con tres cuentas a 320, 390 y 1280 px. `test:web` 1342 pruebas; pgTAP 34 a 36, 39 y 47 en verde.
 - 2026-12-25: el usuario pidió que el chat identifique mejor al moderador: "ayuda" pasa a ser "Moderador" con un escudo, y "vende" pasa a "Vendedor" (`mensaje-chat.tsx`).
+- 2026-12-26: T8 cerrada. El usuario probó en su teléfono, pidió los cambios anotados arriba y dio el cierre; no detalló el resultado de cada punto (cámara, micrófono, fotos). Suite pgTAP completa desde una base limpia: 47 archivos, 1433 pruebas en verde, después de sumar `foto_perfil` a las columnas esperadas de `perfiles_publicos` en `03_usuarios_tiendas_rls` y `07_datos_cuenta`. `next build` en verde. Se quitó el enlace con el teléfono y se borró la base temporal. Para publicar faltan: video real con AWS, mostrar al comprador cómo pagar, y aplicar las migraciones desde `20261223100000` antes del deploy.

@@ -21,7 +21,7 @@ insert into public.tiendas (id, usuario_id, slug) values
 
 -- perfiles_publicos: public names, never telefono.
 select hasnt_column('public', 'perfiles_publicos', 'email', 'perfiles_publicos has no email column'); select is((select telefono from public.perfiles_publicos where id = '00000000-0000-0000-0000-0000000000a1'), null, 'perfiles_publicos hides telefono unless mostrar_telefono');
-select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor', 'telefono', 'ciudad', 'zona'], 'perfiles_publicos exposes only id, nombre_completo, es_vendedor, telefono (opt-in), ciudad, zona');
+select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor', 'telefono', 'ciudad', 'zona', 'foto_perfil'], 'perfiles_publicos exposes only id, nombre_completo, es_vendedor, telefono (opt-in), ciudad, zona, foto_perfil');
 
 set local role anon;
 select results_eq(

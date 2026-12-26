@@ -105,7 +105,7 @@ select is(
 
 -- perfiles_publicos: teléfono solo si mostrar_telefono; ciudad y zona; nunca email.
 select hasnt_column('public', 'perfiles_publicos', 'email', 'perfiles_publicos never has an email column');
-select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor', 'telefono', 'ciudad', 'zona'], 'perfiles_publicos columns');
+select columns_are('public', 'perfiles_publicos', array['id', 'nombre_completo', 'es_vendedor', 'telefono', 'ciudad', 'zona', 'foto_perfil'], 'perfiles_publicos columns');
 select is(has_table_privilege('anon', 'public.perfiles_publicos', 'select'), true, 'anon can read perfiles_publicos');
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
