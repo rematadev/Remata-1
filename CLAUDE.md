@@ -77,6 +77,7 @@ IVS_ACCESS_KEY_ID=            # SOLO servidor, con LIVE_VIDEO_PROVIDER=ivs
 IVS_SECRET_ACCESS_KEY=        # SOLO servidor, con LIVE_VIDEO_PROVIDER=ivs
 IVS_REGION=                   # default 'us-east-1'
 LIVES_LIMPIEZA_SECRET=        # SOLO servidor, 32+ caracteres: corta el video de los lives terminados
+PAGOS_LIMPIEZA_SECRET=        # SOLO servidor, 32+ caracteres: borra los carnets ya revisados y las fotos de órdenes sin usar
 ```
 
 ## Desarrollo local de la base (Supabase CLI + Docker)

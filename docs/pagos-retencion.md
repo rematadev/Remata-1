@@ -115,3 +115,19 @@ Contarles las reglas a 5 o 10 personas que hoy venden por TikTok o Facebook: "¿
 1. Completar las respuestas y elegir empresa.
 2. Terminar el pago simulado (`odd/tasks/pagos-simulado.md`).
 3. Conectar la empresa elegida, detrás del mismo adaptador. El diseño y el simulado no dependen de la elección.
+
+## Borrado automático de fotos privadas (para cuando se publique)
+
+Los carnets se borran apenas Remata decide, y las fotos de entrega o reclamo que se subieron y nunca se usaron, al día siguiente. La base avisa cada minuto a la web, solo si hay algo para borrar, y la web las borra (`POST /api/pagos/limpieza`).
+
+**Sin configurarlo, los carnets no se borran**: hay que hacerlo antes de aceptar un QR a nombre de otra persona.
+
+1. En Vercel: `PAGOS_LIMPIEZA_SECRET`, 32 caracteres o más, al azar. También usa `SUPABASE_SERVICE_ROLE_KEY`.
+2. En el SQL Editor, con la dirección pública de la app y el mismo secreto:
+
+   ```sql
+   select vault.create_secret('<dirección de la app>/api/pagos/limpieza', 'pagos_limpieza_url');
+   select vault.create_secret('<el mismo secreto>', 'pagos_limpieza_secret');
+   ```
+
+3. Comprobar que `net._http_response` tenga estado 200. Con 503, algo no se pudo borrar: el registro de la web dice qué parte, sin rutas ni nombres, y se reintenta solo.
