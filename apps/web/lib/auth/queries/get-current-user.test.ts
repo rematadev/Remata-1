@@ -49,6 +49,7 @@ const USUARIO: Fila = {
 	ciudad: null,
 	zona: null,
 	mostrar_telefono: false,
+	foto_perfil: "a.jpg",
 };
 
 afterEach(() => {
@@ -75,6 +76,7 @@ describe("getCurrentUser", () => {
 			ciudad: null,
 			zona: null,
 			mostrarTelefono: false,
+			fotoPerfil: "a.jpg",
 			storeSlug: "diego-shop",
 		});
 	});

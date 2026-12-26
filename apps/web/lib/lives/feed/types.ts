@@ -26,6 +26,7 @@ export type Live = {
   id: string;
   vendedorId: string;
   vendedorNombre: string;
+  vendedorFoto?: string | null;
   zona: string | null;
   titulo: string;
   estado: EstadoLive;
@@ -43,6 +44,7 @@ export type Mensaje = {
   esVendedor: boolean;
   esModerador?: boolean;
   autorNombre: string;
+  autorFoto?: string | null;
   texto: string;
   creadoEn: string;
 };

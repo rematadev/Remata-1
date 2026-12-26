@@ -15,6 +15,7 @@ import { estadoItem, subastaCerrada } from './estado-item';
 import { PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
 import { Video } from './video';
+import { FotoPerfil } from '@/components/ui/foto-perfil';
 import { iniciales } from '../mensaje-chat';
 import styles from './lives-feed.module.css';
 
@@ -99,7 +100,7 @@ export function LiveSlide(props: SlideProps) {
       <div className={styles.sombra} />
 
       <header className={styles.top}>
-        <span className={styles.avatar} aria-hidden="true">{iniciales(live.vendedorNombre)}</span>
+        <span className={styles.avatar} aria-hidden="true"><FotoPerfil ruta={live.vendedorFoto}>{iniciales(live.vendedorNombre)}</FotoPerfil></span>
         <div className={styles.quien}>
           <h2>{live.vendedorNombre}</h2>
           {live.zona && <p>{live.zona}</p>}

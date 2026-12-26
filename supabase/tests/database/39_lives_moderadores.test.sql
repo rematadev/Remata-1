@@ -203,7 +203,10 @@ select is(pg_temp.rpc($q$with u as (update storage.objects set metadata='{"pisad
 -- las vías permisivas de RLS, incluidas las políticas ALL, PUBLIC y roles heredados.
 select ok((select relrowsecurity from pg_class where oid='storage.objects'::regclass),'Storage aplica RLS a fotos-productos');
 select is((select count(*) from pg_policy p where p.polrelid='storage.objects'::regclass and p.polpermissive
-  and p.polcmd in ('*','d','w') and exists (
+  and p.polcmd in ('*','d','w')
+  -- Las fotos de perfil sí las borra su dueño: una política atada a ese bucket no alcanza a este.
+  and coalesce(pg_get_expr(p.polqual, p.polrelid), '') not like '((bucket_id = ''fotos-perfil''::text) AND %'
+  and exists (
     select from unnest(p.polroles) r(rol) cross join (values ('anon'), ('authenticated')) cliente(nombre)
     where case when r.rol=0 then true else pg_has_role(cliente.nombre, r.rol, 'USAGE') end
   )),0::bigint,'ninguna política UPDATE, DELETE o ALL permite al cliente sobrescribir o borrar en fotos-productos');

@@ -241,12 +241,12 @@ export function crearFuenteModeracion(cliente: SupabasePublicClient, usuario: st
       const [personas, chat] = await Promise.all([
         nombres([f.vendedor_id]),
         f.estado === 'en_vivo' && miembro.puede_chat
-          ? db.from('live_mensajes').select('id, autor_nombre, texto, es_vendedor, es_moderador, created_at').eq('live_id', id)
+          ? db.from('live_mensajes').select('id, autor_nombre, autor_foto, texto, es_vendedor, es_moderador, created_at').eq('live_id', id)
             .order('created_at', { ascending: false }).limit(50) : null,
       ]);
       if (chat?.error) throw Error('No pudimos leer el chat.');
       return { miembro, live: { id, estado: f.estado, titulo: f.titulo, vendedor: personas[f.vendedor_id] ?? 'el vendedor', playback: f.playback_url },
-        mensajes: (chat?.data ?? []).reverse().map((m) => ({ id: m.id, autorNombre: m.autor_nombre, texto: m.texto,
+        mensajes: (chat?.data ?? []).reverse().map((m) => ({ id: m.id, autorNombre: m.autor_nombre, autorFoto: m.autor_foto, texto: m.texto,
           creadoEn: m.created_at, esVendedor: m.es_vendedor, esModerador: m.es_moderador })) };
     },
     suscribir(id, alcance, cambiar) {

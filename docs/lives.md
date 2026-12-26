@@ -105,6 +105,8 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 
 ## Avisos de compras
 
+La foto de perfil se elige en `/perfil` y se ve en la barra, junto al nombre del vendedor en el live y en el chat; sin foto quedan las iniciales. Se guarda recortada en cuadrado y sin datos de ubicación en el bucket público `fotos-perfil`, con un nombre al azar: la ruta no lleva el id de la cuenta porque el chat no revela quién es cada autor. `live_mensajes.autor_foto` sigue los cambios de `usuarios.foto_perfil`, y al cambiar o quitar la foto se borra el archivo anterior. Hasta 20 fotos por día. La web lee `foto_perfil` en cada sesión: la migración va antes que el deploy.
+
 Quien toca "Ya no lo quiero" o deja vencer el pago no puede reservar otra vez ese producto en ese live. El vendedor y los moderadores con "Productos" ven a esas personas en "No pueden volver a comprar" y las habilitan con "Dejar que vuelva a comprar" (`listar_sin_recompra_live`, `permitir_recompra_live`; marca `live_reservas.rehabilitada_en`). Quien compra recibe el aviso sin recargar. Si vuelve a soltarlo, queda bloqueado de nuevo.
 
 Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda un aviso en `live_avisos` (disparador `live_reservas_avisar`). Lo leen el vendedor y cualquier moderador activo mientras dure el live, sin importar sus permisos. No incluye teléfono ni id del comprador.

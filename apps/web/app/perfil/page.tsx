@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/queries/get-current-user";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
+import { FotoPerfil } from "@/components/ui/foto-perfil";
+import { CambiarFoto } from "./cambiar-foto";
 import { DatosCuentaSection } from "./datos-cuenta-section";
 import { SignOutButton } from "./sign-out-button";
 
@@ -38,7 +40,9 @@ export default async function PerfilPage() {
 				{/* Avatar + Info principal */}
 				<div className="flex items-center gap-5 rounded-2xl border border-remata-stone/10 bg-white p-5 shadow-[var(--shadow-card)]">
 					<div className="avatar-amber h-20 w-20 shrink-0 text-3xl font-bold">
-						{profile.fullName.charAt(0).toUpperCase()}
+						<FotoPerfil ruta={profile.fotoPerfil}>
+							{profile.fullName.charAt(0).toUpperCase()}
+						</FotoPerfil>
 					</div>
 					<div className="min-w-0 flex-1">
 						<p className="truncate text-xl font-bold text-remata-ink">
@@ -55,6 +59,7 @@ export default async function PerfilPage() {
 								🏪 @{profile.storeSlug}
 							</Link>
 						)}
+						<CambiarFoto usuarioId={user.id} actual={profile.fotoPerfil ?? null} />
 					</div>
 				</div>
 

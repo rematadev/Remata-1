@@ -13,6 +13,8 @@ export type UserProfile = {
   zona: string | null;
   /** Whether perfiles_publicos exposes the phone (S6). */
   mostrarTelefono: boolean;
+  /** Ruta en el bucket fotos-perfil; sin foto se ve la inicial. */
+  fotoPerfil?: string | null;
   /** Slug of the user's own store; null when they have none (a store is optional). */
   storeSlug: string | null;
 };

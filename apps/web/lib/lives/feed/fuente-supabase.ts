@@ -10,10 +10,10 @@ type Tablas = Database['public']['Tables'];
 type FilaLive = Tablas['lives']['Row'];
 type FilaItem = Tablas['live_productos']['Row'];
 // usuario_id no es legible: es dato privado.
-type FilaMensaje = { id: string; autor_nombre: string; texto: string; es_vendedor: boolean; es_moderador?: boolean; created_at: string };
+type FilaMensaje = { id: string; autor_nombre: string; autor_foto?: string | null; texto: string; es_vendedor: boolean; es_moderador?: boolean; created_at: string };
 type FilaReserva = Tablas['live_reservas']['Row'];
 type FilaProducto = { id: string; titulo: string; descripcion: string; fotos: string[] | null; condicion: CondicionProducto; estado: string };
-type FilaPerfil = { id: string; nombre_completo: string; zona: string | null };
+type FilaPerfil = { id: string; nombre_completo: string; zona: string | null; foto_perfil?: string | null };
 type FilaSubasta = {
   producto_id: string; precio_actual: number | string; total_pujas: number; estado: string; finaliza_en: string;
 };
@@ -88,6 +88,7 @@ const aMensaje = (f: FilaMensaje): Mensaje => ({
   esVendedor: f.es_vendedor,
   ...(f.es_moderador !== undefined ? { esModerador: f.es_moderador } : {}),
   autorNombre: f.autor_nombre,
+  ...(f.autor_foto ? { autorFoto: f.autor_foto } : {}),
   texto: f.texto,
   creadoEn: f.created_at,
 });
@@ -98,7 +99,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
 
   async function perfiles(ids: string[]) {
     const filas = ids.length
-      ? await leer<FilaPerfil>(cliente.from('perfiles_publicos').select('id, nombre_completo, zona').in('id', ids))
+      ? await leer<FilaPerfil>(cliente.from('perfiles_publicos').select('id, nombre_completo, zona, foto_perfil').in('id', ids))
       : [];
     return new Map(filas.map((f) => [f.id, f]));
   }
@@ -170,6 +171,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         id: live.id,
         vendedorId: live.vendedor_id,
         vendedorNombre: vendedor?.nombre_completo ?? 'Vendedor',
+        ...(vendedor?.foto_perfil ? { vendedorFoto: vendedor.foto_perfil } : {}),
         zona: vendedor?.zona ?? null,
         titulo: live.titulo,
         poster: propios.find((p) => p.id === live.producto_mostrado_id)?.foto ?? null,
@@ -285,7 +287,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       const filas = await leer<FilaMensaje>(
         cliente
           .from('live_mensajes')
-          .select('id, autor_nombre, texto, es_vendedor, es_moderador, created_at')
+          .select('id, autor_nombre, autor_foto, texto, es_vendedor, es_moderador, created_at')
           .eq('live_id', liveId)
           .order('created_at', { ascending: false })
           .limit(50),

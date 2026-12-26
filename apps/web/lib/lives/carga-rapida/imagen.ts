@@ -4,6 +4,7 @@ import { MAX_BYTES_FOTO } from './foto';
 export type FotoPreparada = { ok: true; foto: Blob } | { ok: false; error: string };
 
 const LADOS = [1600, 1200, 900];
+const LADO_PERFIL = 512;
 const CALIDADES = [0.85, 0.7, 0.55];
 const NO_SE_LEE = 'Tu navegador no puede leer esta foto. Probá con otra en JPG o PNG, o sacale una captura de pantalla.';
 const SIN_IMAGEN = 'La cámara todavía no muestra imagen. Esperá un segundo y volvé a capturar.';
@@ -11,6 +12,25 @@ const SIN_IMAGEN = 'La cámara todavía no muestra imagen. Esperá un segundo y 
 export function medidasDestino(ancho: number, alto: number, lado = LADOS[0]) {
   const escala = Math.min(1, lado / Math.max(ancho, alto));
   return { ancho: Math.max(1, Math.round(ancho * escala)), alto: Math.max(1, Math.round(alto * escala)) };
+}
+
+/** Recorte cuadrado del centro: para la foto de perfil. */
+export function recorteCentral(ancho: number, alto: number) {
+  const lado = Math.min(ancho, alto);
+  return { x: Math.round((ancho - lado) / 2), y: Math.round((alto - lado) / 2), lado };
+}
+
+async function codificarPerfil(imagen: HTMLImageElement): Promise<Blob | null> {
+  const { x, y, lado } = recorteCentral(imagen.naturalWidth, imagen.naturalHeight);
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = Math.min(LADO_PERFIL, lado);
+  const contexto = lienzo.getContext('2d');
+  if (!contexto) return null;
+  contexto.fillStyle = '#FFFFFF';
+  contexto.fillRect(0, 0, lienzo.width, lienzo.height);
+  contexto.drawImage(imagen, x, y, lado, lado, 0, 0, lienzo.width, lienzo.height);
+  const blob = await new Promise<Blob | null>((listo) => lienzo.toBlob(listo, 'image/jpeg', CALIDADES[0]));
+  return blob?.type === 'image/jpeg' ? blob : null;
 }
 
 async function codificar(fuente: CanvasImageSource, ancho: number, alto: number): Promise<Blob | null> {
@@ -35,7 +55,10 @@ async function codificar(fuente: CanvasImageSource, ancho: number, alto: number)
 }
 
 /** Un <img> aplica la orientación EXIF al dibujarlo y lee HEIC donde el navegador sabe hacerlo. */
-export async function prepararArchivo(archivo: Blob): Promise<FotoPreparada> {
+export const prepararArchivo = (archivo: Blob) => preparar(archivo, (i) => codificar(i, i.naturalWidth, i.naturalHeight));
+export const prepararPerfil = (archivo: Blob) => preparar(archivo, codificarPerfil);
+
+async function preparar(archivo: Blob, convertir: (imagen: HTMLImageElement) => Promise<Blob | null>): Promise<FotoPreparada> {
   const url = URL.createObjectURL(archivo);
   try {
     const imagen = new Image();
@@ -45,10 +68,10 @@ export async function prepararArchivo(archivo: Blob): Promise<FotoPreparada> {
       imagen.src = url;
     });
     const foto =
-      imagen.naturalWidth && imagen.naturalHeight ? await codificar(imagen, imagen.naturalWidth, imagen.naturalHeight) : null;
+      imagen.naturalWidth && imagen.naturalHeight ? await convertir(imagen) : null;
     return foto ? { ok: true, foto } : { ok: false, error: NO_SE_LEE };
   } catch (error) {
-    console.error('carga rápida: no se pudo leer la foto', error instanceof Error ? error.name : 'desconocido');
+    console.error('foto: no se pudo leer', error instanceof Error ? error.name : 'desconocido');
     return { ok: false, error: NO_SE_LEE };
   } finally {
     URL.revokeObjectURL(url);

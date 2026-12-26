@@ -128,7 +128,7 @@ describe('fuente Supabase', () => {
     const { cliente, columnas } = clienteFalso(FILAS);
     const mensajes = await fuenteDe(cliente).mensajes('l1');
     expect(mensajes.map((m) => [m.id, m.esVendedor])).toEqual([['m1', false], ['m2', true]]);
-    expect(columnas).toContain('live_mensajes: id, autor_nombre, texto, es_vendedor, es_moderador, created_at');
+    expect(columnas).toContain('live_mensajes: id, autor_nombre, autor_foto, texto, es_vendedor, es_moderador, created_at');
   });
 
   it('conserva la etiqueta de ayuda al cargar y recibir por Realtime, sin leer la identidad', async () => {

@@ -35,7 +35,7 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
 
   const { data: profile, error: profileError } = await db
     .from('usuarios')
-    .select('id, telefono, nombre_completo, nombre, apellido, email, ciudad, zona, mostrar_telefono')
+    .select('id, telefono, nombre_completo, nombre, apellido, email, ciudad, zona, mostrar_telefono, foto_perfil')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -82,6 +82,7 @@ export async function getCurrentUser(): Promise<CurrentUserLookup> {
             ciudad: profile.ciudad,
             zona: profile.zona,
             mostrarTelefono: profile.mostrar_telefono,
+            fotoPerfil: profile.foto_perfil,
             storeSlug
           }
         : null

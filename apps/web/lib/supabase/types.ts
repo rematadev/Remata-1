@@ -366,6 +366,8 @@ export type Database = {
           zona: string | null;
           /** Si true, perfiles_publicos expone el telefono. */
           mostrar_telefono: boolean;
+          /** Ruta en el bucket fotos-perfil. */
+          foto_perfil: string | null;
           /** Login con una contraseña que no cumple la regla: tiene que cambiarla. Solo service_role o marcar_contrasena_actualizada() lo cambian. */
           debe_cambiar_contrasena: boolean;
           created_at: string;
@@ -398,6 +400,7 @@ export type Database = {
           ciudad?: CiudadBolivia | null;
           zona?: string | null;
           mostrar_telefono?: boolean;
+          foto_perfil?: string | null;
           /** Solo service_role (el cliente no puede cambiarlo). */
           debe_cambiar_contrasena?: boolean;
           updated_at?: string;
@@ -668,6 +671,7 @@ export type Database = {
           live_id: string;
           usuario_id: string;
           autor_nombre: string;
+          autor_foto: string | null;
           texto: string;
           /** anon y authenticated no pueden leer usuario_id: usar es_vendedor. */
           es_vendedor: boolean;
@@ -806,6 +810,7 @@ export type Database = {
           telefono: string | null;
           ciudad: CiudadBolivia | null;
           zona: string | null;
+          foto_perfil: string | null;
         };
         Relationships: [];
       };
