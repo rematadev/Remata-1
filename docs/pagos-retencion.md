@@ -19,6 +19,7 @@ Pedidas o aceptadas por el usuario:
 5. El vendedor ve siempre cuánto va a recibir, con la comisión descontada, y la fecha máxima en que se libera.
 6. El vendedor cobra con **su QR**, no con datos bancarios: la mayoría de quienes venden usa apps como Yape o Yolo. El QR se crea **sin monto y con vencimiento de 2 años**.
 7. En los lives, el producto se marca vendido solo cuando entra el pago. Ni el vendedor ni el moderador lo confirman.
+8. Si un pago entra tarde y el producto sigue libre, se lo queda quien pagó. Si ya se vendió a otra persona, se le devuelve el dinero.
 
 Descartadas por el usuario:
 
@@ -27,7 +28,7 @@ Descartadas por el usuario:
 
 Mensaje para el vendedor: "El comprador ya pagó. Entregá tranquilo, tu plata está asegurada." Solo se puede decir que el dinero lo guarda una empresa si de verdad lo retiene ella, y con su permiso para usar el nombre y el logo.
 
-## Muchos lives a la vez (propuesta, sin confirmar)
+## Muchos lives a la vez (propuesta técnica)
 
 El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema cuando alguien toca "Comprar", sin intervención de nadie.
 
@@ -35,7 +36,7 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 2. El aviso de pago trae ese identificador. Se busca la reserva por él, nunca por monto o nombre: dos compras de Bs 100 en dos lives no se confunden.
 3. Se comprueba que el aviso venga de la empresa y que coincidan monto y moneda. Un aviso repetido no crea otra venta.
 4. Si el aviso no llega, el sistema consulta el estado del QR, y siempre lo hace antes de vencer la reserva.
-5. Si el pago entra tarde: el producto sigue libre, se vende a quien pagó; ya se vendió a otra persona, se devuelve el dinero.
+5. Si el pago entra tarde, se aplica la regla 8.
 6. Si la empresa no responde al crear el QR, se reintenta; si sigue fallando, se libera el producto y se avisa al comprador. Los 15 minutos corren desde que el QR está listo.
 7. Remata ve en un panel los QR creados, pagados, vencidos y con problemas, y recibe una alerta si la empresa deja de responder.
 
