@@ -15,6 +15,7 @@ import { estadoItem, subastaCerrada } from './estado-item';
 import { PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
 import { Video } from './video';
+import { iniciales } from '../mensaje-chat';
 import styles from './lives-feed.module.css';
 
 export type SlideProps = {
@@ -44,7 +45,6 @@ export type SlideProps = {
   onEnviar(texto: string): Promise<boolean>;
 };
 
-const iniciales = (nombre: string) => nombre.split(' ').slice(0, 2).map((p) => p.charAt(0)).join('').toUpperCase();
 
 export function LiveSlide(props: SlideProps) {
   const { live, activo, userId, ahora, reservas, conSonido } = props;

@@ -6,6 +6,8 @@ import type { EstadoEmision } from '@/lib/lives/estudio/emision';
 import type { Live, Mensaje } from '@/lib/lives/estudio/types';
 import { EscribirChat } from './escribir-chat';
 import type { Camara } from './use-camara';
+import { MensajeChat } from '../mensaje-chat';
+import mensaje from '../mensaje-chat.module.css';
 import styles from './estudio.module.css';
 
 type Props = {
@@ -80,12 +82,10 @@ export function EnVivo(props: Props) {
           </button>
         </div>
         {!chatOculto && visibles.length > 0 && (
-          <ul className={styles.chat} aria-label="Chat" tabIndex={0}>
+          <ul className={`${styles.chat} ${mensaje.sobreVideo}`} aria-label="Chat" tabIndex={0}>
             {[...visibles].reverse().map((m) => (
               <li key={m.id}>
-                <p>
-                  <b className={m.esVendedor ? styles.vende : undefined}>{m.esVendedor ? 'Vos' : m.autorNombre}{m.esModerador ? ' · ayuda' : ''}</b> {m.texto}
-                </p>
+                <MensajeChat mensaje={m} propio={m.esVendedor} />
                 <button type="button" className={styles.ocultar} aria-label={`Ocultar mensaje de ${m.autorNombre}`} onClick={() => props.onOcultar(m.id)}>
                   Ocultar
                 </button>

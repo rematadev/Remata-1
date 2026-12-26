@@ -11,8 +11,17 @@ import styles from './estudio.module.css';
 
 export const secundario = `${styles.btn} ${styles.sec}`;
 export const sinProductos = 'No quedan productos en la lista.';
+export const nadaParaMostrar = 'No queda otro producto para mostrar. Podés agregar más.';
 export const vendible = (p: ProductoLive, ahora: number) => p.estado === 'disponible' && !p.noDisponible &&
   (!p.subastaCierraEn || Date.parse(p.subastaCierraEn) > ahora) && (p.pujaMasAlta === null || p.precio > p.pujaMasAlta);
+
+/** El primer producto nuevo o, si ya salieron todos, el que toca repetir entre los que no se vendieron. */
+export function elegirSiguiente({ ahora, siguientes, yaPasaron }: ReturnType<typeof agruparProductosLive>, ahoraMs: number) {
+  const nuevo = siguientes.find((p) => vendible(p, ahoraMs));
+  if (nuevo) return { nuevo, repetido: undefined };
+  const repetidos = yaPasaron.filter((p) => vendible(p, ahoraMs)).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  return { nuevo, repetido: repetidos.find((p) => (p.orden ?? 0) > (ahora?.orden ?? 0)) ?? repetidos[0] };
+}
 
 type Controles = {
   onEditar(producto: ProductoLive): void;

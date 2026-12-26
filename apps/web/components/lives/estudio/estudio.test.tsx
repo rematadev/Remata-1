@@ -292,7 +292,7 @@ describe('en vivo', () => {
     await retomar();
     const campo = escribir('  Sí, entregamos ahí  ');
     fireEvent.submit(campo.closest('form')!);
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Chat' })).getByText(/Sí, entregamos ahí/)).toHaveTextContent('Vos'));
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Chat' })).getByText('Sí, entregamos ahí').closest('li')).toHaveTextContent('Vos'));
     expect(enviar).toHaveBeenCalledTimes(1);
     expect(enviar).toHaveBeenCalledWith(liveId, 'Sí, entregamos ahí');
     expect(campo).toHaveValue('');
@@ -521,6 +521,20 @@ describe('pase automático en el estudio', () => {
     expect(pasar).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Pasar al siguiente' }));
     await waitFor(() => expect(pasar).toHaveBeenCalledExactlyOnceWith(liveId, items[0].id));
+  });
+
+  it('sin productos nuevos, "Pasar al siguiente" repite el que no se vendió y no arma el pase automático', async () => {
+    const { fuente, liveId, items, reservar, pasar } = await productosEnVivo();
+    for (const item of items) await fuente.mostrar(liveId, item.id);
+    const mostrar = vi.spyOn(fuente, 'mostrar');
+    montar(fuente);
+    await retomar();
+    expect(screen.getByText(/ya salió y no se vendió/)).toHaveTextContent(`Sigue: ${items[0].titulo}`);
+    await act(async () => reservar(items.at(-1)!));
+    expect(screen.queryByRole('button', { name: 'Pasar ya' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pasar al siguiente' }));
+    await waitFor(() => expect(mostrar).toHaveBeenCalledExactlyOnceWith(liveId, items[0].id));
+    expect(pasar).not.toHaveBeenCalled();
   });
 
   it('si se reserva un producto que ya pasó, no cambia la pantalla', async () => {

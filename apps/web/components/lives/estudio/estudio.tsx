@@ -21,7 +21,7 @@ import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { ConfirmarPago } from './confirmar-pago';
 import { AgregarProducto, DescartarLive, EditarProducto, QuitarProducto, TerminarLive } from './dialogos';
 import { EnVivo } from './en-vivo';
-import { HojaLista, vendible } from './lista-productos';
+import { elegirSiguiente, HojaLista, vendible } from './lista-productos';
 import { AvisoPase, ProductosAlAire } from './productos-al-aire';
 import { AvisoUrgente, PorCobrar, Vencidas } from './por-cobrar';
 import { Preparar } from './preparar';
@@ -351,7 +351,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
 
   const ahora = reloj.ahora();
   const grupos = agruparProductosLive(live ?? { productos: [], productoMostradoId: null });
-  const siguiente = grupos.siguientes.find((p) => vendible(p, ahora));
+  // El pase automático solo usa productos nuevos; repetir uno lo decide quien vende.
+  const { nuevo: siguiente, repetido } = elegirSiguiente(grupos, ahora);
 
   async function pantalla(hacer: () => Promise<Resultado>): Promise<Resultado> {
     if (cambioPantalla.current || finEnCurso.current) return { ok: false, codigo: null, error: 'Esperá a que termine el cambio en pantalla.' };
@@ -517,8 +518,8 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         onTerminar={() => setDialogo({ tipo: 'terminar' })}
         onTransmitir={() => void transmitir(live.id)}
         productos={
-          <ProductosAlAire grupos={gruposVisibles} siguiente={siguiente?.titulo} {...listaControles}
-            onPasar={() => { if (pasar(live.productoMostradoId)) auto.cancelar(); }}
+          <ProductosAlAire grupos={gruposVisibles} siguiente={(siguiente ?? repetido)?.titulo} repite={Boolean(repetido)} {...listaControles}
+            onPasar={() => { if (repetido) void mostrar(repetido.id); else if (pasar(live.productoMostradoId)) auto.cancelar(); }}
             onOcultar={() => void mostrar(null)} onLista={setLista}
             onAgregar={() => setDialogo({ tipo: 'agregar', tituloLive: live.titulo })}
             onCargar={() => setDialogo({ tipo: 'carga', tituloLive: live.titulo })}

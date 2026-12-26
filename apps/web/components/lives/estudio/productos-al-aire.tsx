@@ -3,7 +3,7 @@
 import { ImagePlus, List, Plus, SkipForward } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
-import { AccionesProducto, estadoProducto, FichaProducto, secundario, sinProductos } from './lista-productos';
+import { AccionesProducto, estadoProducto, FichaProducto, nadaParaMostrar, secundario } from './lista-productos';
 import type { HojaLista } from './lista-productos';
 import { Foto } from './foto';
 import type { usePaseAutomatico } from './use-pase-automatico';
@@ -12,6 +12,8 @@ import styles from './estudio.module.css';
 type HojaListaProps = ComponentProps<typeof HojaLista>;
 type Props = Pick<HojaListaProps, 'grupos' | 'onEditar' | 'onQuitar' | 'cambiandoPantalla' | 'ahoraMs'> & {
   siguiente: string | undefined;
+  /** El siguiente ya salió antes: no quedan nuevos. */
+  repite: boolean;
   onPasar(): void;
   onOcultar(): void;
   onLista(boton: HTMLButtonElement): void;
@@ -29,7 +31,7 @@ export function AvisoPase({ ahora, auto, siguiente }: {
     <div className={`${styles.aviso} ${styles.bloque} ${styles.pase}`}>
       <p role="status">
         {ahora.compradorNombre ?? 'Un comprador'} reservó {ahora.titulo}.{' '}
-        {!siguiente ? 'No queda otro producto para mostrar.' : pase?.esperando ? 'El pase automático está en pausa.' : 'El siguiente entra en 5 segundos.'}
+        {!siguiente ? 'No quedan productos nuevos.' : pase?.esperando ? 'El pase automático está en pausa.' : 'El siguiente entra en 5 segundos.'}
       </p>
       {pase && !pase.esperando && <span className={styles.cuenta} aria-hidden="true">{pase.segundos} s</span>}
       {pase && (
@@ -44,7 +46,7 @@ export function AvisoPase({ ahora, auto, siguiente }: {
   );
 }
 
-export function ProductosAlAire({ grupos, siguiente, onPasar, onOcultar, onLista, onAgregar, onCargar, ...controles }: Props) {
+export function ProductosAlAire({ grupos, siguiente, repite, onPasar, onOcultar, onLista, onAgregar, onCargar, ...controles }: Props) {
   const { ahora, siguientes, yaPasaron } = grupos;
   const tira = [
     ...(ahora ? [{ p: ahora, lugar: 'En venta' }] : []),
@@ -65,7 +67,7 @@ export function ProductosAlAire({ grupos, siguiente, onPasar, onOcultar, onLista
           </>
         ) : <p className={styles.meta}>No estás mostrando ningún producto.</p>}
         <div className={styles.sigue}>
-          {siguiente ? <p><span className={styles.meta}>Sigue: </span><b>{siguiente}</b></p> : <b>{sinProductos}</b>}
+          {siguiente ? <p><span className={styles.meta}>Sigue: </span><b>{siguiente}</b>{repite && ' (ya salió y no se vendió)'}</p> : <b>{nadaParaMostrar}</b>}
           <div className={styles.dos}>
             <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled={!siguiente || controles.cambiandoPantalla}
               onClick={() => { if (siguiente && !controles.cambiandoPantalla) onPasar(); }}>

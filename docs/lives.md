@@ -36,7 +36,7 @@ El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se 
 - Se invita **por nombre de usuario**, sin mandar nada: a la persona le aparece una franja en cualquier página de Remata (se revisa cada 10 segundos) y, revisando cada 5, en `/lives`, en `/lives/ayudar` y en la pantalla de un live donde ya no ayuda. Desde ahí acepta y vuelve a entrar cuando quiera; a `/lives/ayudar` también se llega desde el perfil.
 - Quien rechaza no puede ser invitado otra vez por usuario a ese live; le queda el enlace.
 - También se puede invitar con un enlace para una sola persona, que deja de servir al aceptarlo, anularlo o terminar el live. A quien ya ayudó se lo vuelve a sumar con un toque.
-- Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. En la pantalla del moderador el botón "Pasar al siguiente" está siempre a la vista: sin productos nuevos, recorre los que ya salieron y no se vendieron; si no queda ninguno, se apaga y lo explica. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
+- Qué sale en pantalla lo deciden el vendedor y quien tenga el permiso **Productos**: puede pasar al siguiente o elegir uno. En las dos pantallas "Pasar al siguiente" está siempre a la vista: sin productos nuevos, recorre los que ya salieron y no se vendieron; si no queda ninguno, se apaga y lo explica. El pase automático usa solo productos nuevos. Frenar o adelantar el pase automático sigue siendo del vendedor. Las publicaciones, las ventas y la comisión quedan a su nombre.
 - Quien modera no puede comprar en ese live. Al confirmar pagos ve producto, precio y nombre corto del comprador, nunca su teléfono ni la orden.
 - El vendedor cambia permisos o quita a alguien con efecto inmediato, y ve quién hizo cada cambio en "Actividad reciente". Terminado el live, solo él puede confirmar los pagos pendientes.
 
@@ -79,7 +79,7 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva.
 2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
 3. **Vercel**: cargar las variables de arriba.
-4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20270101100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
+4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20270103100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
 5. **Corte automático del video y limpieza diaria de fotos**: en el SQL Editor, con la dirección pública de la app y el mismo secreto de `LIVES_LIMPIEZA_SECRET`:
 
    ```sql

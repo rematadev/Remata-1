@@ -25,7 +25,7 @@
 .app .feed:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 6px var(--color-remata-ink); }
 .live { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; color: var(--color-remata-white); }
 .escena { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sombra { position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(15, 23, 42, 0.88) 70%); }
+.sombra { position: absolute; inset: 32% 0 0; background: linear-gradient(transparent, rgba(15, 23, 42, 0.62) 28%, rgba(15, 23, 42, 0.88) 75%); }
 .estadoVideo { position: absolute; z-index: 1; inset: 28% 3.75rem auto; display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
 .estadoVideo p { padding: 0.5rem 0.9rem; border-radius: 0.9rem; background: var(--velo); }
 .final { font-size: 1.35rem; font-weight: 700; }
@@ -43,10 +43,8 @@
 .pie { position: absolute; z-index: 2; inset: calc(env(safe-area-inset-top) + 21rem) 0 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.6rem; pointer-events: none; overflow: hidden; padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.85rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)); }
 .pie > * { flex: none; pointer-events: auto; }
 .pie > .chat { flex: 0 1 auto; min-height: 2rem; }
-.chat { display: grid; align-content: start; gap: 0.35rem; max-width: 80%; max-height: min(9.5rem, 18dvh); margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
-.chat li { justify-self: start; min-width: 0; padding: 0.35rem 0.75rem; border-radius: 0.9rem; background: var(--velo); font-size: 0.95rem; overflow-wrap: anywhere; }
-.chat b { display: inline-block; margin-right: 0.15rem; padding: 0 0.5rem; border-radius: 9999px; background: var(--color-remata-surface-ice); color: var(--color-remata-ink); font-size: 0.875rem; font-weight: 700; }
-.chat b.vende { background: var(--color-remata-accent); color: var(--color-remata-white); }
+.chat { display: grid; align-content: start; gap: 0.6rem; max-width: 85%; max-height: min(15rem, 28dvh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.chat li { min-width: 0; }
 .toast { padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 600; }
 .enlace { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem; font-weight: 750; text-decoration: underline; }
 .prod { display: grid; gap: 0.4rem; min-width: 0; padding: 0.7rem 0.75rem; border-radius: 1.25rem; background: var(--color-remata-white); color: var(--color-remata-ink); box-shadow: var(--shadow-card); }
@@ -123,7 +121,7 @@ p.ingresar { padding: 0.6rem 0.9rem; border-radius: 9999px; text-align: center; 
   .prod .precio { font-size: 1.15rem; }
 }
 @media (max-height: 640px) {
-  .chat { max-height: 4.5rem; }
+  .chat { max-height: 7.5rem; }
 }
 /* En pantallas bajas los controles van en fila para dejarle alto al pie. */
 @media (max-height: 700px) {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImagePlus, Plus, SkipForward } from 'lucide-react';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { AgregarProducto, EditarProducto, QuitarProducto } from '@/components/lives/estudio/dialogos';
-import { bloqueoEnPantalla, bloqueoProductoModerado, estadoProducto, FichaProducto, HojaLista, vendible } from '@/components/lives/estudio/lista-productos';
+import { bloqueoEnPantalla, bloqueoProductoModerado, estadoProducto, elegirSiguiente, FichaProducto, HojaLista, nadaParaMostrar } from '@/components/lives/estudio/lista-productos';
 import { useOrdenDeLista } from '@/components/lives/estudio/use-orden-de-lista';
 import { crearServicios } from '@/lib/lives/carga-rapida/servicios';
 import { conLimite } from '@/lib/lives/feed/con-limite';
@@ -111,10 +111,7 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
     if (!r.ok) setAviso(r.error);
     return r.ok;
   }
-  const nuevo = grupos.siguientes.find((p) => vendible(p, ahoraMs));
-  // Sin nuevos, se recorren en el orden de la lista los que ya salieron y siguen sin venderse.
-  const repetidos = nuevo ? [] : grupos.yaPasaron.filter((p) => vendible(p, ahoraMs)).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
-  const repetido = repetidos.find((p) => (p.orden ?? 0) > (grupos.ahora?.orden ?? 0)) ?? repetidos[0];
+  const { nuevo, repetido } = elegirSiguiente(grupos, ahoraMs);
   const sigue = nuevo ?? repetido;
   const pasar = () => void (nuevo || !repetido
     ? pantalla({ tipo: 'pasar', desde: datos.productoMostradoId }, 'Cambió el producto en pantalla.')
@@ -134,8 +131,7 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
         {grupos.ahora ? <FichaProducto producto={grupos.ahora} estado={estadoProducto(grupos.ahora, 'En venta', ahoraMs)} /> :
           <p className={styles.meta}>No hay ningún producto en pantalla.</p>}
         {alAire && <>
-          <p className={styles.meta}>{sigue ? <>Sigue: <b>{sigue.titulo}</b>{!nuevo && ' (ya salió y no se vendió)'}</> :
-            'No queda otro producto para mostrar. Podés agregar más.'}</p>
+          <p className={styles.meta}>{sigue ? <>Sigue: <b>{sigue.titulo}</b>{!nuevo && ' (ya salió y no se vendió)'}</> : nadaParaMostrar}</p>
           <button className={`${styles.boton} ${styles.pri}`} type="button" disabled={!sigue || cambiandoPantalla} onClick={pasar}>
             <SkipForward size={18} aria-hidden="true" /> Pasar al siguiente</button>
         </>}

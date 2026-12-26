@@ -5,6 +5,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import type { Live, Mensaje } from '@/lib/lives/feed/types';
+import { MensajeChat } from '../mensaje-chat';
+import mensaje from '../mensaje-chat.module.css';
 import styles from './lives-feed.module.css';
 
 export function ListaChat({ live, mensajes, propios, activo }: { live: Live; mensajes: Mensaje[]; propios: string[]; activo: boolean }) {
@@ -41,7 +43,7 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
   return (
     <ul
       ref={lista}
-      className={styles.chat}
+      className={`${styles.chat} ${mensaje.sobreVideo}`}
       aria-label="Chat"
       tabIndex={activo && visibles.length > 0 ? 0 : -1}
       onScroll={(e) => {
@@ -51,11 +53,7 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
     >
       {visibles.map((m) => (
         <li key={m.id}>
-          <b className={m.esVendedor ? styles.vende : undefined}>
-            {propios.includes(m.id) ? 'Vos' : m.autorNombre}
-            {m.esVendedor ? ' · vende' : m.esModerador ? ' · ayuda' : ''}
-          </b>{' '}
-          <span>{m.texto}</span>
+          <MensajeChat mensaje={m} propio={propios.includes(m.id)} />
         </li>
       ))}
     </ul>

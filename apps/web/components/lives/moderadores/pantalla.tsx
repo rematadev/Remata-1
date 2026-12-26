@@ -18,6 +18,7 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { ProductosModerador } from './productos';
 import { PagosModerador } from './pagos';
 import { useConsulta } from './use-consulta';
+import { MensajeChat } from '../mensaje-chat';
 import styles from './moderadores.module.css';
 
 const pri = `${styles.boton} ${styles.pri}`;
@@ -170,7 +171,7 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
           const lista = e.currentTarget;
           seguir.current = lista.scrollHeight - lista.clientHeight - lista.scrollTop < 25;
         }}>
-          {mensajes.map((m) => <li key={m.id}><p><b>{m.autorNombre}{m.esModerador ? ' · ayuda' : m.esVendedor ? ' · vende' : ''}</b> {m.texto}</p>
+          {mensajes.map((m) => <li key={m.id}><MensajeChat mensaje={m} />
             {!m.esVendedor && <button className={styles.boton} type="button" aria-label={`Ocultar mensaje de ${m.autorNombre}`} onClick={async () => {
               if (!fuente) return;
               const r = await conLimite(fuente.ocultar(liveId, m.id)).catch(() => falloModeracion());
