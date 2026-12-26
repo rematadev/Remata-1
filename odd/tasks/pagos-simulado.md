@@ -21,7 +21,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 - [x] T1 · P1 · Base del cobro: configuración, `pagos`, crear el QR de una reserva y de una orden de subasta, acreditar, vencer, pago tardío; pgTAP
 - [x] T2 · P1 · Base de la retención: entrega con foto, "Recibí mi producto", liberación a las 24 horas, reclamo, versión del vendedor y resolución de Remata; pgTAP
-- [ ] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
+- [x] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
 - [ ] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
 - [ ] T5 · P1 · Comprador: recibir, confirmar y reclamar (`02`)
 - [ ] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
@@ -58,10 +58,25 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 ## Pendientes que dejó T2
 
-- T3: antes de enviar el dinero, revisar que el vendedor no esté suspendido.
-- T5: probar la subida de fotos por la API de Storage; las pruebas insertan directo en la tabla.
 - T5 o T8: tarea que borra las fotos sin usar (`evidencia_huerfana` ya las lista).
 - Al devolver, el producto queda fuera de venta: falta decidir cómo lo vuelve a publicar el vendedor.
+
+## Detalles de T3
+
+- `public.qr_vendedor`: `faltan_fotos`, `en_revision`, `aprobado`, `rechazado`, `cancelado`, `dado_de_baja`. Hay que listar columnas: `contenido` no es legible.
+- Vendedor: `cargar_qr_cobro`, `enviar_fotos_qr` (seis rutas en orden: vendedor y después titular; frente, dorso, con carnet), `cancelar_qr_cobro`, `mi_qr_cobro`.
+- Remata: `qr_por_comprobar`, `abrir_foto_qr`, `aprobar_qr_cobro`, `rechazar_qr_cobro`, `dar_de_baja_qr_cobro`. No se aprueba un QR ajeno sin haber abierto las seis fotos actuales (`FALTA_VER_FOTOS`).
+- Buckets privados `qr-cobro` (2 MB) y `revision-qr` (5 MB), ruta `<uid>/<uuid>.jpg`, solo JPG.
+- Todo QR nuevo espera la comprobación antes del primer pago, también el propio. Un cambio rige 24 horas después de aprobarse; si no hay otro sirviendo, al aprobarse.
+- Del carnet del titular queda solo una huella HMAC.
+
+## Pendientes que dejó T3
+
+- T6: avisar en la web que hubo un cambio de QR, con la opción de cancelarlo. La pantalla "Listo para cobrar" tiene que decir que falta comprobar el nombre.
+- T8: volver a leer la imagen del QR y compararla con `contenido`; abrir las fotos con `download()`, nunca con una URL firmada; mostrar los cobros `por_pagar` que esperan un QR; el titular repetido se sabe recién al aprobar.
+- T8: tarea del servidor que borra fotos (`fotos_qr_para_borrar`, después `confirmar_fotos_qr_borradas`), junto con `evidencia_huerfana`. "Ya borramos las fotos" se muestra solo si `fotos_borradas` es verdadero.
+- Antes de publicar: revisar que Postgres no registre los parámetros de `aprobar_qr_cobro`, que llevan el número de carnet.
+- Las imágenes de QR reemplazadas no se borran.
 
 ## Propuesto por el agente, sin confirmar
 
@@ -81,3 +96,4 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 - 2026-12-26: plan escrito.
 - 2026-12-26: T1 hecha (`20270107100000_pagos_qr.sql`, `48_pagos_qr.test.sql`). Suite completa desde base limpia: 48 archivos, 1531 pruebas. Aparte, 60 choques simultáneos en la base local (pago repetido, tardío, soltar, vencer, dos QR de una orden): nunca dos ventas.
 - 2026-12-26: T2 hecha (`20270108100000_pagos_retencion.sql`, `49_pagos_retencion.test.sql`). Suite completa desde base limpia: 49 archivos, 1760 pruebas. Aparte, 50 choques simultáneos (reclamo contra liberación en el límite, reclamar y confirmar, dos decisiones opuestas, confirmar contra devolver, entrega repetida): ningún estado contradictorio.
+- 2026-12-26: T3 hecha (`20270109100000_pagos_qr_vendedor.sql`, `50_pagos_qr_vendedor.test.sql`). Suite completa desde base limpia: 50 archivos, 1958 pruebas. Subidas, lecturas y borrado reales por la API de Storage en la base local: 38 comprobaciones, sin fallas (también las fotos de entrega y reclamo de T2). Aparte, 24 choques simultáneos entre confirmar, aprobar o dar de baja el QR y el envío automático.
