@@ -6,6 +6,7 @@
     { "file": "02-comprador-recibir.html", "title": "Comprador · Recibir y confirmar", "tradeoff": "Confirmar y reclamar tienen el mismo ancho y están juntos; confirmar pide un paso más porque no se deshace.", "width": 390, "height": 844 },
     { "file": "03-vendedor-su-qr.html", "title": "Vendedor · Su QR para cobrar", "tradeoff": "Pide pocos datos y confía en que el vendedor declare el vencimiento, porque no siempre se puede leer del QR.", "width": 390, "height": 844 },
     { "file": "04-vendedor-cobros.html", "title": "Vendedor · Mis cobros", "tradeoff": "Agrupa por lo que falta hacer, no por fecha; el desglose de la comisión se abre aparte.", "width": 390, "height": 844 },
-    { "file": "05-remata-panel.html", "title": "Remata · Panel de pagos", "tradeoff": "Muestra solo lo que necesita una decisión; los pagos normales quedan resumidos en números.", "width": 1280, "height": 800 }
+    { "file": "05-remata-panel.html", "title": "Remata · Panel de pagos", "tradeoff": "Muestra solo lo que necesita una decisión; los pagos normales quedan resumidos en números.", "width": 1280, "height": 800 },
+    { "file": "06-vendedor-qr-de-otra-persona.html", "title": "Vendedor · QR a nombre de otra persona", "tradeoff": "Separa las fotos de cada persona en dos pasos para que no se mezclen; pide seis fotos, por eso el QR propio sigue siendo el camino corto.", "width": 390, "height": 844 }
   ]
 }

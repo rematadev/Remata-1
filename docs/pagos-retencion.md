@@ -29,17 +29,18 @@ Descartadas por el usuario:
 
 Mensaje para el vendedor: "El comprador ya pagó. Entregá tranquilo, tu plata está asegurada." Solo se puede decir que el dinero lo guarda una empresa si de verdad lo retiene ella, y con su permiso para usar el nombre y el logo.
 
-## QR a nombre de otra persona (detalle propuesto, sin confirmar)
+## QR a nombre de otra persona
+
+Reglas aprobadas por el usuario. Descartó pedirle al titular un código desde su celular: su autorización es la foto con el carnet y el papel.
 
 1. **Se comprueba el nombre de todos los QR nuevos**, no solo de los declarados como ajenos: alguien puede marcar "está a mi nombre" sin que sea cierto. Lo hace la empresa si puede (pregunta 10); si no, Remata, viendo el nombre que muestre una app bancaria al escanearlo, sin pagar.
 2. Cada persona manda el carnet de ambos lados y una foto sosteniéndolo junto a un papel escrito a mano con "Remata", la fecha y el usuario del vendedor, para que no sirva una foto vieja o robada.
-3. El titular confirma desde su propio celular, con un código, que autoriza recibir los pagos de ese vendedor.
-4. Las dos personas son mayores de edad. El nombre del carnet coincide con el del QR.
-5. Un mismo QR o titular sirve para un solo vendedor. No se aceptan los de cuentas suspendidas.
-6. Remata responde en 24 horas. Mientras tanto se puede vender, pero el dinero queda retenido. Si se rechaza, se explica el motivo y el vendedor carga otro QR: el dinero no se pierde.
-7. Cambiar el QR avisa al vendedor y el nuevo empieza a usarse a las 24 horas, por si le robaron la cuenta. Un QR de otra persona se revisa de nuevo.
-8. El titular puede retirar su autorización cuando quiera.
-9. Las fotos son privadas: solo las ve quien revisa, queda registrado quién las abrió y se borran al terminar. Queda el resultado, quién lo aprobó y la fecha. Cuánto hay que guardar lo define el abogado.
+3. Las dos personas son mayores de edad. El nombre del carnet coincide con el del QR.
+4. Un mismo QR o titular sirve para un solo vendedor. No se aceptan los de cuentas suspendidas.
+5. Remata responde en 24 horas. Mientras tanto se puede vender, pero el dinero queda retenido. Si se rechaza, se explica el motivo y el vendedor carga otro QR: el dinero no se pierde.
+6. Cambiar el QR avisa al vendedor y el nuevo empieza a usarse a las 24 horas, por si le robaron la cuenta. Un QR de otra persona se revisa de nuevo.
+7. El titular puede pedirle a Remata que deje de usarse su QR.
+8. Las fotos son privadas: solo las ve quien revisa, queda registrado quién las abrió y se borran al terminar. Queda el resultado, quién lo aprobó y la fecha. Cuánto hay que guardar lo define el abogado.
 
 ## Muchos lives a la vez (propuesta técnica)
 

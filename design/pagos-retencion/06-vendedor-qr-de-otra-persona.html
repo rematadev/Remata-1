@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es-BO">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QR a nombre de otra persona · Remata</title><style>
+:root{--color-remata-ink:#0F172A;--color-remata-secondary:#334155;--color-remata-white:#FFFFFF;--color-remata-accent:#761B36;--color-remata-accent-hover:#59142A;--color-remata-surface-ice:#E1EBF5;--color-remata-surface-muted:#F4F6F7;--color-remata-surface-soft:#E9EEF1;--color-remata-line:#DCE3E7;--color-remata-red-live:#A31D48;--font-body:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--shadow-card:0 8px 32px rgba(15,23,42,.09)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--color-remata-surface-soft);color:var(--color-remata-ink);font:1rem/1.45 var(--font-body);overflow-wrap:anywhere}
+h1,h2,h3,p,ol,ul,dl,dd,figure,fieldset{margin:0}h1,h2,h3{font-weight:700;line-height:1.2;letter-spacing:-.015em}
+h1{font-size:1.6rem}h2{font-size:1.15rem}h3{font-size:1rem}ol,ul{padding:0;list-style:none}fieldset{border:0;padding:0;min-width:0}legend{padding:0;font-weight:700}
+button,input,textarea,select{font:inherit;color:inherit}button,summary,label{cursor:pointer}
+:focus-visible{outline:3px solid var(--color-remata-ink);outline-offset:3px}[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.muestra{background:var(--color-remata-surface-soft);color:var(--color-remata-secondary);border-bottom:1.5px dashed var(--color-remata-secondary);padding:.5rem 1rem;display:flex;gap:.6rem;align-items:center;justify-content:center;font-size:.82rem}
+.muestra select{min-height:44px;min-width:0;max-width:16rem;flex:1;padding:.3rem .6rem;border:1.5px solid var(--color-remata-secondary);border-radius:.8rem;background:var(--color-remata-white);color:var(--color-remata-ink)}
+.app{max-width:30rem;min-height:calc(100dvh - 60px);margin:auto;background:var(--color-remata-white);padding:1rem 1rem 2rem}
+.pila{display:grid;gap:1rem;min-width:0}.junto{display:grid;gap:.35rem;min-width:0}
+.fila{display:flex;align-items:center;gap:.75rem;min-width:0}.fila>.crece{flex:1;min-width:0}.entre{justify-content:space-between}
+.volver{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;background:none;border:0;padding:0;font-weight:700;font-size:.9rem;color:var(--color-remata-ink);text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:48px;padding:.6rem 1.1rem;border:1.5px solid var(--color-remata-secondary);border-radius:9999px;background:var(--color-remata-white);font-weight:700;line-height:1.2;text-align:center}
+.btn:hover{background:var(--color-remata-surface-muted)}.pri{background:var(--color-remata-accent);border-color:var(--color-remata-accent);color:var(--color-remata-white)}.pri:hover{background:var(--color-remata-accent-hover)}
+.ancho{width:100%}.texto{border:0;background:none;text-decoration:underline;text-underline-offset:.2em;min-height:44px;font-weight:600}
+.icon{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.meta{color:var(--color-remata-secondary);font-size:.9rem}.precio{font-weight:750;font-variant-numeric:tabular-nums;color:var(--color-remata-accent);white-space:nowrap}.grande{font-size:1.75rem;line-height:1.15}
+.foto{flex:0 0 56px;width:56px;height:56px;border-radius:.8rem;background:var(--color-remata-surface-soft);overflow:hidden}.foto svg{width:100%;height:100%;display:block}
+.tag{display:inline-flex;align-items:center;gap:.35rem;width:max-content;max-width:100%;border-radius:9999px;padding:.25rem .7rem;font-size:.8rem;font-weight:700;background:var(--color-remata-surface-soft);color:var(--color-remata-ink)}.tag .icon{width:1rem;height:1rem}
+.tag.ojo{background:var(--color-remata-red-live);color:var(--color-remata-white)}.tag.bien{background:var(--color-remata-surface-ice)}
+.aviso{background:var(--color-remata-surface-ice);border-radius:1rem;padding:.8rem .9rem;display:flex;gap:.65rem;align-items:flex-start;font-size:.94rem}
+.error{color:var(--color-remata-red-live);font-weight:650;font-size:.92rem}
+.pasos{display:grid;gap:0}.pasos li{position:relative;padding:0 0 1.1rem 2.4rem}.pasos li:last-child{padding-bottom:0}
+.pasos li::before{content:'';position:absolute;left:.3rem;top:.15rem;width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid var(--color-remata-secondary);background:var(--color-remata-white)}
+.pasos li:not(:last-child)::after{content:'';position:absolute;left:.8rem;top:1.35rem;bottom:-.1rem;width:2px;background:var(--color-remata-line)}
+.pasos .hecho::before{background:var(--color-remata-ink);border-color:var(--color-remata-ink)}.pasos .hecho .marca{position:absolute;left:.4rem;top:.25rem;width:.9rem;height:.9rem;stroke:var(--color-remata-white);stroke-width:3;z-index:1}
+.pasos .ahora::before{border:6px solid var(--color-remata-accent)}.pasos .ahora b{color:var(--color-remata-accent)}.pasos p{font-size:.9rem;color:var(--color-remata-secondary)}
+.cuentas{display:grid;gap:.4rem}.cuentas div{display:flex;justify-content:space-between;gap:1rem}.cuentas dd{font-variant-numeric:tabular-nums;white-space:nowrap}.cuentas .total{border-top:1px solid var(--color-remata-line);padding-top:.5rem;font-weight:700}
+.campo{display:grid;gap:.4rem;font-weight:700}.campo input,.campo textarea,.campo select{font-weight:400;width:100%;min-height:48px;padding:.65rem .85rem;border:1.5px solid var(--color-remata-secondary);border-radius:.9rem;background:var(--color-remata-white)}textarea{min-height:5.5rem;resize:vertical}
+.opcion{display:flex;gap:.75rem;align-items:center;min-height:48px;padding:.5rem 0;border-bottom:1px solid var(--color-remata-line)}.opcion input{width:1.35rem;height:1.35rem;accent-color:var(--color-remata-accent);flex:none;margin:0}
+.subir{display:grid;place-items:center;gap:.3rem;padding:1.25rem 1rem;border:1.5px dashed var(--color-remata-secondary);border-radius:1.25rem;background:var(--color-remata-surface-muted);width:100%;font-weight:700;text-align:center}.subir:hover{background:var(--color-remata-surface-soft)}.subir .meta{font-weight:400}
+.qr{display:block;background:var(--color-remata-white);color:var(--color-remata-ink)}
+dialog{width:min(100%,30rem);max-width:none;max-height:90dvh;margin:auto auto 0;padding:1.25rem 1rem 1.5rem;border:0;border-radius:2rem 2rem 0 0;color:inherit;background:var(--color-remata-white);box-shadow:var(--shadow-card);overflow:auto}dialog::backdrop{background:rgba(15,23,42,.66)}
+@media(min-width:40rem){dialog{margin:auto;border-radius:2rem;padding:1.5rem}.app{padding-inline:1.5rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ranuras{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.ranura{border:1.5px dashed var(--color-remata-secondary);border-radius:1.1rem;background:var(--color-remata-surface-muted);padding:.5rem;display:grid;justify-items:center;gap:.15rem;text-align:center;font-weight:700;font-size:.92rem}.ranura:hover{background:var(--color-remata-surface-soft)}.ranura .foto{width:100%;height:5.5rem;background:none;display:block}.ranura .meta{font-weight:400;font-size:.84rem}.ranura.lista{border-style:solid;background:var(--color-remata-surface-ice)}.ranura:last-child{grid-column:1/-1}.ranura:last-child .foto{height:8.5rem}.papel{border-left:4px solid var(--color-remata-accent);padding:.2rem 0 .2rem .8rem;font-weight:650}
+</style></head>
+<body>
+<div class="muestra"><label for="momento">Ver momento</label><select id="momento"><option value="vos">1. Tus fotos</option><option value="titular">2. Las fotos del titular</option><option value="revision">3. En revisión</option><option value="rechazado">4. Hay que corregir algo</option><option value="aprobado">5. Aprobado</option></select></div>
+<main class="app">
+<button class="volver" data-m="vos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Tu QR</button><button class="volver" data-m="titular" data-ir="vos" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Tus fotos</button><button class="volver" data-m="revision rechazado aprobado" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Mi perfil</button>
+<form data-m="vos" class="pila" novalidate data-sigue="titular">
+ <div class="junto"><p class="meta">Paso 1 de 2</p><h1>Primero, tus fotos</h1><p>Como el QR es de otra persona, comprobamos quiénes son los dos.</p></div>
+ <div class="ranuras"><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="22" width="88" height="56" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><rect x="13" y="36" width="24" height="32" rx="2" fill="#E1EBF5"/><circle cx="25" cy="47" r="6" fill="#761B36"/><path d="M15 68c0-9 4-13 10-13s10 4 10 13z" fill="#334155"/><path d="M13 29h40M45 42h40M45 52h32M45 62h36" stroke="#334155" stroke-width="3"/></svg></span><span>Carnet, frente</span><span class="meta">Sacar foto</span></button><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="22" width="88" height="56" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><path d="M6 34h88" stroke="#334155" stroke-width="7"/><path d="M14 48h44M14 56h34" stroke="#334155" stroke-width="3"/><rect x="66" y="46" width="20" height="22" fill="#DCE3E7"/></svg></span><span>Carnet, dorso</span><span class="meta">Sacar foto</span></button><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(0 -4)"><circle cx="50" cy="34" r="13" fill="#761B36"/><path d="M28 84c0-20 10-30 22-30s22 10 22 30z" fill="#334155"/></g><rect x="10" y="60" width="34" height="22" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><circle cx="19" cy="69" r="4" fill="#761B36"/><path d="M27 67h12M27 73h9" stroke="#334155" stroke-width="2"/><rect x="54" y="58" width="34" height="26" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><path d="M59 65h24M59 71h18M59 77h21" stroke="#761B36" stroke-width="2"/></svg></span><span>Vos con tu carnet y un papel</span><span class="meta">Sacar foto</span></button></div>
+ <div class="junto"><p>En el papel, escribí a mano:</p><p class="papel">Remata, 26/12/2026<br>@valeria.rojas</p></div>
+ <p class="error" data-falta role="alert" hidden></p>
+ <button class="btn pri ancho">Continuar</button>
+ <div class="aviso"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><p>Solo las ve quien hace la revisión, y después las borramos.</p></div>
+</form>
+<form data-m="titular" class="pila" novalidate data-sigue="revision" hidden>
+ <div class="junto"><p class="meta">Paso 2 de 2</p><h1>Ahora, el titular del QR</h1><p>Tiene que ser mayor de edad y saber que vas a cobrar en su QR.</p></div>
+ <label class="campo">Nombre completo, como figura en su carnet<input id="nom" autocomplete="off"></label><p class="error" id="en" role="alert" hidden>Escribí el nombre del titular.</p>
+ <div class="ranuras"><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="22" width="88" height="56" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><rect x="13" y="36" width="24" height="32" rx="2" fill="#E1EBF5"/><circle cx="25" cy="47" r="6" fill="#59142A"/><path d="M15 68c0-9 4-13 10-13s10 4 10 13z" fill="#334155"/><path d="M13 29h40M45 42h40M45 52h32M45 62h36" stroke="#334155" stroke-width="3"/></svg></span><span>Carnet, frente</span><span class="meta">Sacar foto</span></button><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="22" width="88" height="56" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><path d="M6 34h88" stroke="#334155" stroke-width="7"/><path d="M14 48h44M14 56h34" stroke="#334155" stroke-width="3"/><rect x="66" y="46" width="20" height="22" fill="#DCE3E7"/></svg></span><span>Carnet, dorso</span><span class="meta">Sacar foto</span></button><button type="button" class="ranura"><span class="foto"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(0 -4)"><circle cx="50" cy="34" r="13" fill="#59142A"/><path d="M28 84c0-20 10-30 22-30s22 10 22 30z" fill="#334155"/></g><rect x="10" y="60" width="34" height="22" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><circle cx="19" cy="69" r="4" fill="#59142A"/><path d="M27 67h12M27 73h9" stroke="#334155" stroke-width="2"/><rect x="54" y="58" width="34" height="26" fill="#FFFFFF" stroke="#334155" stroke-width="2"/><path d="M59 65h24M59 71h18M59 77h21" stroke="#761B36" stroke-width="2"/></svg></span><span>El titular con su carnet y un papel</span><span class="meta">Sacar foto</span></button></div>
+ <div class="junto"><p>En el papel, el titular escribe a mano:</p><p class="papel">Remata, 26/12/2026<br>@valeria.rojas</p></div>
+ <p class="error" data-falta role="alert" hidden></p>
+ <button class="btn pri ancho">Enviar a revisión</button>
+ <p class="meta">Una persona puede ser titular para un solo vendedor.</p>
+</form>
+<div data-m="revision" class="pila" hidden>
+ <span class="tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En revisión</span><h1>Estamos revisando tu QR</h1><p>Te respondemos <b>antes de mañana, domingo 27, a las 16:00</b>.</p>
+ <div class="aviso"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><p><b>Podés seguir vendiendo.</b> Lo que vendas queda guardado y te lo pagamos cuando aprobemos el QR.</p></div>
+ <ol class="pasos"><li class="hecho"><svg class="icon marca" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span class="sr">Hecho: </span><b>Recibimos las fotos</b><p>Hoy a las 16:00</p></li><li class="ahora"><b>Comprobamos los datos</b></li><li><b>Empezás a cobrar en ese QR</b></li></ol>
+ <button class="btn pri ancho">Volver a mi perfil</button><button class="btn ancho">Usar un QR a mi nombre</button>
+</div>
+<div data-m="rechazado" class="pila" hidden>
+ <span class="tag ojo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4m0 3v.01"/></svg>Falta corregir</span><h1>No pudimos aprobar el QR</h1>
+ <div class="aviso"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><p><b>No se lee el papel en la foto del titular.</b> Sacala con más luz y que se vean las letras.</p></div>
+ <p><b>Tu plata no se pierde.</b> Tenés Bs 325,50 esperando y te los pagamos cuando tengas un QR aprobado.</p>
+ <button class="btn pri ancho" data-ir="vos">Mandar las fotos de nuevo</button><button class="btn ancho">Usar un QR a mi nombre</button>
+</div>
+<div data-m="aprobado" class="pila" hidden>
+ <span class="tag bien"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>QR aprobado</span><h1>Ya podés cobrar</h1><p>Tus cobros van a llegar al QR de <b>Rosa Rojas</b>. Ya borramos las fotos.</p>
+ <div class="aviso"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Si lo cambiás por el de otra persona, lo revisamos de nuevo.</p></div>
+ <button class="btn pri ancho">Ver mis cobros</button><button class="btn ancho">Cambiar mi QR</button>
+</div>
+</main>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sel=$('#momento');function ir(m,foco=true){$$('[data-m]').forEach(e=>e.hidden=!e.dataset.m.split(' ').includes(m));if(sel)sel.value=m;scrollTo(0,0);if(foco){const h=$$('h1').find(e=>e.checkVisibility());if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}window.alIr?.(m)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ir]');if(b){b.closest('dialog')?.close();ir(b.dataset.ir)}const d=e.target.closest('[data-abre]');if(d)document.getElementById(d.dataset.abre).showModal();if(e.target.closest('[data-cierra]'))e.target.closest('dialog').close()});
+sel?.addEventListener('change',()=>ir(sel.value,false));
+document.addEventListener('click',e=>{const r=e.target.closest('.ranura');if(r){r.classList.add('lista');$('.meta',r).textContent='Lista. Tocá para repetir';const f=r.closest('form');if(!$$('.ranura:not(.lista)',f).length)$('[data-falta]',f).hidden=true}});
+$$('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();const n=$('#nom',f),sin=n&&!n.value.trim(),q=$$('.ranura:not(.lista)',f),p=$('[data-falta]',f);if(n)$('#en').hidden=!sin;p.hidden=!q.length;p.textContent=q.length===1?'Falta 1 foto.':'Faltan '+q.length+' fotos.';if(sin)return n.focus();if(q.length)return q[0].focus();ir(f.dataset.sigue)});
+</script>
+</body>
+</html>
