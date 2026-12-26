@@ -29,7 +29,7 @@ El vendedor los suma desde el estudio, sin límite de cantidad. Los permisos se 
 
 | Permiso | Qué puede hacer |
 |---|---|
-| Chat | Escribir con la etiqueta "ayuda" y ocultar mensajes, salvo los del vendedor |
+| Chat | Escribir con el distintivo "Moderador" y ocultar mensajes, salvo los del vendedor |
 | Productos | Agregar del catálogo del vendedor, cargar nuevos, editar, quitar y ordenar |
 | Marcar vendido | Confirmar que llegó un pago. **No se deshace.** Empieza apagado |
 

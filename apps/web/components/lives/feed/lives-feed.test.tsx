@@ -656,7 +656,7 @@ describe('estados y accesibilidad', () => {
   it('marca Vos solo lo que envié y vende lo del vendedor', async () => {
     const { fuente } = montar();
     const region = await valeria();
-    expect((await within(region).findByText('vende')).parentElement).toHaveTextContent('Valeria R. vende');
+    expect((await within(region).findByText('Vendedor')).parentElement).toHaveTextContent('Valeria R. Vendedor');
     vi.spyOn(fuente, 'enviarMensaje').mockImplementationOnce(async (id, texto) => ({
       ok: true,
       mensajeId: fuente.simular.recibirMensaje(id, texto, 'Marco C.'),
