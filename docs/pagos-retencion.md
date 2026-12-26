@@ -17,7 +17,7 @@ Pedidas o aceptadas por el usuario:
 3. Si no confirma ni reclama en **24 horas** desde la entrega registrada, el pago se ordena solo.
 4. Si reclama dentro de ese plazo, con fotos y un motivo concreto, el pago se frena hasta que Remata lo resuelva. "Me arrepentí" no es un motivo. Remata responde en un plazo fijo.
 5. El vendedor ve siempre cuánto va a recibir, con la comisión descontada, y la fecha máxima en que se libera.
-6. El vendedor cobra con **su QR**, no con datos bancarios: la mayoría de quienes venden usa apps como Yape o Yolo.
+6. El vendedor cobra con **su QR**, no con datos bancarios: la mayoría de quienes venden usa apps como Yape o Yolo. El QR se crea **sin monto y con vencimiento de 2 años**.
 7. En los lives, el producto se marca vendido solo cuando entra el pago. Ni el vendedor ni el moderador lo confirman.
 
 Descartadas por el usuario:
@@ -27,11 +27,23 @@ Descartadas por el usuario:
 
 Mensaje para el vendedor: "El comprador ya pagó. Entregá tranquilo, tu plata está asegurada." Solo se puede decir que el dinero lo guarda una empresa si de verdad lo retiene ella, y con su permiso para usar el nombre y el logo.
 
+## Muchos lives a la vez (propuesta, sin confirmar)
+
+El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema cuando alguien toca "Comprar", sin intervención de nadie.
+
+1. La reserva ya es única por producto. Con ella se le pide a la empresa un QR de un solo uso, con el monto exacto, y se guarda su identificador junto a la reserva.
+2. El aviso de pago trae ese identificador. Se busca la reserva por él, nunca por monto o nombre: dos compras de Bs 100 en dos lives no se confunden.
+3. Se comprueba que el aviso venga de la empresa y que coincidan monto y moneda. Un aviso repetido no crea otra venta.
+4. Si el aviso no llega, el sistema consulta el estado del QR, y siempre lo hace antes de vencer la reserva.
+5. Si el pago entra tarde: el producto sigue libre, se vende a quien pagó; ya se vendió a otra persona, se devuelve el dinero.
+6. Si la empresa no responde al crear el QR, se reintenta; si sigue fallando, se libera el producto y se avisa al comprador. Los 15 minutos corren desde que el QR está listo.
+7. Remata ve en un panel los QR creados, pagados, vencidos y con problemas, y recibe una alerta si la empresa deja de responder.
+
 ## Por decidir
 
 - Qué empresa, y quién retiene el dinero: ella o una cuenta de Remata.
 - Si la empresa elegida no puede pagarle a un QR: cambiar de empresa o pagar a mano escaneándolo.
-- Cómo se controla el QR del vendedor: que sea suyo, sin monto fijo y sin vencer, y cómo se le avisa para renovarlo.
+- Cómo se comprueba que el QR del vendedor es suyo, no tiene monto y vence a los 2 años, y con cuánta anticipación se le avisa para renovarlo.
 - Qué pasa con el permiso "Marcar vendido" de los moderadores, que deja de hacer falta.
 - Plazo de Remata para resolver un reclamo.
 - Quién registra la entrega y sube la foto, sobre todo si no va por Yango.
@@ -53,18 +65,19 @@ Según sus páginas públicas, vistas el 2026-12-26. Ninguna muestra ahí precio
 
 > Hola, soy de Remata, una plataforma boliviana de subastas y ventas en vivo. Queremos cobrar con QR y pagarle al vendedor cuando el comprador confirme que recibió el producto. Quisiera saber:
 >
-> 1. ¿Pueden generar por API un QR por compra, con monto fijo y vencimiento de 15 minutos?
-> 2. ¿Avisan automáticamente a nuestro sistema cuando se paga? ¿Cuánto demora?
+> 1. ¿Pueden generar por API un QR por compra, de un solo uso, con monto fijo y vencimiento de 15 minutos?
+> 2. ¿Avisan automáticamente a nuestro sistema cuando se paga, con el identificador del QR? ¿Cuánto demora? ¿También podemos consultar el estado de un QR?
 > 3. ¿Pueden retener el dinero hasta que confirmemos la entrega, o lo depositan en nuestra cuenta?
 > 4. ¿Podemos pagar por API a vendedores de distintos bancos y apps, descontando nuestra comisión?
 > 5. ¿Cómo se hacen las devoluciones y qué pasa si alguien paga un QR vencido?
 > 6. ¿Cuánto cuesta cada cobro y cada transferencia? ¿Hay costo fijo o mínimo mensual?
 > 7. ¿Qué requisitos y contrato piden? ¿Tienen un entorno de prueba?
 > 8. Cuando confirmemos la entrega, ¿pueden transferirle automáticamente al vendedor, use el banco o la app que use? ¿Funciona también de noche, fines de semana y feriados? ¿Cuánto tarda en llegarle?
-> 9. La mayoría de nuestros vendedores cobra con el QR de apps como Yape o Yolo. ¿Pueden pagarle automáticamente a ese QR, sin que nadie lo escanee? ¿Sirve guardarlo una vez y usarlo siempre, o vence? Si no se puede, ¿qué dato mínimo necesitan?
+> 9. La mayoría de nuestros vendedores cobra con el QR de apps como Yape o Yolo. ¿Pueden pagarle automáticamente a ese QR, sin que nadie lo escanee? Lo crearían sin monto y con vencimiento de 2 años: ¿podemos guardarlo y usarlo para todos sus cobros? Si no se puede, ¿qué dato mínimo necesitan?
 > 10. ¿Pueden verificar que el QR esté a nombre del vendedor?
 > 11. Si la transferencia falla, ¿nos avisan y dónde queda el dinero?
 > 12. ¿Podemos usar su nombre y su logo para decir que el dinero está protegido?
+> 13. Vamos a tener muchas ventas en vivo a la vez. ¿Cuántos QR podemos crear por minuto y cuánto tarda cada uno? ¿Podemos anular un QR antes de que venza?
 
 Las que más pesan para elegir: 2, 3, 8 y 9.
 
@@ -72,7 +85,7 @@ Las que más pesan para elegir: 2, 3, 8 y 9.
 
 | Pregunta | Libélula | Multipago | BNB |
 |---|---|---|---|
-| 1 a 12 | | | |
+| 1 a 13 | | | |
 
 ## Pregunta para vendedores
 
