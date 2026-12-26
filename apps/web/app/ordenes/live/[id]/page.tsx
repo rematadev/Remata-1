@@ -7,6 +7,8 @@ import { getOrdenLive } from '@/lib/subastas/queries-ordenes-live';
 import { getCoordinacionEntrega } from '@/lib/entrega/queries';
 import { CoordinacionEntregaPanel } from '@/components/ordenes/coordinacion-entrega-panel';
 import { MODALIDAD_ENTREGA_LABELS } from '@/lib/entrega/types';
+import { Recepcion } from '@/components/recepcion/recepcion';
+import { getCompraQr } from '@/lib/recepcion/queries';
 import { formatPrecio, formatPrecioCentavos } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EstadoOrden } from '@/lib/subastas/types';
@@ -39,8 +41,14 @@ export default async function OrdenLivePage({ params }: { params: Promise<{ id: 
 
   const esVendedor = orden.vendedor.id === userId;
   const contraparte = esVendedor ? orden.comprador : orden.vendedor;
-  const coordinacion = await getCoordinacionEntrega(orden.id);
+  const [coordinacion, compraQr] = await Promise.all([getCoordinacionEntrega(orden.id), getCompraQr(orden.id)]);
   const { producto } = orden;
+  const acordada = Boolean(coordinacion?.confirmadoCompradorEn && coordinacion.confirmadoVendedorEn);
+  const coordinando = orden.estado === 'pendiente_coordinacion' || orden.estado === 'coordinando';
+  const ocultarPaso = !esVendedor && compraQr !== null && (compraQr.fase !== 'camino' || acordada || !coordinando);
+  const estadoLabel = compraQr?.fase === 'revision' ? 'Pago frenado'
+    : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
+    : ESTADO_LABELS[orden.estado];
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -52,8 +60,19 @@ export default async function OrdenLivePage({ params }: { params: Promise<{ id: 
         <h1 className="break-words text-2xl font-extrabold text-remata-ink sm:text-3xl">{producto.titulo}</h1>
         <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold">
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">Pagada en un live</span>
-          <span className="rounded-full bg-remata-sand px-3 py-1 text-remata-ink">{ESTADO_LABELS[orden.estado]}</span>
+          <span className="rounded-full bg-remata-sand px-3 py-1 text-remata-ink">{estadoLabel}</span>
         </div>
+
+        {compraQr && !esVendedor && (
+          <div className="mt-6">
+            <Recepcion ordenId={orden.id} usuarioId={userId} titulo={producto.titulo} foto={producto.foto} vendedor={orden.vendedor.nombreCompleto} />
+          </div>
+        )}
+        {compraQr && esVendedor && (
+          <Link href={`/perfil/cobros#orden-${orden.id}` as Route} className="button-secondary mt-4 inline-flex text-sm">
+            Ver mis cobros
+          </Link>
+        )}
 
         <div className="mt-6 grid gap-4 sm:grid-cols-5">
           <div className="flex min-w-0 flex-col gap-4 sm:col-span-3">
@@ -80,6 +99,8 @@ export default async function OrdenLivePage({ params }: { params: Promise<{ id: 
               estado={orden.estado}
               coordinacion={coordinacion}
               pagada
+              conRecepcion={compraQr !== null}
+              ocultarPaso={ocultarPaso}
             />
           </div>
 

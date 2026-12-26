@@ -86,6 +86,14 @@ describe('pago de la orden de una subasta', () => {
     await screen.findByRole('img', { name: 'Código QR para pagar' });
   });
 
+  it('si la pantalla de recepción ya muestra la compra pagada, no repite "¡Es tuyo!"', async () => {
+    const { pagos, lista } = falso();
+    lista.push({ id: 'p0', reservaId: null, ordenId: 'o1', productoId: 'pr', monto: 350, moneda: 'BOB', proveedor: 'simulado', estado: 'pagado', venceEn: 'x', pagadoEn: '2026-12-26T13:14:00Z' });
+    const { container } = render(<PagoOrden ordenId="o1" estado="pago_confirmado" pagos={pagos} conRecepcion />);
+    await waitFor(() => expect(pagos.listar).toHaveBeenCalled());
+    await waitFor(() => expect(container.innerHTML).toBe(''));
+  });
+
   it('una orden ya pagada muestra el pago y no crea otro QR', async () => {
     const { pagos, lista } = falso();
     lista.push({ id: 'p0', reservaId: null, ordenId: 'o1', productoId: 'pr', monto: 350, moneda: 'BOB', proveedor: 'simulado', estado: 'pagado', venceEn: 'x', pagadoEn: '2026-12-26T13:14:00Z' });

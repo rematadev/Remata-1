@@ -7,6 +7,7 @@ import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import type { ProveedorPagos } from '@/lib/pagos/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import type { EstadoOrden } from '@/lib/supabase/types';
+import { useAnunciarPagada } from './recien-pagada';
 import { useCobro } from './use-cobro';
 import { TITULOS, VistaPago, type Compra } from './vista-pago';
 import styles from './pagos.module.css';
@@ -17,10 +18,12 @@ type Props = {
   usuarioId?: string;
   compra?: Compra;
   pagos?: ProveedorPagos;
+  /** La página ya muestra la recepción de esta compra. */
+  conRecepcion?: boolean;
 };
 
 /** Pago de la orden de una subasta. Con los pagos apagados no dibuja nada. */
-export function PagoOrden({ ordenId, estado, usuarioId, compra, pagos: dados }: Props) {
+export function PagoOrden({ ordenId, estado, usuarioId, compra, pagos: dados, conRecepcion }: Props) {
   const [pagos, setPagos] = useState<ProveedorPagos | null>(null);
   useEffect(() => {
     let vigente = true;
@@ -37,11 +40,11 @@ export function PagoOrden({ ordenId, estado, usuarioId, compra, pagos: dados }: 
     };
   }, [dados, usuarioId]);
 
-  return pagos ? <Tarjeta key={ordenId} ordenId={ordenId} estado={estado} compra={compra ?? {}} pagos={pagos} sincronizar={!dados} /> : null;
+  return pagos ? <Tarjeta key={ordenId} ordenId={ordenId} estado={estado} compra={compra ?? {}} pagos={pagos} sincronizar={!dados} conRecepcion={conRecepcion} /> : null;
 }
 
-function Tarjeta({ ordenId, estado, compra, pagos, sincronizar }: {
-  ordenId: string; estado: EstadoOrden; compra: Compra; pagos: ProveedorPagos; sincronizar: boolean;
+function Tarjeta({ ordenId, estado, compra, pagos, sincronizar, conRecepcion }: {
+  ordenId: string; estado: EstadoOrden; compra: Compra; pagos: ProveedorPagos; sincronizar: boolean; conRecepcion?: boolean;
 }) {
   const router = useRouter();
   const porPagar = estado === 'pago_pendiente';
@@ -68,8 +71,13 @@ function Tarjeta({ ordenId, estado, compra, pagos, sincronizar }: {
     previo.current = momento;
   }, [momento, porPagar, router]);
 
+  // Si la compra ya se veía en la recepción al entrar, "¡Es tuyo!" solo la repetiría o la contradiría.
+  const [yaEnRecepcion] = useState(conRecepcion);
   // Fuera de "pago pendiente" solo se muestra lo que ya pasó con un pago.
-  if (!porPagar && momento !== 'pagado' && momento !== 'tarde') return null;
+  const oculta = (!porPagar && momento !== 'pagado' && momento !== 'tarde')
+    || yaEnRecepcion || estado === 'entregado' || estado === 'completada' || (conRecepcion && momento !== 'pagado');
+  useAnunciarPagada(ordenId, !oculta && momento === 'pagado');
+  if (oculta) return null;
 
   return (
     <section className={styles.tarjeta}>

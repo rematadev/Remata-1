@@ -2,7 +2,9 @@ import { redirect, notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
-import { getOrdenDetalle, getOrdenPorSubasta } from '@/lib/subastas/queries';
+import { getOrdenDetalle, getOrdenPorSubasta, yaCalificoOrden } from '@/lib/subastas/queries';
+import { Recepcion } from '@/components/recepcion/recepcion';
+import { getCompraQr } from '@/lib/recepcion/queries';
 import { pagosActivos } from '@/lib/pagos/queries';
 import { PagoOrden } from '@/components/pagos/pago-orden';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
@@ -44,7 +46,11 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
 
   const estadoActual = orden.estado;
   const conQr = await pagosActivos();
-  const ordenId = conQr ? (await getOrdenPorSubasta(id))?.id : undefined;
+  const idOrden = (await getOrdenPorSubasta(id))?.id;
+  const ordenId = conQr ? idOrden : undefined;
+  // Una compra ya pagada se confirma y reclama aunque después se apaguen los pagos.
+  const compraQr = idOrden ? await getCompraQr(idOrden) : null;
+  const yaCalificado = compraQr ? await yaCalificoOrden(id, currentUser.user.id) : false;
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -68,8 +74,26 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
               Finalizada el {fechaFinalizacion}
             </p>
           </div>
-          <EstadoBadgeLarge estado={estadoActual} />
+          <EstadoBadgeLarge
+            estado={estadoActual}
+            etiqueta={compraQr?.fase === 'revision' ? 'Pago frenado'
+              : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
+              : undefined}
+          />
         </div>
+
+        {compraQr && idOrden && (
+          <div className="mt-6">
+            <Recepcion
+              ordenId={idOrden}
+              usuarioId={currentUser.user.id}
+              titulo={orden.producto.titulo}
+              foto={orden.producto.fotos[0]}
+              vendedor={orden.vendedor.nombreCompleto}
+              calificarHref={yaCalificado ? undefined : `/ordenes/${id}#calificar`}
+            />
+          </div>
+        )}
 
         {/* Producto card */}
         <section className="mt-6 overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
@@ -132,6 +156,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
               ordenId={ordenId}
               estado={estadoActual}
               usuarioId={currentUser.user.id}
+              conRecepcion={compraQr !== null}
               compra={{ titulo: orden.producto.titulo, foto: orden.producto.fotos[0], vendedor: orden.vendedor.nombreCompleto, monto: orden.precioFinal }}
             />
           </div>
@@ -140,6 +165,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
         {/* Timeline + Info lateral */}
         <div className="mt-6 grid gap-4 sm:grid-cols-5">
           {/* Timeline — ocupa 3 columnas */}
+          {!compraQr && (
           <section className="rounded-2xl border border-black/[0.06] bg-white p-5 sm:col-span-3">
             <h2 className="text-sm font-bold text-remata-ink">
               Progreso de la orden
@@ -148,6 +174,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
               <Timeline estadoActual={estadoActual} />
             </div>
           </section>
+          )}
 
           {/* Panel lateral — ocupa 2 columnas */}
           <div className="flex flex-col gap-4 sm:col-span-2">
@@ -175,7 +202,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             </section>
 
             {/* Próximo paso */}
-            {!(ordenId && estadoActual === 'pago_pendiente') && (
+            {!compraQr && !(ordenId && estadoActual === 'pago_pendiente') && (
               <section className="rounded-2xl border border-remata-orange/20 bg-remata-peach/20 p-5">
                 <h2 className="text-sm font-bold text-remata-ink">Siguiente paso</h2>
                 <ProximoPaso estado={estadoActual} />
@@ -192,22 +219,26 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
                     {formatPrecio(orden.precioFinal)}
                   </dd>
                 </div>
+                {!compraQr && (
                 <div className="flex items-center justify-between">
                   <dt className="text-xs text-remata-stone">Delivery (Yango)</dt>
                   <dd className="text-sm font-medium text-remata-stone">
                     Por coordinar
                   </dd>
                 </div>
+                )}
                 <div className="mt-1 border-t border-black/[0.04] pt-2">
                   <div className="flex items-center justify-between">
-                    <dt className="text-xs font-semibold text-remata-ink">Total estimado</dt>
+                    <dt className="text-xs font-semibold text-remata-ink">{compraQr ? 'Total pagado' : 'Total estimado'}</dt>
                     <dd className="text-lg font-extrabold text-remata-ink">
                       {formatPrecio(orden.precioFinal)}
                     </dd>
                   </div>
+                  {!compraQr && (
                   <p className="mt-1 text-xs text-remata-stone">
                     + costo de delivery al coordinar
                   </p>
+                  )}
                 </div>
               </dl>
             </section>
@@ -381,7 +412,7 @@ function ProximoPaso({ estado }: { estado: EstadoOrden }) {
   );
 }
 
-function EstadoBadgeLarge({ estado }: { estado: EstadoOrden }) {
+function EstadoBadgeLarge({ estado, etiqueta }: { estado: EstadoOrden; etiqueta?: string }) {
   const config: Record<string, { bg: string; text: string; label: string }> = {
     pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Pendiente de coordinación' },
     coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Coordinando' },
@@ -397,7 +428,7 @@ function EstadoBadgeLarge({ estado }: { estado: EstadoOrden }) {
 
   return (
     <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${bg} ${text}`}>
-      {label}
+      {etiqueta ?? label}
     </span>
   );
 }

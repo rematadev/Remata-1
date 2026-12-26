@@ -15,6 +15,12 @@ describe('pago desde la coordinación de entrega', () => {
     expect(screen.getByText('pago de o1')).toBeTruthy();
   });
 
+  it('con la compra ya en la pantalla de recepción no repite el siguiente paso, y el pago sigue montado', () => {
+    render(<CoordinacionEntregaPanel ordenId="o1" usuarioId="yo" estado="pago_confirmado" coordinacion={null} subastaId="s1" esComprador conRecepcion ocultarPaso />);
+    expect(screen.queryByRole('heading', { name: 'Tu siguiente paso' })).toBeNull();
+    expect(screen.getByText('pago de o1')).toBeTruthy();
+  });
+
   it('quien vende no ve el pago, y la orden de un live tampoco lo pide', () => {
     panel({ subastaId: 's1', esComprador: false });
     panel({ esComprador: true });

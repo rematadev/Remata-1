@@ -12,6 +12,8 @@ import { CalificarForm } from '@/components/reputacion/calificar-form';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 import { CoordinacionEntregaPanel } from '@/components/ordenes/coordinacion-entrega-panel';
 import { getCoordinacionEntrega } from '@/lib/entrega/queries';
+import { Recepcion } from '@/components/recepcion/recepcion';
+import { getCompraQr } from '@/lib/recepcion/queries';
 import { derivarEstadosPasos } from '@/lib/entrega/pasos';
 import { MODALIDAD_ENTREGA_LABELS } from '@/lib/entrega/types';
 import type { Route } from 'next';
@@ -99,13 +101,19 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
 
   const estadoOrden: EstadoOrden = orden.estado;
 
-  const [reputacionVendedor, yaCalificado, coordinacion] = await Promise.all([
+  const [reputacionVendedor, yaCalificado, coordinacion, compraQr] = await Promise.all([
     !esVendedor ? getReputacion(subasta.vendedor.id) : Promise.resolve(null),
     esGanador ? yaCalificoOrden(id, userId) : Promise.resolve(false),
     getCoordinacionEntrega(orden.id),
+    orden.id ? getCompraQr(orden.id) : null,
   ]);
 
-  const puedeCalificar = esGanador && !yaCalificado;
+  const recibeConQr = esGanador && compraQr !== null;
+  const cerrada = estadoOrden === 'completada' || estadoOrden === 'cancelada';
+  const puedeCalificar = esGanador && !yaCalificado && (!recibeConQr || cerrada);
+  const estadoLabel = compraQr?.fase === 'revision' ? 'Pago frenado'
+    : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
+    : ESTADO_ORDEN_LABELS[estadoOrden];
   const pasos = derivarEstadosPasos(estadoOrden, coordinacion, yaCalificado);
 
   return (
@@ -131,7 +139,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               {subasta.producto.titulo}
             </h1>
             <span className="mt-2 inline-flex rounded-full bg-remata-peach px-3 py-1 text-xs font-medium text-remata-orange border border-remata-orange/20">
-              {ESTADO_ORDEN_LABELS[estadoOrden]}
+              {estadoLabel}
             </span>
           </div>
           <div className="shrink-0 text-right">
@@ -144,6 +152,24 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
             </p>
           </div>
         </div>
+
+        {recibeConQr && orden.id && (
+          <div className="mt-6">
+            <Recepcion
+              ordenId={orden.id}
+              usuarioId={userId}
+              titulo={subasta.producto.titulo}
+              foto={subasta.producto.fotos[0]}
+              vendedor={subasta.vendedor.nombreCompleto}
+              calificarHref={yaCalificado ? undefined : `/ordenes/${id}#calificar`}
+            />
+          </div>
+        )}
+        {esVendedor && compraQr && (
+          <Link href={`/perfil/cobros#orden-${orden.id}` as Route} className="button-secondary mt-4 inline-flex text-sm">
+            Ver mis cobros
+          </Link>
+        )}
 
         {/* Contenido principal */}
         <div className="mt-6 grid gap-4 sm:grid-cols-5">
@@ -172,6 +198,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
             </section>
 
             {/* Pasos de coordinación */}
+            {!recibeConQr && (
             <section className="rounded-2xl border border-remata-stone/10 bg-white p-5">
               <h2 className="text-base font-bold text-remata-ink">Pasos de la coordinación</h2>
               <div className="mt-4 flex flex-col gap-0">
@@ -183,9 +210,12 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                 <CoordinacionPaso numero={6} titulo={esGanador ? 'Calificá al vendedor' : 'El comprador te califica'} descripcion={esGanador ? 'Contá tu experiencia para ayudar a otros compradores.' : 'El comprador califica tu atención y el producto.'} estado={pasos.calificacion} esUltimo />
               </div>
             </section>
+            )}
 
             {puedeCalificar && (
-              <CalificarForm ordenId={id} destinatarioId={subasta.vendedor.id} destinatarioNombre={subasta.vendedor.nombreCompleto} productoTitulo={subasta.producto.titulo} />
+              <div id="calificar" className="scroll-mt-20">
+                <CalificarForm ordenId={id} destinatarioId={subasta.vendedor.id} destinatarioNombre={subasta.vendedor.nombreCompleto} productoTitulo={subasta.producto.titulo} />
+              </div>
             )}
 
             {yaCalificado && esGanador && (
@@ -197,6 +227,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
             )}
 
             {/* Reglas */}
+            {!recibeConQr && (
             <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
               <h2 className="text-sm font-bold text-remata-ink">Reglas de la coordinación</h2>
               <ul className="mt-3 flex flex-col gap-2 text-xs text-remata-stone">
@@ -213,6 +244,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                 ))}
               </ul>
             </section>
+            )}
 
           </div>
 
@@ -259,6 +291,9 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               esComprador={esGanador}
               estado={estadoOrden}
               coordinacion={coordinacion}
+              pagada={compraQr !== null}
+              conRecepcion={recibeConQr}
+              ocultarPaso={recibeConQr}
             />
 
             {/* Resumen */}

@@ -21,6 +21,10 @@ type CoordinacionEntregaPanelProps = {
   subastaId?: string;
   /** La orden ya está pagada: no se habla de pago. */
   pagada?: boolean;
+  /** La orden se pagó con QR y la página muestra la recepción. */
+  conRecepcion?: boolean;
+  /** La recepción ya dice cuál es el siguiente paso. */
+  ocultarPaso?: boolean;
   usuarioId: string;
   esComprador: boolean;
   estado: EstadoOrden;
@@ -35,12 +39,15 @@ export function CoordinacionEntregaPanel({
   estado,
   coordinacion,
   pagada = false,
+  conRecepcion,
+  ocultarPaso,
 }: CoordinacionEntregaPanelProps) {
   const accion = derivarAccionCoordinacion({ estado, coordinacion, usuarioId, esComprador });
 
   return (
     <>
-    <section className="rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
+    {!ocultarPaso && (
+    <section id="coordinacion" className="scroll-mt-20 rounded-2xl border border-remata-orange/15 bg-remata-peach/30 p-5">
       <h2 className="text-base font-bold text-remata-ink">Tu siguiente paso</h2>
       <p className="mt-2 text-sm leading-relaxed text-remata-stone">{textoSiguientePaso(accion, esComprador, pagada)}</p>
 
@@ -62,8 +69,9 @@ export function CoordinacionEntregaPanel({
         />
       )}
     </section>
+    )}
     {/* Las órdenes de un live nacen pagadas: solo se paga acá una subasta. */}
-    {esComprador && subastaId && ordenId && <PagoOrden ordenId={ordenId} estado={estado} usuarioId={usuarioId} />}
+    {esComprador && subastaId && ordenId && <PagoOrden ordenId={ordenId} estado={estado} usuarioId={usuarioId} conRecepcion={conRecepcion} />}
     </>
   );
 }
