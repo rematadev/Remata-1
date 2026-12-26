@@ -23,9 +23,9 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T2 · P1 · Base de la retención: entrega con foto, "Recibí mi producto", liberación a las 24 horas, reclamo, versión del vendedor y resolución de Remata; pgTAP
 - [x] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
 - [x] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
-- [ ] T5 · P1 · Comprador: recibir, confirmar y reclamar (`02`)
+- [x] T5 · P1 · Comprador: recibir, confirmar y reclamar (`02`)
 - [x] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
-- [ ] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
+- [x] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
 - [ ] T8 · P1, P2 · Panel de Remata (`05`)
 - [ ] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
 - [ ] T10 · Recorrido completo en Chrome con comprador, vendedor y Remata; documentación
@@ -80,10 +80,15 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 ## Pendientes que dejaron T4 y T6
 
-- No publicar T4 sin T5: la pantalla ya promete la retención y las 24 horas para confirmar.
-- T7: agregar los enlaces "Ver mis cobros" en las pantallas del QR.
 - Si el usuario confirma sacar el pago contra entrega, `/ordenes/[id]` todavía lo menciona.
 - Falta probar con capturas reales de Yape, Yolo y bancos, y con la cámara de un teléfono.
+
+## Pendientes que dejaron T5 y T7
+
+- Lo que el comprador agrega a un reclamo le puede tardar hasta 30 segundos en aparecer al vendedor.
+- En la lista de Mis órdenes, un reclamo abierto se ve como "Entregado"; el detalle sí dice "Pago frenado".
+- "No me llegó" antes de tiempo se puede escribir, y recién al enviarlo la base explica por qué todavía no.
+- Con la cuenta suspendida, la base no deja leer los cobros: la pantalla lo dice y no promete una liberación automática.
 
 ## Propuesto por el agente, sin confirmar
 
@@ -107,3 +112,5 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 - 2026-12-26: T4 hecha (`lib/pagos/`, `components/pagos/`, `components/lives/feed/pago-qr-hoja.tsx`). Recorrido en Chrome contra la base local, sin fallas: QR leído desde la pantalla y desde el PNG guardado, paso automático a pagado, soltar, vencer, pago tardío con devolución o venta, y orden de subasta. En una subasta el paso siguiente es recibir, porque la entrega se acuerda antes de pagar.
 - 2026-12-26: T6 hecha (`lib/cobros/`, `components/cobros/`, `app/perfil/qr/`). Recorrido en Chrome contra la base local, sin fallas: QR propio y ajeno, seis fotos con un corte de red en el medio, rechazo, aprobación, cancelar el cambio, vencimiento y QR repetido. Un QR con monto fijo no se puede guardar.
 - 2026-12-26: T4 y T6 juntas: tipos y lint limpios, 151 archivos y 1439 pruebas web.
+- 2026-12-26: T5 hecha (`lib/recepcion/`, `components/recepcion/`). Recorrido en Chrome contra la base local, sin fallas: entrega que aparece sola, reclamo con un corte de red en el medio, versión del vendedor, información agregada, devolución, confirmar, liberación a las 24 horas, compra de un live, pagos apagados y orden sin pago con QR.
+- 2026-12-26: T7 hecha (`app/perfil/cobros/`, `components/cobros/mis-cobros.tsx`). Recorrido en Chrome contra la base local, sin fallas: todos los grupos, total sin lo frenado, entrega y versión con foto, reintento sin repetir la subida, enlace directo a un cobro y pagos apagados. La barra fija tapaba el cobro al llegar por el enlace: corregido.

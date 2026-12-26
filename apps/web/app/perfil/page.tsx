@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/queries/get-current-user";
-import { pagosActivos } from "@/lib/cobros/servidor";
+import { pagosActivos, tieneCobros } from "@/lib/cobros/servidor";
 import { SeccionQrPerfil } from "@/components/cobros/seccion-perfil";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
@@ -27,6 +27,8 @@ export default async function PerfilPage() {
 
 	const phoneFormatted = formatBoliviaPhone(user.phone);
 	const conPagos = await pagosActivos();
+	// Con los pagos prendidos el enlace ya está en la sección del QR.
+	const soloCobros = !conPagos && (await tieneCobros(user.id));
 
 	return (
 		<main className="container-shell py-8 sm:py-10">
@@ -78,6 +80,14 @@ export default async function PerfilPage() {
 				/>
 
 				{conPagos && <SeccionQrPerfil usuarioId={user.id} />}
+				{soloCobros && (
+					<Link
+						href="/perfil/cobros"
+						className="mt-4 flex min-h-11 items-center justify-center rounded-2xl border border-remata-stone/10 bg-white p-4 text-sm font-semibold text-remata-accent"
+					>
+						Ver mis cobros
+					</Link>
+				)}
 
 				{/* Sección: Información de cuenta */}
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">

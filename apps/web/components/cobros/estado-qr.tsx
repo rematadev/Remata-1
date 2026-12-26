@@ -177,6 +177,7 @@ function vista({ vigente, nuevo, espera, esperando }: MiQr, nombre: string, canc
 					<Vigente qr={vigente} nombre={nombre} />
 					{fotos(vigente)}
 					<p>Tus próximos cobros llegan a este QR. Te avisamos un mes antes de que venza.</p>
+					<Link href="/perfil/cobros" className={principal}>Ver mis cobros</Link>
 					<Link href={CARGAR} className={secundario}>Cambiar mi QR</Link>
 				</>
 			),

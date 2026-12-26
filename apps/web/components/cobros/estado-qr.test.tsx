@@ -56,7 +56,7 @@ describe('/perfil/qr', () => {
 		expect(texto()).toContain('Vence el 26 de diciembre de 2028');
 		expect(screen.getByRole('img', { name: 'Tu código QR para cobrar' })).toBeInTheDocument();
 		expect(falsa.bajarQr).toHaveBeenCalledWith('u1/a.jpg');
-		expect(screen.queryByText(/mis cobros/i)).toBeNull();
+		expect(screen.getByRole('link', { name: 'Ver mis cobros' })).toHaveAttribute('href', '/perfil/cobros');
 		cleanup();
 		await ver(miQr({ vigente: qr(), espera: 'pagos_apagados' }));
 		expect(texto()).not.toContain('Listo para cobrar');
@@ -155,5 +155,12 @@ describe('sección del perfil', () => {
 		cleanup();
 		await ver(miQr({ vigente: qr({ vencido: true }), nuevo: qr({ estado: 'en_revision' }) }), 'perfil');
 		expect(screen.queryByText(/¿No fuiste vos\?/)).toBeNull();
+	});
+});
+
+describe('enlace a Mis cobros', () => {
+	it('está en la sección del perfil', async () => {
+		await ver(miQr(), 'perfil');
+		expect(screen.getByRole('link', { name: 'Ver mis cobros' })).toHaveAttribute('href', '/perfil/cobros');
 	});
 });

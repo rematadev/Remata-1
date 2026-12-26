@@ -19,6 +19,34 @@ export async function pagosActivos(): Promise<boolean> {
 	}
 }
 
+async function conCobros(supabase: Servidor, usuarioId: string) {
+	// `cobros` todavía no está en los tipos generados.
+	const tabla = supabase as unknown as {
+		from(t: string): { select(c: string): { eq(c: string, v: string): { limit(n: number): PromiseLike<{ data: unknown[] | null }> } } };
+	};
+	const { data } = await tabla.from('cobros').select('orden_id').eq('vendedor_id', usuarioId).limit(1);
+	return Boolean(data?.length);
+}
+
+export async function tieneCobros(usuarioId: string): Promise<boolean> {
+	try {
+		const supabase = await createServerSupabaseClient();
+		return supabase ? await conCobros(supabase, usuarioId) : false;
+	} catch {
+		return false;
+	}
+}
+
+/** Mis cobros sigue abierto con los pagos apagados si ya hay cobros. */
+export async function vendedorDeMisCobros() {
+	const supabase = await createServerSupabaseClient();
+	if (!supabase) redirect('/perfil');
+	const { data: { user } } = await supabase.auth.getUser();
+	if (!user) redirect('/auth?redirect=/perfil/cobros');
+	if (!(await activos(supabase)) && !(await conCobros(supabase, user.id))) redirect('/perfil');
+	return user.id;
+}
+
 /** Quien puede entrar a las pantallas del QR: con sesión y pagos prendidos. */
 export async function vendedorDeCobros() {
 	const supabase = await createServerSupabaseClient();

@@ -47,6 +47,7 @@ export function SeccionQrPerfil({ usuarioId }: { usuarioId: string }) {
 					<Link href={r.href} className={secundario}>{r.enlace}</Link>
 				</>
 			) : !fallo && <p className="text-sm text-remata-secondary">Cargando…</p>}
+			<Link href="/perfil/cobros" className={secundario}>Ver mis cobros</Link>
 		</section>
 	);
 }

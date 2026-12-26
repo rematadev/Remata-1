@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUserLookup, UserProfile } from "@/lib/types/auth";
 
-const { getCurrentUserMock, redirectMock, pagosMock } = vi.hoisted(() => ({
+const { getCurrentUserMock, redirectMock, pagosMock, cobrosMock } = vi.hoisted(() => ({
 	pagosMock: vi.fn(async () => false),
+	cobrosMock: vi.fn(async () => false),
 	getCurrentUserMock: vi.fn(),
 	redirectMock: vi.fn((destino: string) => {
 		throw new Error(`NEXT_REDIRECT ${destino}`);
@@ -18,7 +19,7 @@ vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurre
 vi.mock("@/lib/auth/actions/actualizar-datos-cuenta", () => ({ actualizarDatosCuenta: vi.fn() }));
 vi.mock("@/lib/auth/actions/sign-out", () => ({ signOut: vi.fn() }));
 
-vi.mock("@/lib/cobros/servidor", () => ({ pagosActivos: pagosMock }));
+vi.mock("@/lib/cobros/servidor", () => ({ pagosActivos: pagosMock, tieneCobros: cobrosMock }));
 vi.mock("@/components/cobros/seccion-perfil", () => ({
 	SeccionQrPerfil: ({ usuarioId }: { usuarioId: string }) => <section aria-label="Tu QR para cobrar">{usuarioId}</section>,
 }));
@@ -135,5 +136,15 @@ describe("/perfil — Tu QR para cobrar", () => {
 		render(await PerfilPage());
 
 		expect(screen.getByRole("region", { name: "Tu QR para cobrar" }).textContent).toBe("user-1");
+	});
+
+	it("con los pagos apagados y cobros hechos deja entrar a verlos", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion());
+		cobrosMock.mockResolvedValueOnce(true);
+
+		render(await PerfilPage());
+
+		expect(screen.getByRole("link", { name: "Ver mis cobros" }).getAttribute("href")).toBe("/perfil/cobros");
+		expect(screen.queryByRole("region", { name: "Tu QR para cobrar" })).toBeNull();
 	});
 });
