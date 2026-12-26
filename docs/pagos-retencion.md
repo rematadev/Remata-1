@@ -1,12 +1,29 @@
 # Pagos con QR y retención
 
-Estado: **diseño aprobado en `design/pagos-retencion/`; pago simulado en curso en `odd/tasks/pagos-simulado.md`** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
+Estado: **diseño aprobado en `design/pagos-retencion/` y pago simulado hecho en local** (`odd/tasks/pagos-simulado.md`, 2026-12-26). Todavía no se mueve plata de verdad: falta hablar con las empresas, elegir una y conectarla. Sirve para subastas y lives.
 
 ## Idea
 
 El comprador paga con un QR único por compra. El dinero queda retenido y se le paga al vendedor, menos la comisión, cuando se confirma la entrega.
 
-Hoy ninguna parte existe: las subastas se frenan en "Pago pendiente" y en los lives el vendedor confirma el pago a mano. La portada ya promete la retención y la devolución (`apps/web/components/landing/por-que-remata.tsx`).
+En la versión publicada todavía no existe, y en el código viene apagado (ver "Cómo funciona hoy"): las subastas se frenan en "Pago pendiente" y en los lives el vendedor confirma el pago a mano. La portada ya promete la retención y la devolución (`apps/web/components/landing/por-que-remata.tsx`).
+
+## Cómo funciona hoy
+
+El proveedor se elige en `moderacion.pagos_config`. Vacío (así queda con las migraciones), todo sigue como antes. Con `simulado`, que solo se usa en la base local, funciona el camino completo sin plata real:
+
+| Quién | Dónde | Qué hace |
+|---|---|---|
+| Comprador | Hoja de pago del live, `/mis-ordenes/[id]`, `/ordenes/[id]` | Paga con el QR. En una subasta, después de acordar la entrega; en un live, antes |
+| Comprador | `/mis-ordenes/[id]`, `/ordenes/live/[id]` | Ve la foto de la entrega, toca "Recibí mi producto" o reclama |
+| Vendedor | `/perfil/qr` | Carga su QR; si es de otra persona, manda las fotos |
+| Vendedor | `/perfil/cobros` | Ve cuánto cobra y cuándo, registra la entrega con foto y da su versión |
+| Vendedor y moderadores | Estudio y pantalla del moderador | La venta se marca sola al entrar el pago; "Marcar vendido" no aparece |
+| Remata | `/admin/pagos` | Resuelve reclamos y ventas trabadas, registra devoluciones y revisa los QR |
+
+La plata pasa por `retenido`, `por_pagar` y `pagado`; un reclamo la deja en `frenado` y una devolución en `devuelto`. Dos tareas de la base corren cada minuto: una libera lo que cumplió 24 horas y otra paga a los QR aprobados.
+
+Para conectar una empresa real hace falta: un proveedor nuevo en `apps/web/lib/pagos/`, recibir su aviso y pasarlo por `moderacion.acreditar_pago`, que ya compara identificador, monto y moneda, y ordenar de verdad el pago al vendedor y la devolución, que hoy son solo cambios de estado.
 
 ## Reglas
 
@@ -58,11 +75,10 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 
 - Qué empresa, y quién retiene el dinero: ella o una cuenta de Remata.
 - Si la empresa elegida no puede pagarle a un QR: cambiar de empresa o pagar a mano escaneándolo.
-- Cómo se comprueba que el QR del vendedor es suyo, no tiene monto y vence a los 2 años, y con cuánta anticipación se le avisa para renovarlo.
-- Qué pasa con el permiso "Marcar vendido" de los moderadores, que deja de hacer falta.
-- Plazo de Remata para resolver un reclamo. El diseño propone 48 horas, con 24 para que el vendedor cuente su versión.
-- Quién registra la entrega y sube la foto. El diseño propone que lo haga el vendedor; falta el caso de Yango.
-- Si "No me llegó" se acepta sin fotos, como propone el diseño: no hay nada que fotografiar.
+- Si se avisa un mes antes para renovar el QR, como hoy, o con otra anticipación.
+- Quién saca la foto cuando la entrega la hace Yango. Sin Yango, la registra el vendedor.
+- Pago tardío cuando el producto ya volvió a subasta y tiene pujas: hoy se lo queda quien pagó.
+- Si el vendedor puede volver a publicar un producto devuelto cuando lo tenga de nuevo: hoy queda fuera de venta.
 - Adónde se devuelve el dinero al comprador: a la cuenta desde la que pagó, si la empresa puede, o a un QR suyo.
 - Quién paga los costos de cobro, transferencia y devolución.
 - Qué se hace con el pago contra entrega, que hoy ofrece la pantalla de la orden: no pasa por la retención.
@@ -113,8 +129,8 @@ Contarles las reglas a 5 o 10 personas que hoy venden por TikTok o Facebook: "¿
 ## Para retomar
 
 1. Completar las respuestas y elegir empresa.
-2. Terminar el pago simulado (`odd/tasks/pagos-simulado.md`).
-3. Conectar la empresa elegida, detrás del mismo adaptador. El diseño y el simulado no dependen de la elección.
+2. Conectar la empresa elegida, detrás del mismo adaptador (ver "Cómo funciona hoy").
+3. Al publicar, configurar antes el borrado de fotos (abajo).
 
 ## Borrado automático de fotos privadas (para cuando se publique)
 

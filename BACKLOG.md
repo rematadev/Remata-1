@@ -73,15 +73,14 @@
 ### Módulo: Órdenes
 - [x] Creación automática de orden al terminar subasta (`finalizar_subastas_vencidas()` + pg_cron cada minuto + respaldo al abrir la página)
 - [x] Coordinación de horario de entrega con confirmación dual (`coordinacion_entrega`)
-- [ ] Generación de QR único por orden
-- [ ] Confirmación de pago
+- [x] QR único por orden y confirmación automática del pago, con pagos simulados y apagados por defecto (`docs/pagos-retencion.md`)
+- [ ] Conectar la empresa de pagos real (falta elegirla)
 - [ ] Lógica de 12 horas para responder o penalización
 
 ### Módulo: Entrega
 - [x] Adaptador `DeliveryProvider` (`apps/web/lib/entrega/delivery/`) con proveedor mock y guard de despacho (delivery + ambas confirmaciones + `pago_confirmado`)
 - [ ] Integración real con Yango API (hoy es stub sin llamadas de red; depende de #002)
-- [ ] Upload de foto de entrega obligatoria
-- [ ] Liberación de fondos post-foto
+- [x] Foto de entrega obligatoria, confirmación del comprador, reclamos y liberación a las 24 horas (simulado)
 - [ ] Dispatch a Yango post-confirmación (conectar `despacharEnvio` cuando exista la confirmación de pago, y guardar el envío en una tabla)
 
 ### Deuda técnica (datos de la cuenta, 2026-12-06)
@@ -108,7 +107,8 @@
 
 - [x] Feed, chat, compra con reserva de 15 minutos, estudio del vendedor, carga rápida y "Sin publicar"
 - [x] Proveedor de video simulado y Amazon IVS
-- [ ] Pago real: QR por reserva y aviso automático (en evaluación: Libélula, Multipago y BNB; ver `docs/pagos-retencion.md`)
+- [x] QR por reserva y venta automática, con pagos simulados
+- [ ] Pago real: elegir y conectar la empresa (en evaluación: Libélula, Multipago y BNB; ver `docs/pagos-retencion.md`)
 - [ ] Cuenta de AWS, variables y prueba con video real (`docs/lives.md`)
 - [ ] Migraciones de lives en el remoto, corte automático y limpieza de fotos
 - [ ] Probar en teléfonos reales (Android y iPhone)
@@ -198,4 +198,4 @@
 | #001 | Flujo COD (cash on delivery) con Yango no está definido en detalle | P0 | Pendiente |
 | #002 | Confirmar si Yango Bolivia expone tracking por API empresarial | P1 | Pendiente |
 | #003 | Definir qué pasa si el comprador no está disponible para el delivery | P0 | Pendiente |
-| #004 | Mecanismo de escrow manual al inicio — definir el flujo exacto (reglas y preguntas en `docs/pagos-retencion.md`) | P0 | Pendiente |
+| #004 | Mecanismo de escrow manual al inicio — flujo definido y construido con pagos simulados; falta la empresa (`docs/pagos-retencion.md`) | P0 | En curso |

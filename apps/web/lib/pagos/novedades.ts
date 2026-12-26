@@ -4,7 +4,8 @@ const CLAVE = 'remata.pagos.avisados';
 
 /** Lo que hay que contarle a quien compró aunque la hoja estuviera cerrada. */
 export const esNovedad = (p: Pago) =>
-  p.estado === 'a_devolver' || p.estado === 'devuelto' ||
+  // Una compra devuelta por un reclamo se sigue en su orden: no interrumpe el live.
+  ((p.estado === 'a_devolver' || p.estado === 'devuelto') && !p.compraDevuelta) ||
   (p.estado === 'pagado' && p.pagadoEn !== null && Date.parse(p.pagadoEn) > Date.parse(p.venceEn));
 
 const clave = (p: Pago) => `${p.id}:${p.estado}`;

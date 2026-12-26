@@ -28,7 +28,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
 - [x] T8 · P1, P2 · Panel de Remata (`05`)
 - [x] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
-- [ ] T10 · Recorrido completo en Chrome con comprador, vendedor y Remata; documentación
+- [x] T10 · Recorrido completo en Chrome con comprador, vendedor y Remata; documentación
 
 ## Detalles de T1
 
@@ -132,3 +132,4 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 - 2026-12-26: T7 hecha (`app/perfil/cobros/`, `components/cobros/mis-cobros.tsx`). Recorrido en Chrome contra la base local, sin fallas: todos los grupos, total sin lo frenado, entrega y versión con foto, reintento sin repetir la subida, enlace directo a un cobro y pagos apagados. La barra fija tapaba el cobro al llegar por el enlace: corregido.
 - 2026-12-26: T8 hecha (`app/admin/pagos/`, `components/admin/`, `lib/admin/pagos.ts`; borrado en `app/api/pagos/limpieza/`, `lib/limpieza-fotos/` y `20270110100000_pagos_limpieza.sql`). Suite de la base desde cero: 51 archivos, 1971 pruebas. Recorrido en Chrome contra la base local, sin fallas: reclamos, venta trabada, devolución, QR propio, ajeno y que no coincide, cuenta suspendida, corte de red y caso resuelto por otra persona. Borrado real por la API de Storage, avisado por la base: carnets y foto sin usar borrados, las fotos en uso intactas.
 - 2026-12-26: T9 hecha (`20270111100000_pagos_avisos.sql`, `lib/lives/pagos-activos.ts`, `components/lives/estudio/` y `moderadores/`). Aviso `pago_qr` a vendedor y moderadores cuando entra el pago, también si llega tarde. Suite de la base desde cero: 51 archivos, 1973 pruebas. Recorrido en Chrome contra la base local, sin fallas: venta automática, avisos y a dónde llevan, pago tardío, permisos, moderador que solo marcaba vendido, pagos que se activan con la pantalla abierta y pagos apagados.
+- 2026-12-26: T10 hecha. Recorrido en Chrome contra la base local con comprador, vendedora y Remata a la vez, sin fallas: QR cargado y aprobado, venta en un live, subasta con reclamo y devolución, y liberación a las 24 horas. Corregido lo que mostró: una devolución por reclamo se anunciaba como "Tu pago llegó tarde" en el live y en `/mis-ordenes`, y quedaban avisos viejos en "Mis cobros" y en la orden. Las cuentas cierran: monto = comisión + neto en todos los cobros.

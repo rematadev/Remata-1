@@ -11,6 +11,8 @@ export type Pago = {
   estado: EstadoPago;
   venceEn: string;
   pagadoEn: string | null;
+  /** La compra se había concretado y Remata decidió devolverla: no es un pago tardío. */
+  compraDevuelta?: boolean;
 };
 
 export type Origen = { reservaId: string } | { ordenId: string };
@@ -35,4 +37,4 @@ export interface ProveedorPagos {
   simulador(proveedor: string): Simulador | null;
 }
 
-export type Devolucion = { pagoId: string; titulo: string; monto: number; moneda: string; estado: 'a_devolver' | 'devuelto' };
+export type Devolucion = { pagoId: string; titulo: string; monto: number; moneda: string; estado: 'a_devolver' | 'devuelto'; compraDevuelta?: boolean };

@@ -77,7 +77,7 @@ export function Recepcion({ ordenId, usuarioId, titulo, foto, vendedor: nombreVe
 				</>
 			) : (
 				<>
-					<p role="status" className="text-sm font-semibold text-remata-ink empty:hidden">{enviado}</p>
+					<p role="status" className="text-sm font-semibold text-remata-ink empty:hidden">{compra.fase === 'revision' && enviado}</p>
 					<Orden compra={compra} ahora={ahora()} ordenId={ordenId} titulo={titulo} foto={foto} vendedor={vendedor}
 						nombreVendedor={nombreVendedor} calificarHref={calificarHref} releer={releer}
 						abrir={(v) => { setEnviado(''); setVista(v); }} />

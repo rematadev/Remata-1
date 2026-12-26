@@ -43,4 +43,19 @@ describe('consultas de pagos en el servidor', () => {
     ]);
     expect(columnas.join()).not.toMatch(/\*|contenido_qr|referencia/);
   });
+
+  it('separa las compras devueltas por Remata de los pagos tardíos', async () => {
+    const fila = { producto_id: 'a', monto: 1, moneda: 'BOB', estado: 'a_devolver' };
+    db.cliente = tablas({
+      pagos: [
+        { ...fila, id: 'p1', orden_id: 'o1', live_reserva_id: null },
+        { ...fila, id: 'p2', orden_id: null, live_reserva_id: 'r2' },
+        { ...fila, id: 'p3', orden_id: null, live_reserva_id: 'r3' },
+      ],
+      ordenes: [{ id: 'o2', live_reserva_id: 'r2' }],
+      resoluciones: [{ orden_id: 'o1' }, { orden_id: 'o2' }],
+      productos: [],
+    });
+    expect((await getDevoluciones('yo')).map((d) => d.compraDevuelta)).toEqual([true, true, false]);
+  });
 });

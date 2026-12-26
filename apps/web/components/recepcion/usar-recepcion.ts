@@ -30,7 +30,7 @@ export function useRecepcion(ordenId: string, usuarioId: string) {
 			if (mio !== turno.current) return;
 			setCompra(nueva);
 			setFallo(false);
-			const clave = nueva ? `${nueva.fase}${nueva.devuelta}` : '';
+			const clave = nueva ? `${nueva.fase}${nueva.devuelta}${nueva.acordado?.horario ?? ''}` : '';
 			// La página que rodea (insignias y bloques) también tiene que actualizarse.
 			if (fase.current !== undefined && fase.current !== clave) router.refresh();
 			fase.current = clave;

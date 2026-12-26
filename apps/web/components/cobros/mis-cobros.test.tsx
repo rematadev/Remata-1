@@ -285,6 +285,11 @@ describe('registrar la entrega', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(screen.getByRole('status', { name: 'Novedades' }).textContent)
 			.toContain('Entrega registrada. Se libera como máximo el domingo 27 de diciembre a las 12:00.');
+		// Con un reclamo ya no es cierto que se libera sola.
+		db.cobros[0].estado = 'frenado';
+		reclamo('a');
+		await pasar(60_000);
+		expect(screen.getByRole('status', { name: 'Novedades' }).textContent).toBe('');
 	});
 
 	it('con FOTO_INVALIDA vuelve a subir', async () => {

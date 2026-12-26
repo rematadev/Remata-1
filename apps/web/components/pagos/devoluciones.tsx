@@ -9,9 +9,11 @@ export function Devoluciones({ lista }: { lista: Devolucion[] }) {
         const monto = formatPrecioCentavos(d.monto, d.moneda);
         return (
           <p key={d.pagoId} className="text-sm font-semibold text-remata-ink [overflow-wrap:anywhere]">
-            {d.estado === 'a_devolver'
-              ? `Tu pago de ${d.titulo} llegó tarde. Te devolvemos los ${monto} completos.`
-              : `Ya te devolvimos los ${monto} de ${d.titulo}.`}
+            {d.estado === 'devuelto'
+              ? `Ya te devolvimos los ${monto} de ${d.titulo}.`
+              : d.compraDevuelta
+                ? `Te devolvemos los ${monto} de ${d.titulo}.`
+                : `Tu pago de ${d.titulo} llegó tarde. Te devolvemos los ${monto} completos.`}
           </p>
         );
       })}

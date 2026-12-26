@@ -190,7 +190,7 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 	const { datos, fallo, releer } = useMisCobros(usuarioId);
 	const qr = useMiQr(usuarioId);
 	const [formulario, setFormulario] = useState<Formulario | null>(null);
-	const [novedad, setNovedad] = useState('');
+	const [novedad, setNovedad] = useState<{ ordenId: string; estado: Cobro['estado']; texto: string } | null>(null);
 	const [enfocar, setEnfocar] = useState<string | null>(null);
 	const abridor = useRef<HTMLElement | null>(null);
 	const enlazado = useRef(false);
@@ -214,7 +214,7 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 
 	const abrir: Abrir = (nuevo) => {
 		abridor.current = document.activeElement as HTMLElement | null;
-		setNovedad('');
+		setNovedad(null);
 		setFormulario(nuevo);
 	};
 	const cerrar = () => {
@@ -223,7 +223,11 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 	};
 	const enviado = (respuesta: Record<string, unknown>) => {
 		const libera = typeof respuesta.libera_en === 'string' ? ` Se libera como máximo ${fecha(respuesta.libera_en)}.` : '';
-		setNovedad(formulario?.tipo === 'entrega' ? `Entrega registrada.${libera}` : 'Recibimos tu versión.');
+		if (formulario) {
+			setNovedad(formulario.tipo === 'entrega'
+				? { ordenId: formulario.ordenId, estado: 'retenido', texto: `Entrega registrada.${libera}` }
+				: { ordenId: formulario.ordenId, estado: 'frenado', texto: 'Recibimos tu versión.' });
+		}
 		cerrar();
 	};
 
@@ -236,13 +240,15 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 	const seguros = [...porEntregar, ...entregados, ...liberados];
 	const suma = (lista: Cobro[]) => lista.reduce((total, c) => total + c.neto, 0);
 	const espera = qr.datos ? qr.datos.espera : undefined;
+	// El aviso vale mientras el cobro siga como cuando se envió.
+	const vigente = novedad && cobros.some((c) => c.ordenId === novedad.ordenId && c.estado === novedad.estado);
 	const abierto = formulario && cobros.find((c) => c.ordenId === formulario.ordenId);
 	const envio = formulario && { usuarioId, ordenId: formulario.ordenId, onCerrar: cerrar, onEnviado: enviado, releer };
 
 	return (
 		<div className="flex flex-col gap-4 text-remata-ink">
 			<h1 className={titulo}>Mis cobros</h1>
-			<p role="status" aria-label="Novedades" className="text-sm font-semibold empty:hidden">{novedad}</p>
+			<p role="status" aria-label="Novedades" className="text-sm font-semibold empty:hidden">{vigente && novedad.texto}</p>
 			{fallo && (
 				<div className="flex flex-col gap-2">
 					<p role="alert" className="text-sm font-semibold text-red-700">

@@ -37,6 +37,32 @@ const aPago = (f: FilaPago): Pago => ({
   moneda: f.moneda, proveedor: f.proveedor, estado: f.estado, venceEn: f.vence_en, pagadoEn: f.pagado_en,
 });
 
+type OrigenFila = Pick<FilaPago, 'orden_id' | 'live_reserva_id'>;
+
+/** Dice qué pagos son de compras concretadas que Remata decidió devolver. */
+export async function comprasDevueltas(cliente: Pick<ClientePagos, 'from'>, pagos: OrigenFila[]): Promise<(p: OrigenFila) => boolean> {
+  const leer = async <T>(consulta: Consulta) => {
+    const { data, error } = await consulta;
+    if (error) throw new Error(error.message);
+    return (data ?? []) as T[];
+  };
+  const reservas = pagos.flatMap((p) => p.live_reserva_id ?? []);
+  // El pago de un live no guarda la orden: se llega por la reserva. Uno tardío no tiene orden.
+  const ordenes = reservas.length
+    ? await leer<{ id: string; live_reserva_id: string }>(
+        cliente.from('ordenes').select('id, live_reserva_id').in('live_reserva_id', reservas))
+    : [];
+  const porReserva = new Map(ordenes.map((o) => [o.live_reserva_id, o.id]));
+  const ordenDe = (p: OrigenFila) => p.orden_id ?? porReserva.get(p.live_reserva_id ?? '') ?? '';
+  const ids = pagos.map(ordenDe).filter(Boolean);
+  const devueltas = ids.length
+    ? await leer<{ orden_id: string }>(
+        cliente.from('resoluciones').select('orden_id').eq('decision', 'devolver_comprador').in('orden_id', ids))
+    : [];
+  const resueltas = new Set(devueltas.map((d) => d.orden_id));
+  return (p) => resueltas.has(ordenDe(p));
+}
+
 export function crearPagosBase(cliente: ClientePagos, userId: string): ProveedorPagos {
   let canales = 0;
   const rpc = (funcion: string, args?: Record<string, unknown>) => cliente.rpc(funcion, args);
@@ -82,7 +108,9 @@ export function crearPagosBase(cliente: ClientePagos, userId: string): Proveedor
           ? consulta.eq('live_reserva_id', origen.reservaId)
           : consulta.eq('orden_id', origen.ordenId);
       }
-      return (await leer<FilaPago>(consulta.order('created_at', { ascending: false }).limit(20))).map(aPago);
+      const filas = await leer<FilaPago>(consulta.order('created_at', { ascending: false }).limit(20));
+      const esDevuelta = await comprasDevueltas(cliente, filas.filter((f) => f.estado === 'a_devolver' || f.estado === 'devuelto'));
+      return filas.map((f) => (esDevuelta(f) ? { ...aPago(f), compraDevuelta: true } : aPago(f)));
     },
     async ordenDeReserva(reservaId) {
       const [orden] = await leer<{ id: string }>(cliente.from('ordenes').select('id').eq('live_reserva_id', reservaId).limit(1));

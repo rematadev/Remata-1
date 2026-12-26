@@ -76,10 +76,10 @@ También usa `SUPABASE_SERVICE_ROLE_KEY`, que ya existía.
 
 Nada de esto está hecho. Cada paso necesita autorización explícita.
 
-1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva: ver `docs/pagos-retencion.md`.
+1. **Pago**: sin empresa de pagos, el comprador ve cuánto y a quién pagarle, pero no cómo. El QR por reserva está hecho y probado con pagos simulados; falta elegir y conectar la empresa: ver `docs/pagos-retencion.md`.
 2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
 3. **Vercel**: cargar las variables de arriba.
-4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20270103100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
+4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20270111100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
 5. **Corte automático del video y limpieza diaria de fotos**: en el SQL Editor, con la dirección pública de la app y el mismo secreto de `LIVES_LIMPIEZA_SECRET`:
 
    ```sql
@@ -92,7 +92,7 @@ Nada de esto está hecho. Cada paso necesita autorización explícita.
 
 ## Límites conocidos
 
-- Si el vendedor no confirma dentro de los 15 minutos, un comprador que pagó a tiempo igual pierde el producto. Un proveedor con aviso automático de pago lo resolvería.
+- Sin empresa de pagos, si el vendedor no confirma dentro de los 15 minutos, un comprador que pagó a tiempo igual pierde el producto. Con el cobro por QR activo no pasa: la venta se marca sola.
 - Si AWS crea un canal y la respuesta se pierde, puede quedar un canal sin dueño. El registro dice `Revisar remata-live-<id>.`: hay que borrarlo a mano.
 - El pase automático corre en el estudio: si el vendedor lo cierra, el siguiente no entra solo.
 - Si el vendedor y un moderador ordenan la lista a la vez, queda el último cambio guardado.
@@ -113,6 +113,7 @@ Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda 
 
 - `components/lives/avisos-reservas.tsx` lo muestra como cartel en el estudio y en la pantalla del moderador: hasta tres a la vez, 12 segundos cada uno, con vibración si el teléfono la permite y sin sonido, porque el micrófono lo pasaría al live.
 - Al confirmarse la venta se guarda un aviso `venta` (`20270103100000_lives_avisos_venta.sql`): no se muestra, cierra el cartel de esa compra.
+- Con el cobro por QR activo nadie confirma nada: al entrar el pago se guarda `pago_qr` en lugar de `venta` (`20270111100000_pagos_avisos.sql`). Se muestra, dice que quedó vendido y lleva a la lista. Los avisos de compra dejan de abrir la ventana para registrar el pago, y "Marcar vendido" no se ofrece ni se muestra.
 - Llega por Realtime y se relee cada 10 segundos. Al entrar no se repiten los avisos viejos.
 - El cartel se toca. Compra y pago abren la ventana para registrar el pago de esa reserva; una cancelación abre la lista del live. Al moderador sin el permiso que hace falta ("Marcar vendido" o "Productos") solo le informa. Si la reserva ya se cerró, lo dice.
 - Con otra ventana abierta, el pago se abre encima y al cerrarlo se sigue donde se estaba, sin perder una carga a medio hacer. Los carteles se mudan dentro de la ventana que está adelante, porque una ventana modal bloquea los toques de afuera.

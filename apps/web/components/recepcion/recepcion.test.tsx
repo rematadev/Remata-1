@@ -95,6 +95,17 @@ describe('estados', () => {
 		expect(boton('Tengo un problema')).toBeTruthy();
 	});
 
+	it('cuando se acuerda el horario, la página de alrededor se actualiza', async () => {
+		const acordada = tablas.coordinacion_entrega;
+		tablas.coordinacion_entrega = [{ ...acordada[0], confirmado_vendedor_en: null }];
+		montar();
+		await h2(/está en camino/);
+		expect(refresh).not.toHaveBeenCalled();
+		tablas.coordinacion_entrega = acordada;
+		await releer();
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
 	it('entregado: plazo real, foto y confirmación con diálogo', async () => {
 		tablas.entregas = [entrega()];
 		montar();
@@ -286,6 +297,12 @@ describe('reclamo', () => {
 		escribir('otra raya');
 		fireEvent.click(boton('Enviar información'));
 		await screen.findByText('Recibimos tu información.');
+		tablas.ordenes[0].estado = 'cancelada';
+		tablas.pagos[0].estado = 'devuelto';
+		tablas.resoluciones = [{ orden_id: 'o1', decision: 'devolver_comprador', explicacion: 'Está rota.', created_at: AHORA }];
+		await releer();
+		await h2(/^Ya te devolvimos/);
+		expect(screen.queryByText('Recibimos tu información.')).toBeNull();
 		expect(rpc).toHaveBeenCalledWith('agregar_info_reclamo', { p_orden_id: 'o1', p_texto: 'otra raya', p_fotos: [] });
 	});
 });

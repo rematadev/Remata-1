@@ -70,11 +70,14 @@ describe('/mis-ordenes', () => {
   it('avisa en cualquier pestaña que un pago tardío se devuelve, o que ya se devolvió', async () => {
     devoluciones.lista = [
       { pagoId: 'p1', titulo: 'Mesa', monto: 350, moneda: 'BOB', estado: 'a_devolver' },
+      { pagoId: 'p3', titulo: 'Bolso', monto: 120, moneda: 'BOB', estado: 'a_devolver', compraDevuelta: true },
       { pagoId: 'p2', titulo: 'Silla', monto: 80, moneda: 'BOB', estado: 'devuelto' },
     ];
     await pagina({});
     const region = screen.getByRole('region', { name: 'Devoluciones' });
     expect(region.textContent).toContain('Tu pago de Mesa llegó tarde. Te devolvemos los Bs 350 completos.');
+    expect(region.textContent).toContain('Te devolvemos los Bs 120 de Bolso.');
+    expect(region.textContent).not.toContain('Tu pago de Bolso llegó tarde');
     expect(region.textContent).toContain('Ya te devolvimos los Bs 80 de Silla.');
   });
 
