@@ -108,7 +108,7 @@
 
 - [x] Feed, chat, compra con reserva de 15 minutos, estudio del vendedor, carga rápida y "Sin publicar"
 - [x] Proveedor de video simulado y Amazon IVS
-- [ ] Pago real: QR por reserva y aviso automático (en evaluación: Multipago)
+- [ ] Pago real: QR por reserva y aviso automático (en evaluación: Libélula, Multipago y BNB; ver `docs/pagos-retencion.md`)
 - [ ] Cuenta de AWS, variables y prueba con video real (`docs/lives.md`)
 - [ ] Migraciones de lives en el remoto, corte automático y limpieza de fotos
 - [ ] Probar en teléfonos reales (Android y iPhone)
@@ -198,4 +198,4 @@
 | #001 | Flujo COD (cash on delivery) con Yango no está definido en detalle | P0 | Pendiente |
 | #002 | Confirmar si Yango Bolivia expone tracking por API empresarial | P1 | Pendiente |
 | #003 | Definir qué pasa si el comprador no está disponible para el delivery | P0 | Pendiente |
-| #004 | Mecanismo de escrow manual al inicio — definir el flujo exacto | P0 | Pendiente |
+| #004 | Mecanismo de escrow manual al inicio — definir el flujo exacto (reglas y preguntas en `docs/pagos-retencion.md`) | P0 | Pendiente |

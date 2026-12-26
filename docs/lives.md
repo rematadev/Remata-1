@@ -76,7 +76,7 @@ También usa `SUPABASE_SERVICE_ROLE_KEY`, que ya existía.
 
 Nada de esto está hecho. Cada paso necesita autorización explícita.
 
-1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva.
+1. **Pago**: hoy el comprador ve cuánto y a quién pagarle, pero no cómo. Falta el proveedor o el QR por reserva: ver `docs/pagos-retencion.md`.
 2. **AWS**: cuenta con IVS y un usuario con `ivs:CreateChannel`, `ivs:GetChannel`, `ivs:StopStream` e `ivs:DeleteChannel`. Los permisos no se probaron con una cuenta real. Definir un presupuesto con alerta.
 3. **Vercel**: cargar las variables de arriba.
 4. **Base**: comprobar que `pg_cron` esté habilitado y que el límite global de archivos de Storage sea de 5 MB o más. Aplicar las migraciones desde `20261223100000` hasta `20270103100000` junto con el deploy: el chat nuevo necesita las dos partes. `postgres` tiene que poder crear un trigger en `storage.objects`.
