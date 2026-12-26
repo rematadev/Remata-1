@@ -1,6 +1,6 @@
 # Pagos con QR y retención
 
-Estado: **diseño para revisar en `design/pagos-retencion/`; nada construido** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
+Estado: **diseño aprobado en `design/pagos-retencion/`; nada construido** (anotado el 2026-12-26). Falta hablar con las empresas y elegir una. Sirve para subastas y lives.
 
 ## Idea
 
@@ -20,6 +20,7 @@ Pedidas o aceptadas por el usuario:
 6. El vendedor cobra con **su QR**, no con datos bancarios: la mayoría de quienes venden usa apps como Yape o Yolo. El QR se crea **sin monto y con vencimiento de 2 años**.
 7. En los lives, el producto se marca vendido solo cuando entra el pago. Ni el vendedor ni el moderador lo confirman.
 8. Si un pago entra tarde y el producto sigue libre, se lo queda quien pagó. Si ya se vendió a otra persona, se le devuelve el dinero.
+9. Si el QR del vendedor está a nombre de otra persona, pasa por una revisión de Remata antes de usarse. Las dos personas mandan su carnet y una foto sosteniéndolo.
 
 Descartadas por el usuario:
 
@@ -27,6 +28,18 @@ Descartadas por el usuario:
 - Pedirle al vendedor banco, número de cuenta, titular y carnet.
 
 Mensaje para el vendedor: "El comprador ya pagó. Entregá tranquilo, tu plata está asegurada." Solo se puede decir que el dinero lo guarda una empresa si de verdad lo retiene ella, y con su permiso para usar el nombre y el logo.
+
+## QR a nombre de otra persona (detalle propuesto, sin confirmar)
+
+1. **Se comprueba el nombre de todos los QR nuevos**, no solo de los declarados como ajenos: alguien puede marcar "está a mi nombre" sin que sea cierto. Lo hace la empresa si puede (pregunta 10); si no, Remata, viendo el nombre que muestre una app bancaria al escanearlo, sin pagar.
+2. Cada persona manda el carnet de ambos lados y una foto sosteniéndolo junto a un papel escrito a mano con "Remata", la fecha y el usuario del vendedor, para que no sirva una foto vieja o robada.
+3. El titular confirma desde su propio celular, con un código, que autoriza recibir los pagos de ese vendedor.
+4. Las dos personas son mayores de edad. El nombre del carnet coincide con el del QR.
+5. Un mismo QR o titular sirve para un solo vendedor. No se aceptan los de cuentas suspendidas.
+6. Remata responde en 24 horas. Mientras tanto se puede vender, pero el dinero queda retenido. Si se rechaza, se explica el motivo y el vendedor carga otro QR: el dinero no se pierde.
+7. Cambiar el QR avisa al vendedor y el nuevo empieza a usarse a las 24 horas, por si le robaron la cuenta. Un QR de otra persona se revisa de nuevo.
+8. El titular puede retirar su autorización cuando quiera.
+9. Las fotos son privadas: solo las ve quien revisa, queda registrado quién las abrió y se borran al terminar. Queda el resultado, quién lo aprobó y la fecha. Cuánto hay que guardar lo define el abogado.
 
 ## Muchos lives a la vez (propuesta técnica)
 
@@ -52,7 +65,8 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 - Adónde se devuelve el dinero al comprador: a la cuenta desde la que pagó, si la empresa puede, o a un QR suyo.
 - Quién paga los costos de cobro, transferencia y devolución.
 - Qué se hace con el pago contra entrega, que hoy ofrece la pantalla de la orden: no pasa por la retención.
-- Qué exige Bolivia para retener dinero de otros: consultar con un abogado o contador.
+- Qué exige Bolivia para retener dinero de otros, pagarle a un tercero y guardar carnets: consultar con un abogado o contador.
+- Si el QR está a nombre de una empresa: qué documento se pide.
 
 ## Empresas
 
@@ -81,6 +95,7 @@ Según sus páginas públicas, vistas el 2026-12-26. Ninguna muestra ahí precio
 > 11. Si la transferencia falla, ¿nos avisan y dónde queda el dinero?
 > 12. ¿Podemos usar su nombre y su logo para decir que el dinero está protegido?
 > 13. Vamos a tener muchas ventas en vivo a la vez. ¿Cuántos QR podemos crear por minuto y cuánto tarda cada uno? ¿Podemos anular un QR antes de que venza?
+> 14. ¿Permiten pagar la venta a un QR a nombre de otra persona, con su autorización? ¿Qué documentos exigen?
 
 Las que más pesan para elegir: 2, 3, 8 y 9.
 
@@ -88,7 +103,7 @@ Las que más pesan para elegir: 2, 3, 8 y 9.
 
 | Pregunta | Libélula | Multipago | BNB |
 |---|---|---|---|
-| 1 a 13 | | | |
+| 1 a 14 | | | |
 
 ## Pregunta para vendedores
 
