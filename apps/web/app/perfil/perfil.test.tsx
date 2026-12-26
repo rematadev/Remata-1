@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUserLookup, UserProfile } from "@/lib/types/auth";
 
-const { getCurrentUserMock, redirectMock } = vi.hoisted(() => ({
+const { getCurrentUserMock, redirectMock, pagosMock } = vi.hoisted(() => ({
+	pagosMock: vi.fn(async () => false),
 	getCurrentUserMock: vi.fn(),
 	redirectMock: vi.fn((destino: string) => {
 		throw new Error(`NEXT_REDIRECT ${destino}`);
@@ -16,6 +17,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
 vi.mock("@/lib/auth/actions/actualizar-datos-cuenta", () => ({ actualizarDatosCuenta: vi.fn() }));
 vi.mock("@/lib/auth/actions/sign-out", () => ({ signOut: vi.fn() }));
+
+vi.mock("@/lib/cobros/servidor", () => ({ pagosActivos: pagosMock }));
+vi.mock("@/components/cobros/seccion-perfil", () => ({
+	SeccionQrPerfil: ({ usuarioId }: { usuarioId: string }) => <section aria-label="Tu QR para cobrar">{usuarioId}</section>,
+}));
 
 import PerfilPage from "./page";
 
@@ -108,5 +114,26 @@ describe("/perfil — Mis datos", () => {
 		getCurrentUserMock.mockResolvedValue({ status: "anonymous", user: null, message: null });
 
 		await expect(PerfilPage()).rejects.toThrow("NEXT_REDIRECT /auth?redirect=/perfil");
+	});
+});
+
+describe("/perfil — Tu QR para cobrar", () => {
+	it("con los pagos apagados el perfil queda como antes", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion());
+
+		const { container } = render(await PerfilPage());
+
+		expect(screen.queryByRole("region", { name: "Tu QR para cobrar" })).toBeNull();
+		expect(container.textContent).not.toContain("QR");
+		expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Mis datos", "Cuenta", "Actividad"]);
+	});
+
+	it("con los pagos prendidos suma la sección del QR", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion());
+		pagosMock.mockResolvedValueOnce(true);
+
+		render(await PerfilPage());
+
+		expect(screen.getByRole("region", { name: "Tu QR para cobrar" }).textContent).toBe("user-1");
 	});
 });

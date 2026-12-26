@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/queries/get-current-user";
+import { pagosActivos } from "@/lib/cobros/servidor";
+import { SeccionQrPerfil } from "@/components/cobros/seccion-perfil";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
 import { CambiarFoto } from "./cambiar-foto";
@@ -24,6 +26,7 @@ export default async function PerfilPage() {
 	}
 
 	const phoneFormatted = formatBoliviaPhone(user.phone);
+	const conPagos = await pagosActivos();
 
 	return (
 		<main className="container-shell py-8 sm:py-10">
@@ -73,6 +76,8 @@ export default async function PerfilPage() {
 						mostrarTelefono: profile.mostrarTelefono,
 					}}
 				/>
+
+				{conPagos && <SeccionQrPerfil usuarioId={user.id} />}
 
 				{/* Sección: Información de cuenta */}
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">

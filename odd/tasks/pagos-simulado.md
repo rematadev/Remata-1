@@ -22,9 +22,9 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T1 · P1 · Base del cobro: configuración, `pagos`, crear el QR de una reserva y de una orden de subasta, acreditar, vencer, pago tardío; pgTAP
 - [x] T2 · P1 · Base de la retención: entrega con foto, "Recibí mi producto", liberación a las 24 horas, reclamo, versión del vendedor y resolución de Remata; pgTAP
 - [x] T3 · P2 · Base del QR del vendedor: carga, vencimiento, comprobación del nombre, revisión con carnets, borrado de fotos y registro de quién las vio; pgTAP
-- [ ] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
+- [x] T4 · P1 · Comprador: pagar con QR en lives y subastas (`01`)
 - [ ] T5 · P1 · Comprador: recibir, confirmar y reclamar (`02`)
-- [ ] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
+- [x] T6 · P2 · Vendedor: su QR y la revisión (`03`, `06`)
 - [ ] T7 · P1 · Vendedor: sus cobros, registrar la entrega y contar su versión (`04`)
 - [ ] T8 · P1, P2 · Panel de Remata (`05`)
 - [ ] T9 · Estudio y moderador: con proveedor activo, la venta se marca sola y desaparece "Marcar vendido"
@@ -78,6 +78,13 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - Antes de publicar: revisar que Postgres no registre los parámetros de `aprobar_qr_cobro`, que llevan el número de carnet.
 - Las imágenes de QR reemplazadas no se borran.
 
+## Pendientes que dejaron T4 y T6
+
+- No publicar T4 sin T5: la pantalla ya promete la retención y las 24 horas para confirmar.
+- T7: agregar los enlaces "Ver mis cobros" en las pantallas del QR.
+- Si el usuario confirma sacar el pago contra entrega, `/ordenes/[id]` todavía lo menciona.
+- Falta probar con capturas reales de Yape, Yolo y bancos, y con la cámara de un teléfono.
+
 ## Propuesto por el agente, sin confirmar
 
 - "No me llegó" antes de la entrega: desde el horario acordado o, si nunca acordaron uno, a los 3 días de pagar.
@@ -97,3 +104,6 @@ Conectar una empresa real, publicar las migraciones, desplegar y notificar con l
 - 2026-12-26: T1 hecha (`20270107100000_pagos_qr.sql`, `48_pagos_qr.test.sql`). Suite completa desde base limpia: 48 archivos, 1531 pruebas. Aparte, 60 choques simultáneos en la base local (pago repetido, tardío, soltar, vencer, dos QR de una orden): nunca dos ventas.
 - 2026-12-26: T2 hecha (`20270108100000_pagos_retencion.sql`, `49_pagos_retencion.test.sql`). Suite completa desde base limpia: 49 archivos, 1760 pruebas. Aparte, 50 choques simultáneos (reclamo contra liberación en el límite, reclamar y confirmar, dos decisiones opuestas, confirmar contra devolver, entrega repetida): ningún estado contradictorio.
 - 2026-12-26: T3 hecha (`20270109100000_pagos_qr_vendedor.sql`, `50_pagos_qr_vendedor.test.sql`). Suite completa desde base limpia: 50 archivos, 1958 pruebas. Subidas, lecturas y borrado reales por la API de Storage en la base local: 38 comprobaciones, sin fallas (también las fotos de entrega y reclamo de T2). Aparte, 24 choques simultáneos entre confirmar, aprobar o dar de baja el QR y el envío automático.
+- 2026-12-26: T4 hecha (`lib/pagos/`, `components/pagos/`, `components/lives/feed/pago-qr-hoja.tsx`). Recorrido en Chrome contra la base local, sin fallas: QR leído desde la pantalla y desde el PNG guardado, paso automático a pagado, soltar, vencer, pago tardío con devolución o venta, y orden de subasta. En una subasta el paso siguiente es recibir, porque la entrega se acuerda antes de pagar.
+- 2026-12-26: T6 hecha (`lib/cobros/`, `components/cobros/`, `app/perfil/qr/`). Recorrido en Chrome contra la base local, sin fallas: QR propio y ajeno, seis fotos con un corte de red en el medio, rechazo, aprobación, cancelar el cambio, vencimiento y QR repetido. Un QR con monto fijo no se puede guardar.
+- 2026-12-26: T4 y T6 juntas: tipos y lint limpios, 151 archivos y 1439 pruebas web.
