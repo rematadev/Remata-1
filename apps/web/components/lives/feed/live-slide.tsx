@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
 import { ArrowLeft, ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
@@ -31,7 +31,7 @@ export type SlideProps = {
   reservas: Reserva[];
   ocupados: string[];
   bloqueados: string[];
-  aviso: string;
+  aviso: ReactNode;
   conSonido: boolean;
   crearReproductor: CrearReproductor;
   onSonido(activar: boolean): void;

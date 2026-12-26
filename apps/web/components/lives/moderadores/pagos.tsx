@@ -14,8 +14,11 @@ const pri = `${styles.boton} ${styles.pri}`;
 const sinPagos: PagoModeracion[] = [];
 const monto = (p: PagoModeracion) => formatPrecioCentavos(p.precio, p.moneda);
 
-export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoAlternativo }: {
-  fuente: FuenteModeracion; liveId: string; vendedor: string; permisoPerdido(): void; focoAlternativo(): HTMLElement | null;
+export function PagosModerador({ fuente, liveId, vendedor, pedido, alAtender, permisoPerdido, focoAlternativo }: {
+  fuente: FuenteModeracion; liveId: string; vendedor: string;
+  /** Reserva que se pidió abrir desde un aviso. */
+  pedido: string | null; alAtender(): void;
+  permisoPerdido(): void; focoAlternativo(): HTMLElement | null;
 }) {
   const [lista, setLista] = useState<HTMLButtonElement | null>(null);
   const [confirmacion, setConfirmacion] = useState<{ pago: PagoModeracion; abridor: HTMLElement } | null>(null);
@@ -26,6 +29,7 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
   const enCurso = useRef(false);
   const seccion = useRef<HTMLElement>(null);
   const focoDentro = useRef(false);
+  const verReservas = useRef<HTMLButtonElement>(null);
   const sinVender = useRef(new Set<string>());
   const leer = useCallback(() => fuente.listaPagos(liveId), [fuente, liveId]);
   const { datos, fallo, refrescar } = useConsulta(leer, null, true);
@@ -71,6 +75,21 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
     setAviso(`${vendido.titulo} se marcó como vendido.`);
   }, [confirmacion, datos]);
 
+  useEffect(() => { if (pedido) void refrescar(); }, [pedido, refrescar]);
+  useEffect(() => {
+    if (!pedido) return;
+    const espera = setTimeout(() => { alAtender(); setResultado(null); setAviso('No encontramos esa reserva abierta. Puede que ya se haya cerrado.'); }, 6000);
+    return () => clearTimeout(espera);
+  }, [alAtender, pedido]);
+  useEffect(() => {
+    const pago = pedido && !ocupado && pagos.find((p) => p.reserva_id === pedido && !p.vendido);
+    if (!pago) return;
+    alAtender();
+    setAviso('');
+    setResultado(null);
+    setConfirmacion({ pago, abridor: verReservas.current! });
+  }, [alAtender, ocupado, pagos, pedido]);
+
   const focoLista = () => seccion.current?.querySelector<HTMLButtonElement>('dialog[open]:not([inert]) [data-cerrar]') ?? focoAlternativo();
   const reserva = confirmacion && pagos.find((p) => p.reserva_id === confirmacion.pago.reserva_id && !p.vendido);
   async function confirmar() {
@@ -107,7 +126,7 @@ export function PagosModerador({ fuente, liveId, vendedor, permisoPerdido, focoA
     onFocusCapture={() => { focoDentro.current = true; }}
     onBlurCapture={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) focoDentro.current = false; }}>
     <h2 className={styles.subtitulo} id="pagos-moderacion">Pagos para confirmar</h2>
-    <button className={`${styles.boton} ${styles.enlacePagos}`} type="button" onClick={(e) => {
+    <button ref={verReservas} className={`${styles.boton} ${styles.enlacePagos}`} type="button" onClick={(e) => {
       setAviso(''); setResultado(null); setLista(e.currentTarget);
     }}>
       Ver reservas {datos?.ok && !error && <span className={styles.cuenta}>{reportados} {reportados === 1 ? 'avisado' : 'avisados'}</span>}

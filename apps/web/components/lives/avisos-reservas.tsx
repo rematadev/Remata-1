@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, X } from 'lucide-react';
 import { crearFuenteAvisos, textoAviso, type AlcanceAvisos, type AvisoReserva, type AvisoVisible, type FuenteAvisos } from '@/lib/lives/avisos-reservas';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import styles from './avisos-reservas.module.css';
@@ -11,17 +12,28 @@ export const DURACION_MS = 12_000;
 const A_LA_VEZ = 3;
 const seMuestra = (a: AvisoReserva): a is AvisoVisible => a.tipo !== 'venta';
 
+export type AccionAviso = { texto: string; ir(): void };
 type Props = AlcanceAvisos & {
   /** Qué tiene que hacer esta persona cuando alguien avisa que pagó. */
   comoConfirmar: string;
+  /** Adónde lleva tocar el cartel. Sin destino, solo informa. */
+  accion?(aviso: AvisoVisible): AccionAviso | null;
   fuente?: FuenteAvisos;
 };
 
+function crearCaja() {
+  const caja = document.createElement('div');
+  caja.className = styles.caja ?? '';
+  return caja;
+}
+
 /** Carteles para quien vende o modera: compra, aviso de pago y cancelación. Al entrar no repite los viejos. */
-export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada }: Props) {
+export function AvisosReservas({ columna, id, comoConfirmar, accion, fuente: fuenteDada }: Props) {
   const [avisos, setAvisos] = useState<AvisoVisible[]>([]);
   const [voz, setVoz] = useState('');
-  const caja = useRef<HTMLDivElement>(null);
+  // Vive fuera del árbol de React para poder mudarla de lugar sin rehacer los carteles.
+  const [caja] = useState(() => (typeof document === 'undefined' ? null : crearCaja()));
+  const casa = useRef<HTMLDivElement>(null);
   const cerrar = useCallback((aviso: string) => setAvisos((lista) => lista.filter((a) => a.id !== aviso)), []);
 
   useEffect(() => {
@@ -55,36 +67,49 @@ export function AvisosReservas({ columna, id, comoConfirmar, fuente: fuenteDada 
   const visibles = avisos.slice(0, A_LA_VEZ);
   const ultimo = visibles.at(-1);
   useEffect(() => {
-    const nodo = caja.current;
     // Sin carteles no queda un texto viejo para el lector de pantalla.
     if (!ultimo) setVoz('');
-    if (!nodo || !ultimo) return;
+    if (!ultimo) return;
     const { titulo, detalle } = textoAviso(ultimo, comoConfirmar);
     setVoz(`${titulo}. ${detalle}`);
-    // Como popover queda por encima de las hojas abiertas; se vuelve a abrir para pasar adelante de la más nueva.
-    // Un navegador sin popover lo muestra igual, con su posición fija.
-    if (!nodo.showPopover) return;
-    nodo.setAttribute('popover', 'manual');
-    if (nodo.contains(document.activeElement)) return;
-    if (nodo.matches(':popover-open')) nodo.hidePopover();
-    nodo.showPopover();
   }, [comoConfirmar, ultimo]);
+
+  const hay = visibles.length > 0;
+  useEffect(() => {
+    if (!caja || !hay) return;
+    // Una hoja modal bloquea los toques fuera de ella: los carteles van dentro de la que está adelante.
+    // Sin hojas vuelven a su pantalla y no al body: el estudio deja inerte todo lo que está fuera de ella.
+    function ubicar() {
+      const lugar = [...document.querySelectorAll('dialog[open]:not([inert])')].at(-1) ?? casa.current;
+      if (!lugar || caja!.parentNode === lugar) return;
+      const foco = caja!.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+      lugar.append(caja!);
+      // Como popover queda por encima de la hoja. Un navegador sin popover lo muestra igual, con su posición fija.
+      caja!.popover = 'manual';
+      caja!.showPopover?.();
+      foco?.focus();
+    }
+    ubicar();
+    const cambios = new MutationObserver(ubicar);
+    cambios.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open', 'inert'] });
+    return () => { cambios.disconnect(); caja.remove(); };
+  }, [caja, hay]);
 
   return (
     <>
       <p role="status" className="sr-only">{voz}</p>
-      <div ref={caja} className={styles.caja}>
-        {visibles.length > 0 && (
-          <ul className={styles.lista} aria-label="Avisos de compras">
-            {visibles.map((a) => <Cartel key={a.id} aviso={a} comoConfirmar={comoConfirmar} cerrar={cerrar} />)}
-          </ul>
-        )}
-      </div>
+      <div ref={casa} />
+      {caja && hay && createPortal(
+        <ul className={styles.lista} aria-label="Avisos de compras">
+          {visibles.map((a) => <Cartel key={a.id} aviso={a} comoConfirmar={comoConfirmar} accion={accion?.(a) ?? null} cerrar={cerrar} />)}
+        </ul>, caja)}
     </>
   );
 }
 
-function Cartel({ aviso, comoConfirmar, cerrar }: { aviso: AvisoVisible; comoConfirmar: string; cerrar(id: string): void }) {
+function Cartel({ aviso, comoConfirmar, accion, cerrar }: {
+  aviso: AvisoVisible; comoConfirmar: string; accion: AccionAviso | null; cerrar(id: string): void;
+}) {
   const { id } = aviso;
   useEffect(() => {
     let espera: ReturnType<typeof setTimeout> | undefined;
@@ -98,13 +123,16 @@ function Cartel({ aviso, comoConfirmar, cerrar }: { aviso: AvisoVisible; comoCon
     return () => { clearTimeout(espera); document.removeEventListener('visibilitychange', contar); };
   }, [cerrar, id]);
   const { titulo, detalle } = textoAviso(aviso, comoConfirmar);
+  const texto = <><b>{titulo}</b>{' '}<span className={styles.detalle}>{detalle}</span></>;
   return (
     <li className={`${styles.cartel} ${aviso.tipo === 'pago' ? styles.pago : ''}`}>
-      <div>
-        <b>{titulo}</b>
-        <p>{detalle}</p>
-      </div>
-      <button type="button" aria-label={`Cerrar aviso: ${titulo}`} onClick={() => cerrar(id)}><X aria-hidden="true" size={20} /></button>
+      {accion ? (
+        <button type="button" className={styles.ir} onClick={() => { cerrar(id); accion.ir(); }}>
+          {texto}
+          <span className={styles.accion}>{accion.texto}<ChevronRight aria-hidden="true" size={18} /></span>
+        </button>
+      ) : <div className={styles.ir}>{texto}</div>}
+      <button type="button" className={styles.cerrar} aria-label={`Cerrar aviso: ${titulo}`} onClick={() => cerrar(id)}><X aria-hidden="true" size={20} /></button>
     </li>
   );
 }

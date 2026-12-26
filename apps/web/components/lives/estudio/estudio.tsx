@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestionModeradores, useGestionModeradores } from '@/components/lives/moderadores/gestion';
 import { AvisosReservas } from '@/components/lives/avisos-reservas';
+import type { AvisoVisible } from '@/lib/lives/avisos-reservas';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
 import { aislar } from '@/lib/lives/estudio/aislar';
@@ -67,7 +68,6 @@ function Aviso({ children, alerta = false }: { children: React.ReactNode; alerta
 }
 
 type Dialogo =
-  | { tipo: 'pago'; reserva: ReservaVendedor }
   | { tipo: 'editar' | 'quitar'; producto: ProductoLive }
   /** tituloLive: el que tendrá el live si la carga rápida tiene que crearlo. */
   | { tipo: 'carga' | 'agregar'; tituloLive: string }
@@ -89,6 +89,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const camara = useCamara();
   const [emision, setEmision] = useState<EstadoEmision>({ fase: 'inactiva' });
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
+  // Aparte de los demás: un aviso puede abrirlo encima de una carga a medio hacer sin perderla.
+  const [pago, setPago] = useState<ReservaVendedor | null>(null);
+  const [reservaPedida, setReservaPedida] = useState<string | null>(null);
   /** Reservas con una confirmación enviada de la que no sabemos el resultado. */
   const [dudosas, setDudosas] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -171,16 +174,36 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   }, [apagar]);
   useEffect(() => () => transmision.current?.detener(), []);
 
+  // El aviso puede llegar antes que la reserva: se abre apenas la trae la relectura.
+  useEffect(() => {
+    if (!reservaPedida) return;
+    const reserva = estudio.reservas.find((r) => r.id === reservaPedida);
+    if (reserva) {
+      setReservaPedida(null);
+      setPago(reserva);
+      return;
+    }
+    const espera = setTimeout(() => {
+      setReservaPedida(null);
+      setAviso('No encontramos esa reserva abierta. Puede que ya se haya cerrado.');
+    }, 6000);
+    return () => clearTimeout(espera);
+  }, [estudio.reservas, reservaPedida]);
+
   // Cierre que no pidió esta pantalla: otro dispositivo o moderación.
   useEffect(() => {
     if (!habilitada) {
       soltar();
       setDialogo(null);
+      setPago(null);
+      setReservaPedida(null);
       setLista(null);
       setAbridorEquipo(null);
     } else if (cerrado && !terminado) {
       soltar();
       setDialogo(null);
+      setPago(null);
+      setReservaPedida(null);
       setLista(null);
       setAbridorEquipo(null);
       setTerminado({ motivo: 'El live se finalizó fuera de esta pantalla (desde otro dispositivo o por moderación). Apagamos la cámara.' });
@@ -189,7 +212,10 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
 
   const transmitiendo = ['conectando', 'al_aire', 'reconectando'].includes(emision.fase);
   // Atrás no reemplaza la carga rápida: se perdería lo escrito.
-  const alAire = useAlAire(transmitiendo, () => setDialogo((d) => (d?.tipo === 'carga' ? d : { tipo: 'terminar' })));
+  const alAire = useAlAire(transmitiendo, () => {
+    setPago(null);
+    setDialogo((d) => (d?.tipo === 'carga' ? d : { tipo: 'terminar' }));
+  });
 
   const { otraEmite, tomar } = usePestanas(live && !cerrado ? live.id : null, transmitiendo, () => {
     emisora.current = false;
@@ -410,7 +436,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
 
   const orden = useOrdenDeLista(live?.id, grupos.siguientes, (id, ids) => accion(() => fuente.reordenar(id, ids)), setVozLista, setErrorLista);
   const gruposVisibles = { ...grupos, siguientes: orden.productos };
-  const listaVisible = alAireEnPantalla && lista !== null && dialogo === null;
+  const listaVisible = alAireEnPantalla && lista !== null && dialogo === null && pago === null;
   const listaControles = {
     ahoraMs: ahora,
     cambiandoPantalla,
@@ -427,7 +453,17 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   );
   const avisoPase = <AvisoPase ahora={grupos.ahora} auto={auto} siguiente={siguiente?.titulo} />;
   const avisoReservas = <Vencidas vencidas={estudio.vencidas} live={live} onQuitar={estudio.quitarVencida} />;
-  const confirmar = (reserva: ReservaVendedor) => setDialogo({ tipo: 'pago', reserva });
+  const confirmar = setPago;
+  const cerrarPago = (r: ReservaVendedor) => setPago((actual) => (actual?.id === r.id ? null : actual));
+  function accionAviso(a: AvisoVisible) {
+    if (a.tipo !== 'cancelacion') {
+      return { texto: 'Registrar el pago', ir: () => { setReservaPedida(a.reserva_id); void releer(); } };
+    }
+    // Con una ventana abierta, la lista aparece al cerrarla.
+    return alAireEnPantalla
+      ? { texto: 'Ver la lista', ir: () => setLista(raiz.current?.querySelector<HTMLButtonElement>('[data-lista-live]') ?? null) }
+      : null;
+  }
   const cobros = (
     <>
       <p role="status" className={aviso ? styles.aviso : styles.sr}>{aviso}</p>
@@ -573,33 +609,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     <div ref={raiz} className={styles.raiz}>
       {contenido}
       {equipoHabilitado && userId && habilitada && (
-        <AvisosReservas columna="vendedor_id" id={userId} comoConfirmar="Revisá tu cuenta y confirmalo en «Por cobrar»." />
+        <AvisosReservas columna="vendedor_id" id={userId} comoConfirmar="Revisá tu cuenta y registrá el pago." accion={accionAviso} />
       )}
       {abridorEquipo && habilitada && !terminado && !cerrado && live && <GestionModeradores gestion={equipo} userId={userId} cerrar={() => setAbridorEquipo(null)} abridor={abridorEquipo} />}
-      {dialogo?.tipo === 'pago' && (
-        <ConfirmarPago
-          reserva={dialogo.reserva}
-          vencida={Date.parse(dialogo.reserva.venceEn) <= ahora}
-          cerrada={!estudio.reservas.some((r) => r.id === dialogo.reserva.id)}
-          vendida={live?.productos.find((p) => p.id === dialogo.reserva.liveProductoId)?.estado === 'vendido'}
-          dudosa={dudosas.includes(dialogo.reserva.id)}
-          onDuda={(id, hay) => setDudosas((lista) => [...lista.filter((x) => x !== id), ...(hay ? [id] : [])])}
-          confirmar={(id) => fuente.confirmarPago(id)}
-          onVendido={(r) => {
-            setDialogo(null);
-            setAviso(`Venta confirmada: ${r.titulo} para ${r.compradorNombre}.`);
-            void releer();
-          }}
-          onVendidaAfuera={(r) => {
-            setDialogo(null);
-            setAviso(`${r.titulo} se marcó como vendido.`);
-          }}
-          onCerrar={() => {
-            setDialogo(null);
-            void releer();
-          }}
-        />
-      )}
       {listaVisible && <HojaLista {...listaControles} grupos={gruposVisibles} abridor={lista}
         onMostrar={mostrar} onCerrar={() => setLista(null)} feedback={<>{feedbackLista}{avisoReservas}</>} pie={avisoPase} />}
       {live && dialogo?.tipo === 'editar' && (
@@ -652,6 +664,32 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       )}
       {live && dialogo?.tipo === 'terminar' && <TerminarLive terminar={() => terminar(live.id)} onCerrar={() => setDialogo(null)} />}
       {live && dialogo?.tipo === 'descartar' && <DescartarLive descartar={() => descartar(live.id)} onCerrar={() => setDialogo(null)} />}
+      {/* Al final: queda delante de cualquier otra ventana. */}
+      {pago && (
+        <ConfirmarPago
+          key={pago.id}
+          reserva={pago}
+          vencida={Date.parse(pago.venceEn) <= ahora}
+          cerrada={!estudio.reservas.some((r) => r.id === pago.id)}
+          vendida={live?.productos.find((p) => p.id === pago.liveProductoId)?.estado === 'vendido'}
+          dudosa={dudosas.includes(pago.id)}
+          onDuda={(id, hay) => setDudosas((lista) => [...lista.filter((x) => x !== id), ...(hay ? [id] : [])])}
+          confirmar={(id) => fuente.confirmarPago(id)}
+          onVendido={(r) => {
+            cerrarPago(r);
+            setAviso(`Venta confirmada: ${r.titulo} para ${r.compradorNombre}.`);
+            void releer();
+          }}
+          onVendidaAfuera={(r) => {
+            cerrarPago(r);
+            setAviso(`${r.titulo} se marcó como vendido.`);
+          }}
+          onCerrar={() => {
+            setPago(null);
+            void releer();
+          }}
+        />
+      )}
     </div>
   );
 }

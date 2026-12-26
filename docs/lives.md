@@ -110,5 +110,8 @@ Cuando alguien compra, avisa que pagó o toca "Ya no lo quiero", la base guarda 
 - `components/lives/avisos-reservas.tsx` lo muestra como cartel en el estudio y en la pantalla del moderador: hasta tres a la vez, 12 segundos cada uno, con vibración si el teléfono la permite y sin sonido, porque el micrófono lo pasaría al live.
 - Al confirmarse la venta se guarda un aviso `venta` (`20270103100000_lives_avisos_venta.sql`): no se muestra, cierra el cartel de esa compra.
 - Llega por Realtime y se relee cada 10 segundos. Al entrar no se repiten los avisos viejos.
+- El cartel se toca. Compra y pago abren la ventana para registrar el pago de esa reserva; una cancelación abre la lista del live. Al moderador sin el permiso que hace falta ("Marcar vendido" o "Productos") solo le informa. Si la reserva ya se cerró, lo dice.
+- Con otra ventana abierta, el pago se abre encima y al cerrarlo se sigue donde se estaba, sin perder una carga a medio hacer. Los carteles se mudan dentro de la ventana que está adelante, porque una ventana modal bloquea los toques de afuera.
+- Los avisos del comprador en el feed también se tocan: "confirmó tu pago" lleva a `/mis-ordenes`; un plazo vencido o una reserva cancelada, a los productos de ese live. El aviso de pago pendiente ya abría su pago.
 - Si vence el plazo sin pago no hay aviso de cancelación: el vendedor ya lo ve en el estudio.
 - Solo aparece con esas pantallas abiertas. No hay notificaciones del teléfono con Remata cerrada.

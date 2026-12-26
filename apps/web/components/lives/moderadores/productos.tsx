@@ -26,8 +26,10 @@ async function leerSinBorrar<T>(pedido: Promise<RespuestaModeracion<T>>) {
 type Editor = { tipo: 'editar' | 'quitar'; producto: ProductoLive; abridor: HTMLElement | null };
 type HojaPrincipal = { tipo: 'lista' | 'catalogo' | 'carga'; abridor: HTMLElement };
 
-export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, permisoPerdido, focoAlternativo }: {
+export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, pideLista, alAtender, permisoPerdido, focoAlternativo }: {
   fuente: FuenteModeracion; liveId: string; vendedor: string; usuario: string; alAire: boolean;
+  /** Un aviso pidió ver la lista: se abre cuando no hay otra ventana en uso. */
+  pideLista: boolean; alAtender(): void;
   permisoPerdido(): void; focoAlternativo(): HTMLElement | null;
 }) {
   const [hoja, setHoja] = useState<HojaPrincipal | null>(null);
@@ -77,6 +79,11 @@ export function ProductosModerador({ fuente, liveId, vendedor, usuario, alAire, 
   const marco = { hoja: Hoja, alternativa: focoAlternativo };
   const abrirHoja = (tipo: HojaPrincipal['tipo'], abridor: HTMLElement) => { setAviso(''); setErrorOrden(''); setHoja({ tipo, abridor }); };
   const cerrar = () => setHoja(null);
+  useEffect(() => {
+    if (!pideLista || (hoja && hoja.tipo !== 'lista') || editor || !listaBtn.current || listaBtn.current.disabled) return;
+    alAtender();
+    if (!hoja) setHoja({ tipo: 'lista', abridor: listaBtn.current });
+  });
   const abrirEditor = (tipo: Editor['tipo'], producto: ProductoLive) => setEditor({
     tipo, producto, abridor: document.activeElement instanceof HTMLElement ? document.activeElement : null,
   });

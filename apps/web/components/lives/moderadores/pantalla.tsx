@@ -8,6 +8,7 @@ import { MisAyudas } from './dirigidas';
 import { HojaModeracion as Hoja } from './hoja-moderacion';
 import { Video } from '@/components/lives/feed/video';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
+import type { AvisoVisible } from '@/lib/lives/avisos-reservas';
 import type { AccesoEstudio } from '@/lib/lives/estudio/acceso';
 import { conLimite } from '@/lib/lives/feed/con-limite';
 import { crearReproductor } from '@/lib/lives/feed/reproductor';
@@ -65,6 +66,8 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   const leer = useCallback(() => fuente!.ayuda(liveId), [fuente, liveId]);
   const { datos, fallo, refrescar } = useConsulta(fuente ? leer : null, inicial);
   const [dialogo, setDialogo] = useState(false);
+  // Lo que se pidió tocando un aviso, hasta que la sección que corresponde lo abre.
+  const [pedido, setPedido] = useState<{ reserva: string } | 'lista' | null>(null);
   const [salio, setSalio] = useState(false);
   const [sonido, setSonido] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -128,6 +131,8 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
     if (r.ok) { setSalio(true); setDialogo(false); } else { setAviso(r.error); void refrescar(); }
   }
 
+  const atendido = useCallback(() => setPedido(null), []);
+
   if (salio) return <Final titulo="Dejaste de ayudar" texto="Saliste del live." foco fuente={fuente} />;
   if (estado === 'baja') return <Final titulo="Ya no estás ayudando en este live" texto="El vendedor te quitó del equipo. Podés volver a ver otros lives." foco fuente={fuente} />;
   if (estado === 'final') return <Final titulo="Este live terminó" texto="Ya no hay nada más para moderar. Gracias por ayudar." foco fuente={fuente} />;
@@ -135,9 +140,17 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
   if (!live || !miembro) return <Final titulo="Ayuda en el live" texto={fallo ? 'No pudimos revisar tu acceso.' : 'No tenés acceso como moderador a este live.'} fuente={fuente} />;
 
   const vendedor = live.vendedor;
+  function accionAviso(a: AvisoVisible) {
+    const pago = a.tipo !== 'cancelacion';
+    if (pago ? !tienePagos || pagosDenegados : !tieneProductos || productosDenegados) return null;
+    return { texto: pago ? 'Registrar el pago' : 'Ver la lista', ir: () => {
+      if (!ocupado) setDialogo(false);
+      setPedido(pago ? { reserva: a.reserva_id } : 'lista');
+    } };
+  }
   return <main className={`${styles.pagina} ${styles.vista}`}>
-    {!mock && <AvisosReservas columna="live_id" id={liveId} comoConfirmar={tienePagos && !pagosDenegados
-      ? `Si la plata llegó a ${vendedor.split(' ')[0]}, confirmalo en «Pagos para confirmar».` : `Falta que ${vendedor.split(' ')[0]} lo confirme.`} />}
+    {!mock && <AvisosReservas columna="live_id" id={liveId} accion={accionAviso} comoConfirmar={tienePagos && !pagosDenegados
+      ? `Si la plata llegó a ${vendedor.split(' ')[0]}, registrá el pago.` : `Falta que ${vendedor.split(' ')[0]} lo confirme.`} />}
     <section className={styles.escenario} aria-label={`Video de ${vendedor}`}>
       {live.estado === 'en_vivo' && (mock ? (live.poster && <img src={live.poster} alt="" />)
         : <Video url={live.playback} silenciado={!sonido} crearReproductor={crearReproductor} onSonidoBloqueado={() => setSonido(false)} />)}
@@ -190,9 +203,10 @@ function Sala({ liveId, inicial, fuente, mock }: { liveId: string; inicial: Ayud
         }} />
       </section>}
       {fuente && tieneProductos && !productosDenegados && <ProductosModerador fuente={fuente} liveId={liveId}
-        vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'} permisoPerdido={productosPerdidos} focoAlternativo={focoSala} />}
+        vendedor={vendedor} usuario={miembro.usuario_id} alAire={estado === 'en_vivo'}
+        pideLista={pedido === 'lista'} alAtender={atendido} permisoPerdido={productosPerdidos} focoAlternativo={focoSala} />}
       {fuente && tienePagos && !pagosDenegados && <PagosModerador key={liveId} fuente={fuente} liveId={liveId} vendedor={vendedor}
-        permisoPerdido={pagosPerdidos} focoAlternativo={focoSala} />}
+        pedido={pedido && pedido !== 'lista' ? pedido.reserva : null} alAtender={atendido} permisoPerdido={pagosPerdidos} focoAlternativo={focoSala} />}
     </div>
     {dialogo && <Hoja titulo="¿Dejar de ayudar?" etiquetaCerrar="Cerrar" onCerrar={() => { if (!ocupado) setDialogo(false); }}>
       <p>Vas a salir del live y dejar de ayudar a {vendedor}.</p>

@@ -141,7 +141,7 @@ describe('feed de lives', () => {
     await within(dialogo).findByRole('button', { name: 'Aviso enviado' });
     expect(within(dialogo).queryByRole('button', { name: 'Ya no lo quiero' })).toBeNull();
     act(() => fuente.simular.confirmarPago('sillon'));
-    await screen.findByText(/confirmó tu pago de Bs 650\. Coordiná la entrega en Mis pujas\./);
+    expect(await screen.findByRole('link', { name: /confirmó tu pago de Bs 650\. Coordiná la entrega en Mis pujas\./ })).toHaveAttribute('href', '/mis-ordenes');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -228,9 +228,12 @@ describe('feed de lives', () => {
     await comprarSillon();
     await dialogoPago();
     tiempo.t += 900_001;
-    await screen.findByText('Se venció tu plazo para pagar Sillón tapizado azul.', undefined, { timeout: 3000 });
+    const aviso = await screen.findByRole('button', { name: /^Se venció tu plazo para pagar Sillón tapizado azul\./ }, { timeout: 3000 });
     expect(vencer).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(aviso);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Sillón tapizado azul');
+    expect(screen.queryByText(/^Se venció tu plazo/)).toBeNull();
   });
 
   it('agrupa catálogo, sin ofrecer comprar lo próximo; comprar lo anterior no mueve el vivo', async () => {

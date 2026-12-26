@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { MisAyudas, useCompraModeracion } from '@/components/lives/moderadores/dirigidas';
 import { crearFuenteModeracion, type FuenteModeracion } from '@/lib/lives/moderadores/fuente';
 import { crearModeracionMock, guardarMensajeCompradorMock, livesModeracionMock, mensajesModeracionMock, moderaMock, observarModeracionMock, ocultosModeracionMock } from '@/lib/lives/moderadores/mock';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
@@ -187,12 +187,20 @@ export function LivesFeed({
     contenedor.current ??
     principal.current;
 
+  const { avisoDestino } = feed;
+  const productosDe = typeof avisoDestino === 'object' && lives?.some((l) => l.id === avisoDestino.productosDe) ? avisoDestino.productosDe : null;
+  const avisoVisible: ReactNode = avisoDestino === 'compras' ? (
+    <Link className={styles.irAviso} href={'/mis-ordenes' as Route}>{aviso} <span>Ir a Mis pujas</span></Link>
+  ) : productosDe ? (
+    <button type="button" className={styles.irAviso} onClick={() => { setAviso(''); setCatalogoId(productosDe); }}>{aviso} <span>Ver los productos</span></button>
+  ) : aviso;
+
   const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar) => (
     <div className={styles.vacio}>
       <h2>{titulo}</h2>
       <p>{texto}</p>
       {feed.sesionPerdida && <SesionCerrada destino="/lives" />}
-      {aviso && <p className={styles.toast} role="status">{aviso}</p>}
+      {aviso && <p className={styles.toast} role="status">{avisoVisible}</p>}
       <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} onVerTodos={verPagos} />
       <button ref={principal} type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
       <Link className={`${styles.btn} ${styles.sec}`} href={'/subastas' as Route}>Ver subastas</Link>
@@ -246,7 +254,7 @@ export function LivesFeed({
                 reservas={feed.reservas}
                 ocupados={feed.ocupados}
                 bloqueados={feed.bloqueados}
-                aviso={aviso}
+                aviso={avisoVisible}
                 conSonido={conSonido}
                 crearReproductor={crearReproductor}
                 onSonido={setConSonido}

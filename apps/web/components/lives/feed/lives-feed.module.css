@@ -46,6 +46,8 @@
 .chat { display: grid; align-content: start; gap: 0.6rem; max-width: 85%; max-height: min(15rem, 28dvh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .chat li { min-width: 0; }
 .toast { padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 600; }
+.irAviso { display: block; width: 100%; min-height: 1.75rem; text-align: start; cursor: pointer; }
+.irAviso span { display: block; color: var(--color-remata-accent); font-weight: 750; text-decoration: underline; }
 .enlace { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem; font-weight: 750; text-decoration: underline; }
 .prod { display: grid; gap: 0.4rem; min-width: 0; padding: 0.7rem 0.75rem; border-radius: 1.25rem; background: var(--color-remata-white); color: var(--color-remata-ink); box-shadow: var(--shadow-card); }
 .ahora { color: var(--color-remata-accent); font-size: 0.71rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }

@@ -24,6 +24,9 @@ const PAUSA_SIN_AVISOS_MS = 10_000;
 const PAUSA_NUEVOS_MS = 10_000;
 const PAUSA_SUBASTA_MS = 60_000;
 
+/** Adónde lleva tocar el aviso. */
+export type DestinoAviso = 'compras' | { productosDe: string };
+
 export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: string | undefined, userId: string | null) {
   const [lives, setLives] = useState<Live[] | null>(null);
   const [errorCarga, setErrorCarga] = useState(false);
@@ -36,7 +39,9 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   const [bloqueoModerador, setBloqueoModerador] = useState<string | null>(null);
   const [ocupados, setOcupados] = useState<string[]>([]);
   const [bloqueados, setBloqueados] = useState<string[]>([]);
-  const [aviso, setAviso] = useState('');
+  const [nota, setNota] = useState<{ texto: string; destino?: DestinoAviso }>({ texto: '' });
+  const setAviso = useCallback((texto: string, destino?: DestinoAviso) => setNota({ texto, destino }), []);
+  const { texto: aviso, destino: avisoDestino } = nota;
   const [pagoId, setPagoId] = useState<string | null>(null);
   const [restringida, setRestringida] = useState(false);
   const [propios, setPropios] = useState<string[]>([]);
@@ -108,13 +113,13 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         if (previas.current.get(r.id) !== 'abierta' || r.estado === 'abierta') continue;
         resuelta = true;
         if (r.estado === 'pagada') {
-          setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`);
+          setAviso(`${r.vendedorNombre.split(' ')[0]} confirmó tu pago de ${formatPrecio(r.precio, r.moneda)}. Coordiná la entrega en Mis pujas.`, 'compras');
         } else if (r.estado === 'vencida') {
-          setAviso(`Se venció tu plazo para pagar ${r.titulo}.`);
+          setAviso(`Se venció tu plazo para pagar ${r.titulo}.`, { productosDe: r.liveId });
         } else if (r.estado === 'liberada') {
-          setAviso(`Soltaste tu reserva de ${r.titulo}.`);
+          setAviso(`Soltaste tu reserva de ${r.titulo}.`, { productosDe: r.liveId });
         } else {
-          setAviso(`Se canceló tu reserva de ${r.titulo}.`);
+          setAviso(`Se canceló tu reserva de ${r.titulo}.`, { productosDe: r.liveId });
         }
       }
       previas.current = new Map(nuevas.map((r) => [r.id, r.estado]));
@@ -441,7 +446,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
 
   return {
     usuario, sesionPerdida,
-    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, setAviso,
+    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
     reintentar: () => setIntento((i) => i + 1),
   };
