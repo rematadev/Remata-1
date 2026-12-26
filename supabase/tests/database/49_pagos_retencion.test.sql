@@ -502,6 +502,47 @@ select is(pg_temp.caso(74), null, 'y deja de estar trabada');
 set local role authenticated;
 select throws_ok('select moderacion.sin_movimiento(null)', '42501', null, 'función interna: sin_movimiento');
 
+-- Volver a publicar lo devuelto (70 devuelta, 71 pagada a quien vende).
+create function pg_temp.republicar(k int, n int default 4901) returns text language plpgsql as $$
+begin
+  perform pg_temp.como(n);
+  return pg_temp.cod(public.republicar_devuelto(pg_temp.o(k)));
+end $$;
+reset role;
+create function pg_temp.copia(k int) returns uuid language sql security definer
+as $$ select republicado_id from public.cobros where orden_id = pg_temp.o(k) $$;
+create function pg_temp.pausar(k int, si boolean) returns void language plpgsql security definer as $$
+begin
+  if si then insert into moderacion.pausas(subasta_id, producto_id) values (pg_temp.uid(5200+k), pg_temp.uid(5100+k));
+  else delete from moderacion.pausas where producto_id = pg_temp.uid(5100+k); end if;
+end $$;
+update public.productos set fotos = '["https://x.invalid/a.jpg"]' where id = pg_temp.uid(5170);
+set local role authenticated;
+select is(pg_temp.republicar(71), 'VENTA_NO_DEVUELTA', 'una venta cobrada no se republica');
+select is(pg_temp.republicar(72), 'VENTA_NO_DEVUELTA', 'ni una retenida');
+select is(pg_temp.republicar(70, 4902), 'ORDEN_NO_ENCONTRADA', 'solo quien vende');
+select is(pg_temp.republicar(70, null), 'SIN_SESION', 'con sesión');
+select pg_temp.suspender(4901);
+select is(pg_temp.republicar(70), 'CUENTA_RESTRINGIDA', 'con la cuenta habilitada');
+select pg_temp.suspender(4901, false);
+select pg_temp.pausar(70, true);
+select is(pg_temp.republicar(70), 'PRODUCTO_NO_DISPONIBLE', 'lo que Remata retiró no vuelve');
+select pg_temp.pausar(70, false);
+select is(pg_temp.copia(70), null, 'nada de eso crea una copia');
+select is(pg_temp.republicar(70), 'true', 'el devuelto sí');
+select is(public.republicar_devuelto(pg_temp.o(70))->>'producto_id', pg_temp.copia(70)::text, 'repetido da la misma copia');
+reset role;
+select is((select count(*)::int from public.productos where titulo = 'Producto 70'), 2, 'una sola copia');
+select results_eq($$select estado::text, titulo, descripcion, precio_base, fotos, vendedor_id from public.productos where id = pg_temp.copia(70)$$,
+  $$select 'borrador', titulo, descripcion, precio_base, fotos, vendedor_id from public.productos where id = pg_temp.uid(5170)$$, 'sin publicar, con los mismos datos');
+select is(pg_temp.est(70), 'devuelto:cancelada:a_devolver', 'la venta anterior no cambia');
+select is((select estado::text from public.subastas where id = pg_temp.uid(5270)), 'finalizada', 'ni su subasta');
+set local role authenticated;
+select is(public.publicar_borrador(pg_temp.copia(70), 'Producto 70', 'Descripción nueva.', 'otros', 'otros-otros', 'buen_estado', 60, 10, '1d')->>'ok',
+  'true', 'y se puede subastar otra vez');
+set local role anon;
+select throws_ok('select public.republicar_devuelto(null)', '42501', null, 'anónimo no');
+
 reset role;
 select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'
   and tablename in ('cobros','entregas','reclamos','reclamo_agregados','resoluciones')), 5, 'realtime');

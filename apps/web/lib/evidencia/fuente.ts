@@ -5,7 +5,8 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 export const BUCKET_EVIDENCIA = 'evidencia-ordenes';
 export type Fallo = { ok: false; codigo: string | null; error: string };
 export type Hecho = { ok: true; data: Record<string, unknown> } | Fallo;
-export type AccionOrden = 'registrar_entrega' | 'confirmar_recepcion' | 'abrir_reclamo' | 'agregar_info_reclamo' | 'responder_reclamo';
+export type AccionOrden = 'registrar_entrega' | 'confirmar_recepcion' | 'abrir_reclamo' | 'agregar_info_reclamo' | 'responder_reclamo'
+	| 'republicar_devuelto';
 export type Cambio = { tabla: string; filtro: string };
 
 type Canal = {

@@ -7,11 +7,11 @@ import { FotoPrivada } from '@/components/evidencia/foto-privada';
 import { fechaHora } from '@/lib/cobros/fechas';
 import { bs, type Cobro, type Reclamo } from '@/lib/cobros/mis-cobros';
 import { Aviso, principal, secundario, titulo } from './comun';
-import { FormularioEntrega, FormularioVersion } from './formularios-cobro';
+import { FormularioEntrega, FormularioRepublicar, FormularioVersion } from './formularios-cobro';
 import { useMiQr } from './usar-mi-qr';
 import { useMisCobros } from './usar-mis-cobros';
 
-type Formulario = { tipo: 'entrega' | 'version'; ordenId: string };
+type Formulario = { tipo: 'entrega' | 'version' | 'republicar'; ordenId: string };
 type Abrir = (formulario: Formulario) => void;
 
 const DICE: Record<Reclamo['motivo'], string> = {
@@ -224,9 +224,10 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 	const enviado = (respuesta: Record<string, unknown>) => {
 		const libera = typeof respuesta.libera_en === 'string' ? ` Se libera como máximo ${fecha(respuesta.libera_en)}.` : '';
 		if (formulario) {
-			setNovedad(formulario.tipo === 'entrega'
-				? { ordenId: formulario.ordenId, estado: 'retenido', texto: `Entrega registrada.${libera}` }
-				: { ordenId: formulario.ordenId, estado: 'frenado', texto: 'Recibimos tu versión.' });
+			const { ordenId, tipo } = formulario;
+			setNovedad(tipo === 'entrega' ? { ordenId, estado: 'retenido', texto: `Entrega registrada.${libera}` }
+				: tipo === 'version' ? { ordenId, estado: 'frenado', texto: 'Recibimos tu versión.' }
+					: { ordenId, estado: 'devuelto', texto: 'Listo. El producto quedó en “Sin publicar”.' });
 		}
 		cerrar();
 	};
@@ -301,10 +302,16 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 					<Venta cobro={c}>
 						<p className="text-sm">Esta plata se le devuelve al comprador.</p>
 						{c.explicacion && <p className="break-words text-sm">Remata: {c.explicacion}</p>}
+						{c.republicado ? (
+							<Link href="/mis-subastas" className={secundario}>Ver en mis publicaciones</Link>
+						) : (
+							<button type="button" className={secundario} onClick={() => abrir({ tipo: 'republicar', ordenId: c.ordenId })}>Volver a publicar</button>
+						)}
 					</Venta>
 				)}
 			</Grupo>
 			{envio && formulario.tipo === 'entrega' && <FormularioEntrega key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
+			{envio && formulario.tipo === 'republicar' && <FormularioRepublicar key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
 			{envio && formulario.tipo === 'version' && <FormularioVersion key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
 		</div>
 	);

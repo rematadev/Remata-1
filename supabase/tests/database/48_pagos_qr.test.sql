@@ -240,10 +240,26 @@ select pg_temp.reservar(4802, 4831);
 select pg_temp.qr('k','r4831');
 select pg_temp.soltar('r4831');
 select is(pg_temp.subasta(4831),'activa','la subasta volvió');
-select is(pg_temp.simular('k'),'pagado','reactivada sigue libre');
-select is(array[pg_temp.subasta(4831), pg_temp.producto(4831)], array['cancelada','vendido'], 'se cancela la subasta');
+select is(pg_temp.simular('k'),'a_devolver','con pujas se devuelve');
+select is(pg_temp.simular('k'),'a_devolver','repetido responde igual');
+select is(array[pg_temp.subasta(4831), pg_temp.producto(4831), pg_temp.ordenes(4831)::text], array['activa','en_subasta','0'], 'la subasta sigue');
+select pg_temp.como(4803);
+select is(public.procesar_puja(pg_temp.uid(4881), pg_temp.uid(4803), 80)->>'ok','true','y se puede seguir pujando');
 reset role;
-select is((select count(*)::int from public.avisos_postores where subasta_id = pg_temp.uid(4881) and usuario_id = pg_temp.uid(4806)),1,'avisa al postor');
+select is((select count(*)::int from public.avisos_postores where subasta_id = pg_temp.uid(4881)),0,'sin avisar una cancelación');
+
+-- De nuevo en subasta, pero nadie pujó: se lo queda quien pagó.
+update public.productos set estado = 'en_subasta' where id = pg_temp.uid(4830);
+insert into public.subastas(id,producto_id,vendedor_id,estado,precio_actual,incremento_minimo,moneda,inicia_en,finaliza_en)
+values (pg_temp.uid(4880),pg_temp.uid(4830),pg_temp.uid(4801),'activa',50,10,'BOB',now(),now() + interval '1 day');
+set local role authenticated;
+select pg_temp.reservar(4802, 4830);
+select pg_temp.qr('k2','r4830');
+select pg_temp.soltar('r4830');
+select is(pg_temp.subasta(4830),'activa','la subasta volvió, sin pujas');
+select is(pg_temp.simular('k2'),'pagado','sin pujas se lo queda quien pagó');
+select is(array[pg_temp.subasta(4830), pg_temp.producto(4830)], array['cancelada','vendido'], 'se cancela la subasta');
+reset role;
 
 -- Subasta terminada con ganador, antes y después del cierre.
 set local role authenticated;

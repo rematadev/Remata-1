@@ -383,3 +383,43 @@ describe('contar mi versión', () => {
 		expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
 	});
 });
+
+describe('volver a publicar lo devuelto', () => {
+	const boton = () => screen.queryByRole('button', { name: 'Volver a publicar' });
+
+	it('solo se ofrece en una venta devuelta', async () => {
+		venta('a');
+		venta('b', { cobro: { estado: 'pagado' } });
+		await ver();
+		expect(boton()).toBeNull();
+	});
+
+	it('pregunta si ya lo tiene y recién ahí crea la publicación', async () => {
+		venta('a', { cobro: { estado: 'devuelto', republicado_id: null } });
+		await ver();
+		await tocar(boton()!);
+		expect(accion).not.toHaveBeenCalled();
+		expect(within(screen.getByRole('dialog')).getByText('Guitarra criolla')).toBeTruthy();
+		accion.mockImplementationOnce(async () => {
+			db.cobros[0].republicado_id = 'p2';
+			return { data: { ok: true, producto_id: 'p2' }, error: null };
+		});
+		await tocar(screen.getByRole('button', { name: 'Sí, ya lo tengo' }));
+		expect(accion).toHaveBeenCalledExactlyOnceWith('republicar_devuelto', { p_orden_id: 'a' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(screen.getByRole('status', { name: 'Novedades' }).textContent).toContain('Sin publicar');
+		expect(boton()).toBeNull();
+		expect(screen.getByRole('link', { name: 'Ver en mis publicaciones' }).getAttribute('href')).toBe('/mis-subastas');
+	});
+
+	it('si la base dice que no, lo explica y no lo da por hecho', async () => {
+		venta('a', { cobro: { estado: 'devuelto', republicado_id: null } });
+		await ver();
+		await tocar(boton()!);
+		accion.mockResolvedValueOnce({ data: { ok: false, codigo: 'PRODUCTO_NO_DISPONIBLE', error: 'Este producto ya no se puede publicar.' }, error: null });
+		await tocar(screen.getByRole('button', { name: 'Sí, ya lo tengo' }));
+		expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('Este producto ya no se puede publicar.');
+		await tocar(screen.getByRole('button', { name: 'Cancelar' }));
+		expect(boton()).toBeTruthy();
+	});
+});

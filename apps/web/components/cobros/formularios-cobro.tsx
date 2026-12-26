@@ -122,6 +122,25 @@ export function FormularioEntrega({ cobro, ...envioDatos }: Envio & { cobro: Cob
 	);
 }
 
+function porQueNoRepublicar(cobro: Cobro | undefined) {
+	if (cobro?.estado !== 'devuelto') return 'Esta venta cambió. Cerrá y revisá tus cobros.';
+	return cobro.republicado ? 'Ya lo volviste a publicar.' : null;
+}
+
+export function FormularioRepublicar({ cobro, ...envioDatos }: Envio & { cobro: Cobro | undefined }) {
+	const envio = useEnvio(useFotos(1), envioDatos);
+	return (
+		<Dialogo titulo="¿Ya tenés el producto de vuelta?" ocupado={envio.enviando} onCerrar={envioDatos.onCerrar}>
+			<form className="flex flex-col gap-3" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar('republicar_devuelto', () => ({})); }}>
+				<p className="break-words text-sm">
+					Confirmalo solo si <b>{cobro?.titulo ?? 'el producto'}</b> está con vos. Queda en “Sin publicar”: revisá la descripción y el estado antes de subastarlo.
+				</p>
+				<Pie envio={envio} motivo={porQueNoRepublicar(cobro)} boton="Sí, ya lo tengo" bloqueado={false} onCerrar={envioDatos.onCerrar} />
+			</form>
+		</Dialogo>
+	);
+}
+
 function porQueNoResponder(cobro: Cobro | undefined) {
 	const reclamo = cobro?.reclamo;
 	if (!reclamo) return 'Esta venta cambió. Cerrá y revisá tus cobros.';

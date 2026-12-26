@@ -71,14 +71,17 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 6. Si la empresa no responde al crear el QR, se reintenta; si sigue fallando, se libera el producto y se avisa al comprador. Los 15 minutos corren desde que el QR está listo.
 7. Remata ve en un panel los QR creados, pagados, vencidos y con problemas, y recibe una alerta si la empresa deja de responder.
 
+## Decidido el 2026-12-26
+
+- Pago tardío con el producto otra vez en subasta y con pujas: se devuelve el dinero completo y la subasta sigue. Sin pujas, se lo queda quien pagó.
+- Producto devuelto: el vendedor lo puede volver a publicar desde "Mis cobros", después de confirmar que ya lo tiene. Se crea una publicación nueva en "Sin publicar" y la venta anterior queda como estaba. Lo que Remata retiró no se puede volver a publicar así.
+
 ## Por decidir
 
 - Qué empresa, y quién retiene el dinero: ella o una cuenta de Remata.
 - Si la empresa elegida no puede pagarle a un QR: cambiar de empresa o pagar a mano escaneándolo.
 - Si se avisa un mes antes para renovar el QR, como hoy, o con otra anticipación.
 - Quién saca la foto cuando la entrega la hace Yango. Sin Yango, la registra el vendedor.
-- Pago tardío cuando el producto ya volvió a subasta y tiene pujas: hoy se lo queda quien pagó.
-- Si el vendedor puede volver a publicar un producto devuelto cuando lo tenga de nuevo: hoy queda fuera de venta.
 - Adónde se devuelve el dinero al comprador: a la cuenta desde la que pagó, si la empresa puede, o a un QR suyo.
 - Quién paga los costos de cobro, transferencia y devolución.
 - Qué se hace con el pago contra entrega, que hoy ofrece la pantalla de la orden: no pasa por la retención.

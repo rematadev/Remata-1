@@ -30,6 +30,8 @@ export type Cobro = {
 	reclamo: Reclamo | null;
 	agregados: { texto: string; fotos: string[]; created_at: string }[];
 	explicacion: string | null;
+	/** Ya se creó una publicación nueva con este producto devuelto. */
+	republicado: boolean;
 };
 export type Lectura = { suspendida: boolean; cobros: Cobro[] };
 
@@ -48,10 +50,11 @@ type ClienteMisCobros = {
 
 type FilaCobro = {
 	orden_id: string; estado: EstadoCobro; monto: number; comision: number; neto: number; pagado_en: string | null;
+	republicado_id: string | null;
 };
 type FilaOrden = { id: string; subasta_id: string | null; producto_id: string; comprador_id: string; estado: string };
 
-const COLUMNAS = 'orden_id, estado, monto, comision, neto, pagado_en, updated_at';
+const COLUMNAS = 'orden_id, estado, monto, comision, neto, pagado_en, republicado_id, updated_at';
 export const TERMINADOS_MAXIMO = 20;
 
 export const centavos = (monto: number) => Math.round(Number(monto) * 100);
@@ -130,6 +133,7 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 				reclamo: reclamo.get(c.orden_id) ?? null,
 				agregados: agregados.filter((a) => a.orden_id === c.orden_id),
 				explicacion: resolucion.get(c.orden_id)?.explicacion ?? null,
+				republicado: Boolean(c.republicado_id),
 			};
 		}),
 	};
