@@ -1,4 +1,4 @@
--- Retención del dinero: entrega con foto, confirmación, liberación, reclamo y resolución de Remata.
+-- Retención del dinero: entrega, confirmación, liberación, reclamo y resolución de Remata.
 begin;
 select no_plan();
 
@@ -80,8 +80,14 @@ create function pg_temp.reclamo(k int) returns text language sql security define
 as $$ select estado::text from public.reclamos where orden_id = pg_temp.o(k) $$;
 create function pg_temp.vencer_entrega(k int) returns void language sql security definer
 as $$ update public.entregas set libera_en = clock_timestamp() - interval '1 microsecond' where orden_id = pg_temp.o(k) $$;
-create function pg_temp.cron() returns int language sql security definer
-as $$ select public.liberar_cobros_vencidos() $$;
+-- Corre todas las tareas programadas y cuenta los cobros que liberaron: ninguna debe liberar.
+create function pg_temp.cron() returns int language plpgsql security definer as $$
+declare v_comando text; v_antes int;
+begin
+  select count(*) into v_antes from public.cobros where estado in ('por_pagar', 'pagado');
+  for v_comando in select command from cron.job loop execute v_comando; end loop;
+  return (select count(*) from public.cobros where estado in ('por_pagar', 'pagado')) - v_antes;
+end $$;
 create function pg_temp.coordinar(k int, horario timestamptz, ambos boolean default true) returns void language sql security definer as $$
   insert into public.coordinacion_entrega(orden_id, modalidad, horario, propuesto_por, confirmado_comprador_en, confirmado_vendedor_en)
   values (pg_temp.o(k), 'pickup', horario, pg_temp.uid(4902), now(), case when ambos then now() end)
@@ -183,17 +189,18 @@ select is(pg_temp.reclamar(1, 'roto', '{}'), 'COBRO_CERRADO', 'no se reclama tra
 select is(pg_temp.nueva(5), 'pagado', 'sin entrega');
 select is(pg_temp.confirmar(5), 'SIN_ENTREGA', 'no se confirma sin entrega');
 
--- Liberación a las 24 horas.
+-- A las 24 horas la plata no se libera sola.
 select is(pg_temp.nueva(6), 'pagado', 'orden 6');
 select is(pg_temp.entregar(6), 'entregado', 'entregada');
 select is(pg_temp.cron(), 0, 'antes del plazo no libera');
 select pg_temp.vencer_entrega(6);
-select is(pg_temp.reclamar(6, 'roto', '{}'), 'PLAZO_VENCIDO', 'después del plazo se rechaza aunque el cron no corrió');
-select is(pg_temp.cron(), 1, 'libera solo');
-select is(pg_temp.est(6), 'por_pagar:completada:pagado', 'liberado');
-select is(pg_temp.cron(), 0, 'una sola vez');
+select is(pg_temp.reclamar(6, 'roto', '{}'), 'FOTO_INVALIDA', 'después del plazo el reclamo sigue pidiendo foto');
+select is(pg_temp.cron(), 0, 'vencido el plazo tampoco libera');
+select is(pg_temp.est(6), 'retenido:entregado:pagado', 'sigue retenido');
+select is(pg_temp.reclamar(6), 'true', 'y todavía se puede reclamar');
+select is(pg_temp.est(6), 'frenado:entregado:pagado', 'frenado');
 reset role;
-select is((select count(*)::int from cron.job where jobname = 'liberar-cobros-vencidos'), 1, 'cron programado');
+select is((select count(*)::int from cron.job where jobname = 'liberar-cobros-vencidos'), 0, 'sin tarea que libere');
 set local role authenticated;
 
 -- Reclamo después de la entrega.
@@ -338,7 +345,12 @@ select is((select count(*)::int from jsonb_array_elements(public.casos_remata()-
 select is(pg_temp.resolver(11, 'devolver_comprador'), 'true', 'Remata decide');
 select is(pg_temp.est(11), 'devuelto:cancelada:a_devolver', 'devuelto');
 select pg_temp.suspender(4907, false);
-select is(pg_temp.cron(), 1, 'rehabilitado: libera');
+select is(pg_temp.cron(), 0, 'rehabilitado: tampoco libera solo');
+select is(pg_temp.est(12), 'retenido:entregado:pagado', 'sigue retenido');
+select pg_temp.como(4906);
+select is((select c->>'tipo' from jsonb_array_elements(public.casos_remata()->'casos') c where c->>'orden_id' = pg_temp.o(12)::text),
+  'sin_respuesta', 'pasa a sin respuesta');
+select is(pg_temp.resolver(12, 'pagar_vendedor'), 'true', 'Remata paga');
 select is(pg_temp.est(12), 'por_pagar:completada:pagado', 'liberado');
 
 -- Comprador suspendido.
@@ -450,7 +462,8 @@ select throws_ok($$update public.entregas set libera_en=now()$$, '42501', null, 
 select throws_ok(f, '42501', null, 'función interna: ' || f) from unnest(array[
   'select moderacion.liberar_cobro(null)', 'select moderacion.crear_cobro(null)', 'select moderacion.tomar_cobro(null)',
   'select moderacion.usar_evidencia(null,null,0,1)', 'select * from moderacion.evidencias',
-  'select public.liberar_cobros_vencidos()', 'select public.evidencia_huerfana(1)']) f;
+  'select public.evidencia_huerfana(1)']) f;
+select hasnt_function('public', 'liberar_cobros_vencidos');
 select pg_temp.como(null);
 select is(public.confirmar_recepcion(pg_temp.o(13))->>'codigo', 'SIN_SESION', 'exige sesión');
 set local role anon;
@@ -494,7 +507,10 @@ select pg_temp.antiguar(k, interval '8 days') from generate_series(73, 74) k;
 select pg_temp.coordinar(73, clock_timestamp() + interval '2 days');
 select is(pg_temp.caso(73), null, 'con un horario acordado por venir no está trabada');
 select is(pg_temp.resolver(73, 'devolver_comprador'), 'SIN_CASO', 'ni se resuelve');
-select is(pg_temp.reclamar(73, 'no_llego'), 'TODAVIA_NO', 'ni se reclama');
+select pg_temp.antiguar(73, interval '6 days 23 hours');
+select is(pg_temp.reclamar(73, 'no_llego'), 'TODAVIA_NO', 'antes de 7 días ni se reclama');
+select pg_temp.antiguar(73, interval '7 days');
+select is(pg_temp.reclamar(73, 'no_llego'), 'true', 'a los 7 días sí, aunque haya horario por venir');
 select pg_temp.coordinar(74, clock_timestamp() - interval '2 days');
 select is(pg_temp.caso(74), 'sin_movimiento', 'pasó el horario y nadie hizo nada');
 select is(pg_temp.entregar(74), 'entregado', 'todavía se puede registrar la entrega');

@@ -78,7 +78,7 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 
 ## Entrega con horarios y Yango (decidido entre el 2026-12-26 y el 2026-12-27, en construcción)
 
-Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/tasks/entrega-horarios.md`. Reemplaza las reglas 1 y 3 y el reclamo "no llegó". Hasta que se construya, el código sigue con foto obligatoria y pago a las 24 horas.
+Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/tasks/entrega-horarios.md`. Reemplaza las reglas 1 y 3 y el reclamo "no llegó". La base ya no libera la plata por tiempo ni exige foto; las pantallas todavía muestran lo anterior.
 
 1. El vendedor deja configurados los días y horas en que puede hacer envíos. El comprador elige el que mejor le queda y la entrega queda agendada.
 2. **El Yango lo pide siempre el vendedor, desde su celular.** Remata le avisa cuándo. Reemplaza la idea de que Remata lo pidiera solo: el usuario no quiere que el pago del envío pase por Remata.
@@ -90,6 +90,11 @@ Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/ta
 8. En las subastas, el comprador elige dirección y horario y paga enseguida. Si no paga a tiempo, el horario se libera.
 9. También puede retirar en persona.
 10. Si uno de los dos no está cuando llega el Yango, se elige otro horario y el viaje extra lo paga quien faltó.
+
+Agregado al construirlo e informado al usuario, sin objeción hasta ahora:
+
+- También lo revisa Remata si el vendedor falla dos veces, o si pasan 14 días desde el pago sin entrega aunque se siga cambiando el horario.
+- Si llegó con un problema, el comprador puede reclamar, con foto, mientras la plata siga retenida. Antes vencía a las 24 horas.
 
 La tarifa de Yango es la del momento: **Remata no la cobra, no fija tarifas ni cubre diferencias: se le paga directo al repartidor.**
 

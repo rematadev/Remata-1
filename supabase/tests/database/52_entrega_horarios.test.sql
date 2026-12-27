@@ -293,6 +293,10 @@ select pg_temp.como(5201);
 select is(pg_temp.cod(public.cambiar_horario(current_setting('test.live')::uuid, pg_temp.slot(6))), 'pago_confirmado', 'y se cambia');
 
 -- Entrega registrada y reclamo.
+-- El retiro se registra desde la hora elegida.
+reset role;
+update public.coordinacion_entrega set horario = clock_timestamp() - interval '1 minute' where orden_id = pg_temp.o(3);
+set local role authenticated;
 select pg_temp.como(5201);
 insert into storage.objects(bucket_id, name, owner_id) values ('evidencia-ordenes',
   pg_temp.uid(5201) || '/' || pg_temp.o(3) || '/' || pg_temp.uid(6001) || '.jpg', pg_temp.uid(5201)::text);

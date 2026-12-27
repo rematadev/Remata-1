@@ -36,7 +36,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 - [x] T1 · P2 · Base de los horarios: configuración del vendedor, horarios disponibles, elegir y cambiar; pgTAP
 - [x] T2 · P4, P5 · Base del envío: costo que carga el vendedor, aprobación, "ya lo pedí", vencimiento y viaje fallido; pgTAP
-- [ ] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
+- [x] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
 - [ ] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [ ] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [ ] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
@@ -72,6 +72,19 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - **Viaje fallido:** `informar_envio_fallido(p_orden_id, p_falto)`, solo el vendedor, con el Yango pedido y desde la hora elegida. Se libera el horario y el próximo viaje lo paga quien faltó.
 - `moderacion.faltas(p_orden_id, p_parte)` cuenta las faltas de cada parte, para los casos de T3.
 
+## Detalles de T3
+
+- Migración nueva `20270115100000_entrega_respuesta.sql`.
+- **La plata sale hacia el vendedor por dos caminos y ninguno más:** el comprador dice "Sí, me llegó" o Remata resuelve un caso. Se borran `liberar_cobros_vencidos` y su tarea.
+- `marcar_entregado(p_orden_id)`: solo el vendedor, sin foto. Con envío, desde que informó "Ya lo pedí"; con retiro en persona, desde la hora elegida; en coordinaciones viejas, como hoy. Pasa el envío a `entregado`. `registrar_entrega`, con foto, sigue hasta T5 con las mismas reglas.
+- `entregas.foto_path` puede faltar. `entregas.libera_en` conserva el nombre, pero ya no libera nada: es hasta cuándo se espera la respuesta (24 horas).
+- **"Sí":** `confirmar_recepcion`. Vale también antes de que el vendedor marque entregado, si el Yango está pedido o si ya es la hora del retiro. Vale después de las 24 horas, mientras Remata no haya resuelto.
+- **"Todavía no":** `informar_no_llego(p_orden_id)`, sin texto ni fotos. Frena el cobro y abre el reclamo `no_llego`. Con entrega marcada, en cualquier momento; sin ella, pasada la hora, a los 3 días de pagar sin horario, o a los 7 días de pagar aunque haya otro horario por venir.
+- **"Llegó con un problema":** `abrir_reclamo`, con texto y foto como hoy, mientras la plata siga retenida. Ya no vence a las 24 horas.
+- **Casos de Remata:** los de hoy, más `sin_respuesta` (24 horas después de entregado) y `envios_fallidos` (dos faltas de la misma parte, sin entrega ni Yango pedido).
+- **Venta trabada**, sin entrega ni reclamo: 7 días pagada sin horario por venir, 14 días pagada aunque lo haya, o un Yango pedido que nadie cerró 24 horas después de la hora.
+- Resolver un caso cierra el envío activo: `entregado` si se le paga al vendedor y el Yango estaba pedido; `cancelado` en los demás.
+
 ## Por comprobar
 
 Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a quien recibe.
@@ -81,3 +94,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: plan escrito. Diseño en `design/entrega-horarios/`: `01-vendedor-envios.html` y `02-comprador-entrega.html`, aprobado por el usuario.
 - 2026-12-27: T1 hecha (`20270113100000_entrega_horarios.sql`). Suite de la base: 52 archivos, 2126 pruebas. Queda para T3: cambiar el horario muchas veces no puede postergar sin fin el caso de "venta trabada"; se cuenta también desde el pago.
 - 2026-12-27: T2 hecha (`20270114100000_entrega_envios.sql`), rehecha porque el usuario decidió que el Yango lo pida siempre el vendedor. Suite de la base: 53 archivos, 2337 pruebas. Sin probar: dos sesiones a la vez.
+- 2026-12-27: T3 hecha (`20270115100000_entrega_respuesta.sql`). Suite de la base: 54 archivos, 2490 pruebas, dos corridas. La web sigue con los textos y la foto de antes hasta T5 a T8: no publicar la base sin esas pantallas. Sin probar: dos sesiones a la vez.
