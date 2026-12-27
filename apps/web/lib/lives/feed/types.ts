@@ -17,6 +17,7 @@ export type ProductoLive = {
   venceEn: string | null;
   compradorNombre: string | null;
   pujaMasAlta: number | null;
+  envioGratis?: boolean;
   /** Disponible en el live, pero el producto ya no se puede reservar. */
   noDisponible?: boolean;
   /** Cierre de su subasta activa: desde ese momento tampoco se puede reservar. */

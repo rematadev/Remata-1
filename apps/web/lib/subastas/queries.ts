@@ -3,6 +3,7 @@ import type { Database } from '@/lib/supabase/types';
 import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, TiendaPublica, VendedorStats, OrdenDetalle, OrdenResumen, ReputacionResumen } from './types';
 import { ESTADOS_EN_JUEGO, estaEnJuego, pausadasAlFinal } from './pausa';
 import { CATEGORIAS } from '@/lib/categorias/catalogo';
+import { vendedoresEnvioGratis } from '@/lib/envios/gratis';
 import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
   MOCK_SUBASTAS,
@@ -32,6 +33,9 @@ type OrdenRow = Database['public']['Tables']['ordenes']['Row'];
 
 type SupabaseClient = NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>;
 
+// Cerrada la subasta, la configuración actual puede no ser la de la compra.
+const admiteEtiquetaEnvio = (s: SubastaRow) => s.estado !== 'finalizada' && s.estado !== 'cancelada';
+
 /**
  * Hidrata rows de subastas con producto y vendedor.
  * Lógica compartida para evitar duplicación entre queries.
@@ -41,6 +45,8 @@ async function hidratarSubastas(
   rows: SubastaRow[]
 ): Promise<SubastaFeedItem[]> {
   if (rows.length === 0) return [];
+
+  const lecturaEnvioGratis = vendedoresEnvioGratis(supabase, rows.filter(admiteEtiquetaEnvio).map((s) => s.vendedor_id));
 
   // Traer productos
   const productoIds = [...new Set(rows.map((s) => s.producto_id))];
@@ -71,8 +77,10 @@ async function hidratarSubastas(
   const tiendas = (tiendasRaw ?? []) as TiendaRow[];
   const slugPorVendedor = new Map(tiendas.map((t) => [t.usuario_id, t.slug]));
 
+  const envioGratis = await lecturaEnvioGratis;
+
   return rows
-    .map((row) => {
+    .map((row): SubastaFeedItem | null => {
       const producto = productoMap.get(row.producto_id);
       const vendedor = vendedorMap.get(row.vendedor_id);
 
@@ -89,6 +97,7 @@ async function hidratarSubastas(
         totalPujas: row.total_pujas,
         iniciaEn: row.inicia_en,
         finalizaEn: row.finaliza_en,
+        envioGratis: admiteEtiquetaEnvio(row) && envioGratis.has(row.vendedor_id),
         producto: {
           id: producto.id,
           titulo: producto.titulo,
@@ -255,11 +264,10 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
   if (!vendedorRaw) return null;
   const vendedor = vendedorRaw as PerfilPublico;
 
-  const { data: tiendaRaw } = await supabase
-    .from('tiendas')
-    .select('*')
-    .eq('usuario_id', vendedor.id)
-    .maybeSingle();
+  const [{ data: tiendaRaw }, envioGratis] = await Promise.all([
+    supabase.from('tiendas').select('*').eq('usuario_id', vendedor.id).maybeSingle(),
+    vendedoresEnvioGratis(supabase, admiteEtiquetaEnvio(subasta) ? [vendedor.id] : []),
+  ]);
 
   const tienda = tiendaRaw as TiendaRow | null;
   const fotos = Array.isArray(producto.fotos) ? (producto.fotos as string[]) : [];
@@ -273,6 +281,7 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
     totalPujas: subasta.total_pujas,
     iniciaEn: subasta.inicia_en,
     finalizaEn: subasta.finaliza_en,
+    envioGratis: envioGratis.has(vendedor.id),
     ganadorId: subasta.ganador_id,
     precioReserva: subasta.precio_reserva,
     vendidaEnLive: subasta.estado === 'cancelada' && producto.estado === 'vendido',

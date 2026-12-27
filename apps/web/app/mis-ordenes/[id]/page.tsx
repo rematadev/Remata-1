@@ -77,7 +77,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             estado={estadoActual}
             etiqueta={compraQr?.fase === 'revision' ? 'Pago frenado'
               : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
-              : !conQr && estadoActual === 'pago_pendiente' ? 'Entrega coordinada'
+              : !conQr && estadoActual === 'pago_pendiente' ? 'Entrega agendada'
               : undefined}
           />
         </div>
@@ -197,8 +197,8 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
 
 function EstadoBadgeLarge({ estado, etiqueta }: { estado: EstadoOrden; etiqueta?: string }) {
   const config: Record<string, { bg: string; text: string; label: string }> = {
-    pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Pendiente de coordinación' },
-    coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Coordinando' },
+    pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Falta elegir horario' },
+    coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Falta elegir horario' },
     pago_pendiente: { bg: 'bg-remata-surface-ice', text: 'text-remata-accent', label: 'Pago pendiente' },
     pago_confirmado: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Pago confirmado' },
     en_camino: { bg: 'bg-purple-100', text: 'text-purple-700', label: 'En camino' },

@@ -100,7 +100,7 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
           <p role="alert">No pudimos consultar las adjudicaciones en revisión.</p>
         ) : avisos?.data?.map((aviso) => (
           <p key={aviso.id} role="status" className="mt-4 rounded-xl bg-remata-sand p-4">
-            <strong>{aviso.titulo}</strong> · Adjudicación en revisión. No solicites el pago ni coordines la entrega.
+            <strong>{aviso.titulo}</strong> · Adjudicación en revisión. No pidas el pago ni prepares la entrega.
           </p>
         ))}
 

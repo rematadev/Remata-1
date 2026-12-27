@@ -12,5 +12,5 @@ it('informa al vendedor sin pedir pago ni entrega', async () => {
   vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
   const html = renderToStaticMarkup(await MisSubastasPage({ searchParams: Promise.resolve({}) }));
   expect(html).toContain('Bicicleta');
-  expect(html).toContain('Adjudicación en revisión. No solicites el pago ni coordines la entrega.');
+  expect(html).toContain('Adjudicación en revisión. No pidas el pago ni prepares la entrega.');
 });

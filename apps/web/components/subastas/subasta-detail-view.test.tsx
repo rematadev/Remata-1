@@ -104,3 +104,23 @@ describe("SubastaDetailView seller", () => {
 		expect(screen.getByText(/Ver tienda/)).toBeTruthy();
 	});
 });
+
+describe("SubastaDetailView envío gratis", () => {
+	const ver = (cambios: Partial<SubastaDetalle>) =>
+		render(<SubastaDetailView subasta={{ ...detalle(null), ...cambios }} pujasIniciales={[]} userId={null} />);
+
+	it("lo muestra en una subasta activa", () => {
+		ver({ envioGratis: true });
+		expect(screen.getByText("Envío gratis")).toBeTruthy();
+	});
+
+	it("no lo muestra si quien vende no lo ofrece", () => {
+		ver({});
+		expect(screen.queryByText("Envío gratis")).toBeNull();
+	});
+
+	it.each(["finalizada", "cancelada"] as const)("no lo muestra en una subasta %s", (estado) => {
+		ver({ estado, envioGratis: true });
+		expect(screen.queryByText("Envío gratis")).toBeNull();
+	});
+});

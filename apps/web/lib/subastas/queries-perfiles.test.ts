@@ -200,3 +200,34 @@ describe('lecturas de perfiles de otros usuarios', () => {
     expect(feed.length).toBe(MOCK_SUBASTAS.filter((s) => s.estado === 'activa' || s.estado === 'pausada').length);
   });
 });
+
+describe('envío gratis en las lecturas', () => {
+  const conRpc = (rpc: () => Promise<unknown>, filas = tablas) => {
+    const { cliente } = crearClienteFalso(filas);
+    createClientMock.mockResolvedValue({ ...cliente, rpc: vi.fn(rpc) });
+  };
+
+  it('marca el feed y el detalle del vendedor que lo ofrece', async () => {
+    conRpc(async () => ({ data: ['vend-1'], error: null }));
+
+    expect((await getSubastasActivas())[0]?.envioGratis).toBe(true);
+    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(true);
+  });
+
+  it('no consulta por una subasta finalizada', async () => {
+    const rpc = vi.fn(async () => ({ data: ['vend-1'], error: null }));
+    conRpc(rpc, { ...tablas, subastas: [{ ...subasta, estado: 'finalizada' }] });
+
+    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('si la lectura falla, el feed y el detalle abren igual', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    conRpc(async () => { throw new Error('red'); });
+
+    expect((await getSubastasActivas()).map((s) => [s.id, s.envioGratis])).toEqual([['sub-1', false]]);
+    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(false);
+    vi.restoreAllMocks();
+  });
+});

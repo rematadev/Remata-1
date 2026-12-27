@@ -29,3 +29,20 @@ describe("SubastaCard seller", () => {
 		expect(screen.getByText("@carla-shop")).toBeTruthy();
 	});
 });
+
+describe("SubastaCard envío gratis", () => {
+	it.each(["programada", "activa"] as const)("lo muestra en una subasta %s", (estado) => {
+		render(<SubastaCard subasta={{ ...BASE, estado, envioGratis: true }} />);
+		expect(screen.getByText("Envío gratis")).toBeTruthy();
+	});
+
+	it("no lo muestra si quien vende no lo ofrece", () => {
+		render(<SubastaCard subasta={{ ...BASE, estado: "activa" }} />);
+		expect(screen.queryByText("Envío gratis")).toBeNull();
+	});
+
+	it.each(["finalizada", "cancelada"] as const)("no lo muestra en una subasta %s", (estado) => {
+		render(<SubastaCard subasta={{ ...BASE, estado, envioGratis: true }} />);
+		expect(screen.queryByText("Envío gratis")).toBeNull();
+	});
+});

@@ -260,3 +260,19 @@ describe('fuente Supabase', () => {
     expect(cliente.realtime.setAuth.mock.calls.map((c) => c[0])).toEqual([undefined, 't2', 't3']);
   });
 });
+
+describe('envío gratis en los lives', () => {
+  it('marca los productos del vendedor que lo ofrece', async () => {
+    const { cliente } = clienteFalso(FILAS, ['v1']);
+    expect((await fuenteDe(cliente).obtener('l1'))?.productos[0]?.envioGratis).toBe(true);
+    expect(cliente.rpc).toHaveBeenCalledWith('vendedores_envio_gratis', { p_vendedores: ['v1'] });
+  });
+
+  it('si la lectura falla, el live abre igual', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cliente } = clienteFalso(FILAS);
+    cliente.rpc.mockRejectedValue(new Error('red'));
+    expect((await fuenteDe(cliente).listar()).map((l) => [l.id, l.productos[0]?.envioGratis])).toEqual([['l1', false]]);
+    vi.restoreAllMocks();
+  });
+});

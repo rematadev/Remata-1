@@ -165,6 +165,7 @@ export function LiveSlide(props: SlideProps) {
                 <div>
                   <h3>{item.titulo}</h3>
                   <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
+                  {item.envioGratis && estado.tipo !== 'vendido' && estado.tipo !== 'terminado' && <p className={styles.meta}>Envío gratis</p>}
                   <p className={styles.meta}>{detalle()}</p>
                 </div>
               </div>

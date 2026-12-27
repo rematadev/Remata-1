@@ -40,7 +40,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
           <p className="text-5xl">🔒</p>
           <h1 className="mt-5 text-3xl font-bold text-remata-ink">Sin acceso</h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Solo el vendedor y el ganador pueden ver la coordinación de esta orden.
+            Solo el vendedor y el ganador pueden ver la entrega de esta orden.
           </p>
           <Link href="/subastas" className="button-secondary mt-6 inline-flex text-sm">
             Volver a subastas
@@ -61,7 +61,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               ? EXPLICACION_PAUSA
               : subasta.estado === 'cancelada'
                 ? 'No se generó una orden para esta subasta.'
-                : 'La coordinación se habilita cuando la subasta finaliza.'}
+                : 'La entrega se habilita cuando la subasta finaliza.'}
           </p>
           <Link href={`/subastas/${id}` as Route} className="button-primary mt-6 inline-flex text-sm">
             Ver subasta

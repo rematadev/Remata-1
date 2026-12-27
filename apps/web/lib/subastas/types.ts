@@ -20,6 +20,7 @@ export type SubastaFeedItem = {
   totalPujas: number;
   iniciaEn: string;
   finalizaEn: string;
+  envioGratis?: boolean;
   producto: {
     id: string;
     titulo: string;

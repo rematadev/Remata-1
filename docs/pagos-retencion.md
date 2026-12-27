@@ -99,6 +99,8 @@ Agregado al construirlo e informado al usuario, sin objeción hasta ahora:
 La tarifa de Yango es la del momento: **Remata no la cobra, no fija tarifas ni cubre diferencias: se le paga directo al repartidor.**
 
 - Si el vendedor ofrece envío gratis, le paga al repartidor cuando retira el paquete.
+- "Envío gratis" se ve en las subastas y en los lives si quien vende paga el Yango y cargó horarios. Queda fijo al crearse la compra: si después cambia su configuración, igual lo paga. Si falla un viaje, el próximo lo paga quien faltó.
+- Por decidir: en una subasta, si deja de ofrecerlo antes de que termine, quien ya pujó lo pierde. Se propuso fijarlo desde la primera puja.
 - Si no, lo paga el comprador. Al elegir el horario se le dice que el costo le llega antes del envío; sin su aprobación, el vendedor no lo pide. Le llega cuando el vendedor lo carga, en la última hora, y le paga al repartidor al recibir.
 - Si no lo aprueba a tiempo, elige otro horario. A la segunda vez lo revisa Remata.
 

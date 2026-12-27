@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: TiendaPageProps): Promise<Met
   const tienda = await getTiendaPorSlug(slug);
   if (!tienda) return { title: 'Tienda no encontrada | Remata' };
   const titulo = `@${tienda.slug} — ${tienda.vendedor.nombreCompleto} | Remata`;
-  const descripcion = `Tienda de ${tienda.vendedor.nombreCompleto} en Remata. Subastas online con entrega garantizada en Santa Cruz.`;
+  const descripcion = `Tienda de ${tienda.vendedor.nombreCompleto} en Remata. Subastas online con tu plata protegida hasta que recibas, en Santa Cruz.`;
   return {
     title: titulo,
     description: descripcion,

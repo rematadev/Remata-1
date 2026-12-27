@@ -24,6 +24,8 @@ export function CountdownTimer({ finalizaEn, className = '' }: CountdownTimerPro
 
   return (
     <span
+      // El segundo puede cambiar entre el servidor y el navegador.
+      suppressHydrationWarning
       className={`
         inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums
         ${urgencia === 'critica'

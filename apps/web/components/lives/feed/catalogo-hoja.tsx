@@ -65,6 +65,7 @@ export function CatalogoHoja(props: Props) {
                       <div>
                         <h4>{item.titulo}</h4>
                         <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
+                        {item.envioGratis && tipo !== 'vendido' && tipo !== 'terminado' && <p className={styles.meta}>Envío gratis</p>}
                         <p className={styles.meta}>{estado}</p>
                       </div>
                     </div>

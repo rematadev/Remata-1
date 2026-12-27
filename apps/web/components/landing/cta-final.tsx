@@ -15,7 +15,7 @@ export function CtaFinal() {
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-white">
             Dejá de arriesgarte con pagos a desconocidos.
-            Remata protege tu plata, coordina la entrega y te da la tranquilidad que Marketplace nunca pudo.
+            Remata protege tu plata, te deja elegir cuándo recibirlo y te da la tranquilidad que Marketplace nunca pudo.
           </p>
 
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-4">

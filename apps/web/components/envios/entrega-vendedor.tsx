@@ -144,7 +144,7 @@ function Paso({ venta, paso, ahora, ordenId, titulo, foto, ocupado, enviar }: Vi
 	switch (paso.tipo) {
 		case 'sin_horarios':
 			return mitad('Cargá tus días de entrega',
-				paso.pagada ? `${quien} ya pagó. Para coordinar la entrega, decinos cuándo podés.` : `Para que ${quien} pueda elegir un horario, decinos cuándo podés.`,
+				paso.pagada ? `${quien} ya pagó. Para que pueda elegir un horario, decinos cuándo podés.` : `Para que ${quien} pueda elegir un horario, decinos cuándo podés.`,
 				<Link href="/perfil/envios" className={principal}>Configurar mis envíos</Link>);
 		case 'esperando_horario':
 			return mitad(`Esperando que ${quien} elija el horario`,

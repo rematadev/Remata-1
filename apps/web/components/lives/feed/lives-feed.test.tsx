@@ -141,7 +141,7 @@ describe('feed de lives', () => {
     await within(dialogo).findByRole('button', { name: 'Aviso enviado' });
     expect(within(dialogo).queryByRole('button', { name: 'Ya no lo quiero' })).toBeNull();
     act(() => fuente.simular.confirmarPago('sillon'));
-    expect(await screen.findByRole('link', { name: /confirmó tu pago de Bs 650\. Coordiná la entrega en Mis pujas\./ })).toHaveAttribute('href', '/mis-ordenes');
+    expect(await screen.findByRole('link', { name: /confirmó tu pago de Bs 650\. Elegí el horario de entrega en Mis pujas\./ })).toHaveAttribute('href', '/mis-ordenes');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -676,5 +676,35 @@ describe('estados y accesibilidad', () => {
     await screen.findByText('Ya tenés 3 reservas abiertas.');
     const boton = within(await valeria()).getByRole('button', { name: 'Comprar Sillón tapizado azul' });
     expect((boton as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('envío gratis en el feed', () => {
+  const conEnvio = (vendido = false) => (fuente: Fuente) => {
+    const original = fuente.listar.bind(fuente);
+    vi.spyOn(fuente, 'listar').mockImplementation(async (id) => (await original(id)).map((l) => ({
+      ...l, productos: l.productos.map((p) => ({ ...p, envioGratis: true, ...(vendido ? { estado: 'vendido' as const } : {}) })),
+    })));
+  };
+
+  it('lo muestra en el producto en pantalla y en la lista', async () => {
+    montar({ preparar: conEnvio() });
+    await valeria();
+    expect(visible().getByText('Envío gratis')).toBeTruthy();
+    fireEvent.click(visible().getByRole('button', { name: 'Productos' }));
+    const lista = await screen.findByRole('dialog');
+    expect(within(lista).getAllByText('Envío gratis').length).toBeGreaterThan(0);
+  });
+
+  it('no lo muestra si no se ofrece', async () => {
+    montar();
+    await valeria();
+    expect(screen.queryByText('Envío gratis')).toBeNull();
+  });
+
+  it('no lo muestra en un producto vendido', async () => {
+    montar({ preparar: conEnvio(true) });
+    await valeria();
+    expect(screen.queryByText('Envío gratis')).toBeNull();
   });
 });

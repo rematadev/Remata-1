@@ -78,6 +78,9 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
       <header className={styles.intro}>
         <h1>{producto.titulo}</h1>
         <p className={styles.condition}>{CONDICION_LABELS[producto.condicion]}</p>
+        {initial.envioGratis && (estado === 'programada' || estado === 'activa') && (
+          <p className="mt-2 w-fit rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-medium text-emerald-700">Envío gratis</p>
+        )}
       </header>
 
       <section className={styles.decision} aria-label="La subasta">

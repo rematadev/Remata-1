@@ -41,7 +41,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [x] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
 - [x] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
-- [ ] T8 · Etiqueta "Envío gratis", textos viejos (foto obligatoria, liberación a las 24 o 72 horas) y recorrido en Chrome con los tres
+- [x] T8 · Etiqueta "Envío gratis", textos viejos (foto obligatoria, liberación a las 24 o 72 horas) y recorrido en Chrome con los tres
 
 ## Detalles de T1
 
@@ -158,3 +158,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: T5 hecha. Web: 166 archivos, 1668 pruebas, tipos, lint y compilación. Recorrido en Chrome contra la base real a 390 y 320 px: configuración, envío pagado por cada parte, retiro, viaje fallido, envío que no salió y "Todavía no", con la hora del celular cambiada. El comprador actuó por la base: sus pantallas son T6.
 - 2026-12-27: T6 hecha (`20270117100000_entrega_retirar_propuestas.sql`). Base: 55 archivos, 2563 pruebas, dos corridas. Web: 162 archivos, 1635 pruebas, tipos, lint y compilación. Recorridos en Chrome contra la base real, comprador y vendedor por pantalla, a 390 y 320 px: subasta con QR, live ya pagado, pagos apagados, costo que cambia, viaje fallido, envío que no salió, retiro, "Sí", "Todavía no" y "Llegó con un problema" pasadas las 24 horas. En la página de pago el QR quedó arriba de todo.
 - 2026-12-27: T7 hecha. El panel muestra "sin respuesta", "envíos fallidos" y el Yango pedido sin cerrar, con cada envío, quién faltó, quién paga y cuánto. Web: 162 archivos, 1639 pruebas, tipos, lint y compilación. Base: 2563 pruebas. Recorrido en Chrome a 1280 y 320 px: los cuatro casos, un pago y una devolución, y lo que ve cada parte.
+- 2026-12-27: T8 hecha (`20270118100000_entrega_envio_gratis.sql`). "Envío gratis" en subastas y lives, fijo desde que se crea la compra, y textos viejos corregidos. De paso, la cuenta regresiva ya no da error al abrir la página. Base: 56 archivos, 2590 pruebas, dos corridas. Web: 163 archivos, 1662 pruebas, tipos, lint y compilación. Recorrido en Chrome con los tres roles, a 320, 390 y 1280 px. Por decidir: fijar el envío gratis desde la primera puja.
