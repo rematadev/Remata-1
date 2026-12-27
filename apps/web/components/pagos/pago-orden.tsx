@@ -7,7 +7,6 @@ import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import type { ProveedorPagos } from '@/lib/pagos/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import type { EstadoOrden } from '@/lib/supabase/types';
-import { useAnunciarPagada } from './recien-pagada';
 import { useCobro } from './use-cobro';
 import { TITULOS, VistaPago, type Compra } from './vista-pago';
 import styles from './pagos.module.css';
@@ -76,7 +75,6 @@ function Tarjeta({ ordenId, estado, compra, pagos, sincronizar, conRecepcion }: 
   // Fuera de "pago pendiente" solo se muestra lo que ya pasó con un pago.
   const oculta = (!porPagar && momento !== 'pagado' && momento !== 'tarde')
     || yaEnRecepcion || estado === 'entregado' || estado === 'completada' || (conRecepcion && momento !== 'pagado');
-  useAnunciarPagada(ordenId, !oculta && momento === 'pagado');
   if (oculta) return null;
 
   return (

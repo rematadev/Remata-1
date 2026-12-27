@@ -1,21 +1,17 @@
 import type { ClientePagos } from '@/lib/pagos/base';
 import type { EstadoOrden } from '@/lib/supabase/types';
 
-export type Entrega = { foto_path: string; registrada_en: string; libera_en: string };
+export type Entrega = { foto_path: string | null; registrada_en: string; libera_en: string };
 export type Reclamo = {
-	motivo: string; texto: string; fotos: string[]; estado: string; created_at: string;
+	motivo: string; texto: string | null; fotos: string[]; estado: string; created_at: string;
 	vendedor_vence_en: string; remata_vence_en: string;
 	version_texto: string | null; version_fotos: string[]; version_en: string | null;
 };
 export type Resolucion = { decision: 'pagar_vendedor' | 'devolver_comprador'; explicacion: string; created_at: string };
-export type Coordinacion = {
-	modalidad: 'delivery' | 'pickup'; direccion: string | null; horario: string;
-	confirmado_comprador_en: string | null; confirmado_vendedor_en: string | null;
-};
 export type Fase = 'camino' | 'entregado' | 'revision' | 'terminado' | 'devolucion' | 'cancelada';
 
 export type Compra = {
-	orden: { estado: EstadoOrden; updated_at: string };
+	orden: { estado: EstadoOrden };
 	pago: { monto: number; moneda: string; pagado_en: string | null };
 	/** La devolución ya se hizo. */
 	devuelta: boolean;
@@ -23,8 +19,6 @@ export type Compra = {
 	entrega: Entrega | null;
 	reclamo: Reclamo | null;
 	resolucion: Resolucion | null;
-	/** Solo si las dos partes confirmaron. */
-	acordado: Coordinacion | null;
 };
 
 type FilaPago = { estado: string; monto: number | string; moneda: string; pagado_en: string | null };
@@ -38,7 +32,7 @@ async function filas<T>(consulta: PromiseLike<{ data: unknown; error: { message:
 /** La compra de una orden pagada con QR; null si no se pagó así. Lanza si no se pudo leer. */
 export async function leerCompra(cliente: ClientePagos, ordenId: string): Promise<Compra | null> {
 	const [orden] = await filas<Compra['orden'] & { live_reserva_id: string | null }>(
-		cliente.from('ordenes').select('estado, updated_at, live_reserva_id').eq('id', ordenId));
+		cliente.from('ordenes').select('estado, live_reserva_id').eq('id', ordenId));
 	if (!orden) return null;
 
 	// El pago de un live cuelga de la reserva, no de la orden. Se listan columnas: hay otras ilegibles.
@@ -48,11 +42,10 @@ export async function leerCompra(cliente: ClientePagos, ordenId: string): Promis
 	if (!pagos.length) return null;
 
 	const de = <T>(tabla: string, columnas: string) => filas<T>(cliente.from(tabla).select(columnas).eq('orden_id', ordenId));
-	const [[entrega], [reclamo], [resolucion], [coordinacion]] = await Promise.all([
+	const [[entrega], [reclamo], [resolucion]] = await Promise.all([
 		de<Entrega>('entregas', 'foto_path, registrada_en, libera_en'),
 		de<Reclamo>('reclamos', 'motivo, texto, fotos, estado, created_at, vendedor_vence_en, remata_vence_en, version_texto, version_fotos, version_en'),
 		de<Resolucion>('resoluciones', 'decision, explicacion, created_at'),
-		de<Coordinacion>('coordinacion_entrega', 'modalidad, direccion, horario, confirmado_comprador_en, confirmado_vendedor_en'),
 	]);
 
 	const pagado = pagos.find((p) => p.estado === 'pagado');
@@ -75,6 +68,5 @@ export async function leerCompra(cliente: ClientePagos, ordenId: string): Promis
 		entrega: entrega ?? null,
 		reclamo: reclamo ?? null,
 		resolucion: resolucion ?? null,
-		acordado: coordinacion?.confirmado_comprador_en && coordinacion.confirmado_vendedor_en ? coordinacion : null,
 	};
 }

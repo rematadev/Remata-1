@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { principal, secundario } from '@/components/cobros/comun';
-import { franjaTexto } from '@/lib/entrega/horario-texto';
 import { llamar } from '@/lib/entrega/rpc';
+import { DiaYHora } from './dia-y-hora';
 import { caja } from './piezas';
 
 export function CambiarHorario({ ordenId, actual, etiqueta, ocupado, onElegir }: {
@@ -40,16 +40,10 @@ export function CambiarHorario({ ordenId, actual, etiqueta, ocupado, onElegir }:
 			e.preventDefault();
 			if (elegido) void onElegir(elegido).then(() => setHorarios(null));
 		}}>
-			<fieldset className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-				<legend className="mb-2 font-bold">Elegí el horario nuevo</legend>
-				{!horarios.length && <p className="text-sm">No hay otros horarios libres.</p>}
-				{horarios.map((h) => (
-					<label key={h} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-						<input type="radio" name="horario" checked={elegido === h} onChange={() => setElegido(h)} />
-						{franjaTexto(h)}
-					</label>
-				))}
-			</fieldset>
+			<p className="font-bold">Elegí el horario nuevo</p>
+			{horarios.length
+				? <DiaYHora horarios={horarios} elegido={elegido} onElegir={setElegido} />
+				: <p className="text-sm">No hay otros horarios libres.</p>}
 			<button type="submit" className={principal} disabled={!elegido || ocupado}>Confirmar horario nuevo</button>
 			<button type="button" className={secundario} disabled={ocupado} onClick={() => setHorarios(null)}>Dejar el horario como está</button>
 		</form>

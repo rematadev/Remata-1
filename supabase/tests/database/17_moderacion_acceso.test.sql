@@ -17,6 +17,11 @@ insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual
 insert into public.ordenes (id, subasta_id, producto_id, vendedor_id, comprador_id, monto, comision) values
   ('00000000-0000-0000-0000-00000000cd05', '00000000-0000-0000-0000-00000000cd04', '00000000-0000-0000-0000-00000000cd03', '00000000-0000-0000-0000-00000000cd02', '00000000-0000-0000-0000-00000000cd01', 120, 8.40);
 
+insert into public.envios_config(vendedor_id, direccion_retiro, paga, retiro_en_persona)
+values ('00000000-0000-0000-0000-00000000cd02', 'Calle Retiro 1', 'comprador', true);
+insert into public.envios_franjas(vendedor_id, dia, desde, hasta)
+select '00000000-0000-0000-0000-00000000cd02', d, 0, 24 from generate_series(1,7) d;
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000cd01","role":"authenticated"}', true);
 select is((select count(*)::int from public.usuarios), 1, 'existing authenticated session can read its own profile before restriction');
@@ -33,10 +38,12 @@ select is((select count(*)::int from public.perfiles_publicos), 0, 'a suspended 
 select is((select count(*)::int from public.ordenes), 0, 'a suspended buyer cannot read existing orders under the same claim');
 select is(public.procesar_puja('00000000-0000-0000-0000-00000000cd07', '00000000-0000-0000-0000-00000000cd01', 130),
   '{"ok":false,"error":"Tu cuenta está suspendida."}'::jsonb, 'a stale claim cannot submit a bid through the privileged RPC');
-select is(public.proponer_entrega('00000000-0000-0000-0000-00000000cd05', 'pickup', null, now() + interval '1 day'),
-  '{"ok":false,"error":"Tu cuenta está suspendida."}'::jsonb, 'a stale claim cannot propose delivery through the privileged RPC');
-select is(public.confirmar_entrega('00000000-0000-0000-0000-00000000cd05', 1),
-  '{"ok":false,"error":"Tu cuenta está suspendida."}'::jsonb, 'a stale claim cannot confirm delivery through the privileged RPC');
+select is(public.elegir_horario('00000000-0000-0000-0000-00000000cd05', 'pickup', null,
+    (date_trunc('hour', now() at time zone 'America/La_Paz') + interval '5 hours') at time zone 'America/La_Paz')->>'codigo',
+  'CUENTA_RESTRINGIDA', 'a stale claim cannot choose a delivery time through the privileged RPC');
+select is(public.cambiar_horario('00000000-0000-0000-0000-00000000cd05',
+    (date_trunc('hour', now() at time zone 'America/La_Paz') + interval '5 hours') at time zone 'America/La_Paz')->>'codigo',
+  'CUENTA_RESTRINGIDA', 'a stale claim cannot change the delivery time through the privileged RPC');
 reset role;
 select is((select nombre_completo from public.usuarios where id = '00000000-0000-0000-0000-00000000cd01'), 'Perfil en Prueba', 'the rejected update preserves the stored profile');
 select is((select count(*)::int from public.pujas where subasta_id = '00000000-0000-0000-0000-00000000cd07'), 0, 'suspension guards leave bid history unchanged');
@@ -53,8 +60,9 @@ reset role;
 delete from moderacion.cuentas where usuario_id = '00000000-0000-0000-0000-00000000cd01';
 set local role authenticated;
 select is((select nombre_completo from public.usuarios), 'Perfil en Prueba', 'clearing the restriction restores access without deleting the profile');
-select is(public.proponer_entrega('00000000-0000-0000-0000-00000000cd05', 'pickup', null, now() + interval '1 day'),
-  '{"ok":true}'::jsonb, 'the cleared buyer can coordinate the preserved order');
+select is(public.elegir_horario('00000000-0000-0000-0000-00000000cd05', 'pickup', null,
+    (date_trunc('hour', now() at time zone 'America/La_Paz') + interval '5 hours') at time zone 'America/La_Paz')->>'ok',
+  'true', 'the cleared buyer can coordinate the preserved order');
 reset role;
 
 select * from finish();

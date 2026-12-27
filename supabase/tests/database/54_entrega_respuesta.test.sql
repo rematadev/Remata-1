@@ -57,12 +57,6 @@ begin
   perform pg_temp.como(n);
   return pg_temp.cod(public.marcar_entregado(pg_temp.o(k)));
 end $$;
-create function pg_temp.foto(k int, n int default 6401) returns text language plpgsql as $$
-begin
-  perform pg_temp.como(n);
-  if not exists (select 1 from storage.objects where name = pg_temp.ruta(n,k,k)) then perform pg_temp.subir(n,k,k); end if;
-  return pg_temp.cod(public.registrar_entrega(pg_temp.o(k), pg_temp.ruta(n,k,k)));
-end $$;
 create function pg_temp.si(k int, n int default 6402) returns text language plpgsql as $$
 begin
   perform pg_temp.como(n);
@@ -131,7 +125,7 @@ update moderacion.pagos_config set proveedor = 'simulado';
 
 -- ── Estructura y permisos ───────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), f)
-  from unnest(array['public.marcar_entregado(uuid)', 'public.informar_no_llego(uuid)', 'public.registrar_entrega(uuid,text)',
+  from unnest(array['public.marcar_entregado(uuid)', 'public.informar_no_llego(uuid)',
     'public.confirmar_recepcion(uuid)', 'public.abrir_reclamo(uuid,text,text,text[])', 'public.resolver_caso(uuid,text,text)',
     'public.casos_remata()']) f;
 select ok(not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'),
@@ -164,7 +158,6 @@ select pg_temp.envio(1, 'por_cotizar');
 select is(pg_temp.marcar(1), 'SIN_ENVIO_PEDIDO', 'por cotizar');
 update public.envios set estado = 'aprobado' where orden_id = pg_temp.o(1);
 select is(pg_temp.marcar(1), 'SIN_ENVIO_PEDIDO', 'aprobado sin pedir');
-select is(pg_temp.foto(1), 'SIN_ENVIO_PEDIDO', 'con foto, las mismas reglas');
 select is(pg_temp.est(1) || ' ' || pg_temp.entrega(1), 'retenido:pago_confirmado/aprobado -', 'nada cambió');
 select pg_temp.como(6401);
 select is(pg_temp.cod(public.informar_envio_pedido((select id from public.envios where orden_id = pg_temp.o(1)))), 'pedido', 'lo pide');
@@ -176,18 +169,10 @@ select ok((select cerrado_en is not null from public.envios where orden_id = pg_
 select set_config('test.libera', (select libera_en::text from public.entregas where orden_id = pg_temp.o(1)), true);
 select is(pg_temp.marcar(1), 'entregado', 'repetir responde igual');
 select is((select libera_en::text from public.entregas where orden_id = pg_temp.o(1)), current_setting('test.libera'), 'sin reiniciar el plazo');
-select is(pg_temp.foto(1), 'ENTREGA_YA_REGISTRADA', 'ya no se agrega foto');
-
-select pg_temp.pedida(2);
-select is(pg_temp.foto(2), 'entregado', 'la web actual sigue con foto');
-select is(pg_temp.est(2) || ' ' || pg_temp.entrega(2), 'retenido:entregado/entregado con_foto', 'también cierra el envío');
-select is(pg_temp.marcar(2), 'entregado', 'marcar lo ya registrado responde igual');
-select is(pg_temp.entrega(2), 'con_foto', 'sin tocar la foto');
 
 select pg_temp.nueva(3);
 select pg_temp.agendar(3, '1 minute', null, 'pickup');
 select is(pg_temp.marcar(3), 'TODAVIA_NO', 'retiro antes de la hora');
-select is(pg_temp.foto(3), 'TODAVIA_NO', 'ni con foto');
 select pg_temp.agendar(3, '-1 second', null, 'pickup');
 select is(pg_temp.marcar(3), 'entregado', 'desde la hora');
 select is(pg_temp.est(3), 'retenido:entregado/-', 'sin envío');
@@ -202,7 +187,6 @@ select is(pg_temp.marcar(5), 'ORDEN_NO_ENTREGABLE', 'sin coordinar no');
 select pg_temp.pedida(6, '-1 minute');
 select is(pg_temp.no(6), 'true', 'todavía no');
 select is(pg_temp.marcar(6), 'RECLAMO_ABIERTO', 'con reclamo no se marca');
-select is(pg_temp.foto(6), 'RECLAMO_ABIERTO', 'ni con foto');
 select is(pg_temp.est(6) || ' ' || pg_temp.entrega(6), 'frenado:pago_confirmado/pedido -', 'sin efectos');
 
 -- ── "Sí, me llegó" ──────────────────────────────────────────────────────────
@@ -346,6 +330,9 @@ update public.ordenes set estado = 'entregado' where id = pg_temp.o(32);
 select pg_temp.tareas();
 select is(pg_temp.est(32), 'retenido:entregado/-', 'ya no se libera sola');
 select is(pg_temp.caso(32), 'sin_respuesta', 'la ve Remata');
+select is(pg_temp.datos_caso(32)->>'foto_entrega', 'vieja.jpg', 'con su foto');
+select is(pg_temp.marcar(32), 'entregado', 'marcar lo ya registrado responde igual');
+select is(pg_temp.entrega(32), 'con_foto', 'sin tocar la foto');
 
 -- Prioridad: reclamo, suspendido, sin respuesta.
 select pg_temp.pedida(33, '10 minutes', 6407);

@@ -2,9 +2,9 @@ import { redirect, notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
-import { getOrdenDetalle, getOrdenPorSubasta, yaCalificoOrden } from '@/lib/subastas/queries';
-import { Recepcion } from '@/components/recepcion/recepcion';
+import { getOrdenDetalle, getOrdenPorSubasta } from '@/lib/subastas/queries';
 import { getCompraQr } from '@/lib/recepcion/queries';
+import { principal } from '@/components/cobros/comun';
 import { pagosActivos } from '@/lib/pagos/queries';
 import { PagoOrden } from '@/components/pagos/pago-orden';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
@@ -50,7 +50,6 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
   const ordenId = conQr ? idOrden : undefined;
   // Una compra ya pagada se confirma y reclama aunque después se apaguen los pagos.
   const compraQr = idOrden ? await getCompraQr(idOrden) : null;
-  const yaCalificado = compraQr ? await yaCalificoOrden(id, currentUser.user.id) : false;
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -78,21 +77,29 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             estado={estadoActual}
             etiqueta={compraQr?.fase === 'revision' ? 'Pago frenado'
               : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
+              : !conQr && estadoActual === 'pago_pendiente' ? 'Entrega coordinada'
               : undefined}
           />
         </div>
 
-        {compraQr && idOrden && (
-          <div className="mt-6">
-            <Recepcion
-              ordenId={idOrden}
+        {ordenId && (
+          <div className="mt-6 empty:hidden">
+            <PagoOrden
+              ordenId={ordenId}
+              estado={estadoActual}
               usuarioId={currentUser.user.id}
-              titulo={orden.producto.titulo}
-              foto={orden.producto.fotos[0]}
-              vendedor={orden.vendedor.nombreCompleto}
-              calificarHref={yaCalificado ? undefined : `/ordenes/${id}#calificar`}
+              conRecepcion={compraQr !== null}
+              compra={{ titulo: orden.producto.titulo, foto: orden.producto.fotos[0], vendedor: orden.vendedor.nombreCompleto, monto: orden.precioFinal }}
             />
           </div>
+        )}
+
+        {idOrden && (
+          <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-remata-line bg-white p-4">
+            <h2 className="text-base font-bold text-remata-ink">{compraQr ? 'Tu compra está pagada' : 'La entrega'}</h2>
+            <p className="text-sm text-remata-secondary">En la orden elegís el horario y seguís tu entrega.</p>
+            <Link href={`/ordenes/${id}` as Route} className={principal}>Ver mi entrega</Link>
+          </section>
         )}
 
         {/* Producto card */}
@@ -150,35 +157,8 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
           </div>
         </section>
 
-        {ordenId && (
-          <div className="mt-6">
-            <PagoOrden
-              ordenId={ordenId}
-              estado={estadoActual}
-              usuarioId={currentUser.user.id}
-              conRecepcion={compraQr !== null}
-              compra={{ titulo: orden.producto.titulo, foto: orden.producto.fotos[0], vendedor: orden.vendedor.nombreCompleto, monto: orden.precioFinal }}
-            />
-          </div>
-        )}
-
-        {/* Timeline + Info lateral */}
-        <div className="mt-6 grid gap-4 sm:grid-cols-5">
-          {/* Timeline — ocupa 3 columnas */}
-          {!compraQr && (
-          <section className="rounded-2xl border border-black/[0.06] bg-white p-5 sm:col-span-3">
-            <h2 className="text-sm font-bold text-remata-ink">
-              Progreso de la orden
-            </h2>
-            <div className="mt-4">
-              <Timeline estadoActual={estadoActual} />
-            </div>
-          </section>
-          )}
-
-          {/* Panel lateral — ocupa 2 columnas */}
-          <div className="flex flex-col gap-4 sm:col-span-2">
-            {/* Vendedor */}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {/* Vendedor */}
             <section className="rounded-2xl border border-black/[0.06] bg-white p-5">
               <h2 className="text-sm font-bold text-remata-ink">Vendedor</h2>
               <div className="mt-3 flex items-center gap-3">
@@ -201,214 +181,17 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
               </div>
             </section>
 
-            {/* Próximo paso */}
-            {!compraQr && !(ordenId && estadoActual === 'pago_pendiente') && (
-              <section className="rounded-2xl border border-remata-orange/20 bg-remata-peach/20 p-5">
-                <h2 className="text-sm font-bold text-remata-ink">Siguiente paso</h2>
-                <ProximoPaso estado={estadoActual} />
-              </section>
-            )}
-
             {/* Resumen de pago */}
             <section className="rounded-2xl border border-black/[0.06] bg-white p-5">
               <h2 className="text-sm font-bold text-remata-ink">Resumen</h2>
-              <dl className="mt-3 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <dt className="text-xs text-remata-stone">Precio final</dt>
-                  <dd className="text-sm font-bold text-remata-ink">
-                    {formatPrecio(orden.precioFinal)}
-                  </dd>
-                </div>
-                {!compraQr && (
-                <div className="flex items-center justify-between">
-                  <dt className="text-xs text-remata-stone">Delivery (Yango)</dt>
-                  <dd className="text-sm font-medium text-remata-stone">
-                    Por coordinar
-                  </dd>
-                </div>
-                )}
-                <div className="mt-1 border-t border-black/[0.04] pt-2">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-xs font-semibold text-remata-ink">{compraQr ? 'Total pagado' : 'Total estimado'}</dt>
-                    <dd className="text-lg font-extrabold text-remata-ink">
-                      {formatPrecio(orden.precioFinal)}
-                    </dd>
-                  </div>
-                  {!compraQr && (
-                  <p className="mt-1 text-xs text-remata-stone">
-                    + costo de delivery al coordinar
-                  </p>
-                  )}
-                </div>
+              <dl className="mt-3 flex items-center justify-between">
+                <dt className="text-xs font-semibold text-remata-ink">{compraQr ? 'Total pagado' : 'Precio final'}</dt>
+                <dd className="text-lg font-extrabold text-remata-ink">{formatPrecio(orden.precioFinal)}</dd>
               </dl>
             </section>
-          </div>
         </div>
       </div>
     </main>
-  );
-}
-
-// ─── Componentes internos ────────────────────────────────────────────────────
-
-const PASOS_TIMELINE: { estado: EstadoOrden; label: string; descripcion: string }[] = [
-  {
-    estado: 'pendiente_coordinacion',
-    label: 'Subasta ganada',
-    descripcion: 'Ganaste la subasta. Coordiná la entrega con el vendedor.',
-  },
-  {
-    estado: 'coordinando',
-    label: 'Coordinando entrega',
-    descripcion: 'Ambas partes eligen horario y lugar de entrega.',
-  },
-  {
-    estado: 'pago_pendiente',
-    label: 'Pago pendiente',
-    descripcion: 'Escaneá el QR único de esta orden para pagar.',
-  },
-  {
-    estado: 'pago_confirmado',
-    label: 'Pago confirmado',
-    descripcion: 'Pago recibido. El delivery se despacha pronto.',
-  },
-  {
-    estado: 'en_camino',
-    label: 'En camino',
-    descripcion: 'Yango está llevando tu producto.',
-  },
-  {
-    estado: 'entregado',
-    label: 'Entregado',
-    descripcion: 'El producto fue entregado. Verificá y calificá.',
-  },
-];
-
-function Timeline({ estadoActual }: { estadoActual: EstadoOrden }) {
-  const indiceActual = PASOS_TIMELINE.findIndex((p) => p.estado === estadoActual);
-
-  return (
-    <div className="flex flex-col gap-0">
-      {PASOS_TIMELINE.map((paso, i) => {
-        const completado = i < indiceActual;
-        const activo = i === indiceActual;
-        const futuro = i > indiceActual;
-
-        return (
-          <div key={paso.estado} className="flex gap-3">
-            {/* Línea + círculo */}
-            <div className="flex flex-col items-center">
-              <div
-                className={`
-                  flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all
-                  ${completado
-                    ? 'bg-emerald-700 text-white'
-                    : activo
-                      ? 'bg-remata-orange text-white ring-4 ring-remata-orange/20'
-                      : 'border-2 border-dashed border-remata-secondary bg-white text-remata-secondary'
-                  }
-                `}
-              >
-                {completado ? '✓' : i + 1}
-              </div>
-              {i < PASOS_TIMELINE.length - 1 && (
-                <div
-                  className={`
-                    w-0.5 flex-1 min-h-6
-                    ${completado ? 'bg-emerald-500' : 'border-l-2 border-dashed border-remata-secondary/50'}
-                  `}
-                />
-              )}
-            </div>
-
-            {/* Contenido */}
-            <div data-estado={completado ? 'completado' : activo ? 'activo' : 'pendiente'} className={`pb-5 ${futuro ? 'text-remata-secondary' : ''}`}>
-              <p
-                className={`
-                  text-sm font-semibold
-                  ${activo ? 'text-remata-orange' : completado ? 'text-remata-ink' : 'font-medium text-remata-secondary'}
-                `}
-              >
-                {paso.label}
-                <span className="sr-only">{completado ? ' (completado)' : activo ? ' (paso actual)' : ' (pendiente)'}</span>
-              </p>
-              <p className={`mt-0.5 text-xs ${futuro ? 'text-remata-secondary' : 'text-remata-stone'}`}>
-                {paso.descripcion}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ProximoPaso({ estado }: { estado: EstadoOrden }) {
-  const acciones: Record<EstadoOrden, { texto: string; cta: string | null; ctaLabel: string }> = {
-    pendiente_coordinacion: {
-      texto: 'El vendedor y vos necesitan coordinar horario y lugar para la entrega.',
-      cta: null,
-      ctaLabel: 'Coordinar entrega',
-    },
-    coordinando: {
-      texto: 'Elegí un horario disponible para recibir el producto.',
-      cta: null,
-      ctaLabel: 'Seleccionar horario',
-    },
-    pago_pendiente: {
-      texto: 'Escaneá el código QR de esta orden para completar el pago.',
-      cta: null,
-      ctaLabel: 'Ver QR de pago',
-    },
-    pago_confirmado: {
-      texto: 'Tu pago fue confirmado. El vendedor prepara el envío.',
-      cta: null,
-      ctaLabel: '',
-    },
-    en_camino: {
-      texto: 'Tu producto está en camino con Yango. Esperalo en el lugar coordinado.',
-      cta: null,
-      ctaLabel: '',
-    },
-    entregado: {
-      texto: 'Revisá el producto y dejá tu calificación al vendedor.',
-      cta: null,
-      ctaLabel: 'Calificar vendedor',
-    },
-    completada: {
-      texto: 'Esta orden fue completada exitosamente.',
-      cta: null,
-      ctaLabel: '',
-    },
-    cancelada: {
-      texto: 'Esta orden fue cancelada.',
-      cta: null,
-      ctaLabel: '',
-    },
-  };
-
-  const accion = acciones[estado];
-
-  return (
-    <div className="mt-2">
-      <p className="text-sm leading-relaxed text-remata-stone">
-        {accion.texto}
-      </p>
-      {accion.ctaLabel && (
-        <button
-          disabled
-          className="button-primary mt-3 w-full cursor-not-allowed text-xs opacity-60"
-          title="Disponible próximamente"
-        >
-          {accion.ctaLabel}
-        </button>
-      )}
-      {accion.ctaLabel && (
-        <p className="mt-1 text-center text-xs text-remata-stone">
-          Próximamente
-        </p>
-      )}
-    </div>
   );
 }
 

@@ -33,9 +33,9 @@ describe('pasoVendedor', () => {
       .toMatchObject({ tipo: 'esperando_horario', pagada: true, guardada: true });
   });
 
-  it('propuesta vieja del comprador sin confirmar', () => {
+  it('una propuesta a medias del flujo anterior espera que el comprador elija', () => {
     expect(paso({ coordinacion: acordada({ paga_envio: null, confirmado_vendedor_en: null }), cobro: null,
-      orden: { estado: 'coordinando', live: false } })).toMatchObject({ tipo: 'propuesta' });
+      orden: { estado: 'coordinando', live: false } })).toMatchObject({ tipo: 'esperando_horario' });
   });
 
   it('subasta sin pagar', () => {

@@ -41,12 +41,17 @@ end $$;
 
 create function pg_temp.cod(x jsonb) returns text language sql
 as $$ select coalesce(x->>'codigo', x->>'estado', x->>'ok') $$;
-create function pg_temp.entregar(k int, f int default null, vendedor int default 4901) returns text language plpgsql as $$
+create function pg_temp.entregar(k int, vendedor int default 4901) returns text language plpgsql as $$
 begin
   perform pg_temp.como(vendedor);
-  if f is null then f := k * 10; perform pg_temp.subir(vendedor, k, f); end if;
-  return pg_temp.cod(public.registrar_entrega(pg_temp.o(k), pg_temp.ruta(vendedor, k, f)));
+  return pg_temp.cod(public.marcar_entregado(pg_temp.o(k)));
 end $$;
+-- Entrega registrada antes, con foto.
+create function pg_temp.con_foto(k int, f int) returns void language sql security definer
+as $$
+  insert into moderacion.evidencias(path, orden_id) values (pg_temp.ruta(4901,k,f), pg_temp.o(k));
+  update public.entregas set foto_path = pg_temp.ruta(4901,k,f) where orden_id = pg_temp.o(k);
+$$;
 create function pg_temp.confirmar(k int, n int default 4902) returns text language plpgsql as $$
 begin
   perform pg_temp.como(n);
@@ -136,44 +141,34 @@ select pg_temp.crear_orden(2);
 reset role;
 update public.ordenes set estado = 'pago_confirmado' where id = pg_temp.o(2);
 set local role authenticated;
-select is(pg_temp.entregar(2, 98), 'SIN_PAGO_QR', 'sin QR no registra entrega');
+select is(pg_temp.entregar(2), 'SIN_PAGO_QR', 'sin QR no registra entrega');
 select is(pg_temp.confirmar(2), 'SIN_PAGO_QR', 'ni confirma');
 select is(pg_temp.reclamar(2, 'no_llego'), 'SIN_PAGO_QR', 'ni reclama');
 select is(pg_temp.resolver(2, 'pagar_vendedor'), 'SIN_PAGO_QR', 'ni resuelve');
 select is(pg_temp.est(2), '-:pago_confirmado:-', 'intacta');
 
 -- Entrega.
-select pg_temp.como(4901);
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(1), null)), 'FOTO_INVALIDA', 'la foto es obligatoria');
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(1), pg_temp.ruta(4901,1,99))), 'FOTO_INVALIDA', 'y tiene que existir');
 select pg_temp.como(4902);
 select throws_ok('select pg_temp.subir(4902,1,11)', '42501', null, 'antes de la entrega quien compra no sube');
 select pg_temp.crear_orden(3);
-select is(pg_temp.entregar(3, 98), 'SIN_PAGO_QR', 'orden sin pagar');
+select is(pg_temp.entregar(3), 'SIN_PAGO_QR', 'orden sin pagar');
 select throws_ok('select pg_temp.subir(4901,3,30)', '42501', null, 'ni se sube para una orden sin pago por QR');
 select pg_temp.como(4901);
-select lives_ok('select pg_temp.subir(4901,1,10)', 'sube la foto de entrega');
-select is(pg_temp.entregar(1, 10, 4902), 'ORDEN_NO_ENCONTRADA', 'quien compra no registra');
-select is(pg_temp.entregar(1, 10, 4905), 'ORDEN_NO_ENCONTRADA', 'ni un tercero');
-select is(pg_temp.entregar(1, 10), 'entregado', 'registra la entrega');
+select lives_ok('select pg_temp.subir(4901,1,10)', 'sube evidencia');
+select is(pg_temp.entregar(1, 4902), 'ORDEN_NO_ENCONTRADA', 'quien compra no registra');
+select is(pg_temp.entregar(1, 4905), 'ORDEN_NO_ENCONTRADA', 'ni un tercero');
+select is(pg_temp.entregar(1), 'entregado', 'registra la entrega');
 select is(pg_temp.est(1), 'retenido:entregado:pagado', 'entregado');
 reset role;
 select is((select libera_en - registrada_en from public.entregas where orden_id = pg_temp.o(1)), interval '24 hours', 'libera en 24 horas');
 set local role authenticated;
 select pg_temp.como(4901);
-select is(pg_temp.entregar(1, 10), 'entregado', 'repetir responde igual');
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(1), pg_temp.ruta(4901,1,12))), 'ENTREGA_YA_REGISTRADA', 'una sola vez');
+select is(pg_temp.entregar(1), 'entregado', 'repetir responde igual');
 select is(pg_temp.nueva(4), 'pagado', 'otra orden');
 reset role;
 update public.ordenes set estado = 'en_camino' where id = pg_temp.o(4);
 set local role authenticated;
-select pg_temp.como(4901);
-select lives_ok('select pg_temp.subir(4901,4,40)', 'foto de la orden 4');
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(4), pg_temp.ruta(4901,1,10))), 'FOTO_INVALIDA', 'no sirve la foto de otra orden');
-select pg_temp.envejecer(4901,4,40);
-select is(pg_temp.entregar(4, 40), 'FOTO_INVALIDA', 'ni una foto vieja que la limpieza puede borrar');
-select lives_ok('select pg_temp.subir(4901,4,41)', 'otra');
-select is(pg_temp.entregar(4, 41), 'entregado', 'en camino también');
+select is(pg_temp.entregar(4), 'entregado', 'en camino también');
 
 -- Confirmación.
 select is(pg_temp.confirmar(1, 4901), 'ORDEN_NO_ENCONTRADA', 'el vendedor no confirma');
@@ -216,6 +211,13 @@ select is(pg_temp.reclamar(7, 'roto', '{701,702,703,704,705,706}'), 'FOTO_INVALI
 select is(pg_temp.reclamar(7, 'roto', '{701,701}'), 'FOTO_INVALIDA', 'sin repetidas');
 select pg_temp.como(4902);
 select is(pg_temp.cod(public.abrir_reclamo(pg_temp.o(7), 'roto', 'x', array[pg_temp.ruta(4901,7,70)])), 'FOTO_INVALIDA', 'no con la foto del vendedor');
+select pg_temp.como(4902);
+select is(pg_temp.cod(public.abrir_reclamo(pg_temp.o(7), 'roto', 'x', array[pg_temp.ruta(4902,7,799)])), 'FOTO_INVALIDA', 'la foto tiene que existir');
+select lives_ok('select pg_temp.subir(4902,6,69)', 'foto de la orden 6');
+select is(pg_temp.cod(public.abrir_reclamo(pg_temp.o(7), 'roto', 'x', array[pg_temp.ruta(4902,6,69)])), 'FOTO_INVALIDA', 'no sirve la foto de otra orden');
+select lives_ok('select pg_temp.subir(4902,7,798)', 'sube una');
+select pg_temp.envejecer(4902,7,798);
+select is(pg_temp.reclamar(7, 'roto', '{798}'), 'FOTO_INVALIDA', 'ni una foto vieja que la limpieza puede borrar');
 select pg_temp.como(4901);
 select is(pg_temp.cod(public.abrir_reclamo(pg_temp.o(7), 'roto', 'x', array[pg_temp.ruta(4902,7,701)])), 'ORDEN_NO_ENCONTRADA', 'el vendedor no reclama');
 select is(pg_temp.reclamo(7), null, 'nada quedó abierto');
@@ -295,7 +297,7 @@ select is(pg_temp.reclamar(9, 'no_llego'), 'TODAVIA_NO', 'horario sin confirmar 
 select is(pg_temp.reclamar(8, 'no_llego'), 'true', 'no me llegó, sin fotos');
 select pg_temp.como(4901);
 select lives_ok('select pg_temp.subir(4901,8,80)', 'sube para su versión');
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(8), pg_temp.ruta(4901,8,80))), 'RECLAMO_ABIERTO', 'con reclamo no registra entrega');
+select is(pg_temp.entregar(8), 'RECLAMO_ABIERTO', 'con reclamo no registra entrega');
 reset role;
 update public.reclamos set vendedor_vence_en = clock_timestamp() where orden_id = pg_temp.o(8);
 set local role authenticated;
@@ -305,7 +307,7 @@ select throws_ok('select pg_temp.subir(4901,8,81)', '42501', null, 'ni sube');
 select is(pg_temp.resolver(8, 'devolver_comprador', 'No hay prueba de entrega.'), 'true', 'devuelve');
 select is(array[pg_temp.est(8), pg_temp.reclamo(8)], array['devuelto:cancelada:a_devolver', 'resuelto_comprador'], 'a devolver y cancelada');
 select is(pg_temp.confirmar(8), 'COBRO_CERRADO', 'ya no se confirma');
-select is(pg_temp.entregar(8, 80), 'COBRO_CERRADO', 'ni se entrega');
+select is(pg_temp.entregar(8), 'COBRO_CERRADO', 'ni se entrega');
 reset role;
 select is((select p.estado::text || ':' || s.estado from public.productos p join public.subastas s on s.producto_id = p.id
   where p.id = pg_temp.uid(5108)), 'reservado:finalizada', 'el producto no vuelve a la venta');
@@ -328,9 +330,9 @@ select is(pg_temp.confirmar(10), 'completada', 'y después se arregla');
 
 -- Vendedor suspendido: no se libera solo; lo resuelve Remata.
 select is(pg_temp.nueva(11, 4907), 'pagado', 'orden 11');
-select is(pg_temp.entregar(11, null, 4907), 'entregado', 'entregada');
+select is(pg_temp.entregar(11, 4907), 'entregado', 'entregada');
 select is(pg_temp.nueva(12, 4907), 'pagado', 'orden 12');
-select is(pg_temp.entregar(12, null, 4907), 'entregado', 'entregada');
+select is(pg_temp.entregar(12, 4907), 'entregado', 'entregada');
 select pg_temp.suspender(4907);
 select is(pg_temp.resolver(11, 'pagar_vendedor'), 'SIN_CASO', 'dentro del plazo no hay caso');
 select pg_temp.vencer_entrega(11);
@@ -338,7 +340,7 @@ select pg_temp.vencer_entrega(12);
 select is(pg_temp.cron(), 0, 'suspendido: no libera');
 select is(pg_temp.est(11), 'retenido:entregado:pagado', 'sigue retenido');
 select pg_temp.como(4907);
-select is(pg_temp.cod(public.registrar_entrega(pg_temp.o(11), 'x')), 'CUENTA_RESTRINGIDA', 'no actúa');
+select is(pg_temp.cod(public.marcar_entregado(pg_temp.o(11))), 'CUENTA_RESTRINGIDA', 'no actúa');
 select is((select count(*)::int from public.cobros), 0, 'ni lee');
 select pg_temp.como(4906);
 select is((select count(*)::int from jsonb_array_elements(public.casos_remata()->'casos') c where c->>'tipo' = 'vendedor_suspendido'), 2, 'aparecen para resolver');
@@ -355,7 +357,10 @@ select is(pg_temp.est(12), 'por_pagar:completada:pagado', 'liberado');
 
 -- Comprador suspendido.
 select is(pg_temp.nueva(13), 'pagado', 'orden 13');
+select pg_temp.como(4901);
+select pg_temp.subir(4901,13,3001);
 select is(pg_temp.entregar(13), 'entregado', 'entregada');
+select pg_temp.con_foto(13, 3001);
 select pg_temp.suspender(4902);
 select is(pg_temp.confirmar(13), 'CUENTA_RESTRINGIDA', 'no confirma');
 select pg_temp.como(4902);
@@ -386,11 +391,12 @@ select is((select count(*)::int from storage.objects where name = pg_temp.ruta(4
 select is((select count(*)::int from pg_policies where schemaname = 'storage' and tablename = 'objects'
   and policyname like 'evidencia%' and cmd in ('UPDATE','DELETE','ALL')), 0, 'sin políticas para editar o borrar');
 
--- Huérfanas: viejas y sin usar.
+-- Huérfanas: viejas y sin usar. La foto de una entrega anterior se conserva.
+update storage.objects set created_at = now() - interval '25 hours' where name = pg_temp.ruta(4901,13,3001);
 update storage.objects set created_at = now() - interval '25 hours' where name in (pg_temp.ruta(4902,13,3000), pg_temp.ruta(4902,7,701));
 set local role service_role;
-select is((select array_agg(h) from public.evidencia_huerfana(1000) h where h like '%' || pg_temp.o(13) || '%' or h like '%' || pg_temp.o(7) || '%'),
-  array[pg_temp.ruta(4902,13,3000)], 'solo la que nadie usa');
+select is((select array_agg(h order by h) from public.evidencia_huerfana(1000) h where h like '%' || pg_temp.o(13) || '%' or h like '%' || pg_temp.o(7) || '%'),
+  array[pg_temp.ruta(4902,7,798), pg_temp.ruta(4902,13,3000)], 'solo las que nadie usa');
 
 -- Devolución del dinero.
 set local role authenticated;
@@ -416,7 +422,10 @@ select is(pg_temp.cod(public.marcar_pago_devuelto(current_setting('test.pagado')
 
 -- Panel.
 select is(pg_temp.nueva(14), 'pagado', 'orden 14');
+select pg_temp.como(4901);
+select pg_temp.subir(4901,14,140);
 select is(pg_temp.entregar(14), 'entregado', 'entregada');
+select pg_temp.con_foto(14, 140);
 select is(pg_temp.reclamar(14), 'true', 'caso abierto');
 select pg_temp.como(4906);
 select is((select (c->>'motivo') || ':' || (c->>'neto') || ':' || jsonb_array_length(c->'fotos') || ':' || (c->>'foto_entrega' is not null)
@@ -469,7 +478,7 @@ select is(public.confirmar_recepcion(pg_temp.o(13))->>'codigo', 'SIN_SESION', 'e
 set local role anon;
 select throws_ok(f, '42501', null, 'anon: ' || f) from unnest(array[
   'select * from public.cobros', 'select * from public.entregas', 'select * from public.reclamos',
-  'select public.registrar_entrega(null,null)', 'select public.confirmar_recepcion(null)',
+  'select public.marcar_entregado(null)', 'select public.confirmar_recepcion(null)',
   'select public.abrir_reclamo(null,null,null)', 'select public.agregar_info_reclamo(null,null,null)',
   'select public.responder_reclamo(null,null,null)', 'select public.resolver_caso(null,null,null)',
   'select public.marcar_pago_devuelto(null)', 'select public.casos_remata()', 'select public.numeros_remata()']) f;

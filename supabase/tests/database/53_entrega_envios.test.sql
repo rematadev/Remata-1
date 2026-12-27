@@ -541,12 +541,11 @@ select is(pg_temp.simular(current_setting('test.qr2')::uuid), 'pagado', 'el prim
 select is(pg_temp.simular(current_setting('test.qr')::uuid), 'a_devolver', 'el segundo se devuelve');
 select is(pg_temp.pagos(25), 'pagado,a_devolver/retenido', 'un solo cobro');
 
--- La vía anterior de coordinación tampoco vuelve a pedir el pago.
-select pg_temp.como(6202);
-select is(public.proponer_entrega(pg_temp.o(25), 'delivery', 'Calle 2', now() + interval '1 day')->>'ok', 'true', 'propone');
-select pg_temp.como(6201);
-select is(public.confirmar_entrega(pg_temp.o(25),
-  (select revision from public.coordinacion_entrega where orden_id = pg_temp.o(25)))->>'ok', 'true', 'confirma');
+-- Una propuesta anterior a medio confirmar tampoco vuelve a pedir el pago.
+reset role;
+update public.coordinacion_entrega set confirmado_comprador_en = now() where orden_id = pg_temp.o(25);
+set local role authenticated;
+select is(pg_temp.elegir(25, 6), 'pago_confirmado', 'elige sobre la propuesta');
 select is(pg_temp.est(25), 'pago_confirmado/h/-', 'pagada queda confirmada');
 
 -- ── Cuentas restringidas ────────────────────────────────────────────────────

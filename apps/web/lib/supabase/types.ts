@@ -148,7 +148,7 @@ export type Database = {
           created_at: string;
           updated_at: string;
         };
-        // Writes only through proponer_entrega / confirmar_entrega (RLS has no write policies).
+        // Writes only through database functions (RLS has no write policies).
         Insert: {
           id?: string;
           orden_id: string;
@@ -920,13 +920,6 @@ export type Database = {
           store_slug: string;
         }[];
       };
-      confirmar_entrega: {
-        Args: {
-          p_orden_id: string;
-          p_revision: number;
-        };
-        Returns: Json;
-      };
       establecer_nombre_usuario: {
         Args: {
           p_nombre_usuario: string;
@@ -960,15 +953,6 @@ export type Database = {
       obtener_reputacion: {
         Args: {
           p_usuario_id: string;
-        };
-        Returns: Json;
-      };
-      proponer_entrega: {
-        Args: {
-          p_orden_id: string;
-          p_modalidad: ModalidadEntrega | null;
-          p_direccion: string | null;
-          p_horario: string;
         };
         Returns: Json;
       };

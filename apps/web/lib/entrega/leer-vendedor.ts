@@ -1,5 +1,6 @@
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import type { CoordinacionLeida, DatosEntrega, EnvioLeido } from './paso-vendedor';
+import { COLUMNAS_COORDINACION, filas, leerUltimoEnvio, type ClienteLectura } from './consulta';
+import type { CoordinacionLeida, DatosEntrega } from './paso-vendedor';
 
 export type VentaLeida = DatosEntrega & {
 	comprador: string;
@@ -9,23 +10,6 @@ export type VentaLeida = DatosEntrega & {
 	cuentas: { comision: number; neto: number; pagado_en: string } | null;
 };
 
-type Consulta = PromiseLike<{ data: unknown; error: unknown }> & {
-	eq(columna: string, valor: unknown): Consulta;
-	order(columna: string, opciones: { ascending: boolean }): Consulta;
-	limit(n: number): Consulta;
-};
-/** Lo que se usa del cliente: estas tablas todavía no están en los tipos generados. */
-type Cliente = {
-	from(tabla: string): { select(columnas: string): Consulta };
-	rpc(funcion: string): PromiseLike<{ data: unknown; error: unknown }>;
-};
-
-async function filas<T>(consulta: Consulta): Promise<T[]> {
-	const { data, error } = await consulta;
-	if (error || !Array.isArray(data)) throw new Error('lectura');
-	return data as T[];
-}
-
 type FilaOrden = { estado: DatosEntrega['orden']['estado']; live_reserva_id: string | null; comprador_id: string; monto: number | string };
 type FilaCobro = NonNullable<DatosEntrega['cobro']> & { comision: number | string; neto: number | string; created_at: string };
 
@@ -33,7 +17,7 @@ type FilaCobro = NonNullable<DatosEntrega['cobro']> & { comision: number | strin
 export async function leerVenta(ordenId: string, vendedorId: string): Promise<VentaLeida | null> {
 	const navegador = createBrowserSupabaseClient();
 	if (!navegador) throw new Error('lectura');
-	const cliente = navegador as unknown as Cliente;
+	const cliente = navegador as unknown as ClienteLectura;
 	// Se listan las columnas: hay otras que no se pueden leer.
 	const de = <T>(tabla: string, columnas: string) => filas<T>(cliente.from(tabla).select(columnas).eq('orden_id', ordenId));
 
@@ -41,11 +25,9 @@ export async function leerVenta(ordenId: string, vendedorId: string): Promise<Ve
 		cliente.from('ordenes').select('estado, live_reserva_id, comprador_id, monto').eq('id', ordenId));
 	if (!orden) return null;
 
-	const [[coordinacion], [envio], [entrega], reclamos, [cobro], [config], franjas, [comprador], pagos] = await Promise.all([
-		de<CoordinacionLeida>('coordinacion_entrega',
-			'modalidad, direccion, horario, paga_envio, confirmado_comprador_en, confirmado_vendedor_en, revision'),
-		filas<EnvioLeido>(cliente.from('envios').select('id, horario, paga, estado, costo, falto, aprobado_en')
-			.eq('orden_id', ordenId).order('numero', { ascending: false }).limit(1)),
+	const [[coordinacion], envio, [entrega], reclamos, [cobro], [config], franjas, [comprador], pagos] = await Promise.all([
+		de<CoordinacionLeida>('coordinacion_entrega', COLUMNAS_COORDINACION),
+		leerUltimoEnvio(cliente, ordenId),
 		de<NonNullable<DatosEntrega['entrega']>>('entregas', 'registrada_en, libera_en'),
 		de<{ estado: string }>('reclamos', 'estado'),
 		de<FilaCobro>('cobros', 'estado, comision, neto, created_at'),
@@ -61,7 +43,7 @@ export async function leerVenta(ordenId: string, vendedorId: string): Promise<Ve
 		pagosActivos: pagos.data === true,
 		configurado: Boolean(config) && franjas.length > 0,
 		coordinacion: coordinacion ?? null,
-		envio: envio ? { ...envio, costo: envio.costo === null ? null : Number(envio.costo) } : null,
+		envio,
 		entrega: entrega ?? null,
 		reclamoAbierto: reclamos.some((r) => r.estado === 'abierto'),
 		cobro: cobro ? { estado: cobro.estado } : null,

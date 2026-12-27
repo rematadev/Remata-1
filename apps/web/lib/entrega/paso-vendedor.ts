@@ -24,7 +24,7 @@ export type DatosEntrega = {
 };
 
 type Detalle =
-	| { tipo: 'sin_horarios' | 'esperando_horario' | 'propuesta' | 'sin_pagar' | 'agendada' | 'cargar_costo'
+	| { tipo: 'sin_horarios' | 'esperando_horario' | 'sin_pagar' | 'agendada' | 'cargar_costo'
 		| 'esperar_aprobacion' | 'plazo_pasado' | 'entregado' | 'sin_respuesta' | 'reclamo' | 'devuelto' | 'cancelada' | 'cerrada' }
 	| { tipo: 'pedir'; habilitado: boolean }
 	| { tipo: 'entregar'; modo: 'yango' | 'retiro'; puedeFallar: boolean; puedeMarcar: boolean }
@@ -53,8 +53,6 @@ export function pasoVendedor(d: DatosEntrega, ahora: number): PasoVendedor {
 	if (orden.estado === 'completada' || orden.estado === 'entregado') return es({ tipo: 'cerrada' });
 
 	if (!c?.confirmado_comprador_en || !c.confirmado_vendedor_en) {
-		// Una sola confirmación es una propuesta del flujo anterior.
-		if (c?.confirmado_comprador_en || c?.confirmado_vendedor_en) return es({ tipo: 'propuesta' });
 		if (!d.configurado) return es({ tipo: 'sin_horarios' });
 		if (c && envio && (envio.estado === 'no_salio' || envio.estado === 'fallido') && Date.parse(envio.horario) === Date.parse(c.horario)) {
 			return es({ tipo: envio.estado, falto: envio.falto });

@@ -1,11 +1,11 @@
 import { uuid } from '@/lib/lives/carga-rapida/foto';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
-/** Fotos privadas de una orden (entrega, reclamo y versión) y las acciones que las usan. */
+/** Fotos privadas de una orden (reclamo y versión, y entregas anteriores) y las acciones que las usan. */
 export const BUCKET_EVIDENCIA = 'evidencia-ordenes';
 export type Fallo = { ok: false; codigo: string | null; error: string };
 export type Hecho = { ok: true; data: Record<string, unknown> } | Fallo;
-export type AccionOrden = 'registrar_entrega' | 'confirmar_recepcion' | 'abrir_reclamo' | 'agregar_info_reclamo' | 'responder_reclamo'
+export type AccionOrden = 'confirmar_recepcion' | 'abrir_reclamo' | 'agregar_info_reclamo' | 'responder_reclamo'
 	| 'republicar_devuelto';
 export type Cambio = { tabla: string; filtro: string };
 

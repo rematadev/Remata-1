@@ -200,13 +200,13 @@ select is(pg_temp.elegir(1, pg_temp.slot(5)), 'pago_pendiente', 'repetir respond
 select is(pg_temp.elegir(1, pg_temp.slot(6)), 'HORARIO_YA_ELEGIDO', 'otro horario se cambia, no se elige');
 select is(pg_temp.elegir(1, pg_temp.slot(5), direccion => 'Otra'), 'HORARIO_YA_ELEGIDO', 'ni otra dirección');
 select is(pg_temp.fila(1), current_setting('test.fila'), 'sin cambios');
-select pg_temp.como(5202);
-select is(public.proponer_entrega(pg_temp.o(1), 'pickup', null, now() + interval '1 day')->>'ok', 'false', 'ya no se propone');
-
 -- Una propuesta vieja sin confirmar se reemplaza.
 select pg_temp.crear_orden(2);
-select pg_temp.como(5202);
-select is(public.proponer_entrega(pg_temp.o(2), 'delivery', 'Vieja', now() + interval '1 day')->>'ok', 'true', 'propuesta anterior');
+reset role;
+insert into public.coordinacion_entrega(orden_id, modalidad, direccion, horario, propuesto_por, confirmado_comprador_en)
+values (pg_temp.o(2), 'delivery', 'Vieja', now() + interval '1 day', pg_temp.uid(5202), now());
+update public.ordenes set estado = 'coordinando' where id = pg_temp.o(2);
+set local role authenticated;
 select is(pg_temp.elegir(2, pg_temp.slot(7), 'pickup', 'ignorada'), 'pago_pendiente', 'elige retirar');
 select is((select concat_ws('|', modalidad, coalesce(direccion, '-'), revision, coalesce(paga_envio, '-'))
   from public.coordinacion_entrega where orden_id = pg_temp.o(2)), 'pickup|-|2|-', 'sin dirección ni pago de envío');
@@ -298,10 +298,7 @@ reset role;
 update public.coordinacion_entrega set horario = clock_timestamp() - interval '1 minute' where orden_id = pg_temp.o(3);
 set local role authenticated;
 select pg_temp.como(5201);
-insert into storage.objects(bucket_id, name, owner_id) values ('evidencia-ordenes',
-  pg_temp.uid(5201) || '/' || pg_temp.o(3) || '/' || pg_temp.uid(6001) || '.jpg', pg_temp.uid(5201)::text);
-select is(public.registrar_entrega(pg_temp.o(3),
-  pg_temp.uid(5201) || '/' || pg_temp.o(3) || '/' || pg_temp.uid(6001) || '.jpg')->>'ok', 'true', 'entrega registrada');
+select is(public.marcar_entregado(pg_temp.o(3))->>'ok', 'true', 'entrega registrada');
 select is(pg_temp.cambiar(3, pg_temp.slot(6)), 'ENTREGA_YA_REGISTRADA', 'con entrega no se cambia');
 
 select pg_temp.crear_orden(4);

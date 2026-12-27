@@ -2,43 +2,24 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { principal, secundario, titulo as claseTitulo } from '@/components/cobros/comun';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { principal, secundario } from '@/components/cobros/comun';
 import { bs, centavos } from '@/lib/cobros/mis-cobros';
 import { franjaTexto, horaLaPaz, momentoTexto, semanaLaPaz } from '@/lib/entrega/horario-texto';
 import type { VentaLeida } from '@/lib/entrega/leer-vendedor';
 import type { PasoVendedor } from '@/lib/entrega/paso-vendedor';
-import { llamar, type FuncionEntrega } from '@/lib/entrega/rpc';
+import { useEnviar, type Enviar } from '@/lib/entrega/usar-al-dia';
 import { useVenta } from '@/lib/entrega/usar-venta';
 import { cuando } from '@/lib/recepcion/tiempo';
 import { CambiarHorario } from './cambiar-horario';
-import { caja, Dato, Direccion, Producto } from './piezas';
+import { aviso, caja, Dato, Direccion, Encabezado, etiqueta, Marco, Producto, texto } from './piezas';
 
-type Enviar = (funcion: FuncionEntrega, args: Record<string, unknown>) => Promise<boolean>;
 type Vista = {
 	venta: VentaLeida; paso: PasoVendedor; ahora: number; ordenId: string; titulo: string; foto?: string;
-	ocupado: boolean; enviar: Enviar; propuesta?: ReactNode;
+	ocupado: boolean; enviar: Enviar;
 };
 
-const texto = 'text-sm text-remata-secondary';
-const etiqueta = 'self-start rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800';
-const aviso = 'rounded-2xl border border-remata-line bg-white p-4 text-sm';
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-function Encabezado({ h1, children }: { h1: string; children?: ReactNode }) {
-	const ref = useRef<HTMLHeadingElement>(null);
-	const anterior = useRef(h1);
-	useEffect(() => {
-		if (anterior.current !== h1) ref.current?.focus();
-		anterior.current = h1;
-	}, [h1]);
-	return (
-		<div className="flex flex-col gap-1">
-			<h1 ref={ref} tabIndex={-1} className={claseTitulo}>{h1}</h1>
-			{children && <p className={texto}>{children}</p>}
-		</div>
-	);
-}
 
 function Costo({ envioId, inicial, quien, ocupado, enviar, onEnviado }: {
 	envioId: string; inicial: number | null; quien: string; ocupado: boolean; enviar: Enviar; onEnviado(): void;
@@ -129,7 +110,7 @@ function Recorrido({ venta, quien, vencido }: { venta: VentaLeida; quien: string
 	);
 }
 
-function Paso({ venta, paso, ahora, ordenId, titulo, foto, ocupado, enviar, propuesta }: Vista) {
+function Paso({ venta, paso, ahora, ordenId, titulo, foto, ocupado, enviar }: Vista) {
 	const quien = venta.comprador.split(' ')[0];
 	const c = venta.coordinacion;
 	const envio = venta.envio;
@@ -169,8 +150,6 @@ function Paso({ venta, paso, ahora, ordenId, titulo, foto, ocupado, enviar, prop
 			return mitad(`Esperando que ${quien} elija el horario`,
 				paso.guardada ? `${quien} ya pagó. La plata está guardada hasta que reciba el producto.` : 'Cuando elija, lo vas a ver acá.',
 				<Link href="/perfil/envios" className={secundario}>Ver mis envíos</Link>);
-		case 'propuesta':
-			return mitad('Revisá el horario propuesto', null, propuesta);
 		case 'sin_pagar':
 			return mitad(`Falta que ${quien} pague`, 'Si no paga hasta una hora antes, el horario se libera. Todavía no prepares el envío.',
 				<>{agenda()}{cambiar()}</>);
@@ -306,50 +285,18 @@ function Paso({ venta, paso, ahora, ordenId, titulo, foto, ocupado, enviar, prop
 	}
 }
 
-export function EntregaVendedor({ ordenId, usuarioId, titulo, foto, propuesta }: {
+export function EntregaVendedor({ ordenId, usuarioId, titulo, foto }: {
 	ordenId: string; usuarioId: string; titulo: string; foto?: string;
-	/** Para responder una propuesta del flujo anterior. */
-	propuesta?: ReactNode;
 }) {
 	const { venta, paso, fallo, releer, ahora } = useVenta(ordenId, usuarioId);
-	const [ocupado, setOcupado] = useState(false);
-	const [error, setError] = useState('');
-	const enCurso = useRef(false);
-
-	const enviar: Enviar = async (funcion, args) => {
-		if (enCurso.current) return false;
-		enCurso.current = true;
-		setOcupado(true);
-		setError('');
-		const r = await llamar(funcion, args);
-		// Pase lo que pase se vuelve a leer: el paso puede haber cambiado.
-		await releer();
-		if (!r.ok) setError(r.mensaje);
-		enCurso.current = false;
-		setOcupado(false);
-		return r.ok;
-	};
+	const { enviar, ocupado, error } = useEnviar(releer);
 
 	return (
-		<main className="container-shell py-6 sm:py-8">
-			<div className="mx-auto flex max-w-xl flex-col gap-4 break-words text-remata-ink">
-				<Link href="/perfil/cobros" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-remata-accent">← Mis cobros</Link>
-				{fallo && (
-					<>
-						<p role="alert" className="text-sm font-semibold text-red-700">
-							{venta ? 'No pudimos actualizar la venta. Revisá tu conexión.' : 'No pudimos cargar la venta. Revisá tu conexión.'}
-						</p>
-						<button type="button" className={secundario} onClick={() => void releer()}>Reintentar</button>
-					</>
-				)}
-				{error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-				{venta === undefined && !fallo && <p role="status">Cargando la venta…</p>}
-				{venta === null && <p>No pudimos mostrar esta venta.</p>}
-				{venta && paso && (
-					<Paso key={venta.envio?.id ?? ''} venta={venta} paso={paso} ahora={ahora!} ordenId={ordenId} titulo={titulo} foto={foto}
-						ocupado={ocupado} enviar={enviar} propuesta={propuesta} />
-				)}
-			</div>
-		</main>
+		<Marco volver={{ href: '/perfil/cobros', texto: 'Mis cobros' }} que="la venta" datos={venta} fallo={fallo} releer={releer} error={error}>
+			{venta && paso && (
+				<Paso key={venta.envio?.id ?? ''} venta={venta} paso={paso} ahora={ahora!} ordenId={ordenId} titulo={titulo} foto={foto}
+					ocupado={ocupado} enviar={enviar} />
+			)}
+		</Marco>
 	);
 }

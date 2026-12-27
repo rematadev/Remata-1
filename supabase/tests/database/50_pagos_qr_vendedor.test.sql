@@ -101,8 +101,7 @@ begin
   x := public.crear_pago_orden(pg_temp.o(k));
   perform public.simular_pago((x->>'pago_id')::uuid);
   perform pg_temp.como(vendedor);
-  perform pg_temp.subir('evidencia-ordenes', pg_temp.uid(vendedor) || '/' || pg_temp.o(k) || '/' || pg_temp.uid(6000 + k) || '.jpg');
-  perform public.registrar_entrega(pg_temp.o(k), pg_temp.uid(vendedor) || '/' || pg_temp.o(k) || '/' || pg_temp.uid(6000 + k) || '.jpg');
+  perform public.marcar_entregado(pg_temp.o(k));
   perform pg_temp.como(5002);
   perform public.confirmar_recepcion(pg_temp.o(k));
 end $$;

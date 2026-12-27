@@ -7,7 +7,6 @@ import { useFotos } from '@/components/evidencia/use-fotos';
 import { evidenciaDelNavegador, type Fallo } from '@/lib/evidencia/fuente';
 
 const MOTIVOS = [
-	['no_llego', 'No me llegó'],
 	['roto', 'Llegó roto o no funciona'],
 	['no_es_lo_que_compre', 'No es lo que compré'],
 	['falta_algo', 'Le falta algo'],
@@ -19,12 +18,10 @@ type Props = {
 	vendedor: string;
 	/** Reclamo nuevo, o información para uno abierto. */
 	tipo: 'reclamo' | 'agregar';
-	/** Antes de la entrega solo se puede avisar que no llegó. */
-	entregado: boolean;
 	alEnviar(): void | Promise<void>;
 };
 
-export function Formulario({ ordenId, usuarioId, vendedor, tipo, entregado, alEnviar }: Props) {
+export function Formulario({ ordenId, usuarioId, vendedor, tipo, alEnviar }: Props) {
 	const reclamo = tipo === 'reclamo';
 	const fotos = useFotos(5);
 	const [motivo, setMotivo] = useState('');
@@ -33,14 +30,13 @@ export function Formulario({ ordenId, usuarioId, vendedor, tipo, entregado, alEn
 	const [fallo, setFallo] = useState<Fallo | null>(null);
 	const [paso, setPaso] = useState('');
 	const enviando = useRef(false);
-	const sinFotos = motivo === 'no_llego';
 
 	async function enviar(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		if (enviando.current || fotos.preparando) return;
-		const nuevas = { motivo: reclamo && !motivo, texto: !texto.trim(), fotos: reclamo && !sinFotos && !fotos.fotos.length };
+		const nuevas = { motivo: reclamo && !motivo, texto: !texto.trim(), fotos: reclamo && !fotos.fotos.length };
 		setFaltas(nuevas);
-		const foco = nuevas.motivo ? 'motivo-no_llego' : nuevas.texto ? 'texto-reclamo' : nuevas.fotos ? 'fotos-reclamo' : null;
+		const foco = nuevas.motivo ? 'motivo-roto' : nuevas.texto ? 'texto-reclamo' : nuevas.fotos ? 'fotos-reclamo' : null;
 		if (foco) return document.getElementById(foco)?.focus();
 
 		const fuente = evidenciaDelNavegador();
@@ -48,7 +44,7 @@ export function Formulario({ ordenId, usuarioId, vendedor, tipo, entregado, alEn
 		enviando.current = true;
 		setFallo(null);
 		setPaso('Enviando…');
-		const subidas = sinFotos ? { ok: true as const, rutas: [] } : await fotos.subir(fuente, usuarioId, ordenId, setPaso);
+		const subidas = await fotos.subir(fuente, usuarioId, ordenId, setPaso);
 		let resultado: { ok: true } | Fallo = subidas.ok ? { ok: true } : subidas;
 		if (subidas.ok) {
 			setPaso('Enviando…');
@@ -80,7 +76,7 @@ export function Formulario({ ordenId, usuarioId, vendedor, tipo, entregado, alEn
 			{reclamo && (
 				<fieldset disabled={Boolean(paso)} className="min-w-0">
 					<legend className="sr-only">Motivo</legend>
-					{MOTIVOS.filter(([valor]) => entregado || valor === 'no_llego').map(([valor, etiqueta]) => (
+					{MOTIVOS.map(([valor, etiqueta]) => (
 						<label key={valor} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-remata-line py-2">
 							<input id={`motivo-${valor}`} type="radio" name="motivo" value={valor} checked={motivo === valor}
 								onChange={() => { setMotivo(valor); setFaltas((f) => ({ ...f, motivo: false })); }}
@@ -101,14 +97,12 @@ export function Formulario({ ordenId, usuarioId, vendedor, tipo, entregado, alEn
 			</label>
 			{falta(faltas.texto, reclamo ? 'Contanos qué pasó, aunque sea en una frase.' : 'Escribí qué querés agregar.')}
 
-			{!sinFotos && (
-				<div className="flex flex-col gap-2">
-					<h3 className="font-bold text-remata-ink">{reclamo ? 'Fotos del problema' : 'Fotos (si tenés)'}</h3>
-					{reclamo && <p className="text-sm text-remata-secondary">Hasta 5, que se vea bien el problema</p>}
-					<SelectorFotos fotos={fotos} id="fotos-reclamo" etiqueta="Foto del problema" bloqueado={Boolean(paso)} />
-					{falta(faltas.fotos && !fotos.fotos.length, 'Agregá al menos una foto.')}
-				</div>
-			)}
+			<div className="flex flex-col gap-2">
+				<h3 className="font-bold text-remata-ink">{reclamo ? 'Fotos del problema' : 'Fotos (si tenés)'}</h3>
+				{reclamo && <p className="text-sm text-remata-secondary">Hasta 5, que se vea bien el problema</p>}
+				<SelectorFotos fotos={fotos} id="fotos-reclamo" etiqueta="Foto del problema" bloqueado={Boolean(paso)} />
+				{falta(faltas.fotos && !fotos.fotos.length, 'Agregá al menos una foto.')}
+			</div>
 
 			{reclamo && <p className="text-sm text-remata-secondary">Arrepentirse de la compra no es un motivo de reclamo.</p>}
 			<p className="text-sm font-medium empty:hidden" aria-live="polite">{paso}</p>

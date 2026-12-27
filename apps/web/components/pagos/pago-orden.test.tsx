@@ -55,7 +55,7 @@ describe('pago de la orden de una subasta', () => {
     expect(screen.getByText(/Tus Bs 350 quedan retenidos/)).toBeTruthy();
     // La entrega ya se acordó antes de pagar.
     expect(screen.getByText('Recibí el producto')).toBeTruthy();
-    expect(screen.queryByText('Coordiná la entrega')).toBeNull();
+    expect(screen.queryByText('Elegí cómo recibirlo')).toBeNull();
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 

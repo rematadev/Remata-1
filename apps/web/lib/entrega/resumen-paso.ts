@@ -7,7 +7,6 @@ export function resumenPaso(paso: PasoVendedor, { coordinacion }: DatosEntrega, 
 	switch (paso.tipo) {
 		case 'sin_horarios': return 'Cargá tus días de entrega';
 		case 'esperando_horario': return `Esperando que ${quien} elija el horario`;
-		case 'propuesta': return 'Revisá el horario propuesto';
 		case 'sin_pagar': return `Falta que ${quien} pague`;
 		case 'agendada': return `Entrega agendada: ${franjaTexto(horario)}`;
 		case 'cargar_costo': return `Cargá el costo del Yango antes de las ${horaLaPaz(horario)}`;

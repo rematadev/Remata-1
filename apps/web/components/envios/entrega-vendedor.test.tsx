@@ -34,7 +34,7 @@ function venta({ horario = enMinutos(40), envio = {}, ...cambios }: Cambios = {}
 
 async function abrir(datos: VentaLeida) {
   leer.mockResolvedValue(datos);
-  render(<EntregaVendedor ordenId="o1" usuarioId="u1" titulo="Lámpara de pie" propuesta={<p>panel anterior</p>} />);
+  render(<EntregaVendedor ordenId="o1" usuarioId="u1" titulo="Lámpara de pie" />);
   await screen.findByRole('heading', { level: 1 });
 }
 const titulo = () => screen.getByRole('heading', { level: 1 }).textContent;
@@ -127,7 +127,7 @@ describe('EntregaVendedor', () => {
     await abrir(venta({ horario: enMinutos(600), envio: null }));
     expect(titulo()).toBe('Entrega agendada');
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar horario' }));
-    fireEvent.click(await screen.findByRole('radio'));
+    fireEvent.click(await screen.findByRole('radio', { name: /^\d\d:\d\d a / }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar horario nuevo' }));
     await vi.waitFor(() => expect(llamar).toHaveBeenCalledWith('cambiar_horario', { p_orden_id: 'o1', p_horario: nuevo }));
   });
@@ -139,9 +139,9 @@ describe('EntregaVendedor', () => {
     expect(await screen.findByText(/No pudimos copiar/)).toBeTruthy();
   });
 
-  it('una propuesta del flujo anterior se sigue respondiendo con el panel de siempre', async () => {
+  it('una propuesta a medias del flujo anterior espera que el comprador elija', async () => {
     const base = venta({ envio: null, cobro: null, orden: { estado: 'coordinando', live: false } });
     await abrir({ ...base, coordinacion: { ...base.coordinacion!, confirmado_vendedor_en: null, paga_envio: null } });
-    expect(await screen.findByText('panel anterior')).toBeTruthy();
+    expect(titulo()).toBe('Esperando que Diego elija el horario');
   });
 });

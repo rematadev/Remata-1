@@ -3,9 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const estado = vi.hoisted(() => ({ activos: false, qr: null as object | null }));
 vi.mock('@/lib/recepcion/queries', () => ({ getCompraQr: async () => estado.qr }));
-vi.mock('@/components/recepcion/recepcion', () => ({
-  Recepcion: ({ ordenId, calificarHref }: { ordenId: string; calificarHref?: string }) => <p>recepción de {ordenId} {calificarHref}</p>,
-}));
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw Error(u); }, notFound: () => { throw Error('404'); } }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'comp-1' } }) }));
 vi.mock('@/lib/subastas/finalizar', () => ({ finalizarSubastaSiVencio: async () => {} }));
@@ -27,26 +24,29 @@ afterEach(() => { cleanup(); estado.activos = false; estado.qr = null; });
 const pagina = async () => render(await Pagina({ params: Promise.resolve({ id: 'sub-1' }) }));
 
 describe('/mis-ordenes/[id]', () => {
-  it('pagada con QR, aun con los pagos apagados: recepción sin los textos viejos', async () => {
+  const enlace = () => screen.getByRole('link', { name: 'Ver mi entrega' }).getAttribute('href');
+
+  it('pagada con QR, aun con los pagos apagados: lleva a la orden sin los textos viejos', async () => {
     estado.qr = { fase: 'camino', devuelta: false };
     await pagina();
-    expect(screen.getByText('recepción de ord-1 /ordenes/sub-1#calificar')).toBeTruthy();
-    expect(screen.queryByText('Siguiente paso')).toBeNull();
-    expect(screen.queryByText('Progreso de la orden')).toBeNull();
-    expect(screen.queryByText(/Yango/)).toBeNull();
+    expect(enlace()).toBe('/ordenes/sub-1');
+    expect(screen.getByText('Total pagado')).toBeTruthy();
+    expect(screen.queryByText(/Yango|Siguiente paso|Progreso de la orden/)).toBeNull();
   });
 
-  it('con los pagos apagados queda como antes', async () => {
-    await pagina();
-    expect(screen.getByRole('button', { name: 'Ver QR de pago' })).toBeTruthy();
+  it('con los pagos apagados no ofrece ni promete un QR', async () => {
+    const { container } = await pagina();
+    expect(enlace()).toBe('/ordenes/sub-1');
+    expect(container.textContent).not.toMatch(/QR|Pago pendiente|Próximamente|foto/);
     expect(screen.queryByText(/pago de ord-1/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('con los pagos activos se paga en la misma orden', async () => {
+  it('con los pagos activos se paga en la misma página', async () => {
     estado.activos = true;
     await pagina();
     expect(screen.getByText('pago de ord-1')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Ver QR de pago' })).toBeNull();
-    expect(screen.queryByText('Próximamente')).toBeNull();
+    expect(screen.getByText('Pago pendiente')).toBeTruthy();
+    expect(enlace()).toBe('/ordenes/sub-1');
   });
 });

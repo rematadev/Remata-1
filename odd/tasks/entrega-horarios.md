@@ -39,7 +39,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
 - [x] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [x] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
-- [ ] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
+- [x] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
 - [ ] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
 - [ ] T8 · Etiqueta "Envío gratis", textos viejos (foto obligatoria, liberación a las 24 o 72 horas) y recorrido en Chrome con los tres
 
@@ -132,7 +132,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - La dirección de retiro se muestra solo cuando la base la entrega (después de pagar).
 - "Todavía no" frena la plata con un toque, sin texto ni foto. "Llegó con un problema" sigue pidiendo qué pasó y foto, sin vencer a las 24 horas mientras la plata esté retenida.
 - Nada promete que la plata se libera sola.
-- Se retira lo anterior: el panel de propuestas, sus acciones y la entrega con foto. Una propuesta vieja a medio confirmar se resuelve eligiendo un horario. Migración `20270117100000_entrega_retirar_propuestas.sql`: `proponer_entrega`, `confirmar_entrega` y `registrar_entrega` dejan de estar disponibles para `authenticated`.
+- Se retira lo anterior: el panel de propuestas, sus acciones y la entrega con foto. Una propuesta vieja a medio confirmar se resuelve eligiendo un horario. Migración `20270117100000_entrega_retirar_propuestas.sql`: borra `proponer_entrega`, `confirmar_entrega` y `registrar_entrega`. Tiene que publicarse junto con la web nueva o después.
 - No entra "Usar mi ubicación" ni la zona del vendedor antes de pagar, que figuran en el diseño: la primera necesita un servicio de mapas y la segunda, un dato que hoy no se pide.
 
 ## Por comprobar
@@ -147,3 +147,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: T3 hecha (`20270115100000_entrega_respuesta.sql`). Suite de la base: 54 archivos, 2490 pruebas, dos corridas. La web sigue con los textos y la foto de antes hasta T5 a T8: no publicar la base sin esas pantallas. Sin probar: dos sesiones a la vez.
 - 2026-12-27: T4 hecha (`20270116100000_entrega_avisos.sql`, `/api/avisos/telefono`). Base: 55 archivos, 2619 pruebas, dos corridas; web: 162 archivos, 1632 pruebas, tipos y lint. Se corrigieron las pruebas 29 y 54, que dependían del momento y del orden. No se mandó ningún SMS real. Por decidir: SMS al vendedor cuando queda agendada la entrega.
 - 2026-12-27: T5 hecha. Web: 166 archivos, 1668 pruebas, tipos, lint y compilación. Recorrido en Chrome contra la base real a 390 y 320 px: configuración, envío pagado por cada parte, retiro, viaje fallido, envío que no salió y "Todavía no", con la hora del celular cambiada. El comprador actuó por la base: sus pantallas son T6.
+- 2026-12-27: T6 hecha (`20270117100000_entrega_retirar_propuestas.sql`). Base: 55 archivos, 2563 pruebas, dos corridas. Web: 162 archivos, 1635 pruebas, tipos, lint y compilación. Recorridos en Chrome contra la base real, comprador y vendedor por pantalla, a 390 y 320 px: subasta con QR, live ya pagado, pagos apagados, costo que cambia, viaje fallido, envío que no salió, retiro, "Sí", "Todavía no" y "Llegó con un problema" pasadas las 24 horas. En la página de pago el QR quedó arriba de todo.
