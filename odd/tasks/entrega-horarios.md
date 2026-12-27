@@ -32,9 +32,9 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 ## Tareas, en orden
 
-- [ ] T1 · P2 · Base de los horarios: configuración del vendedor, horarios disponibles, elegir y cambiar; pgTAP
-- [ ] T2 · P2, P4 · Base del envío: costo, aprobación, pedido, vencimiento y "entregado" sin foto; proveedor simulado; pgTAP
-- [ ] T3 · P1 · Base de la respuesta: "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
+- [x] T1 · P2 · Base de los horarios: configuración del vendedor, horarios disponibles, elegir y cambiar; pgTAP
+- [ ] T2 · P2, P4 · Base del envío: costo, aprobación, pedido, vencimiento y viaje fallido; proveedor simulado; pgTAP
+- [ ] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
 - [ ] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [ ] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [ ] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
@@ -53,6 +53,22 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - `proponer_entrega` y `confirmar_entrega` dejan de estar disponibles para `authenticated` recién cuando la web deje de usarlas (T6), para no romper lo que hay.
 - Pruebas: permisos, cuentas restringidas, orden ajena, franjas inválidas, límites de 3 horas y 7 días, cruce de día en hora de Bolivia, repetición y cambio después de empezar.
 
+## Detalles de T2
+
+- Migración nueva `20270114100000_entrega_envios.sql`.
+- `moderacion.envios_ajustes`: una fila con el proveedor (vacío o `simulado`), como `moderacion.pagos_config`. Sin proveedor no se crea ningún envío.
+- `public.envios`: orden, horario, quién paga, estado, costo, repartidor, placa, enlace y fechas. Un solo envío activo por orden. Lo leen el comprador y el vendedor de la orden.
+- Estados: `cotizando`, `por_aprobar`, `aprobado`, `pedido`, `entregado` (lo pone T3), `no_salio`, `fallido`, `cancelado`.
+- Una tarea por minuto, `public.avanzar_envios()`, aplica la tabla de tiempos. Cada orden se procesa aparte y con candado: una falla no frena a las demás. Atrasada, hace lo que corresponde a la hora actual sin repetir ni saltear la aprobación.
+- Si paga el vendedor, no hay aprobación: pasa directo a `aprobado`.
+- `aprobar_envio(p_envio_id, p_costo)`: solo el comprador, antes de la hora y por el costo que vio. Si ya pasaron los 15 minutos previos, se pide en el momento.
+- **No salió:** se libera el horario y la orden vuelve a `coordinando`. Solo cuenta como falta del comprador si tuvo el costo para aprobar; si el proveedor nunca lo dio, no.
+- **Subasta sin pagar 1 hora antes:** se libera el horario y se anula su QR, solo con proveedor de pagos activo. Un pago que entra después sigue la regla de pago tardío y no se pierde.
+- **Elegir de nuevo en una compra ya pagada**, subasta o live, la deja en `pago_confirmado`: nunca se paga dos veces.
+- `cambiar_horario` se rechaza con el Yango pedido; antes, cancela el envío activo y su aprobación.
+- **Viaje fallido:** `informar_envio_fallido(p_orden_id, p_falto)`, solo el vendedor, con el Yango pedido y desde la hora elegida. Dice si faltó `comprador` o `vendedor`; se libera el horario y el próximo viaje lo paga quien faltó.
+- Órdenes coordinadas antes, sin `paga_envio`: paga el comprador.
+
 ## Por confirmar con Yango
 
 Si hay cuenta de empresa con pedidos automáticos en Bolivia, y si el repartidor puede cobrarle a quien recibe o a quien entrega un viaje pedido por Remata.
@@ -60,3 +76,4 @@ Si hay cuenta de empresa con pedidos automáticos en Bolivia, y si el repartidor
 ## Log
 
 - 2026-12-27: plan escrito. Diseño en `design/entrega-horarios/`: `01-vendedor-envios.html` y `02-comprador-entrega.html`, aprobado por el usuario.
+- 2026-12-27: T1 hecha (`20270113100000_entrega_horarios.sql`). Suite de la base: 52 archivos, 2126 pruebas. Queda para T3: cambiar el horario muchas veces no puede postergar sin fin el caso de "venta trabada"; se cuenta también desde el pago.
