@@ -21,7 +21,7 @@ El proveedor se elige en `moderacion.pagos_config`. Vacío (así queda con las m
 | Vendedor y moderadores | Estudio y pantalla del moderador | La venta se marca sola al entrar el pago; "Marcar vendido" no aparece |
 | Remata | `/admin/pagos` | Resuelve reclamos y ventas trabadas, registra devoluciones y revisa los QR |
 
-La plata pasa por `retenido`, `por_pagar` y `pagado`; un reclamo la deja en `frenado` y una devolución en `devuelto`. Dos tareas de la base corren cada minuto: una libera lo que cumplió 24 horas y otra paga a los QR aprobados.
+La plata pasa por `retenido`, `por_pagar` y `pagado`; un reclamo la deja en `frenado` y una devolución en `devuelto`. La plata nunca se libera sola: hace falta el "Sí, me llegó" del comprador o la decisión de Remata. Una tarea de la base paga cada minuto a los QR aprobados.
 
 Para conectar una empresa real hace falta: un proveedor nuevo en `apps/web/lib/pagos/`, recibir su aviso y pasarlo por `moderacion.acreditar_pago`, que ya compara identificador, monto y moneda, y ordenar de verdad el pago al vendedor y la devolución, que hoy son solo cambios de estado.
 
@@ -29,10 +29,10 @@ Para conectar una empresa real hace falta: un proveedor nuevo en `apps/web/lib/p
 
 Pedidas o aceptadas por el usuario:
 
-1. La entrega se registra con foto obligatoria.
-2. El comprador toca **"Recibí mi producto"** y se ordena el pago al vendedor.
-3. Si no confirma ni reclama en **24 horas** desde la entrega registrada, el pago se ordena solo.
-4. Si reclama dentro de ese plazo, con fotos y un motivo concreto, el pago se frena hasta que Remata lo resuelva. "Me arrepentí" no es un motivo. Remata responde en un plazo fijo.
+1. El vendedor marca la entrega, sin fotos.
+2. El comprador responde "¿Te llegó tu producto?". Con **"Sí, me llegó"** se ordena el pago al vendedor.
+3. Si no responde en **24 horas** desde la entrega marcada, lo revisa Remata. El pago no se ordena solo.
+4. Con "Todavía no" el pago se frena al instante. Si llegó con un problema, reclama con fotos y un motivo concreto mientras la plata siga retenida, y el pago se frena hasta que Remata lo resuelva. "Me arrepentí" no es un motivo. Remata responde en un plazo fijo.
 5. El vendedor ve siempre cuánto va a recibir, con la comisión descontada, y la fecha máxima en que se libera.
 6. El vendedor cobra con **su QR**, no con datos bancarios: la mayoría de quienes venden usa apps como Yape o Yolo. El QR se crea **sin monto y con vencimiento de 2 años**.
 7. En los lives, el producto se marca vendido solo cuando entra el pago. Ni el vendedor ni el moderador lo confirman.
@@ -76,7 +76,7 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 - Pago tardío con el producto otra vez en subasta y con pujas: se devuelve el dinero completo y la subasta sigue. Sin pujas, se lo queda quien pagó.
 - Producto devuelto: el vendedor lo puede volver a publicar desde "Mis cobros", después de confirmar que ya lo tiene. Se crea una publicación nueva en "Sin publicar" y la venta anterior queda como estaba. Lo que Remata retiró no se puede volver a publicar así.
 
-## Entrega: la arreglan entre ellos (decidido el 2026-12-27, en construcción)
+## Entrega: la arreglan entre ellos (decidido el 2026-12-27)
 
 Plan en `odd/tasks/entrega-whatsapp.md`. Reemplaza las reglas 1 y 3, el reclamo "no llegó" y la versión anterior, donde Remata seguía el costo del Yango, su aprobación, quién lo pagaba y el "envío gratis".
 
@@ -107,6 +107,10 @@ Según sus páginas públicas, vistas el 2026-12-27:
 - **No está confirmada para Bolivia.** Las páginas de [Colombia](https://delivery.yango.com/co-es) y [Perú](https://delivery.yango.com/pe-es) la ofrecen; la de [Bolivia](https://delivery.yango.com/bo-es) solo habla de envíos personales.
 - El precio vale unos 10 minutos: el comprador tendría que aprobarlo en ese plazo o se vuelve a consultar.
 - No dice que quien recibe pueda pagar el viaje. El "pago al recibir" que figura parece ser por el producto.
+
+## Plazo para pagar (decidido el 2026-12-27, en construcción)
+
+Quien gana una subasta tiene **24 horas** para pagar. Si no paga, la compra se cancela sola y el vendedor puede volver a publicar el producto. En los lives no cambia nada: la reserva ya vence a los 15 minutos. Con los pagos apagados no corre ningún plazo, porque no habría forma de pagar. Plan en `odd/tasks/plazo-pago.md`.
 
 ## Por decidir
 
