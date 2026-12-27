@@ -76,12 +76,34 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 - Pago tardío con el producto otra vez en subasta y con pujas: se devuelve el dinero completo y la subasta sigue. Sin pujas, se lo queda quien pagó.
 - Producto devuelto: el vendedor lo puede volver a publicar desde "Mis cobros", después de confirmar que ya lo tiene. Se crea una publicación nueva en "Sin publicar" y la venta anterior queda como estaba. Lo que Remata retiró no se puede volver a publicar así.
 
+## Entrega con horarios y Yango (decidido entre el 2026-12-26 y el 2026-12-27, en construcción)
+
+Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/tasks/entrega-horarios.md`. Reemplaza las reglas 1 y 3 y el reclamo "no llegó". Hasta que se construya, el código sigue con foto obligatoria y pago a las 24 horas.
+
+1. El vendedor deja configurados los días y horas en que puede hacer envíos. El comprador elige el que mejor le queda y la entrega queda agendada.
+2. Remata pide el Yango solo, 15 minutos antes de la hora. El vendedor le da el paquete al repartidor.
+3. Una hora antes, los dos reciben un recordatorio.
+4. Nadie saca fotos para confirmar la entrega.
+5. Al marcarse como entregado, al comprador le aparece "¿Te llegó tu producto?". "Sí, me llegó" ordena el pago al vendedor. "Todavía no" frena la plata al instante, sin fotos ni explicaciones.
+6. Si no contesta en 24 horas, **la plata no se libera sola**: Remata lo revisa siempre antes de pagar.
+7. Los avisos llegan al teléfono por SMS y, cuando exista, también por la app de Remata.
+8. En las subastas, el comprador elige dirección y horario y paga enseguida. Si no paga a tiempo, el horario se libera.
+9. También puede retirar en persona.
+10. Si uno de los dos no está cuando llega el Yango, se elige otro horario y el viaje extra lo paga quien faltó.
+
+La tarifa de Yango es la del momento: **Remata no la cobra, no fija tarifas ni cubre diferencias: se le paga directo al repartidor.**
+
+- Si el vendedor ofrece envío gratis, le paga al repartidor cuando retira el paquete.
+- Si no, lo paga el comprador. Al elegir el horario se le dice que el costo le llega antes del envío; sin su aprobación, el Yango no se pide. Le llega media hora antes y le paga al repartidor al recibir.
+- Si no lo aprueba a tiempo, elige otro horario. A la segunda vez lo revisa Remata.
+
+Falta confirmar que Yango ofrezca en Bolivia una cuenta de empresa con pedidos automáticos. También que el repartidor pueda cobrarle a quien recibe o a quien entrega un viaje pedido por Remata. Mientras tanto, el pedido es simulado.
+
 ## Por decidir
 
 - Qué empresa, y quién retiene el dinero: ella o una cuenta de Remata.
 - Si la empresa elegida no puede pagarle a un QR: cambiar de empresa o pagar a mano escaneándolo.
 - Si se avisa un mes antes para renovar el QR, como hoy, o con otra anticipación.
-- Quién saca la foto cuando la entrega la hace Yango. Sin Yango, la registra el vendedor.
 - Adónde se devuelve el dinero al comprador: a la cuenta desde la que pagó, si la empresa puede, o a un QR suyo.
 - Quién paga los costos de cobro, transferencia y devolución.
 - Qué se hace con el pago contra entrega, que hoy ofrece la pantalla de la orden: no pasa por la retención.

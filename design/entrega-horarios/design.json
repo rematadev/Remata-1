@@ -1,0 +1,21 @@
+{
+  "title": "Entrega con horarios y Yango",
+  "brief": "El vendedor deja sus días y horas, el comprador elige, aprueba el costo del Yango antes de que salga y responde si le llegó. Sin fotos de entrega.",
+  "feature": "odd/tasks/entrega-horarios.md",
+  "artboards": [
+    {
+      "file": "01-vendedor-envios.html",
+      "title": "Vendedor · Mis envíos",
+      "tradeoff": "Se configura una vez; un mismo horario para todos los productos",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-comprador-entrega.html",
+      "title": "Comprador · Elegir y recibir",
+      "tradeoff": "Un toque por paso; el comprador tiene que entrar a aprobar el costo",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
