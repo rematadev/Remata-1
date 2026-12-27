@@ -25,7 +25,7 @@ const aviso = (tipo: TipoAviso, datos: Partial<DatosAviso> = {}): Aviso => ({
   tipo,
   datos: {
     rol: 'comprador', titulo: 'Cafetera', orden_id: ORDEN, subasta_id: SUBASTA, horario: HORARIO,
-    costo: 18, paga: 'comprador', modalidad: 'delivery', ...datos,
+    ...datos,
   },
 });
 const texto = (tipo: TipoAviso, datos: Partial<DatosAviso> = {}) => textoAviso(aviso(tipo, datos), BASE);
@@ -33,21 +33,12 @@ const URL_SUBASTA = `${BASE}/ordenes/${SUBASTA}`;
 
 describe('textoAviso', () => {
   it.each<[TipoAviso, Partial<DatosAviso>, string]>([
-    ['recordatorio', {}, 'Remata: Cafetera te llega a las 18:00. Miralo aca:'],
-    ['recordatorio', { rol: 'vendedor' }, 'Remata: Cafetera a las 18:00. Carga cuanto cobra Yango:'],
-    ['recordatorio', { rol: 'vendedor', paga: 'vendedor' }, 'Remata: Cafetera sale a las 18:00. Pedi el Yango aca:'],
-    ['recordatorio', { rol: 'vendedor', paga: null }, 'Remata: entregas Cafetera a las 18:00. Miralo aca:'],
-    ['recordatorio', { modalidad: 'pickup', paga: null }, 'Remata: retiras Cafetera a las 18:00. Mira donde:'],
-    ['recordatorio', { rol: 'vendedor', modalidad: 'pickup', paga: null }, 'Remata: retiran Cafetera a las 18:00. Miralo aca:'],
-    ['costo', {}, 'Remata: Cafetera: pagas Bs 18 al Yango. Aproba antes de 18:00:'],
-    ['costo', { costo: '18.50' }, 'Remata: Cafetera: pagas Bs 18,50 al Yango. Aproba antes de 18:00:'],
-    ['costo_aprobado', { rol: 'vendedor' }, 'Remata: Yango de Cafetera aprobado. Pedilo desde las 17:45:'],
+    ['recordatorio', {}, 'Remata: Cafetera te espera a las 18:00. Mira donde:'],
+    ['recordatorio', { rol: 'vendedor' }, 'Remata: entregas Cafetera a las 18:00. Miralo aca:'],
     ['te_llego', {}, 'Remata: ¿te llego Cafetera? Respondenos aca:'],
     ['reclamo', { rol: 'vendedor' }, 'Remata: hay un reclamo por Cafetera. Entra a verlo:'],
-    ['sin_envio', {}, 'Remata: no salio Cafetera. Elegi otro horario aca:'],
-    ['sin_envio', { rol: 'vendedor' }, 'Remata: no salio el envio de Cafetera. Miralo aca:'],
-    ['horario_liberado', {}, 'Remata: sin pago, Cafetera quedo sin horario. Miralo aca:'],
-    ['horario_cambiado', {}, 'Remata: Cafetera cambio al 28/12 18:00. Miralo aca:'],
+    ['horario_cambiado', { rol: 'vendedor' }, 'Remata: Cafetera cambio al 28/12 18:00. Miralo aca:'],
+    ['horario_cambiado', { rol: 'vendedor', horario: undefined }, 'Remata: Cafetera: quieren coordinar por WhatsApp. Miralo aca:'],
     ['resuelto', {}, 'Remata: resolvimos lo de Cafetera. Entra a verlo:'],
   ])('%s %o', (tipo, datos, frase) => {
     expect(texto(tipo, datos)).toBe(`${frase} ${URL_SUBASTA}`);
@@ -72,20 +63,18 @@ describe('textoAviso', () => {
     expect(texto('resuelto', { rol, titulo: '🔥🔥🔥' })).toContain(`lo de ${esperado}.`);
   });
 
-  const TIPOS: TipoAviso[] = ['recordatorio', 'costo', 'costo_aprobado', 'te_llego', 'reclamo', 'sin_envio',
-    'horario_liberado', 'horario_cambiado', 'resuelto'];
+  const TIPOS: TipoAviso[] = ['recordatorio', 'te_llego', 'reclamo', 'horario_cambiado', 'resuelto'];
   const COMBINACIONES = TIPOS.flatMap((tipo) =>
     (['comprador', 'vendedor'] as const).flatMap((rol) =>
-      (['delivery', 'pickup'] as const).flatMap((modalidad) =>
-        (['comprador', 'vendedor', null] as const).flatMap((paga) =>
-          [SUBASTA, null].map((subasta_id) => ({ tipo, rol, modalidad, paga, subasta_id }))))));
+      [SUBASTA, null].flatMap((subasta_id) =>
+        (tipo === 'horario_cambiado' ? [HORARIO, undefined] : [HORARIO]).map((horario) => ({ tipo, rol, subasta_id, horario })))));
 
-  it('todo entra en un SMS, con título largo, emojis, enlaces, el costo más caro y una URL de 40', () => {
+  it('todo entra en un SMS, con título largo, emojis, enlaces, una URL de 40', () => {
     expect(BASE_LARGA).toHaveLength(40);
     const titulos = [`🔥 www.x.com {[€]} ${'Ñandú '.repeat(40)}`.slice(0, 200), 'x'.repeat(200), '🔥'.repeat(100), 'TV'];
     for (const { tipo, ...datos } of COMBINACIONES) {
       for (const titulo of titulos) {
-        const salida = textoAviso(aviso(tipo, { ...datos, titulo, costo: 999.99 }), BASE_LARGA);
+        const salida = textoAviso(aviso(tipo, { ...datos, titulo }), BASE_LARGA);
         const enlace = datos.subasta_id ? `${BASE_LARGA}/ordenes/${SUBASTA}` : `${BASE_LARGA}/ordenes/live/${ORDEN}`;
         expect(unidades(salida), salida).toBeLessThanOrEqual(160);
         expect(salida.startsWith('Remata: ')).toBe(true);

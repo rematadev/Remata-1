@@ -25,11 +25,6 @@ insert into public.live_productos(id,live_id,producto_id,precio,orden,salio_en) 
   ('00000000-0000-0000-0000-000000002941','00000000-0000-0000-0000-000000002930','00000000-0000-0000-0000-000000002911',200,3,now()),
   ('00000000-0000-0000-0000-000000002942','00000000-0000-0000-0000-000000002930','00000000-0000-0000-0000-000000002912',60,3,now());
 
-insert into public.envios_config(vendedor_id, direccion_retiro, paga, retiro_en_persona)
-values ('00000000-0000-0000-0000-000000002901', 'Calle Retiro 1', 'comprador', true);
-insert into public.envios_franjas(vendedor_id, dia, desde, hasta)
-select '00000000-0000-0000-0000-000000002901', d, 0, 24 from generate_series(1,7) d;
-
 set local role authenticated;
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002902"}';
 select public.reservar_producto_live('00000000-0000-0000-0000-000000002940',50);
@@ -82,8 +77,7 @@ select throws_ok($$update public.avisos_postores set leido_en=null$$, '42501', n
 
 -- Coordinación de la orden de live termina en pago_confirmado.
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002902"}';
-select is(public.elegir_horario((select id from public.ordenes where monto=200),'pickup',null,
-    (date_trunc('hour', now() at time zone 'America/La_Paz') + interval '5 hours') at time zone 'America/La_Paz')->>'ok', 'true', 'elige');
+select is(public.elegir_entrega((select id from public.ordenes where monto=200), 'coordinar')->>'ok', 'true', 'elige');
 select ok((select confirmado_comprador_en is not null and confirmado_vendedor_en is not null from public.coordinacion_entrega
   where orden_id = (select id from public.ordenes where monto=200)), 'quedan las dos confirmaciones');
 select is((select estado::text from public.ordenes where monto=200), 'pago_confirmado', 'live termina en pago_confirmado');
@@ -98,8 +92,7 @@ values ('00000000-0000-0000-0000-000000002923','00000000-0000-0000-0000-00000000
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000002923'), 1, 'cierra la subasta');
 set local role authenticated;
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002902"}';
-select public.elegir_horario((select id from public.ordenes where monto=300),'pickup',null,
-  (date_trunc('hour', now() at time zone 'America/La_Paz') + interval '5 hours') at time zone 'America/La_Paz');
+select public.elegir_entrega((select id from public.ordenes where monto=300), 'coordinar');
 select is((select estado::text from public.ordenes where monto=300), 'pago_pendiente', 'subasta termina en pago_pendiente');
 
 -- Confirmar fuera de plazo.

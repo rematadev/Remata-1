@@ -66,11 +66,6 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
           <span className="inline-flex w-fit rounded-full bg-remata-sand px-2.5 py-0.5 text-xs font-medium text-remata-stone">
             {CONDICION_LABELS[producto.condicion]}
           </span>
-          {subasta.envioGratis && (subasta.estado === 'programada' || subasta.estado === 'activa') && (
-            <span className="inline-flex w-fit rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-              Envío gratis
-            </span>
-          )}
         </div>
 
         {/* Precio + vendedor */}

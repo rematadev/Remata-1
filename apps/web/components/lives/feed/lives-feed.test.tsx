@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { PuntoEntrega } from '@/lib/envios/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import type { CrearReproductor, OpcionesReproductor } from '@/lib/lives/feed/reproductor';
@@ -141,7 +142,7 @@ describe('feed de lives', () => {
     await within(dialogo).findByRole('button', { name: 'Aviso enviado' });
     expect(within(dialogo).queryByRole('button', { name: 'Ya no lo quiero' })).toBeNull();
     act(() => fuente.simular.confirmarPago('sillon'));
-    expect(await screen.findByRole('link', { name: /confirmó tu pago de Bs 650\. Elegí el horario de entrega en Mis pujas\./ })).toHaveAttribute('href', '/mis-ordenes');
+    expect(await screen.findByRole('link', { name: /confirmó tu pago de Bs 650\. Elegí cómo recibirlo en Mis pujas\./ })).toHaveAttribute('href', '/mis-ordenes');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -679,32 +680,34 @@ describe('estados y accesibilidad', () => {
   });
 });
 
-describe('envío gratis en el feed', () => {
-  const conEnvio = (vendido = false) => (fuente: Fuente) => {
+describe('entregas en el feed', () => {
+  const conEntregas = (entregas: PuntoEntrega[], vendido = false) => (fuente: Fuente) => {
     const original = fuente.listar.bind(fuente);
     vi.spyOn(fuente, 'listar').mockImplementation(async (id) => (await original(id)).map((l) => ({
-      ...l, productos: l.productos.map((p) => ({ ...p, envioGratis: true, ...(vendido ? { estado: 'vendido' as const } : {}) })),
+      ...l, productos: l.productos.map((p) => ({ ...p, entregas, ...(vendido ? { estado: 'vendido' as const } : {}) })),
     })));
   };
+  const puntos = [{ dia: 6, desde: 10, hasta: 12, lugar: 'Plaza 24 de Septiembre' }, { dia: 1, desde: 9, hasta: 11, lugar: 'Mercado Los Pozos' }];
+  const linea = 'Entrega: sáb 10 a 12 · Plaza 24 de Septiembre y 1 más';
 
-  it('lo muestra en el producto en pantalla y en la lista', async () => {
-    montar({ preparar: conEnvio() });
+  it('lo dice en una línea en el producto en pantalla y en la lista', async () => {
+    montar({ preparar: conEntregas(puntos) });
     await valeria();
-    expect(visible().getByText('Envío gratis')).toBeTruthy();
+    expect(visible().getByText(linea)).toBeTruthy();
     fireEvent.click(visible().getByRole('button', { name: 'Productos' }));
     const lista = await screen.findByRole('dialog');
-    expect(within(lista).getAllByText('Envío gratis').length).toBeGreaterThan(0);
+    expect(within(lista).getAllByText(linea).length).toBeGreaterThan(0);
   });
 
-  it('no lo muestra si no se ofrece', async () => {
-    montar();
+  it('sin puntos dice que coordinan por WhatsApp', async () => {
+    montar({ preparar: conEntregas([]) });
     await valeria();
-    expect(screen.queryByText('Envío gratis')).toBeNull();
+    expect(visible().getByText('Coordinan la entrega por WhatsApp')).toBeTruthy();
   });
 
   it('no lo muestra en un producto vendido', async () => {
-    montar({ preparar: conEnvio(true) });
+    montar({ preparar: conEntregas(puntos, true) });
     await valeria();
-    expect(screen.queryByText('Envío gratis')).toBeNull();
+    expect(screen.queryByText(linea)).toBeNull();
   });
 });

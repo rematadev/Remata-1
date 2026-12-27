@@ -1,4 +1,5 @@
-import type { CoordinacionLeida, DatosEntrega, EnvioLeido } from '@/lib/entrega/paso-vendedor';
+import type { CoordinacionLeida, DatosEntrega } from '@/lib/entrega/paso-vendedor';
+import { COLUMNAS_COORDINACION } from '@/lib/entrega/consulta';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export type EstadoCobro = 'retenido' | 'frenado' | 'por_pagar' | 'pagado' | 'devuelto';
@@ -30,14 +31,13 @@ export type Cobro = {
 	comprador: string;
 	entrega: DatosEntrega['entrega'];
 	coordinacion: CoordinacionLeida | null;
-	envio: EnvioLeido | null;
 	reclamo: Reclamo | null;
 	agregados: { texto: string; fotos: string[]; created_at: string }[];
 	explicacion: string | null;
 	/** Ya se creó una publicación nueva con este producto devuelto. */
 	republicado: boolean;
 };
-export type Lectura = { suspendida: boolean; configurado: boolean; cobros: Cobro[] };
+export type Lectura = { suspendida: boolean; cobros: Cobro[] };
 
 type Respuesta = { data: unknown; error: unknown };
 type Consulta = PromiseLike<Respuesta> & {
@@ -78,7 +78,7 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 	// Con la cuenta suspendida la base no deja leer: sin preguntar parecería que no hay cobros.
 	const cuenta = await cliente.rpc('mi_cuenta_remata_habilitada');
 	if (cuenta.error) throw new Error('lectura');
-	if (cuenta.data !== true) return { suspendida: true, configurado: false, cobros: [] };
+	if (cuenta.data !== true) return { suspendida: true, cobros: [] };
 
 	const mios = () => cliente.from('cobros').select(COLUMNAS).eq('vendedor_id', usuarioId);
 	const [abiertos, terminados] = await Promise.all([
@@ -86,12 +86,11 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 		filas<FilaCobro>(mios().in('estado', ['pagado', 'devuelto']).order('updated_at', { ascending: false }).limit(TERMINADOS_MAXIMO)),
 	]);
 	const cobros = [...abiertos, ...terminados];
-	if (!cobros.length) return { suspendida: false, configurado: false, cobros: [] };
+	if (!cobros.length) return { suspendida: false, cobros: [] };
 
 	const ids = cobros.map((c) => c.orden_id);
 	const deOrdenes = <T>(tabla: string, columnas: string) => filas<T>(cliente.from(tabla).select(`orden_id, ${columnas}`).in('orden_id', ids));
-	const mias = (tabla: string) => filas<unknown>(cliente.from(tabla).select('vendedor_id').eq('vendedor_id', usuarioId).limit(1));
-	const [ordenes, entregas, reclamos, agregados, resoluciones, coordinaciones, envios, config, franjas] = await Promise.all([
+	const [ordenes, entregas, reclamos, agregados, resoluciones, coordinaciones] = await Promise.all([
 		filas<FilaOrden>(cliente.from('ordenes').select('id, subasta_id, producto_id, comprador_id, estado').in('id', ids)),
 		deOrdenes<NonNullable<Cobro['entrega']> & { orden_id: string }>('entregas', 'registrada_en, libera_en'),
 		deOrdenes<Reclamo & { orden_id: string }>('reclamos',
@@ -99,12 +98,7 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 		filas<Cobro['agregados'][number] & { orden_id: string }>(
 			cliente.from('reclamo_agregados').select('orden_id, texto, fotos, created_at').in('orden_id', ids)),
 		deOrdenes<{ orden_id: string; explicacion: string }>('resoluciones', 'explicacion'),
-		deOrdenes<CoordinacionLeida & { orden_id: string }>('coordinacion_entrega',
-			'modalidad, direccion, horario, paga_envio, confirmado_comprador_en, confirmado_vendedor_en, revision'),
-		filas<EnvioLeido & { orden_id: string }>(cliente.from('envios')
-			.select('orden_id, id, horario, paga, estado, costo, falto, aprobado_en').in('orden_id', ids).order('numero', { ascending: false })),
-		mias('envios_config'),
-		mias('envios_franjas'),
+		deOrdenes<CoordinacionLeida & { orden_id: string }>('coordinacion_entrega', COLUMNAS_COORDINACION),
 	]);
 	const [productos, perfiles] = await Promise.all([
 		filas<{ id: string; titulo: string; fotos: unknown }>(
@@ -119,15 +113,12 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 	const resolucion = porOrden(resoluciones);
 	const orden = new Map(ordenes.map((o) => [o.id, o]));
 	const coordinacion = porOrden(coordinaciones);
-	// Vienen del más nuevo al más viejo: al revés, queda el último de cada orden.
-	const envio = porOrden([...envios].reverse());
 	const producto = new Map(productos.map((p) => [p.id, p]));
 	const nombre = new Map(perfiles.map((p) => [p.id, p.nombre_completo]));
 	agregados.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
 	return {
 		suspendida: false,
-		configurado: config.length > 0 && franjas.length > 0,
 		cobros: cobros.map((c) => {
 			const o = orden.get(c.orden_id);
 			const p = o && producto.get(o.producto_id);
@@ -146,7 +137,6 @@ async function leer(cliente: ClienteMisCobros, usuarioId: string): Promise<Lectu
 				comprador: (o && nombre.get(o.comprador_id)) || 'Comprador',
 				entrega: entrega.get(c.orden_id) ?? null,
 				coordinacion: coordinacion.get(c.orden_id) ?? null,
-				envio: envio.get(c.orden_id) ?? null,
 				reclamo: reclamo.get(c.orden_id) ?? null,
 				agregados: agregados.filter((a) => a.orden_id === c.orden_id),
 				explicacion: resolucion.get(c.orden_id)?.explicacion ?? null,

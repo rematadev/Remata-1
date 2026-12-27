@@ -1,10 +1,9 @@
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { COLUMNAS_COORDINACION, filas, leerUltimoEnvio, type ClienteLectura } from './consulta';
+import { COLUMNAS_COORDINACION, filas, type ClienteLectura } from './consulta';
 import type { CoordinacionLeida, DatosEntrega } from './paso-vendedor';
 
 export type VentaLeida = DatosEntrega & {
 	comprador: string;
-	direccionRetiro: string | null;
 	/** Bolivianos. */
 	monto: number;
 	cuentas: { comision: number; neto: number; pagado_en: string } | null;
@@ -14,7 +13,7 @@ type FilaOrden = { estado: DatosEntrega['orden']['estado']; live_reserva_id: str
 type FilaCobro = NonNullable<DatosEntrega['cobro']> & { comision: number | string; neto: number | string; created_at: string };
 
 /** La venta vista por quien vende; null si no está a la vista. Lanza si no se pudo leer. */
-export async function leerVenta(ordenId: string, vendedorId: string): Promise<VentaLeida | null> {
+export async function leerVenta(ordenId: string): Promise<VentaLeida | null> {
 	const navegador = createBrowserSupabaseClient();
 	if (!navegador) throw new Error('lectura');
 	const cliente = navegador as unknown as ClienteLectura;
@@ -25,14 +24,11 @@ export async function leerVenta(ordenId: string, vendedorId: string): Promise<Ve
 		cliente.from('ordenes').select('estado, live_reserva_id, comprador_id, monto').eq('id', ordenId));
 	if (!orden) return null;
 
-	const [[coordinacion], envio, [entrega], reclamos, [cobro], [config], franjas, [comprador], pagos] = await Promise.all([
+	const [[coordinacion], [entrega], reclamos, [cobro], [comprador], pagos] = await Promise.all([
 		de<CoordinacionLeida>('coordinacion_entrega', COLUMNAS_COORDINACION),
-		leerUltimoEnvio(cliente, ordenId),
 		de<NonNullable<DatosEntrega['entrega']>>('entregas', 'registrada_en, libera_en'),
 		de<{ estado: string }>('reclamos', 'estado'),
 		de<FilaCobro>('cobros', 'estado, comision, neto, created_at'),
-		filas<{ direccion_retiro: string }>(cliente.from('envios_config').select('direccion_retiro').eq('vendedor_id', vendedorId)),
-		filas<{ dia: number }>(cliente.from('envios_franjas').select('dia').eq('vendedor_id', vendedorId).limit(1)),
 		filas<{ nombre_completo: string }>(cliente.from('perfiles_publicos').select('nombre_completo').eq('id', orden.comprador_id)),
 		cliente.rpc('pagos_activos'),
 	]);
@@ -41,14 +37,11 @@ export async function leerVenta(ordenId: string, vendedorId: string): Promise<Ve
 	return {
 		orden: { estado: orden.estado, live: orden.live_reserva_id !== null },
 		pagosActivos: pagos.data === true,
-		configurado: Boolean(config) && franjas.length > 0,
 		coordinacion: coordinacion ?? null,
-		envio,
 		entrega: entrega ?? null,
 		reclamoAbierto: reclamos.some((r) => r.estado === 'abierto'),
 		cobro: cobro ? { estado: cobro.estado } : null,
 		comprador: comprador?.nombre_completo || 'Comprador',
-		direccionRetiro: config?.direccion_retiro ?? null,
 		monto: Number(orden.monto),
 		cuentas: cobro ? { comision: Number(cobro.comision), neto: Number(cobro.neto), pagado_en: cobro.created_at } : null,
 	};

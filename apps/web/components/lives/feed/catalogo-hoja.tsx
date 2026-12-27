@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { lineaEntrega } from '@/lib/envios/config';
 import Link from 'next/link';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import { agruparProductosLive } from '@/lib/lives/feed/lista-productos';
@@ -65,7 +66,7 @@ export function CatalogoHoja(props: Props) {
                       <div>
                         <h4>{item.titulo}</h4>
                         <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
-                        {item.envioGratis && tipo !== 'vendido' && tipo !== 'terminado' && <p className={styles.meta}>Envío gratis</p>}
+                        {item.entregas && tipo !== 'vendido' && tipo !== 'terminado' && <p className={`${styles.meta} break-words`}>{lineaEntrega(item.entregas)}</p>}
                         <p className={styles.meta}>{estado}</p>
                       </div>
                     </div>

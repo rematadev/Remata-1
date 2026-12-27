@@ -1,6 +1,6 @@
 # Entrega: días y lugar del vendedor, o coordinan por WhatsApp
 
-Estado: **en curso** en local, rama `feat/lives-venta` (2026-12-27). Reglas en `docs/pagos-retencion.md`, sección "Entrega: la arreglan entre ellos". Reemplaza de `odd/tasks/entrega-horarios.md` todo lo del costo, la aprobación, quién paga, quién faltó y el "envío gratis".
+Estado: terminado y guardado en local (2026-12-27). Sin publicar.
 
 ## Pedido del usuario
 
@@ -12,12 +12,12 @@ Estado: **en curso** en local, rama `feat/lives-venta` (2026-12-27). Reglas en `
 ## Tareas
 
 - [x] T1 · Reglas y plan
-- [ ] T2 · Base: puntos de entrega, elección de la entrega y retiro de todo lo del costo
-- [ ] T3 · Base: WhatsApp entre las partes
-- [ ] T4 · Pantallas del vendedor
-- [ ] T5 · Pantallas del comprador y entregas visibles antes de comprar
-- [ ] T6 · Panel de Remata, SMS y textos
-- [ ] T7 · Recorrido en Chrome con los tres roles
+- [x] T2 · Base: puntos de entrega, elección de la entrega y retiro de todo lo del costo
+- [x] T3 · Base: WhatsApp entre las partes
+- [x] T4 · Pantallas del vendedor
+- [x] T5 · Pantallas del comprador y entregas visibles antes de comprar
+- [x] T6 · Panel de Remata, SMS y textos
+- [x] T7 · Recorrido en Chrome con los tres roles
 
 ## Cómo funciona
 
@@ -28,6 +28,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (2026-12-27). Reglas en `
 - La orden **copia** lugar y horario: si el vendedor edita sus puntos, lo elegido no cambia.
 - **Fechas ofrecidas**: hora de Bolivia, inicio entre 3 horas y 7 días más 3 horas desde ahora; así cada punto aparece siempre una vez.
 - **Marcar entregado**: el vendedor, en cualquier momento con la compra pagada, aunque el comprador no haya elegido. No hay riesgo: la plata no sale sin el "Sí" del comprador o la decisión de Remata.
+- **"Ya lo recibí" sin entrega marcada**, con una confirmación: si eligió un punto, desde que empieza la franja; si eligió coordinar, desde que lo eligió. Sin elección, no.
 - **"Todavía no"**: con la entrega marcada, enseguida. Sin marcar: si eligió un punto, desde que termina la franja; en cualquier otro caso, a los 3 días de pagar. En todos los casos, a los 7 días de pagar.
 - **Remata revisa**, en orden: reclamo, vendedor suspendido, 24 horas sin respuesta, 14 días desde el pago sin entrega.
 - **Recordatorio** a los dos, 1 hora antes, solo si eligió un punto.
@@ -36,7 +37,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (2026-12-27). Reglas en `
 
 ## Interfaz de la base
 
-Migración `20270119100000_entrega_whatsapp.sql`. Todas las funciones pueden devolver `{ok:false, code}` con `SIN_SESION` y `CUENTA_RESTRINGIDA`; las que reciben una orden, `ORDEN_NO_ENCONTRADA`.
+Migración `20270119100000_entrega_whatsapp.sql`. Todas las funciones pueden devolver `{ok:false, codigo, error}` con `SIN_SESION` y `CUENTA_RESTRINGIDA`; las que reciben una orden, `ORDEN_NO_ENCONTRADA`.
 
 - `public.puntos_entrega(id uuid, vendedor_id uuid, dia smallint 1..7 (1 = lunes), desde smallint, hasta smallint, lugar text)`. Lectura para `anon` y `authenticated`; se escribe solo con la función.
 - `guardar_puntos_entrega(p_puntos jsonb [{dia,desde,hasta,lugar}])` → `{ok}`. Reemplaza la lista entera; vacía es válida; máximo 14. `lugar` sin espacios sobrantes, de 5 a 120 caracteres. Errores: `PUNTOS_INVALIDOS`, `LUGAR_INVALIDO`, `PUNTOS_REPETIDOS` (mismo día, horas y lugar).

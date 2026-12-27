@@ -1,9 +1,5 @@
-import type { EnvioLeido } from './paso-vendedor';
-
 export type Consulta = PromiseLike<{ data: unknown; error: unknown }> & {
 	eq(columna: string, valor: unknown): Consulta;
-	order(columna: string, opciones: { ascending: boolean }): Consulta;
-	limit(n: number): Consulta;
 };
 /** Lo que se usa del cliente: estas tablas todavía no están en los tipos generados. */
 export type ClienteLectura = {
@@ -17,10 +13,4 @@ export async function filas<T>(consulta: Consulta): Promise<T[]> {
 	return data as T[];
 }
 
-export async function leerUltimoEnvio(cliente: ClienteLectura, ordenId: string): Promise<EnvioLeido | null> {
-	const [envio] = await filas<EnvioLeido>(cliente.from('envios').select('id, horario, paga, estado, costo, falto, aprobado_en')
-		.eq('orden_id', ordenId).order('numero', { ascending: false }).limit(1));
-	return envio ? { ...envio, costo: envio.costo === null ? null : Number(envio.costo) } : null;
-}
-
-export const COLUMNAS_COORDINACION = 'modalidad, direccion, horario, paga_envio, confirmado_comprador_en, confirmado_vendedor_en, revision';
+export const COLUMNAS_COORDINACION = 'forma, horario, horario_fin, lugar';

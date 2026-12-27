@@ -90,14 +90,12 @@ function Venta({ cobro, detalle, children }: { cobro: Cobro; detalle?: string; c
 }
 
 /** Los botones de la entrega viven en la orden; acá solo se dice en qué está. */
-function EnCurso({ cobro, configurado, ahora }: { cobro: Cobro; configurado: boolean; ahora: number }) {
+function EnCurso({ cobro, ahora }: { cobro: Cobro; ahora: number }) {
 	const quien = nombreDe(cobro);
 	const datos: DatosEntrega = {
 		orden: { estado: cobro.ordenEstado, live: cobro.subastaId === null },
 		pagosActivos: true,
-		configurado,
 		coordinacion: cobro.coordinacion,
-		envio: cobro.envio,
 		entrega: cobro.entrega,
 		reclamoAbierto: cobro.reclamo?.estado === 'abierto',
 		cobro,
@@ -294,10 +292,10 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 				</section>
 			)}
 			<Grupo id="para-entregar" nombre="Para entregar" cobros={porEntregar}>
-				{(c) => <EnCurso cobro={c} configurado={datos!.configurado} ahora={ahora()} />}
+				{(c) => <EnCurso cobro={c} ahora={ahora()} />}
 			</Grupo>
 			<Grupo id="esperando" nombre="Entregado, falta que responda" cobros={entregados}>
-				{(c) => <EnCurso cobro={c} configurado={datos!.configurado} ahora={ahora()} />}
+				{(c) => <EnCurso cobro={c} ahora={ahora()} />}
 			</Grupo>
 			<Grupo id="reclamos" nombre="Con un reclamo" cobros={frenados}>{(c) => <ConReclamo cobro={c} abrir={abrir} />}</Grupo>
 			<Grupo id="liberados" nombre="Liberado, falta que te llegue" cobros={liberados}>{(c) => <Liberado cobro={c} espera={espera} />}</Grupo>

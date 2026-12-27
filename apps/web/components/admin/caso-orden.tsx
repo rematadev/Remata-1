@@ -4,8 +4,8 @@ import { CircleAlert, CirclePause, Clock } from 'lucide-react';
 import { useState } from 'react';
 import { principal, secundario } from '@/components/cobros/comun';
 import { FotoPrivada } from '@/components/evidencia/foto-privada';
-import { bs, centavos } from '@/lib/cobros/mis-cobros';
-import type { CasoDevolucion, CasoOrden, CasoSinPago, EnvioCaso } from '@/lib/admin/pagos';
+import { franjaTexto } from '@/lib/entrega/horario-texto';
+import type { CasoDevolucion, CasoOrden, CasoSinPago } from '@/lib/admin/pagos';
 import { antesDe, Confirmar, Cuentas, cuando, dinero, duracion, Etiqueta, nombreCorto, useAccion, type Envio } from './comun';
 
 type Comun = Envio & { ahora: number; onResuelto(texto: string): void };
@@ -15,7 +15,6 @@ export const LLEGO = {
 const TIPO = {
 	vendedor_suspendido: { titulo: 'vendedor suspendido', etiqueta: 'Vendedor suspendido' },
 	sin_respuesta: { titulo: 'sin respuesta', etiqueta: 'Sin respuesta' },
-	envios_fallidos: { titulo: 'no se pudo entregar', etiqueta: 'Envíos fallidos' },
 	sin_movimiento: { titulo: 'sin entrega', etiqueta: 'Venta trabada' },
 };
 const subtitulo = 'text-sm text-remata-secondary';
@@ -25,25 +24,9 @@ export function tituloOrden(c: CasoOrden) {
 	return `${c.titulo}: ${TIPO[c.tipo].titulo}`;
 }
 
-/** Cómo terminó o en qué está cada viaje. Lo de un viaje fallido lo cuenta solo quien vende. */
-function resultadoEnvio(e: EnvioCaso, comprador: string, vendedor: string) {
-	switch (e.estado) {
-		case 'fallido':
-			if (!e.falto) return `${vendedor} avisó que no se pudo entregar`;
-			return e.falto === 'comprador' ? `${vendedor} avisó que ${comprador} no estaba` : `${vendedor} avisó que no pudo entregarlo`;
-		case 'no_salio':
-			if (e.falto === 'comprador') return `no salió: ${comprador} no aprobó el costo`;
-			if (e.falto === 'vendedor') {
-				return `no salió: ${vendedor} ${e.aprobado_en || e.paga === 'vendedor' ? 'no pidió el Yango' : e.costo === null ? 'no cargó el costo' : 'cargó el costo tarde'}`;
-			}
-			return 'no salió';
-		case 'cancelado': return 'cancelado';
-		case 'entregado': return `${vendedor} marcó que se entregó`;
-		case 'pedido': return 'Yango pedido, sin cerrar';
-		case 'aprobado': return 'falta pedir el Yango';
-		case 'por_aprobar': return `falta que ${comprador} apruebe el costo`;
-		case 'por_cotizar': return `falta que ${vendedor} cargue el costo`;
-	}
+function entregaElegida(c: CasoOrden) {
+	if (c.forma === 'punto') return `Eligió: ${franjaTexto(c.horario!, c.horario_fin!)} · ${c.lugar}`;
+	return c.forma ? 'Coordinaron por WhatsApp: Remata no ve lo que hablaron.' : 'No eligieron la entrega.';
 }
 
 export function tituloSinPago(c: CasoSinPago) {
@@ -66,14 +49,12 @@ export function CasoDeOrden({ caso: c, ahora, onResuelto, ...envio }: Comun & { 
 	const devolver = decision === 'devolver_comprador';
 	const reclamo = c.tipo === 'reclamo';
 	const noLlego = reclamo && c.motivo === 'no_llego';
-	const sinCerrar = c.envios.at(-1)?.estado === 'pedido';
 
 	const decidir = (explicacion: string) => enviar(
 		'resolver_caso', { p_orden_id: c.orden_id, p_decision: decision, p_explicacion: explicacion },
 		() => onResuelto(`${devolver ? `Devolución a ${comprador} ordenada.` : `Pago a ${vendedor} ordenado.`} ${comprador} y ${vendedor} ya pueden leer la explicación.`),
 	);
 	const elegir = (d: typeof decision) => { setError(''); setDecision(d); };
-	const acordado = c.horario ? `${c.modalidad === 'pickup' ? 'Retiro en persona' : 'Entrega'} con horario ${cuando(c.horario, ahora)}${c.direccion ? ` · ${c.direccion}` : ''}` : 'No hay horario elegido.';
 
 	return (
 		<>
@@ -95,31 +76,10 @@ export function CasoDeOrden({ caso: c, ahora, onResuelto, ...envio }: Comun & { 
 			{c.tipo === 'sin_respuesta' && (
 				<p>Pasaron 24 horas desde que {vendedor} marcó la entrega y {comprador} no respondió si le llegó. La plata sigue retenida hasta que decidas o {comprador} responda.</p>
 			)}
-			{c.tipo === 'envios_fallidos' && (
-				<p>
-					La entrega falló más de una vez: {[
-						c.faltas_comprador && `${c.faltas_comprador} por ${comprador}`, c.faltas_vendedor && `${c.faltas_vendedor} por ${vendedor}`,
-					].filter(Boolean).join(' y ')}. {acordado}
-				</p>
-			)}
 			{c.tipo === 'sin_movimiento' && (
-				<p>Pasaron {duracion(ahora - Date.parse(c.pagado_en))} desde el pago y no hay entrega registrada ni reclamo. {sinCerrar && `${vendedor} pidió el Yango y no dijo cómo terminó. `}{acordado}</p>
+				<p>Pasaron {duracion(ahora - Date.parse(c.pagado_en))} desde el pago y no hay entrega registrada ni reclamo.</p>
 			)}
-			{c.envios.length > 0 && (
-				<section className="flex flex-col gap-2">
-					<h3 className="font-bold">Envíos</h3>
-					<ol aria-label="Envíos" className="flex flex-col gap-2">
-						{c.envios.map((e) => (
-							<li key={e.horario + e.estado} className="border-t border-remata-line pt-2 text-sm">
-								<span className="font-semibold">{cuando(e.horario, ahora)}</span>: {resultadoEnvio(e, comprador, vendedor)}
-								<span className="block text-remata-secondary">
-									Lo paga {e.paga === 'comprador' ? comprador : vendedor}{e.costo !== null && ` · ${bs(centavos(e.costo))}`}
-								</span>
-							</li>
-						))}
-					</ol>
-				</section>
-			)}
+			<p className={subtitulo}>{entregaElegida(c)}</p>
 			<div className="grid gap-5 md:grid-cols-2">
 				<section className="flex min-w-0 flex-col gap-2">
 					<h3 className="font-bold">{comprador}, comprador</h3>

@@ -10,7 +10,7 @@ import { MisCobros } from './mis-cobros';
 
 type Fila = Record<string, unknown>;
 type Base = Record<'cobros' | 'ordenes' | 'productos' | 'perfiles_publicos' | 'entregas' | 'reclamos' | 'reclamo_agregados' | 'resoluciones'
-	| 'coordinacion_entrega' | 'envios' | 'envios_config' | 'envios_franjas', Fila[]>;
+	| 'coordinacion_entrega' , Fila[]>;
 
 let db: Base;
 let espera: string | null;
@@ -54,8 +54,8 @@ function venta(id: string, cambios: { cobro?: Fila; orden?: Fila; titulo?: strin
 	db.productos.push({ id: `p-${id}`, titulo: cambios.titulo ?? 'Guitarra criolla', fotos: [] });
 	db.perfiles_publicos.push({ id: `c-${id}`, nombre_completo: cambios.comprador ?? 'Diego Molina' });
 }
-const horario = (id: string, cambios: Fila = {}) => db.coordinacion_entrega.push({ orden_id: id, modalidad: 'delivery', direccion: 'Calle 1',
-	horario: '2026-12-28T22:00:00Z', paga_envio: 'comprador', confirmado_comprador_en: 'x', confirmado_vendedor_en: 'x', revision: 1, ...cambios });
+const horario = (id: string, cambios: Fila = {}) => db.coordinacion_entrega.push({ orden_id: id, forma: 'punto',
+	horario: '2026-12-28T22:00:00Z', horario_fin: '2026-12-29T00:00:00Z', lugar: 'Plaza central', ...cambios });
 const reclamo = (id: string, cambios: Fila = {}) => db.reclamos.push({ orden_id: id, motivo: 'roto', texto: 'Una pata se salió.', fotos: [],
 	estado: 'abierto', vendedor_vence_en: '2026-12-27T22:00:00Z', remata_vence_en: '2026-12-28T22:00:00Z',
 	version_texto: null, version_fotos: [], version_en: null, ...cambios });
@@ -81,7 +81,7 @@ beforeEach(() => {
 	vi.setSystemTime(new Date('2026-12-26T16:00:00Z'));
 	simularUrls();
 	db = { cobros: [], ordenes: [], productos: [], perfiles_publicos: [], entregas: [], reclamos: [], reclamo_agregados: [], resoluciones: [],
-		coordinacion_entrega: [], envios: [], envios_config: [{ vendedor_id: 'u1' }], envios_franjas: [{ vendedor_id: 'u1', dia: 1 }] };
+		coordinacion_entrega: [] };
 	espera = null;
 	habilitada = true;
 	sinRed = false;
@@ -118,30 +118,26 @@ describe('/perfil/cobros', () => {
 		await ver();
 		const c = within(tarjeta('a'));
 		expect(grupo('Para entregar')).toContainElement(tarjeta('a'));
-		expect(tarjeta('a').textContent).toContain('Entrega agendada');
-		expect(tarjeta('a').textContent).toContain('Lunes 28, de 18:00 a 19:00');
+		expect(tarjeta('a').textContent).toContain('Entregá: Lunes 28, de 18:00 a 20:00');
 		expect(tarjeta('a').textContent).toContain('La compró Diego Molina');
 		expect(tarjeta('a').textContent).toContain('Comisión de Remata (7 %)− Bs 56');
 		expect(c.queryByRole('button')).toBeNull();
 		expect(c.getByRole('link', { name: 'Ver la entrega' })).toHaveAttribute('href', '/ordenes/s-a');
 	});
 
-	it('una venta de live sin horario dice qué falta', async () => {
+	it('una venta sin entrega elegida dice qué falta', async () => {
 		venta('a', { orden: { subasta_id: null, estado: 'coordinando' }, cobro: { monto: 50, comision: 5, neto: 45 } });
 		await ver();
-		expect(tarjeta('a').textContent).toContain('Esperando que Diego elija el horario');
+		expect(tarjeta('a').textContent).toContain('Diego todavía no eligió la entrega');
 		expect(tarjeta('a').textContent).not.toContain('7 %');
 		expect(within(tarjeta('a')).getByRole('link', { name: 'Ver la entrega' })).toHaveAttribute('href', '/ordenes/live/a');
 	});
 
-	it('el último envío manda: el costo por cargar', async () => {
+	it('si quiere coordinar lo dice', async () => {
 		venta('a');
-		horario('a');
-		db.envios.push(
-			{ orden_id: 'a', numero: 1, horario: '2026-12-27T22:00:00Z', estado: 'no_salio' },
-			{ orden_id: 'a', numero: 2, horario: '2026-12-28T22:00:00Z', estado: 'por_cotizar' });
+		horario('a', { forma: 'coordinar', horario: null, horario_fin: null, lugar: null });
 		await ver();
-		expect(tarjeta('a').textContent).toContain('Cargá el costo del Yango');
+		expect(tarjeta('a').textContent).toContain('Coordinen por WhatsApp');
 	});
 
 	it('entregado: espera la respuesta y no promete la plata por tiempo', async () => {

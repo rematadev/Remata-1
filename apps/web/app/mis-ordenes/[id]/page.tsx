@@ -46,6 +46,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
 
   const estadoActual = orden.estado;
   const conQr = await pagosActivos();
+  const porCoordinar = ['pendiente_coordinacion', 'coordinando', 'pago_pendiente'].includes(estadoActual);
   const idOrden = (await getOrdenPorSubasta(id))?.id;
   const ordenId = conQr ? idOrden : undefined;
   // Una compra ya pagada se confirma y reclama aunque después se apaguen los pagos.
@@ -77,7 +78,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             estado={estadoActual}
             etiqueta={compraQr?.fase === 'revision' ? 'Pago frenado'
               : compraQr?.fase === 'devolucion' ? (compraQr.devuelta ? 'Devuelta' : 'Devolución en camino')
-              : !conQr && estadoActual === 'pago_pendiente' ? 'Entrega agendada'
+              : porCoordinar ? (conQr && !compraQr ? 'Pago pendiente' : compraQr ? 'Falta coordinar la entrega' : 'Coordinen la entrega')
               : undefined}
           />
         </div>
@@ -97,8 +98,9 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
         {idOrden && (
           <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-remata-line bg-white p-4">
             <h2 className="text-base font-bold text-remata-ink">{compraQr ? 'Tu compra está pagada' : 'La entrega'}</h2>
-            <p className="text-sm text-remata-secondary">En la orden elegís el horario y seguís tu entrega.</p>
-            <Link href={`/ordenes/${id}` as Route} className={principal}>Ver mi entrega</Link>
+            <p className="text-sm text-remata-secondary">{conQr && !compraQr ? 'Después de pagar elegís cómo recibirlo.' : 'Elegí cómo recibirlo y seguí tu entrega.'}</p>
+            {/* Sin pagar, esa pantalla solo devuelve acá. */}
+            {(!conQr || compraQr) && <Link href={`/ordenes/${id}` as Route} className={principal}>Ver mi entrega</Link>}
           </section>
         )}
 
@@ -197,8 +199,8 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
 
 function EstadoBadgeLarge({ estado, etiqueta }: { estado: EstadoOrden; etiqueta?: string }) {
   const config: Record<string, { bg: string; text: string; label: string }> = {
-    pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Falta elegir horario' },
-    coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Falta elegir horario' },
+    pendiente_coordinacion: { bg: 'bg-remata-surface-soft', text: 'text-remata-secondary', label: 'Falta coordinar la entrega' },
+        coordinando: { bg: 'bg-blue-100', text: 'text-blue-700', label: 'Falta coordinar la entrega' },
     pago_pendiente: { bg: 'bg-remata-surface-ice', text: 'text-remata-accent', label: 'Pago pendiente' },
     pago_confirmado: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Pago confirmado' },
     en_camino: { bg: 'bg-purple-100', text: 'text-purple-700', label: 'En camino' },

@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatosCompra } from '@/lib/entrega/paso-comprador';
 import type { Compra } from '@/lib/recepcion/leer';
 
-const { leer, llamar, accion, push, avisar } = vi.hoisted(() => ({
-  leer: vi.fn(), llamar: vi.fn(), accion: vi.fn(), push: vi.fn(), avisar: { fn: () => {} },
+const { leer, llamar, accion, avisar } = vi.hoisted(() => ({
+  leer: vi.fn(), llamar: vi.fn(), accion: vi.fn(), avisar: { fn: () => {} },
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/entrega/leer-comprador', () => ({ leerEntregaCompra: leer }));
 vi.mock('@/lib/entrega/rpc', () => ({ llamar }));
 vi.mock('@/lib/evidencia/fuente', () => ({
@@ -30,28 +29,16 @@ const reclamo = (motivo = 'roto') => ({
   remata_vence_en: enMinutos(2880), version_texto: null, version_fotos: [], version_en: null,
 });
 
-type Cambios = Partial<Omit<DatosCompra, 'envio' | 'coordinacion'>> & {
-  horario?: string;
-  coordinacion?: Partial<NonNullable<DatosCompra['coordinacion']>> | null;
-  envio?: Partial<NonNullable<DatosCompra['envio']>> | null;
-};
-function datos({ horario = enMinutos(40), coordinacion = {}, envio = null, ...cambios }: Cambios = {}): DatosCompra {
-  return {
-    orden: { estado: 'pago_confirmado', live: false }, pagosActivos: true, monto: 300, compra: compra(), direccionRetiro: null,
-    coordinacion: coordinacion && {
-      modalidad: 'delivery', direccion: 'Calle Los Tajibos 120', horario, paga_envio: 'comprador',
-      confirmado_comprador_en: 'x', confirmado_vendedor_en: 'x', revision: 1, ...coordinacion,
-    },
-    envio: envio && { id: 'e1', horario, paga: 'comprador', estado: 'por_cotizar', costo: null, falto: null, aprobado_en: null, ...envio },
-    ...cambios,
-  };
-}
-const sinElegir = (extra: Cambios = {}) =>
-  datos({ coordinacion: null, compra: null, orden: { estado: 'pendiente_coordinacion', live: false }, ...extra });
+type Cambios = Partial<DatosCompra>;
+const punto = (inicio = enMinutos(1440), fin = enMinutos(1560)) => ({ forma: 'punto' as const, horario: inicio, horario_fin: fin, lugar: 'Plaza 24 de Septiembre' });
+const coordinar = { forma: 'coordinar' as const, horario: null, horario_fin: null, lugar: null };
+const datos = (cambios: Cambios = {}): DatosCompra => ({
+  orden: { estado: 'pago_confirmado', live: false }, pagosActivos: true, monto: 300, compra: compra(), coordinacion: punto(), ...cambios,
+});
 
-// Dos días distintos en La Paz.
-const HORARIOS = ['2027-01-04T22:00:00Z', '2027-01-04T23:00:00Z', '2027-01-05T13:00:00Z'];
-let disponibles: Record<string, unknown>;
+// Sábado 2 de enero en La Paz.
+const ENTREGAS = [{ punto_id: 'p1', inicio: '2027-01-02T14:00:00Z', fin: '2027-01-02T16:00:00Z', lugar: 'Plaza 24 de Septiembre' }];
+let entregas: typeof ENTREGAS;
 
 async function abrir(d: DatosCompra) {
   leer.mockResolvedValue(d);
@@ -63,12 +50,15 @@ const texto = () => document.body.textContent ?? '';
 const boton = (name: string | RegExp) => screen.getByRole('button', { name });
 const sinBoton = (name: string | RegExp) => expect(screen.queryByRole('button', { name })).toBeNull();
 const releer = () => act(async () => { avisar.fn(); });
-const elegirHora = async () => fireEvent.click(await screen.findByRole('radio', { name: '18:00 a 19:00' }));
-const enviadas = () => llamar.mock.calls.filter(([f]) => f !== 'horarios_disponibles');
+const enviadas = () => llamar.mock.calls.filter(([f]) => f !== 'entregas_disponibles' && f !== 'contacto_orden');
+const pedidos = (funcion: string) => llamar.mock.calls.filter(([f]) => f === funcion);
+const respuestaRpc = async (f: string) => ({
+  ok: true, data: f === 'entregas_disponibles' ? { habilitada: true, entregas } : f === 'contacto_orden' ? { telefono: '59171234567' } : {},
+});
 
 beforeEach(() => {
-  disponibles = { configurado: true, paga: 'comprador', retiro_en_persona: false, horarios: HORARIOS };
-  llamar.mockImplementation(async (f: string) => ({ ok: true, data: f === 'horarios_disponibles' ? disponibles : {} }));
+  entregas = ENTREGAS;
+  llamar.mockImplementation(respuestaRpc);
   accion.mockResolvedValue({ ok: true, data: {} });
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
@@ -76,139 +66,91 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
-describe('elegir horario', () => {
-  it('subasta: dirección, día y hora; dice quién paga, confirma una vez y va al QR', async () => {
+const sinElegir = (extra: Cambios = {}) => datos({ coordinacion: null, ...extra });
+const opcion = (name: RegExp) => screen.findByRole('radio', { name });
+
+describe('¿Cómo lo recibís?', () => {
+  it('elige una fecha y la manda una sola vez', async () => {
     await abrir(sinElegir());
-    expect(titulo()).toBe('¿Cuándo te lo mandamos?');
-    await elegirHora();
-    expect(screen.queryByRole('radio', { name: '09:00 a 10:00' })).toBeNull();
-    expect(texto()).toContain('El Yango se lo pagás al repartidor.');
-    expect(screen.queryByRole('radio', { name: 'Lo retiro yo' })).toBeNull();
-    const confirmar = boton('Confirmar y pagar Bs 300');
-    fireEvent.click(confirmar);
-    expect(screen.getByRole('alert').textContent).toBe('Escribí tu dirección.');
-    fireEvent.change(screen.getByLabelText('Tu dirección'), { target: { value: ' Av. Busch 1 ' } });
-    fireEvent.click(confirmar);
-    fireEvent.click(confirmar);
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/mis-ordenes/s1'));
-    expect(enviadas()).toEqual([['elegir_horario', { p_orden_id: 'o1', p_modalidad: 'delivery', p_direccion: 'Av. Busch 1', p_horario: HORARIOS[0] }]]);
+    expect(titulo()).toBe('¿Cómo lo recibís?');
+    const fecha = await opcion(/Sábado 2, de 10:00 a 12:00.*Plaza 24 de Septiembre/);
+    expect(texto()).toContain('Coordiná con Valeria un Yango o pasá a recogerlo. El envío lo arreglan entre ustedes.');
+    expect(pedidos('contacto_orden')).toHaveLength(0);
+    fireEvent.click(boton('Confirmar'));
+    expect(screen.getByRole('alert').textContent).toBe('Elegí cómo recibirlo.');
+    fireEvent.click(fecha);
+    leer.mockResolvedValue(datos());
+    fireEvent.click(boton('Confirmar'));
+    fireEvent.click(boton('Confirmar'));
+    await waitFor(() => expect(titulo()).toContain('Elegiste'));
+    expect(enviadas()).toEqual([['elegir_entrega', { p_orden_id: 'o1', p_forma: 'punto', p_punto_id: 'p1', p_inicio: ENTREGAS[0]!.inicio }]]);
   });
 
-  it('cambiar de día borra la hora elegida', async () => {
+  it('sin puntos solo queda coordinar, ya marcado', async () => {
+    entregas = [];
     await abrir(sinElegir());
-    await elegirHora();
-    fireEvent.click(screen.getByRole('radio', { name: 'Martes 5' }));
-    expect((screen.getByRole('radio', { name: '09:00 a 10:00' }) as HTMLInputElement).checked).toBe(false);
+    expect((await opcion(/No quiero esperar/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    fireEvent.click(boton('Confirmar'));
+    await waitFor(() => expect(enviadas()).toEqual([['elegir_entrega', { p_orden_id: 'o1', p_forma: 'coordinar', p_punto_id: null, p_inicio: null }]]));
   });
 
-  it('retiro en persona solo si se ofrece; sin dirección', async () => {
-    disponibles = { ...disponibles, retiro_en_persona: true, paga: 'vendedor' };
-    await abrir(sinElegir());
-    await elegirHora();
-    expect(texto()).toContain('Envío gratis. El Yango lo paga Valeria.');
-    fireEvent.click(screen.getByRole('radio', { name: 'Lo retiro yo' }));
-    expect(screen.queryByLabelText('Tu dirección')).toBeNull();
-    fireEvent.click(boton('Confirmar y pagar Bs 300'));
-    await waitFor(() => expect(enviadas()).toHaveLength(1));
-    expect(enviadas()[0]![1]).toMatchObject({ p_modalidad: 'pickup', p_direccion: null });
-  });
-
-  it.each([
-    ['un live', { orden: { estado: 'pendiente_coordinacion', live: true }, compra: compra() }],
-    ['una subasta ya pagada', { orden: { estado: 'coordinando', live: false }, compra: compra() }],
-    ['pagos apagados', { pagosActivos: false }],
-  ] as const)('%s: confirma sin otro pago ni comisión', async (_caso, extra) => {
-    await abrir(sinElegir(extra as Cambios));
-    await elegirHora();
-    fireEvent.change(screen.getByLabelText('Tu dirección'), { target: { value: 'Calle 1' } });
-    expect(texto()).not.toMatch(/QR|pagar Bs|Pago pendiente|Comisión/i);
-    if (!('compra' in extra)) expect(texto()).not.toMatch(/guardada/);
-    fireEvent.click(boton('Confirmar horario'));
-    await waitFor(() => expect(enviadas()).toHaveLength(1));
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it('sin horarios cargados lo explica, sin pedir datos', async () => {
-    disponibles = { configurado: false, paga: 'comprador', retiro_en_persona: false, horarios: [] };
-    await abrir(sinElegir());
-    await screen.findByText(/Valeria todavía no cargó sus horarios/);
-    expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('un corte al buscar no se muestra como "sin horarios"', async () => {
+  it('un corte al buscar no ofrece nada y deja reintentar', async () => {
     llamar.mockResolvedValue({ ok: false, codigo: null, mensaje: 'Revisá tu conexión.' });
     await abrir(sinElegir());
     await screen.findByText('Revisá tu conexión.');
-    expect(texto()).not.toMatch(/todavía no cargó|No quedan horarios/);
-    expect(boton('Reintentar')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    llamar.mockImplementation(respuestaRpc);
+    fireEvent.click(boton('Reintentar'));
+    expect(await opcion(/Sábado 2/)).toBeTruthy();
   });
 
-  it('si el horario ya no está, muestra el motivo, vuelve a buscar y no va al QR', async () => {
+  it('si la fecha ya no está, muestra el motivo y vuelve a buscar', async () => {
     await abrir(sinElegir());
-    await elegirHora();
-    fireEvent.change(screen.getByLabelText('Tu dirección'), { target: { value: 'Calle 1' } });
-    llamar.mockImplementation(async (f: string) => f === 'horarios_disponibles'
-      ? { ok: true, data: disponibles }
-      : { ok: false, codigo: 'HORARIO_NO_DISPONIBLE', mensaje: 'Ese horario ya no está disponible. Elegí otro.' });
-    fireEvent.click(boton('Confirmar y pagar Bs 300'));
-    await screen.findByText('Ese horario ya no está disponible. Elegí otro.');
-    await waitFor(() => expect(llamar.mock.calls.filter(([f]) => f === 'horarios_disponibles')).toHaveLength(2));
-    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(await opcion(/Sábado 2/));
+    llamar.mockImplementation(async (f: string) => f === 'elegir_entrega'
+      ? { ok: false, codigo: 'ENTREGA_NO_DISPONIBLE', mensaje: 'Esa entrega ya no está.' } : respuestaRpc(f));
+    fireEvent.click(boton('Confirmar'));
+    await screen.findByText('Esa entrega ya no está.');
+    await waitFor(() => expect(pedidos('entregas_disponibles')).toHaveLength(2));
   });
 });
 
 describe('antes de recibir', () => {
-  it('falta pagar lleva a la orden donde se paga', async () => {
-    await abrir(datos({ compra: null, orden: { estado: 'pago_pendiente', live: false } }));
+  it('falta pagar lleva a la orden donde se paga, sin elegir ni escribir', async () => {
+    await abrir(datos({ compra: null, coordinacion: null, orden: { estado: 'pago_pendiente', live: false } }));
     expect(titulo()).toBe('Falta pagar');
     expect(screen.getByRole('link', { name: 'Pagar Bs 300' }).getAttribute('href')).toBe('/mis-ordenes/s1');
-    sinBoton(/me llegó/);
+    expect(llamar).not.toHaveBeenCalled();
+    sinBoton(/recibí|llegó/);
   });
 
-  it('aprueba el costo que se ve; si cambió lo muestra y vuelve a pedir', async () => {
-    await abrir(datos({ envio: { estado: 'por_aprobar', costo: 18 } }));
-    expect(titulo()).toBe('Tu Yango cuesta Bs 18');
-    expect(boton('Elegir otro horario')).toBeTruthy();
-    llamar.mockResolvedValue({ ok: false, codigo: 'COSTO_DISTINTO', mensaje: 'El costo cambió.' });
-    leer.mockResolvedValue(datos({ envio: { estado: 'por_aprobar', costo: 25 } }));
-    fireEvent.click(boton('Aprobar envío'));
-    await screen.findByText('El precio cambió. Revisalo antes de aprobar.');
-    expect(titulo()).toBe('Tu Yango cuesta Bs 25');
-    expect(screen.getByText('El costo cambió.')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
-    expect(llamar.mock.calls).toEqual([['aprobar_envio', { p_envio_id: 'e1', p_costo: 18 }]]);
-    llamar.mockResolvedValue({ ok: true, data: {} });
-    fireEvent.click(boton('Aprobar envío'));
-    await waitFor(() => expect(llamar).toHaveBeenLastCalledWith('aprobar_envio', { p_envio_id: 'e1', p_costo: 25 }));
+  it('con punto elegido: resumen, WhatsApp y cambiar', async () => {
+    await abrir(datos());
+    expect(titulo()).toMatch(/^Elegiste el /);
+    expect(texto()).toContain('Plaza 24 de Septiembre');
+    expect((await screen.findByRole('link', { name: 'Escribirle por WhatsApp' })).getAttribute('href')).toContain('https://wa.me/59171234567?text=');
+    sinBoton('Ya lo recibí');
+    fireEvent.click(boton('Cambiar'));
+    expect(titulo()).toBe('¿Cómo lo recibís?');
+    fireEvent.click(boton('Dejar como está'));
+    expect(titulo()).toMatch(/^Elegiste el /);
   });
 
-  it('“Elegir otro horario” usa cambiar_horario', async () => {
-    await abrir(datos({ envio: { estado: 'por_aprobar', costo: 18 } }));
-    fireEvent.click(boton('Elegir otro horario'));
-    await elegirHora();
-    fireEvent.click(boton('Confirmar horario nuevo'));
-    await waitFor(() => expect(enviadas()).toEqual([['cambiar_horario', { p_orden_id: 'o1', p_horario: HORARIOS[0] }]]));
+  it('coordinando: "Ya lo recibí" confirma que se le paga a quien vende', async () => {
+    await abrir(datos({ coordinacion: coordinar }));
+    expect(titulo()).toBe('Coordinen por WhatsApp');
+    fireEvent.click(boton('Ya lo recibí'));
+    expect(screen.getByRole('dialog').textContent).toContain('¿Ya tenés el producto?Al confirmar, le pagamos a Valeria.');
+    fireEvent.click(boton('Sí, confirmar'));
+    await waitFor(() => expect(enviadas()).toEqual([['confirmar_recepcion', { p_orden_id: 'o1' }]]));
   });
 
-  it.each([['comprador', true], ['vendedor', false]] as const)('en camino, paga %s', async (paga, lleva) => {
-    await abrir(datos({ envio: { estado: 'pedido', paga, costo: paga === 'comprador' ? 18 : null }, coordinacion: { paga_envio: paga } }));
-    expect(texto().includes('Tené Bs 18 para pagarle al repartidor.')).toBe(lleva);
-    expect(boton('Ya me llegó')).toBeTruthy();
-    sinBoton('Todavía no me llegó');
-    sinBoton(/horario/);
-  });
-
-  it('retiro: la dirección exacta solo cuando la base la entrega', async () => {
-    await abrir(datos({ coordinacion: { modalidad: 'pickup', direccion: null }, direccionRetiro: 'Av. San Martín 455' }));
-    expect(texto()).toContain('Av. San Martín 455');
-  });
-
-  it('envío que no salió: elegir de nuevo', async () => {
-    await abrir(datos({ coordinacion: { confirmado_comprador_en: null, confirmado_vendedor_en: null }, envio: { estado: 'no_salio', falto: 'comprador' } }));
-    expect(titulo()).toBe('El envío no salió');
-    fireEvent.click(boton('Elegir otro horario'));
-    await elegirHora();
-    expect(boton('Confirmar horario')).toBeTruthy();
+  it('pasada la franja se puede avisar que no llegó', async () => {
+    await abrir(datos({ coordinacion: punto(enMinutos(-180), enMinutos(-60)) }));
+    expect(boton('Ya lo recibí')).toBeTruthy();
+    fireEvent.click(boton('Todavía no me llegó'));
+    await waitFor(() => expect(enviadas()).toEqual([['informar_no_llego', { p_orden_id: 'o1' }]]));
   });
 });
 

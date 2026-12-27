@@ -47,6 +47,7 @@ describe('/mis-ordenes/[id]', () => {
     await pagina();
     expect(screen.getByText('pago de ord-1')).toBeTruthy();
     expect(screen.getByText('Pago pendiente')).toBeTruthy();
-    expect(enlace()).toBe('/ordenes/sub-1');
+    expect(screen.getByText('Después de pagar elegís cómo recibirlo.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ver mi entrega' })).toBeNull();
   });
 });

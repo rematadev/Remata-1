@@ -7,14 +7,14 @@ import { useAlDia } from './usar-al-dia';
 
 const TERMINADOS = ['liberado', 'devuelto', 'cancelada', 'cerrada'];
 
-export function useVenta(ordenId: string, usuarioId: string) {
-	const leer = useCallback(() => leerVenta(ordenId, usuarioId), [ordenId, usuarioId]);
+export function useVenta(ordenId: string) {
+	const leer = useCallback(() => leerVenta(ordenId), [ordenId]);
 	const { datos: venta, ...resto } = useAlDia({
 		leer,
 		paso: pasoVendedor,
 		terminados: TERMINADOS,
 		cambios: [
-			...['envios', 'entregas', 'reclamos', 'cobros'].map((tabla) => ({ tabla, filtro: `orden_id=eq.${ordenId}` })),
+			...['entregas', 'reclamos', 'cobros'].map((tabla) => ({ tabla, filtro: `orden_id=eq.${ordenId}` })),
 			{ tabla: 'ordenes', filtro: `id=eq.${ordenId}` },
 		],
 	});

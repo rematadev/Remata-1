@@ -53,9 +53,8 @@ describe('pago de la orden de una subasta', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simular el pago (prueba)' }));
     await screen.findByRole('heading', { name: '¡Es tuyo!' });
     expect(screen.getByText(/Tus Bs 350 quedan retenidos/)).toBeTruthy();
-    // La entrega ya se acordó antes de pagar.
-    expect(screen.getByText('Recibí el producto')).toBeTruthy();
-    expect(screen.queryByText('Elegí cómo recibirlo')).toBeNull();
+    // La entrega se elige después de pagar.
+    expect(screen.getByText('Elegí cómo recibirlo')).toBeTruthy();
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 

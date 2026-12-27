@@ -46,7 +46,8 @@ function Tarjeta({ ordenId, estado, compra, pagos, sincronizar, conRecepcion }: 
   ordenId: string; estado: EstadoOrden; compra: Compra; pagos: ProveedorPagos; sincronizar: boolean; conRecepcion?: boolean;
 }) {
   const router = useRouter();
-  const porPagar = estado === 'pago_pendiente';
+  // En una subasta se paga antes de coordinar la entrega.
+  const porPagar = estado === 'pendiente_coordinacion' || estado === 'coordinando' || estado === 'pago_pendiente';
   // La hora es la del servidor: un celular mal puesto no puede dar por vencido un QR.
   const [reloj] = useState(() => crearReloj());
   useEffect(() => {

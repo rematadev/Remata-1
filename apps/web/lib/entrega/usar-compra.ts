@@ -14,7 +14,7 @@ export function useCompra(ordenId: string, usuarioId: string) {
 		paso: pasoComprador,
 		terminados: TERMINADOS,
 		cambios: [
-			...['envios', 'entregas', 'reclamos', 'reclamo_agregados', 'resoluciones'].map((tabla) => ({ tabla, filtro: `orden_id=eq.${ordenId}` })),
+			...['entregas', 'reclamos', 'reclamo_agregados', 'resoluciones'].map((tabla) => ({ tabla, filtro: `orden_id=eq.${ordenId}` })),
 			{ tabla: 'ordenes', filtro: `id=eq.${ordenId}` },
 			{ tabla: 'pagos', filtro: `comprador_id=eq.${usuarioId}` },
 		],

@@ -104,7 +104,7 @@ describe('pagar con QR en un live', () => {
     const pagado = await hoja('¡Es tuyo!');
     expect(pagado.textContent).toContain('Pago recibido');
     expect(pagado.textContent).toContain('Tus Bs 650 quedan retenidos.');
-    expect(within(pagado).getByRole('link', { name: 'Elegir el horario' }).getAttribute('href')).toBe('/mis-ordenes?tab=ganadas');
+    expect(within(pagado).getByRole('link', { name: 'Elegir cómo recibirlo' }).getAttribute('href')).toBe('/mis-ordenes?tab=ganadas');
   });
 
   it('con otro proveedor no existe el botón de prueba', async () => {

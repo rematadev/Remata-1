@@ -1,3 +1,4 @@
+import type { PuntoEntrega } from '@/lib/envios/config';
 import type { ProveedorPagos } from '@/lib/pagos/types';
 import type { EstadoLive, EstadoLiveProducto, EstadoReservaLive } from '@/lib/supabase/types';
 
@@ -17,7 +18,8 @@ export type ProductoLive = {
   venceEn: string | null;
   compradorNombre: string | null;
   pujaMasAlta: number | null;
-  envioGratis?: boolean;
+  /** Puntos de entrega de quien vende; falta si no se pudieron leer. */
+  entregas?: PuntoEntrega[];
   /** Disponible en el live, pero el producto ya no se puede reservar. */
   noDisponible?: boolean;
   /** Cierre de su subasta activa: desde ese momento tampoco se puede reservar. */

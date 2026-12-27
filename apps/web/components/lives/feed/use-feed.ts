@@ -139,7 +139,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
         resuelta = true;
         if (r.estado === 'pagada') {
           const quien = conQrRef.current ? 'Recibimos' : `${r.vendedorNombre.split(' ')[0]} confirmó`;
-          setAviso(`${quien} tu pago de ${formatPrecio(r.precio, r.moneda)}. Elegí el horario de entrega en Mis pujas.`, 'compras');
+          setAviso(`${quien} tu pago de ${formatPrecio(r.precio, r.moneda)}. Elegí cómo recibirlo en Mis pujas.`, 'compras');
         } else if (r.estado === 'vencida') {
           setAviso(`Se venció tu plazo para pagar ${r.titulo}.`, { productosDe: r.liveId });
         } else if (r.estado === 'liberada') {

@@ -105,22 +105,31 @@ describe("SubastaDetailView seller", () => {
 	});
 });
 
-describe("SubastaDetailView envío gratis", () => {
+describe("SubastaDetailView entregas", () => {
 	const ver = (cambios: Partial<SubastaDetalle>) =>
 		render(<SubastaDetailView subasta={{ ...detalle(null), ...cambios }} pujasIniciales={[]} userId={null} />);
+	const entregas = [{ dia: 6, desde: 10, hasta: 12, lugar: 'Plaza 24 de Septiembre' }, { dia: 1, desde: 9, hasta: 11, lugar: 'Mercado Los Pozos' }];
 
-	it("lo muestra en una subasta activa", () => {
-		ver({ envioGratis: true });
-		expect(screen.getByText("Envío gratis")).toBeTruthy();
+	it("lista cada punto antes de comprar", () => {
+		ver({ entregas });
+		const seccion = screen.getByRole("region", { name: "Entregas" });
+		expect(seccion.textContent).toContain("Sábado, de 10:00 a 12:00");
+		expect(seccion.textContent).toContain("Mercado Los Pozos");
+		expect(seccion.textContent).toContain("¿No querés esperar? Después de pagar coordinan un Yango o que pases a recogerlo.");
 	});
 
-	it("no lo muestra si quien vende no lo ofrece", () => {
+	it("sin puntos dice que coordinan por WhatsApp", () => {
+		ver({ entregas: [] });
+		expect(screen.getByRole("region", { name: "Entregas" }).textContent).toContain("Coordinan la entrega por WhatsApp");
+	});
+
+	it("si no se pudo leer no muestra la sección", () => {
 		ver({});
-		expect(screen.queryByText("Envío gratis")).toBeNull();
+		expect(screen.queryByRole("region", { name: "Entregas" })).toBeNull();
 	});
 
-	it.each(["finalizada", "cancelada"] as const)("no lo muestra en una subasta %s", (estado) => {
-		ver({ estado, envioGratis: true });
-		expect(screen.queryByText("Envío gratis")).toBeNull();
+	it.each(["finalizada", "cancelada"] as const)("no la muestra en una subasta %s", (estado) => {
+		ver({ estado, entregas });
+		expect(screen.queryByRole("region", { name: "Entregas" })).toBeNull();
 	});
 });

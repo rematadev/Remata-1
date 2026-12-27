@@ -18,7 +18,7 @@ const PASOS = [
     icono: '📦',
     titulo: 'Recibí con garantía',
     descripcion:
-      'Elegís día y hora, y quien vende te lo manda por Yango. Tu plata queda protegida hasta que confirmés que recibiste el producto.',
+      'Elegís uno de los días y lugares de quien vende, o coordinan un Yango por WhatsApp. Tu plata queda protegida hasta que confirmés que recibiste el producto.',
   },
 ] as const;
 

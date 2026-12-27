@@ -286,7 +286,7 @@ set local role authenticated;
 select pg_temp.como(4801);
 select is(pg_temp.qr_orden('x','o4834')->>'codigo','ORDEN_NO_ENCONTRADA','solo quien compra');
 select pg_temp.como(4802);
-select is(pg_temp.qr_orden('x','o4836')->>'codigo','ORDEN_NO_PAGABLE','sin coordinar no se paga');
+select is(pg_temp.qr_orden('s','o4836')->>'estado','pendiente','se paga sin haber elegido la entrega');
 select is(pg_temp.qr_orden('n','o4834')->>'estado','pendiente','crea el QR de la orden');
 select is(pg_temp.qr_orden('x','o4834')->>'pago_id', pg_temp.r('n')::text, 'idempotente');
 select pg_temp.vencer('n');

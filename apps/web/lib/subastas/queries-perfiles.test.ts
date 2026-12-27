@@ -201,33 +201,34 @@ describe('lecturas de perfiles de otros usuarios', () => {
   });
 });
 
-describe('envío gratis en las lecturas', () => {
-  const conRpc = (rpc: () => Promise<unknown>, filas = tablas) => {
-    const { cliente } = crearClienteFalso(filas);
-    createClientMock.mockResolvedValue({ ...cliente, rpc: vi.fn(rpc) });
+describe('entregas en el detalle', () => {
+  const conPuntos = (puntos: Fila[]) => {
+    const { cliente } = crearClienteFalso({ ...tablas, puntos_entrega: puntos });
+    createClientMock.mockResolvedValue(cliente);
+    return cliente;
   };
 
-  it('marca el feed y el detalle del vendedor que lo ofrece', async () => {
-    conRpc(async () => ({ data: ['vend-1'], error: null }));
-
-    expect((await getSubastasActivas())[0]?.envioGratis).toBe(true);
-    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(true);
+  it('trae los puntos de quien vende', async () => {
+    conPuntos([{ vendedor_id: 'vend-1', dia: 6, desde: 10, hasta: 12, lugar: 'Plaza central' }]);
+    expect((await getSubastaById('sub-1'))?.entregas).toEqual([{ dia: 6, desde: 10, hasta: 12, lugar: 'Plaza central' }]);
   });
 
-  it('no consulta por una subasta finalizada', async () => {
-    const rpc = vi.fn(async () => ({ data: ['vend-1'], error: null }));
-    conRpc(rpc, { ...tablas, subastas: [{ ...subasta, estado: 'finalizada' }] });
-
-    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
+  it('sin puntos devuelve la lista vacía', async () => {
+    conPuntos([]);
+    expect((await getSubastaById('sub-1'))?.entregas).toEqual([]);
   });
 
-  it('si la lectura falla, el feed y el detalle abren igual', async () => {
+  it('si la lectura falla, el detalle abre igual', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    conRpc(async () => { throw new Error('red'); });
-
-    expect((await getSubastasActivas()).map((s) => [s.id, s.envioGratis])).toEqual([['sub-1', false]]);
-    expect((await getSubastaById('sub-1'))?.envioGratis).toBe(false);
+    const cliente = conPuntos([]);
+    const from = cliente.from.bind(cliente);
+    createClientMock.mockResolvedValue({ ...cliente, from: (t: string) => {
+      if (t === 'puntos_entrega') throw new Error('red');
+      return from(t);
+    } });
+    const detalle = await getSubastaById('sub-1');
+    expect(detalle?.id).toBe('sub-1');
+    expect(detalle?.entregas).toBeUndefined();
     vi.restoreAllMocks();
   });
 });

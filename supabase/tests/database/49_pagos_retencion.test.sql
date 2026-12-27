@@ -93,9 +93,12 @@ begin
   for v_comando in select command from cron.job loop execute v_comando; end loop;
   return (select count(*) from public.cobros where estado in ('por_pagar', 'pagado')) - v_antes;
 end $$;
+-- Punto elegido, con media hora de franja; sin ambos, una propuesta vieja a medio confirmar.
 create function pg_temp.coordinar(k int, horario timestamptz, ambos boolean default true) returns void language sql security definer as $$
-  insert into public.coordinacion_entrega(orden_id, modalidad, horario, propuesto_por, confirmado_comprador_en, confirmado_vendedor_en)
-  values (pg_temp.o(k), 'pickup', horario, pg_temp.uid(4902), now(), case when ambos then now() end)
+  insert into public.coordinacion_entrega(orden_id, forma, horario, horario_fin, lugar, propuesto_por,
+    confirmado_comprador_en, confirmado_vendedor_en)
+  values (pg_temp.o(k), case when ambos then 'punto' end, horario, case when ambos then horario + interval '30 minutes' end,
+    case when ambos then 'Plaza principal' end, pg_temp.uid(4902), now(), case when ambos then now() end)
 $$;
 create function pg_temp.suspender(n int, si boolean default true) returns void language plpgsql security definer as $$
 begin
@@ -288,12 +291,13 @@ select is(pg_temp.reclamar(8, 'no_llego'), 'TODAVIA_NO', 'sin horario acordado')
 select pg_temp.coordinar(8, now() + interval '1 hour');
 select is(pg_temp.reclamar(8, 'no_llego'), 'TODAVIA_NO', 'el horario no pasó');
 reset role;
-update public.coordinacion_entrega set horario = now() - interval '1 hour' where orden_id = pg_temp.o(8);
+update public.coordinacion_entrega set horario = now() - interval '1 hour', horario_fin = now() - interval '30 minutes'
+ where orden_id = pg_temp.o(8);
 set local role authenticated;
 select is(pg_temp.reclamar(8, 'roto', '{}'), 'SIN_ENTREGA', 'antes de la entrega solo no_llego');
 select is(pg_temp.nueva(9), 'pagado', 'orden 9');
 select pg_temp.coordinar(9, now() - interval '1 hour', false);
-select is(pg_temp.reclamar(9, 'no_llego'), 'TODAVIA_NO', 'horario sin confirmar por las dos partes');
+select is(pg_temp.reclamar(9, 'no_llego'), 'TODAVIA_NO', 'una propuesta a medio confirmar no es un punto elegido');
 select is(pg_temp.reclamar(8, 'no_llego'), 'true', 'no me llegó, sin fotos');
 select pg_temp.como(4901);
 select lives_ok('select pg_temp.subir(4901,8,80)', 'sube para su versión');
@@ -505,23 +509,25 @@ select is(pg_temp.reclamar(70, 'no_llego'), 'true', 'sin horario, a los 3 días 
 select is(pg_temp.est(70), 'frenado:coordinando:pagado', 'y queda frenado');
 select is(pg_temp.resolver(70, 'devolver_comprador'), 'true', 'Remata devuelve');
 select is(pg_temp.est(70), 'devuelto:cancelada:a_devolver', 'devuelta');
-select pg_temp.antiguar(71, interval '6 days 23 hours');
-select is(pg_temp.caso(71), null, 'antes de 7 días Remata no ve la venta trabada');
+select pg_temp.antiguar(71, interval '13 days 23 hours');
+select is(pg_temp.caso(71), null, 'antes de 14 días Remata no ve la venta trabada');
 select is(pg_temp.resolver(71, 'devolver_comprador'), 'SIN_CASO', 'ni la resuelve');
-select pg_temp.antiguar(71, interval '7 days');
-select is(pg_temp.caso(71), 'sin_movimiento', 'a los 7 días la ve');
+select pg_temp.antiguar(71, interval '14 days');
+select is(pg_temp.caso(71), 'sin_movimiento', 'a los 14 días la ve');
 select is(pg_temp.resolver(71, 'pagar_vendedor'), 'true', 'y la resuelve');
 select is(pg_temp.est(71), 'por_pagar:completada:pagado', 'para quien vende');
 select pg_temp.antiguar(k, interval '8 days') from generate_series(73, 74) k;
 select pg_temp.coordinar(73, clock_timestamp() + interval '2 days');
-select is(pg_temp.caso(73), null, 'con un horario acordado por venir no está trabada');
+select is(pg_temp.caso(73), null, 'a los 8 días todavía no está trabada');
 select is(pg_temp.resolver(73, 'devolver_comprador'), 'SIN_CASO', 'ni se resuelve');
 select pg_temp.antiguar(73, interval '6 days 23 hours');
 select is(pg_temp.reclamar(73, 'no_llego'), 'TODAVIA_NO', 'antes de 7 días ni se reclama');
 select pg_temp.antiguar(73, interval '7 days');
 select is(pg_temp.reclamar(73, 'no_llego'), 'true', 'a los 7 días sí, aunque haya horario por venir');
 select pg_temp.coordinar(74, clock_timestamp() - interval '2 days');
-select is(pg_temp.caso(74), 'sin_movimiento', 'pasó el horario y nadie hizo nada');
+select is(pg_temp.caso(74), null, 'que haya pasado el horario no alcanza');
+select pg_temp.antiguar(74, interval '14 days');
+select is(pg_temp.caso(74), 'sin_movimiento', 'a los 14 días nadie hizo nada');
 select is(pg_temp.entregar(74), 'entregado', 'todavía se puede registrar la entrega');
 select is(pg_temp.caso(74), null, 'y deja de estar trabada');
 set local role authenticated;

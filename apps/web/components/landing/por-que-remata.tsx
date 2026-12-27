@@ -18,9 +18,9 @@ const DIFERENCIADORES: Diferenciador[] = [
   },
   {
     icono: Truck,
-    titulo: 'Entrega con horario',
+    titulo: 'Entrega entre ustedes',
     descripcion:
-      'Elegís el día y la hora, y te llega por Yango. O lo retirás en persona, si quien vende lo ofrece.',
+      'Elegís uno de los días y lugares de quien vende, o coordinan un Yango o que pases a recogerlo por WhatsApp.',
     vs: 'Marketplace: "nos vemos en el Cristo"',
   },
   {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { puntoTexto, SIN_PUNTOS } from '@/lib/envios/config';
 import Image from 'next/image';
 import Link from 'next/link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -78,10 +79,23 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
       <header className={styles.intro}>
         <h1>{producto.titulo}</h1>
         <p className={styles.condition}>{CONDICION_LABELS[producto.condicion]}</p>
-        {initial.envioGratis && (estado === 'programada' || estado === 'activa') && (
-          <p className="mt-2 w-fit rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-medium text-emerald-700">Envío gratis</p>
-        )}
       </header>
+
+      {initial.entregas && (estado === 'programada' || estado === 'activa') && (
+        <section className="my-3 flex min-w-0 flex-col gap-1 break-words rounded-2xl border border-remata-line bg-white p-4 text-sm" aria-labelledby="entregas">
+          <h2 id="entregas" className="text-base font-bold">Entregas</h2>
+          {initial.entregas.length ? (
+            <>
+              <ul className="flex flex-col gap-2">
+                {initial.entregas.map((p) => (
+                  <li key={puntoTexto(p) + p.lugar}><b className="block">{puntoTexto(p)}</b>{p.lugar}</li>
+                ))}
+              </ul>
+              <p className="text-remata-secondary">¿No querés esperar? Después de pagar coordinan un Yango o que pases a recogerlo.</p>
+            </>
+          ) : <p>{SIN_PUNTOS}</p>}
+        </section>
+      )}
 
       <section className={styles.decision} aria-label="La subasta">
         <h2>La subasta</h2>

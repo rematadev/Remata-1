@@ -2,12 +2,11 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { secundario, titulo as claseTitulo } from '@/components/cobros/comun';
 
 export const caja = 'flex flex-col gap-3 rounded-2xl border border-remata-line bg-white p-4';
 export const texto = 'text-sm text-remata-secondary';
-export const etiqueta = 'self-start rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800';
 export const aviso = 'rounded-2xl border border-remata-line bg-white p-4 text-sm';
 
 export function Encabezado({ h1, children }: { h1: string; children?: ReactNode }) {
@@ -53,35 +52,6 @@ export function Producto({ titulo, foto, detalle, precio }: { titulo: string; fo
 			</div>
 			<div className="min-w-0 flex-1 break-words"><Dato principal={titulo} detalle={detalle} /></div>
 			<p className="shrink-0 whitespace-nowrap font-bold text-remata-accent">{precio}</p>
-		</div>
-	);
-}
-
-export function Direccion({ direccion, detalle }: { direccion: string; detalle: string }) {
-	const texto = useRef<HTMLParagraphElement>(null);
-	const [aviso, setAviso] = useState('');
-
-	async function copiar() {
-		let copiada = false;
-		try {
-			await navigator.clipboard.writeText(direccion);
-			copiada = true;
-		} catch {
-			// Sin portapapeles: se selecciona el texto y se prueba la copia vieja.
-			if (texto.current) window.getSelection()?.selectAllChildren(texto.current);
-			copiada = document.execCommand?.('copy') === true;
-		}
-		setAviso(copiada ? 'Dirección copiada.' : 'No pudimos copiar. Mantené apretada la dirección para copiarla.');
-	}
-
-	return (
-		<div className={caja}>
-			<div className="min-w-0 break-words">
-				<p ref={texto} className="select-all font-bold">{direccion}</p>
-				<p className="text-sm text-remata-secondary">{detalle}</p>
-			</div>
-			<button type="button" className={secundario} onClick={() => void copiar()}>Copiar dirección</button>
-			<p role="status" className="text-sm font-semibold empty:hidden">{aviso}</p>
 		</div>
 	);
 }

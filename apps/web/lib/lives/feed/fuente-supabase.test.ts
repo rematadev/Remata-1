@@ -261,18 +261,21 @@ describe('fuente Supabase', () => {
   });
 });
 
-describe('envío gratis en los lives', () => {
-  it('marca los productos del vendedor que lo ofrece', async () => {
-    const { cliente } = clienteFalso(FILAS, ['v1']);
-    expect((await fuenteDe(cliente).obtener('l1'))?.productos[0]?.envioGratis).toBe(true);
-    expect(cliente.rpc).toHaveBeenCalledWith('vendedores_envio_gratis', { p_vendedores: ['v1'] });
+describe('entregas en los lives', () => {
+  it('cada producto lleva los puntos de quien vende', async () => {
+    const { cliente } = clienteFalso({ ...FILAS, puntos_entrega: [{ vendedor_id: 'v1', dia: 6, desde: 10, hasta: 12, lugar: 'Plaza central' }] });
+    expect((await fuenteDe(cliente).obtener('l1'))?.productos[0]?.entregas).toEqual([{ dia: 6, desde: 10, hasta: 12, lugar: 'Plaza central' }]);
   });
 
   it('si la lectura falla, el live abre igual', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { cliente } = clienteFalso(FILAS);
-    cliente.rpc.mockRejectedValue(new Error('red'));
-    expect((await fuenteDe(cliente).listar()).map((l) => [l.id, l.productos[0]?.envioGratis])).toEqual([['l1', false]]);
+    const from = cliente.from;
+    cliente.from = vi.fn((t: string) => {
+      if (t === 'puntos_entrega') throw new Error('red');
+      return from(t);
+    }) as typeof from;
+    expect((await fuenteDe(cliente).listar()).map((l) => [l.id, l.productos[0]?.entregas])).toEqual([['l1', undefined]]);
     vi.restoreAllMocks();
   });
 });

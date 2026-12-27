@@ -2,22 +2,21 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { principal, secundario, titulo as claseTitulo } from '@/components/cobros/comun';
 import { FotoPrivada } from '@/components/evidencia/foto-privada';
 import { Confirmar } from '@/components/recepcion/confirmar';
 import { Formulario } from '@/components/recepcion/formulario';
 import { bs, centavos } from '@/lib/cobros/mis-cobros';
-import { diaLaPaz, franjaTexto, horaLaPaz, momentoTexto, semanaLaPaz } from '@/lib/entrega/horario-texto';
+import { diaLaPaz, franjaTexto, momentoTexto } from '@/lib/entrega/horario-texto';
 import type { DatosCompra, PasoComprador } from '@/lib/entrega/paso-comprador';
 import { useEnviar, type Enviar } from '@/lib/entrega/usar-al-dia';
 import { useCompra } from '@/lib/entrega/usar-compra';
 import { antesDe, cuando } from '@/lib/recepcion/tiempo';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
-import { CambiarHorario } from './cambiar-horario';
-import { ElegirHorario } from './elegir-horario';
-import { aviso, caja, Dato, Encabezado, etiqueta, Marco, Pasos, Producto, texto } from './piezas';
+import { ElegirEntrega, textoCoordinar } from './elegir-horario';
+import { aviso, caja, Dato, Encabezado, Marco, Pasos, Producto, texto } from './piezas';
+import { WhatsApp } from './whatsapp';
 
 type Props = {
 	ordenId: string;
@@ -38,74 +37,26 @@ type VistaPaso = Props & {
 
 const enlaceTexto = 'min-h-11 self-start text-sm font-semibold underline underline-offset-4 disabled:opacity-60';
 
-function AprobarCosto({ envioId, costo, horario, ordenId, puedeCambiar, ocupado, enviar }: {
-	envioId: string; costo: number; horario: string; ordenId: string; puedeCambiar: boolean; ocupado: boolean; enviar: Enviar;
-}) {
-	const [visto] = useState(costo);
-	const precio = bs(centavos(costo));
-	return (
-		<>
-			<p role="status" className="text-sm font-semibold empty:hidden">{costo !== visto && 'El precio cambió. Revisalo antes de aprobar.'}</p>
-			<div className={caja}>
-				<Dato principal={franjaTexto(horario)} detalle="Se lo pagás al repartidor cuando te entrega el paquete." />
-				<p className="text-3xl font-bold text-remata-accent">{precio}</p>
-			</div>
-			<button type="button" className={principal} disabled={ocupado}
-				onClick={() => void enviar('aprobar_envio', { p_envio_id: envioId, p_costo: costo })}>Aprobar envío</button>
-			{puedeCambiar && (
-				<>
-					<CambiarHorario ordenId={ordenId} actual={horario} etiqueta="Elegir otro horario" ocupado={ocupado}
-						onElegir={(p_horario) => enviar('cambiar_horario', { p_orden_id: ordenId, p_horario })} />
-					<p className={texto}>Si elegís otro horario, ese día el precio puede ser distinto.</p>
-				</>
-			)}
-		</>
-	);
-}
-
-function NoSalio({ children }: { children: ReactNode }) {
-	const [eligiendo, setEligiendo] = useState(false);
-	return eligiendo ? children : <button type="button" className={principal} onClick={() => setEligiendo(true)}>Elegir otro horario</button>;
-}
-
 function Paso(props: VistaPaso) {
 	const { datos, paso, ahora, ordenId, subastaId, titulo, foto, ocupado, enviar, abrir } = props;
-	const router = useRouter();
+	const [cambiando, setCambiando] = useState(false);
 	const quien = props.vendedor.split(' ')[0];
-	const { coordinacion: c, envio, compra } = datos;
+	const { coordinacion: c, compra } = datos;
 	const precio = compra ? formatPrecioCentavos(compra.pago.monto, compra.pago.moneda) : bs(centavos(datos.monto));
 	const producto = <Producto titulo={titulo} foto={foto} detalle={`Vende ${props.vendedor}`} precio={precio} />;
-	const paga = envio?.paga ?? c?.paga_envio;
-	const retiro = c?.modalidad === 'pickup';
 	const guardada = paso.guardada ? 'Tu plata queda guardada hasta que lo recibas.' : null;
 
-	const cambiar = (nombre = 'Cambiar horario') => paso.puedeCambiar && c && (
-		<CambiarHorario ordenId={ordenId} actual={c.horario} etiqueta={nombre} ocupado={ocupado}
-			onElegir={(p_horario) => enviar('cambiar_horario', { p_orden_id: ordenId, p_horario })} />
-	);
-	const elegir = () => (
-		<ElegirHorario ordenId={ordenId} vendedor={quien} direccionPrevia={c?.direccion ?? ''} ocupado={ocupado} enviar={enviar}
-			cobrar={datos.pagosActivos && !datos.orden.live && !compra && subastaId ? precio : null}
-			onElegido={() => {
-				if (datos.pagosActivos && !datos.orden.live && !compra && subastaId) router.push(`/mis-ordenes/${subastaId}` as Route);
-			}} />
-	);
-	const confirmar = (abre: string, clase: string) => paso.puedeConfirmar && (
-		<Confirmar titulo={titulo} vendedor={quien} abre={abre} clase={clase} ocupado={ocupado}
+	const confirmar = (abre: string, clase: string, sinEntrega?: boolean) => paso.puedeConfirmar && (
+		<Confirmar titulo={titulo} vendedor={quien} abre={abre} clase={clase} ocupado={ocupado} sinEntrega={sinEntrega}
 			onConfirmar={() => enviar('confirmar_recepcion', { p_orden_id: ordenId })} />
 	);
 	const noLlego = (nombre: string) => paso.puedeNoLlego && (
 		<button type="button" className={secundario} disabled={ocupado}
 			onClick={() => void enviar('informar_no_llego', { p_orden_id: ordenId })}>{nombre}</button>
 	);
-	const respuestas = <>{confirmar('Ya me llegó', secundario)}{noLlego('Todavía no me llegó')}</>;
-	const lugar = () => c && (
-		<div className={caja}>
-			<Dato principal={franjaTexto(c.horario)} detalle={retiro ? 'Horario para retirarlo' : 'Tiene que haber alguien para recibirlo.'} />
-			{retiro
-				? <p className="text-sm">{datos.direccionRetiro ?? (guardada || datos.orden.live ? 'Retiro en persona' : 'La dirección exacta se ve después de pagar.')}</p>
-				: c.direccion && <Dato principal={c.direccion} detalle="Tu dirección" />}
-		</div>
+	const respuestas = <>{confirmar('Ya lo recibí', secundario, true)}{noLlego('Todavía no me llegó')}</>;
+	const elegir = () => (
+		<ElegirEntrega ordenId={ordenId} vendedor={quien} ocupado={ocupado} enviar={enviar} onElegido={() => setCambiando(false)} />
 	);
 	const mitad = (h1: string, detalle: ReactNode, despues?: ReactNode) => (
 		<><Encabezado h1={h1}>{detalle}</Encabezado>{producto}{despues}</>
@@ -118,72 +69,31 @@ function Paso(props: VistaPaso) {
 	const enCurso = (contenido: ReactNode) => <>{contenido}{calificarSinPagos}</>;
 
 	switch (paso.tipo) {
-		case 'elegir':
-			return enCurso(mitad('¿Cuándo te lo mandamos?', guardada, <>{elegir()}{respuestas}</>));
 		case 'falta_pagar':
-			return enCurso(mitad('Falta pagar', c && `Si no pagás hasta las ${horaLaPaz(Date.parse(c.horario) - 3_600_000)} del ${diaLaPaz(c.horario)}, el horario se libera.`, (
+			return mitad('Falta pagar', 'Después de pagar elegís cómo recibirlo.',
+				subastaId && <Link href={`/mis-ordenes/${subastaId}` as Route} className={principal}>Pagar {precio}</Link>);
+		case 'elegir':
+			return enCurso(mitad('¿Cómo lo recibís?', guardada, <>{elegir()}{respuestas}</>));
+		case 'elegido': {
+			if (cambiando) {
+				return enCurso(mitad('¿Cómo lo recibís?', guardada, (
+					<>
+						{elegir()}
+						<button type="button" className={secundario} onClick={() => setCambiando(false)}>Dejar como está</button>
+					</>
+				)));
+			}
+			const punto = c!.forma === 'punto';
+			return enCurso(mitad(punto ? `Elegiste el ${diaLaPaz(c!.horario!)}` : 'Coordinen por WhatsApp', guardada, (
 				<>
-					{lugar()}
-					{subastaId && <Link href={`/mis-ordenes/${subastaId}` as Route} className={principal}>Pagar {precio}</Link>}
-					{cambiar()}
-				</>
-			)));
-		case 'agendada': {
-			const horario = Date.parse(c!.horario);
-			return enCurso(mitad(`Listo, ${retiro ? 'lo retirás' : 'llega'} el ${diaLaPaz(c!.horario)}`, guardada, (
-				<>
-					{lugar()}
-					{!retiro && paga === 'vendedor' && <p className={aviso}><b>Envío gratis.</b> El Yango lo paga {quien}.</p>}
-					{!retiro && paga === 'comprador' && ahora < horario - 3_600_000 && (
-						<p className={aviso}>El {semanaLaPaz(horario)}, antes de las {horaLaPaz(horario)}, te llega un SMS con el costo del Yango para que lo apruebes.</p>
-					)}
-					{cambiar()}
+					{punto
+						? <div className={caja}><Dato principal={franjaTexto(c!.horario!, c!.horario_fin!)} detalle={c!.lugar!} /></div>
+						: <p className={aviso}>{textoCoordinar(quien)}</p>}
+					<WhatsApp ordenId={ordenId} nombre={quien} producto={titulo} />
+					<button type="button" className={secundario} disabled={ocupado} onClick={() => setCambiando(true)}>Cambiar</button>
 					{respuestas}
 				</>
 			)));
-		}
-		case 'esperando_costo':
-			return enCurso(mitad('En un rato sale tu envío', 'Te llega un SMS con el costo del Yango para que lo apruebes.',
-				<>{lugar()}{cambiar('No puedo, cambiar horario')}{respuestas}</>));
-		case 'aprobar_costo':
-			return enCurso(mitad(`Tu Yango cuesta ${bs(centavos(envio!.costo!))}`, `Es el precio de este momento. Tenés hasta las ${horaLaPaz(c!.horario)} para aprobarlo.`, (
-				<>
-					<AprobarCosto key={envio!.id} envioId={envio!.id} costo={envio!.costo!} horario={c!.horario} ordenId={ordenId}
-						puedeCambiar={paso.puedeCambiar} ocupado={ocupado} enviar={enviar} />
-					{respuestas}
-				</>
-			)));
-		case 'esperar_salida':
-			return enCurso(mitad('Esperá a que salga tu envío',
-				paga === 'comprador' && envio!.costo !== null
-					? `Aprobaste ${bs(centavos(envio!.costo))}. Cuando ${quien} pida el Yango, lo vas a ver acá.`
-					: `Envío gratis. Cuando ${quien} pida el Yango, lo vas a ver acá.`,
-				<>{lugar()}{cambiar()}{respuestas}</>));
-		case 'en_camino':
-			return enCurso(
-				<>
-					<p className={etiqueta}>En camino</p>
-					<Encabezado h1="Tu compra está en camino">
-						{paga === 'comprador' && envio?.costo != null ? `Tené ${bs(centavos(envio.costo))} para pagarle al repartidor.` : 'El envío lo paga quien vende.'}
-					</Encabezado>
-					{producto}
-					{lugar()}
-					{respuestas}
-				</>,
-			);
-		case 'retirar':
-			return enCurso(mitad('Pasá a retirarlo', guardada, <>{lugar()}{respuestas}</>));
-		case 'plazo_pasado':
-			return enCurso(mitad('Se pasó la hora del envío', 'En unos minutos vas a ver cómo sigue.', respuestas));
-		case 'no_salio': {
-			const motivo = paso.falto === 'vendedor'
-				? (paso.viaje === 'fallido' ? `${quien} avisó que no pudo entregarlo.` : `${quien} no llegó a pedir el envío a tiempo.`)
-				: paso.falto === 'comprador'
-					? (paso.viaje === 'fallido' ? `${quien} avisó que no había nadie para recibirlo. El próximo viaje lo pagás vos.` : 'No llegamos a tener tu aprobación.')
-					: 'No se completó a tiempo.';
-			return enCurso(mitad(paso.viaje === 'fallido' ? 'No se pudo entregar' : 'El envío no salió',
-				`${motivo} ${paso.guardada ? 'Tu compra sigue guardada.' : 'Tu compra sigue en pie.'}`,
-				<><NoSalio>{elegir()}</NoSalio>{respuestas}</>));
 		}
 		case 'te_llego': {
 			const entrega = compra!.entrega!;
@@ -277,7 +187,7 @@ export function EntregaComprador(props: Props) {
 			{datos && paso && (vista === 'orden' ? (
 				<>
 					<p role="status" className="text-sm font-semibold empty:hidden">{fase === 'revision' && enviado}</p>
-					<Paso key={datos.envio?.id ?? ''} {...props} datos={datos} paso={paso} ahora={ahora!} ocupado={ocupado} enviar={enviar}
+					<Paso {...props} datos={datos} paso={paso} ahora={ahora!} ocupado={ocupado} enviar={enviar}
 						abrir={(v) => { setEnviado(''); setVista(v); }} />
 				</>
 			) : (

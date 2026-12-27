@@ -268,16 +268,15 @@ export function VistaPago({ cobro, pagos, compra, subasta, reservado, onVolver, 
           <h3>Lo que sigue</h3>
           <ol className={styles.pasos}>
             <li><b>Pagaste</b></li>
-            {/* En una subasta el horario se elige antes de pagar. */}
             <li aria-current="step">
-              <b>{subasta ? 'Recibí el producto' : 'Elegí cómo recibirlo'}</b>
-              <p>{subasta ? 'En el horario que elegiste.' : 'El día, la hora y tu dirección.'}</p>
+              <b>Elegí cómo recibirlo</b>
+              <p>Un día y lugar de quien vende, o coordinan por WhatsApp.</p>
             </li>
             <li><b>Revisá el producto y confirmá</b><p>Te vamos a preguntar si te llegó.</p></li>
           </ol>
           {!subasta && (
             <Link className={`${styles.btn} ${styles.pri}`} href={(ordenId ? `/ordenes/live/${ordenId}` : '/mis-ordenes?tab=ganadas') as Route}>
-              Elegir el horario
+              Elegir cómo recibirlo
             </Link>
           )}
           {volver()}

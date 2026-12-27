@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { lineaEntrega } from '@/lib/envios/config';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
 import { ArrowLeft, ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
@@ -165,7 +166,7 @@ export function LiveSlide(props: SlideProps) {
                 <div>
                   <h3>{item.titulo}</h3>
                   <p className={styles.precio}>{formatPrecio(item.precio, item.moneda)}</p>
-                  {item.envioGratis && estado.tipo !== 'vendido' && estado.tipo !== 'terminado' && <p className={styles.meta}>Envío gratis</p>}
+                  {item.entregas && estado.tipo !== 'vendido' && estado.tipo !== 'terminado' && <p className={`${styles.meta} break-words`}>{lineaEntrega(item.entregas)}</p>}
                   <p className={styles.meta}>{detalle()}</p>
                 </div>
               </div>

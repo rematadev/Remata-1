@@ -1,51 +1,38 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { principal, secundario } from '@/components/cobros/comun';
+import { franjaTexto } from '@/lib/entrega/horario-texto';
 import { llamar } from '@/lib/entrega/rpc';
 import type { Enviar } from '@/lib/entrega/usar-al-dia';
-import { DiaYHora, Opcion } from './dia-y-hora';
-import { aviso, texto } from './piezas';
+import { aviso } from './piezas';
 
-type Disponibles = { configurado: boolean; paga: 'comprador' | 'vendedor'; retiro: boolean; horarios: string[] };
+type Entrega = { punto_id: string; inicio: string; fin: string; lugar: string };
+type Disponibles = { habilitada: boolean; entregas: Entrega[] };
 
-const RELECTURA_MS = 30_000;
+const COORDINAR = 'coordinar';
+const clave = (e: Entrega) => `${e.punto_id}|${e.inicio}`;
+export const textoCoordinar = (vendedor: string) =>
+	`Coordiná con ${vendedor} un Yango o pasá a recogerlo. El envío lo arreglan entre ustedes.`;
 
-export function ElegirHorario({ ordenId, vendedor, direccionPrevia, cobrar, ocupado, enviar, onElegido }: {
-	ordenId: string; vendedor: string; direccionPrevia: string;
-	/** Bs a pagar después de elegir; null si no se paga. */
-	cobrar: string | null;
-	ocupado: boolean; enviar: Enviar; onElegido(): void;
+export function ElegirEntrega({ ordenId, vendedor, ocupado, enviar, onElegido }: {
+	ordenId: string; vendedor: string; ocupado: boolean; enviar: Enviar; onElegido(): void;
 }) {
 	const [libres, setLibres] = useState<Disponibles>();
 	const [error, setError] = useState('');
-	const [modalidad, setModalidad] = useState<'delivery' | 'pickup'>('delivery');
-	const [direccion, setDireccion] = useState(direccionPrevia);
-	const [horario, setHorario] = useState('');
-	const [falta, setFalta] = useState('');
-	const campo = useRef<HTMLInputElement>(null);
+	const [elegido, setElegido] = useState('');
+	const [falta, setFalta] = useState(false);
 
 	const cargar = useCallback(async () => {
-		const r = await llamar('horarios_disponibles', { p_orden_id: ordenId });
+		const r = await llamar('entregas_disponibles', { p_orden_id: ordenId });
 		if (!r.ok) return setError(r.mensaje);
 		setError('');
 		setLibres({
-			configurado: r.data.configurado === true,
-			paga: r.data.paga === 'vendedor' ? 'vendedor' : 'comprador',
-			retiro: r.data.retiro_en_persona === true,
-			horarios: Array.isArray(r.data.horarios) ? (r.data.horarios as string[]) : [],
+			habilitada: r.data.habilitada === true,
+			entregas: Array.isArray(r.data.entregas) ? (r.data.entregas as Entrega[]) : [],
 		});
 	}, [ordenId]);
-
 	useEffect(() => void cargar(), [cargar]);
-
-	// Sin horarios se vuelve a mirar: aparecen apenas quien vende los carga.
-	const vacio = libres && !libres.horarios.length;
-	useEffect(() => {
-		if (!vacio) return;
-		const relectura = setInterval(() => void cargar(), RELECTURA_MS);
-		return () => clearInterval(relectura);
-	}, [vacio, cargar]);
 
 	const fallo = error && (
 		<>
@@ -53,34 +40,23 @@ export function ElegirHorario({ ordenId, vendedor, direccionPrevia, cobrar, ocup
 			<button type="button" className={secundario} onClick={() => void cargar()}>Reintentar</button>
 		</>
 	);
-	if (!libres) return fallo || <p role="status">Buscando horarios…</p>;
-	if (vacio) {
-		return (
-			<>
-				{fallo}
-				<p role="status" className={aviso}>
-					{libres.configurado
-						? 'No quedan horarios libres por ahora. Cuando haya, los vas a ver acá.'
-						: `${vendedor} todavía no cargó sus horarios. Los vas a ver acá apenas los cargue.`}
-				</p>
-			</>
-		);
-	}
+	if (!libres) return fallo || <p role="status">Buscando entregas…</p>;
+	if (!libres.habilitada) return <p role="status" className={aviso}>Todavía no podés elegir la entrega.</p>;
 
-	const envio = modalidad === 'delivery' || !libres.retiro;
-	const elegido = libres.horarios.includes(horario) ? horario : '';
+	const opciones = [
+		...libres.entregas.map((e) => ({ valor: clave(e), nombre: franjaTexto(e.inicio, e.fin), detalle: e.lugar })),
+		{ valor: COORDINAR, nombre: 'No quiero esperar', detalle: textoCoordinar(vendedor) },
+	];
+	const marcado = opciones.length === 1 ? COORDINAR : opciones.some((o) => o.valor === elegido) ? elegido : '';
 
 	async function alEnviar(e: FormEvent) {
 		e.preventDefault();
-		if (envio && !direccion.trim()) {
-			setFalta('Escribí tu dirección.');
-			return campo.current?.focus();
-		}
-		if (!elegido) return setFalta('Elegí el día y la hora.');
-		setFalta('');
-		const listo = await enviar('elegir_horario', {
-			p_orden_id: ordenId, p_modalidad: envio ? 'delivery' : 'pickup',
-			p_direccion: envio ? direccion.trim() : null, p_horario: elegido,
+		setFalta(!marcado);
+		if (!marcado) return;
+		const punto = libres!.entregas.find((x) => clave(x) === marcado);
+		const listo = await enviar('elegir_entrega', {
+			p_orden_id: ordenId, p_forma: punto ? 'punto' : COORDINAR,
+			p_punto_id: punto?.punto_id ?? null, p_inicio: punto?.inicio ?? null,
 		});
 		if (listo) onElegido();
 		else void cargar();
@@ -89,35 +65,20 @@ export function ElegirHorario({ ordenId, vendedor, direccionPrevia, cobrar, ocup
 	return (
 		<form className="flex flex-col gap-4" onSubmit={alEnviar} noValidate>
 			{fallo}
-			{libres.retiro && (
-				<fieldset className="min-w-0">
-					<legend className="sr-only">Cómo lo recibís</legend>
-					<div className="flex flex-wrap gap-2">
-						<Opcion name="modalidad" checked={envio} onChange={() => setModalidad('delivery')}>Me lo mandan</Opcion>
-						<Opcion name="modalidad" checked={!envio} onChange={() => setModalidad('pickup')}>Lo retiro yo</Opcion>
-					</div>
-				</fieldset>
-			)}
-			{envio ? (
-				<label className="flex flex-col gap-1 font-bold">Tu dirección
-					<input ref={campo} value={direccion} maxLength={200} autoComplete="street-address" onChange={(e) => setDireccion(e.target.value)}
-						className="min-h-11 w-full min-w-0 rounded-xl border border-remata-control-outline bg-white px-3 py-2 font-normal" />
-				</label>
-			) : (
-				<p className={texto}>{cobrar ? 'Después de pagar ves la dirección exacta.' : 'Después de confirmar ves la dirección.'}</p>
-			)}
-			<DiaYHora horarios={libres.horarios} elegido={elegido} onElegir={setHorario} />
-			{envio && (
-				<p className={aviso}>
-					{libres.paga === 'vendedor'
-						? <><b>Envío gratis.</b> El Yango lo paga {vendedor}.</>
-						: <><b>El Yango se lo pagás al repartidor.</b> Antes de enviarlo te avisamos cuánto cuesta. Si no lo aprobás, no sale.</>}
-				</p>
-			)}
-			{falta && <p role="alert" className="text-sm font-semibold text-red-700">{falta}</p>}
-			<button type="submit" className={principal} disabled={ocupado}>
-				{cobrar ? `Confirmar y pagar ${cobrar}` : 'Confirmar horario'}
-			</button>
+			<fieldset className="flex min-w-0 flex-col gap-2">
+				<legend className="sr-only">Cómo lo recibís</legend>
+				{opciones.map((o) => (
+					<label key={o.valor} className="flex min-h-11 cursor-pointer gap-3 rounded-2xl border border-remata-line bg-white p-4">
+						<input type="radio" name="entrega" checked={marcado === o.valor} onChange={() => setElegido(o.valor)} />
+						<span className="min-w-0 break-words">
+							<b className="block">{o.nombre}</b>
+							<span className="text-sm text-remata-secondary">{o.detalle}</span>
+						</span>
+					</label>
+				))}
+			</fieldset>
+			{falta && !marcado && <p role="alert" className="text-sm font-semibold text-red-700">Elegí cómo recibirlo.</p>}
+			<button type="submit" className={principal} disabled={ocupado}>Confirmar</button>
 		</form>
 	);
 }

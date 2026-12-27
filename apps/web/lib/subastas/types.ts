@@ -1,3 +1,4 @@
+import type { PuntoEntrega } from '@/lib/envios/config';
 import type { CiudadBolivia, CondicionProducto, EstadoOrden, EstadoSubasta } from '@/lib/supabase/types';
 
 export type { EstadoOrden };
@@ -20,7 +21,6 @@ export type SubastaFeedItem = {
   totalPujas: number;
   iniciaEn: string;
   finalizaEn: string;
-  envioGratis?: boolean;
   producto: {
     id: string;
     titulo: string;
@@ -41,6 +41,8 @@ export type SubastaFeedItem = {
 
 /** Subasta completa para la pantalla de detalle */
 export type SubastaDetalle = SubastaFeedItem & {
+  /** Puntos de quien vende; falta si no se pudieron leer. */
+  entregas?: PuntoEntrega[];
   producto: SubastaFeedItem['producto'] & {
     descripcion: string;
     precioBase: number;

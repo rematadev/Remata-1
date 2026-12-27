@@ -1,6 +1,4 @@
-export type TipoAviso =
-  | 'recordatorio' | 'costo' | 'costo_aprobado' | 'te_llego' | 'reclamo'
-  | 'sin_envio' | 'horario_liberado' | 'horario_cambiado' | 'resuelto';
+export type TipoAviso = 'recordatorio' | 'te_llego' | 'reclamo' | 'horario_cambiado' | 'resuelto';
 
 export type DatosAviso = {
   rol: 'comprador' | 'vendedor';
@@ -8,10 +6,8 @@ export type DatosAviso = {
   orden_id: string;
   /** null en una venta de live. */
   subasta_id: string | null;
+  /** Falta en `horario_cambiado` si pasó a coordinar por WhatsApp. */
   horario?: string;
-  costo?: number | string;
-  paga?: 'comprador' | 'vendedor' | null;
-  modalidad?: 'delivery' | 'pickup';
 };
 
 export type Aviso = { tipo: TipoAviso; datos: DatosAviso };
@@ -22,45 +18,24 @@ const enBolivia = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
-function fecha(iso: string | undefined, restarMinutos = 0) {
-  const partes = Object.fromEntries(
-    enBolivia.formatToParts(new Date(Date.parse(iso ?? '') - restarMinutos * 60_000)).map((p) => [p.type, p.value]),
-  );
+function fecha(iso: string) {
+  const partes = Object.fromEntries(enBolivia.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return { dia: `${partes.day}/${partes.month}`, hora: `${partes.hour}:${partes.minute}` };
 }
 
-const bolivianos = (costo: number | string | undefined) => {
-  const valor = Number(costo);
-  return Number.isInteger(valor) ? String(valor) : valor.toFixed(2).replace('.', ',');
-};
-
 // Antes y después del título. Sin á, í, ó ni ú: no están en GSM-7 y el SMS costaría el doble.
 function frase({ tipo, datos }: Aviso): [string, string] {
-  const vende = datos.rol === 'vendedor';
   switch (tipo) {
     case 'recordatorio': {
-      const { hora } = fecha(datos.horario);
-      if (datos.modalidad === 'pickup') {
-        return vende ? ['retiran ', ` a las ${hora}. Miralo aca:`] : ['retiras ', ` a las ${hora}. Mira donde:`];
-      }
-      if (!vende) return ['', ` te llega a las ${hora}. Miralo aca:`];
-      if (datos.paga === 'comprador') return ['', ` a las ${hora}. Carga cuanto cobra Yango:`];
-      if (datos.paga === 'vendedor') return ['', ` sale a las ${hora}. Pedi el Yango aca:`];
-      return ['entregas ', ` a las ${hora}. Miralo aca:`];
+      const { hora } = fecha(datos.horario!);
+      return datos.rol === 'vendedor' ? ['entregas ', ` a las ${hora}. Miralo aca:`] : ['', ` te espera a las ${hora}. Mira donde:`];
     }
-    case 'costo':
-      return ['', `: pagas Bs ${bolivianos(datos.costo)} al Yango. Aproba antes de ${fecha(datos.horario).hora}:`];
-    case 'costo_aprobado':
-      return ['Yango de ', ` aprobado. Pedilo desde las ${fecha(datos.horario, 15).hora}:`];
     case 'te_llego':
       return ['¿te llego ', '? Respondenos aca:'];
     case 'reclamo':
       return ['hay un reclamo por ', '. Entra a verlo:'];
-    case 'sin_envio':
-      return vende ? ['no salio el envio de ', '. Miralo aca:'] : ['no salio ', '. Elegi otro horario aca:'];
-    case 'horario_liberado':
-      return ['sin pago, ', ' quedo sin horario. Miralo aca:'];
     case 'horario_cambiado': {
+      if (!datos.horario) return ['', ': quieren coordinar por WhatsApp. Miralo aca:'];
       const { dia, hora } = fecha(datos.horario);
       return ['', ` cambio al ${dia} ${hora}. Miralo aca:`];
     }

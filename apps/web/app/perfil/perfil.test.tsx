@@ -116,7 +116,7 @@ describe("/perfil — Mis datos", () => {
 
 		render(await PerfilPage());
 
-		expect(screen.getByRole("link", { name: /Mis envíos/ }).getAttribute("href")).toBe("/perfil/envios");
+		expect(screen.getByRole("link", { name: /Mis entregas/ }).getAttribute("href")).toBe("/perfil/envios");
 	});
 
 	it("sends a visitor without a session to /auth", async () => {

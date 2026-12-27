@@ -15,18 +15,12 @@ import { EntregaVendedor } from './entrega-vendedor';
 
 const enMinutos = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
-type Cambios = Partial<Omit<VentaLeida, 'envio'>> & { horario?: string; envio?: Partial<NonNullable<VentaLeida['envio']>> | null };
-
-function venta({ horario = enMinutos(40), envio = {}, ...cambios }: Cambios = {}): VentaLeida {
+function venta(cambios: Partial<VentaLeida> = {}): VentaLeida {
   return {
-    orden: { estado: 'pago_confirmado', live: false }, pagosActivos: true, configurado: true,
-    coordinacion: {
-      modalidad: 'delivery', direccion: 'Calle Los Tajibos 120', horario, paga_envio: 'comprador',
-      confirmado_comprador_en: 'x', confirmado_vendedor_en: 'x', revision: 1,
-    },
-    envio: envio && { id: 'e1', horario, paga: 'comprador', estado: 'por_cotizar', costo: null, falto: null, aprobado_en: null, ...envio },
+    orden: { estado: 'pago_confirmado', live: false }, pagosActivos: true,
+    coordinacion: { forma: 'punto', horario: '2027-01-02T14:00:00Z', horario_fin: '2027-01-02T16:00:00Z', lugar: 'Plaza 24 de Septiembre' },
     entrega: null, reclamoAbierto: false, cobro: { estado: 'retenido' },
-    comprador: 'Diego Suárez', direccionRetiro: 'Av. San Martín 455', monto: 300,
+    comprador: 'Diego Suárez', monto: 300,
     cuentas: { comision: 30, neto: 270, pagado_en: '2026-12-28T13:12:00Z' },
     ...cambios,
   };
@@ -39,79 +33,63 @@ async function abrir(datos: VentaLeida) {
 }
 const titulo = () => screen.getByRole('heading', { level: 1 }).textContent;
 const texto = () => document.body.textContent ?? '';
+const boton = (name: string) => screen.getByRole('button', { name });
+const enviadas = () => llamar.mock.calls.filter(([f]) => f !== 'contacto_orden');
 
-beforeEach(() => { llamar.mockResolvedValue({ ok: true, data: {} }); });
+beforeEach(() => {
+  llamar.mockImplementation(async (f: string) => ({ ok: true, data: f === 'contacto_orden' ? { telefono: '59171234567' } : {} }));
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('EntregaVendedor', () => {
-  it('carga el costo y lo manda una sola vez', async () => {
+  it('muestra el día, la hora y el lugar elegidos, y el WhatsApp', async () => {
     await abrir(venta());
-    expect(titulo()).toBe('¿Cuánto marca Yango?');
-    expect(texto()).toContain('Calle Los Tajibos 120');
-    fireEvent.change(screen.getByLabelText('Costo del Yango, en Bs'), { target: { value: '18,5' } });
-    const boton = screen.getByRole('button', { name: 'Enviar a Diego para que lo apruebe' });
-    fireEvent.click(boton);
-    fireEvent.click(boton);
-    await vi.waitFor(() => expect(leer).toHaveBeenCalledTimes(2));
-    expect(llamar.mock.calls).toEqual([['informar_costo_envio', { p_envio_id: 'e1', p_costo: 18.5 }]]);
+    expect(titulo()).toBe('Entrega elegida');
+    expect(texto()).toContain('Sábado 2, de 10:00 a 12:00');
+    expect(texto()).toContain('Plaza 24 de Septiembre');
+    expect(await screen.findByRole('link', { name: 'Escribirle por WhatsApp' })).toBeTruthy();
+    expect(screen.getByText('Diego también ve tu número.')).toBeTruthy();
   });
 
-  it('un costo fuera de rango no llega a la base', async () => {
-    await abrir(venta());
-    fireEvent.change(screen.getByLabelText('Costo del Yango, en Bs'), { target: { value: '1000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar a Diego para que lo apruebe' }));
-    expect(screen.getByRole('alert').textContent).toContain('de Bs 1 a Bs 999');
-    expect(llamar).not.toHaveBeenCalled();
+  it.each([
+    ['coordinar', 'No quiere esperar: coordinen por WhatsApp'],
+    [null, 'Diego todavía no eligió la entrega'],
+  ] as const)('forma %s', async (forma, esperado) => {
+    // Una coordinación vieja convertida conserva su horario: decide la forma.
+    await abrir(venta({ coordinacion: { forma, horario: '2027-01-02T14:00:00Z', horario_fin: null, lugar: null } }));
+    expect(titulo()).toBe(esperado);
+    expect(texto()).not.toContain('Sábado 2');
   });
 
-  it('“Cambió el precio” vuelve al costo, ya cargado', async () => {
-    await abrir(venta({ envio: { estado: 'por_aprobar', costo: 18 } }));
-    expect(titulo()).toBe('Esperá a que Diego apruebe');
-    expect(texto()).not.toContain('Calle Los Tajibos 120');
-    fireEvent.click(screen.getByRole('button', { name: 'Cambió el precio' }));
-    expect((screen.getByLabelText('Costo del Yango, en Bs') as HTMLInputElement).value).toBe('18');
-  });
-
-  it('ante un rechazo muestra el mensaje y el paso actual', async () => {
-    llamar.mockResolvedValue({ ok: false, codigo: 'PLAZO_VENCIDO', mensaje: 'Ya pasó la hora para cargar el costo.' });
-    await abrir(venta());
-    leer.mockResolvedValue(venta({ envio: null, coordinacion: null }));
-    fireEvent.change(screen.getByLabelText('Costo del Yango, en Bs'), { target: { value: '18' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar a Diego para que lo apruebe' }));
-    await vi.waitFor(() => expect(titulo()).toBe('Esperando que Diego elija el horario'));
-    expect(screen.getByRole('alert').textContent).toBe('Ya pasó la hora para cargar el costo.');
-  });
-
-  it('“Ya lo pedí” está bloqueado hasta 15 minutos antes', async () => {
-    await abrir(venta({ horario: enMinutos(30), envio: { estado: 'aprobado', costo: 18, aprobado_en: 'x' } }));
-    expect((screen.getByRole('button', { name: 'Ya lo pedí' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(texto()).toContain('Elegí que pague quien recibe.');
-  });
-
-  it('si paga quien vende, cambian los textos y no hay costo', async () => {
-    const horario = enMinutos(10);
-    const base = venta({ horario, envio: { estado: 'aprobado', paga: 'vendedor' } });
-    await abrir({ ...base, coordinacion: { ...base.coordinacion!, paga_envio: 'vendedor' } });
-    expect(texto()).toContain('Le pagás al repartidor cuando retira');
-    expect(texto()).not.toContain('pague quien recibe');
-    fireEvent.click(screen.getByRole('button', { name: 'Ya lo pedí' }));
-    await vi.waitFor(() => expect(llamar).toHaveBeenCalledWith('informar_envio_pedido', { p_envio_id: 'e1' }));
-  });
-
-  it('marca entregado sin foto y pregunta quién faltó', async () => {
-    await abrir(venta({ horario: enMinutos(-5), envio: { estado: 'pedido', costo: 18 } }));
-    expect(texto()).toContain('Recordale que le cobra Bs 18 a Diego.');
+  it('“Ya lo entregué” pide una confirmación corta', async () => {
+    await abrir(venta({ coordinacion: null }));
+    fireEvent.click(boton('Ya lo entregué'));
+    expect(screen.getByRole('dialog').textContent).toContain('Le vamos a preguntar si le llegó.');
+    expect(enviadas()).toEqual([]);
+    fireEvent.click(boton('Sí, lo entregué'));
+    await vi.waitFor(() => expect(enviadas()).toEqual([['marcar_entregado', { p_orden_id: 'o1' }]]));
     expect(document.querySelector('input[type="file"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'No se pudo entregar' }));
-    expect(texto()).toContain('Quien faltó paga el próximo viaje.');
-    fireEvent.click(screen.getByRole('button', { name: 'Avisar' }));
-    expect(llamar).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('Faltó Diego'));
-    fireEvent.click(screen.getByRole('button', { name: 'Avisar' }));
-    await vi.waitFor(() => expect(llamar).toHaveBeenCalledWith('informar_envio_fallido', { p_orden_id: 'o1', p_falto: 'comprador' }));
   });
 
-  it('entregado no promete la plata por tiempo', async () => {
+  it('si la base rechaza la entrega muestra el motivo', async () => {
+    llamar.mockImplementation(async (f: string) => f === 'marcar_entregado'
+      ? { ok: false, codigo: 'ORDEN_CERRADA', mensaje: 'Esta venta ya se cerró.' } : { ok: true, data: { telefono: '59171234567' } });
+    await abrir(venta());
+    fireEvent.click(boton('Ya lo entregué'));
+    fireEvent.click(boton('Sí, lo entregué'));
+    expect(await screen.findByText('Esta venta ya se cerró.')).toBeTruthy();
+  });
+
+  it('sin pagar no ofrece escribir ni marcar', async () => {
+    await abrir(venta({ cobro: null, cuentas: null, coordinacion: null, orden: { estado: 'pago_pendiente', live: false } }));
+    expect(titulo()).toBe('Falta que Diego pague');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(llamar).not.toHaveBeenCalled();
+  });
+
+  it('entregado no promete la plata por tiempo ni ofrece escribir', async () => {
     const entrega = { registrada_en: enMinutos(-5), libera_en: enMinutos(1435) };
     await abrir(venta({ entrega, orden: { estado: 'entregado', live: false } }));
     expect(titulo()).toBe('Le preguntamos a Diego si le llegó');
@@ -119,29 +97,6 @@ describe('EntregaVendedor', () => {
     expect(texto()).toContain('Si no responde en 24 horas, lo revisa Remata.');
     expect(texto()).toContain('Bs 270');
     expect(texto()).not.toContain('se libera');
-  });
-
-  it('cambia el horario entre los disponibles', async () => {
-    const nuevo = enMinutos(3000);
-    llamar.mockImplementation(async (funcion: string) => ({ ok: true, data: funcion === 'horarios_disponibles' ? { horarios: [nuevo] } : {} }));
-    await abrir(venta({ horario: enMinutos(600), envio: null }));
-    expect(titulo()).toBe('Entrega agendada');
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar horario' }));
-    fireEvent.click(await screen.findByRole('radio', { name: /^\d\d:\d\d a / }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar horario nuevo' }));
-    await vi.waitFor(() => expect(llamar).toHaveBeenCalledWith('cambiar_horario', { p_orden_id: 'o1', p_horario: nuevo }));
-  });
-
-  it('copiar la dirección avisa si el portapapeles falla', async () => {
-    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } });
-    await abrir(venta());
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar dirección' }));
-    expect(await screen.findByText(/No pudimos copiar/)).toBeTruthy();
-  });
-
-  it('una propuesta a medias del flujo anterior espera que el comprador elija', async () => {
-    const base = venta({ envio: null, cobro: null, orden: { estado: 'coordinando', live: false } });
-    await abrir({ ...base, coordinacion: { ...base.coordinacion!, confirmado_vendedor_en: null, paga_envio: null } });
-    expect(titulo()).toBe('Esperando que Diego elija el horario');
+    expect(llamar).not.toHaveBeenCalled();
   });
 });
