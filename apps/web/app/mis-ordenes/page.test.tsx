@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(url); }, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'comp-1' } }) }));
-vi.mock('@/lib/subastas/queries', () => ({ getSubastasDondePuje: async () => [], getSubastasGanadas: async () => [] }));
+const ganadas = vi.hoisted(() => ({ lista: [] as object[], ordenes: new Map<string, object>(), pagos: new Map<string, object>() }));
+vi.mock('@/lib/subastas/queries', () => ({ getSubastasDondePuje: async () => [], getSubastasGanadas: async () => ganadas.lista }));
+vi.mock('@/lib/subastas/queries-plazos', () => ({
+  getOrdenesDeSubastas: async () => ganadas.ordenes, getPagosDeOrdenes: async () => ganadas.pagos,
+}));
 const falla = vi.hoisted(() => ({ ordenes: false, avisos: false }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
   getOrdenesLive: async () => falla.ordenes ? null : [{
@@ -28,6 +32,9 @@ afterEach(() => {
   falla.ordenes = false;
   falla.avisos = false;
   devoluciones.lista = [];
+  ganadas.lista = [];
+  ganadas.ordenes = new Map();
+  ganadas.pagos = new Map();
 });
 
 describe('/mis-ordenes', () => {
@@ -89,5 +96,28 @@ describe('/mis-ordenes', () => {
   it('avisa si no se pudo marcar', async () => {
     await pagina({ aviso: 'error' });
     expect(screen.getByRole('alert').textContent).toContain('No pudimos marcar el aviso');
+  });
+
+  const ganada = (orden: object, pago?: object) => {
+    ganadas.lista = [{ id: 'sub-1', precioActual: 350, producto: { titulo: 'Mesa', fotos: [] }, vendedor: { nombreCompleto: 'Ana', tiendaSlug: null } }];
+    ganadas.ordenes = new Map([['sub-1', { id: 'o1', estado: 'pago_pendiente', vencePagoEn: null, sinPago: false, ...orden }]]);
+    ganadas.pagos = new Map(pago ? [['o1', pago]] : []);
+    return pagina({ tab: 'ganadas' });
+  };
+
+  it('ganada sin pagar muestra el plazo', async () => {
+    await ganada({ vencePagoEn: '2099-01-02T22:31:00Z' });
+    expect(screen.getByText('Falta pagar')).toBeTruthy();
+    expect(screen.getByText('Pagá antes del viernes 2 a las 18:31. Si no, la compra se cancela.')).toBeTruthy();
+  });
+
+  it.each([
+    ['ya pagada', { vencePagoEn: '2099-01-02T22:31:00Z' }, { entro: true, qrVence: null }, 'Ganada'],
+    ['sin plazo', {}, undefined, 'Ganada'],
+    ['cancelada', { estado: 'cancelada', sinPago: true }, undefined, 'Cancelada: no se pagó a tiempo'],
+  ])('%s', async (_, orden, pago, texto) => {
+    await ganada(orden, pago);
+    expect(screen.getByText(texto)).toBeTruthy();
+    expect(screen.queryByText('Falta pagar')).toBeNull();
   });
 });

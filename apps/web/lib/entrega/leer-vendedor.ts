@@ -4,12 +4,16 @@ import type { CoordinacionLeida, DatosEntrega } from './paso-vendedor';
 
 export type VentaLeida = DatosEntrega & {
 	comprador: string;
+	republicadoId?: string | null;
 	/** Bolivianos. */
 	monto: number;
 	cuentas: { comision: number; neto: number; pagado_en: string } | null;
 };
 
-type FilaOrden = { estado: DatosEntrega['orden']['estado']; live_reserva_id: string | null; comprador_id: string; monto: number | string };
+type FilaOrden = {
+	estado: DatosEntrega['orden']['estado']; live_reserva_id: string | null; comprador_id: string; monto: number | string;
+	vence_pago_en: string | null; motivo_cancelacion: string | null; republicado_id: string | null;
+};
 type FilaCobro = NonNullable<DatosEntrega['cobro']> & { comision: number | string; neto: number | string; created_at: string };
 
 /** La venta vista por quien vende; null si no está a la vista. Lanza si no se pudo leer. */
@@ -21,7 +25,7 @@ export async function leerVenta(ordenId: string): Promise<VentaLeida | null> {
 	const de = <T>(tabla: string, columnas: string) => filas<T>(cliente.from(tabla).select(columnas).eq('orden_id', ordenId));
 
 	const [orden] = await filas<FilaOrden>(
-		cliente.from('ordenes').select('estado, live_reserva_id, comprador_id, monto').eq('id', ordenId));
+		cliente.from('ordenes').select('estado, live_reserva_id, comprador_id, monto, vence_pago_en, motivo_cancelacion, republicado_id').eq('id', ordenId));
 	if (!orden) return null;
 
 	const [[coordinacion], [entrega], reclamos, [cobro], [comprador], pagos] = await Promise.all([
@@ -35,7 +39,11 @@ export async function leerVenta(ordenId: string): Promise<VentaLeida | null> {
 	if (pagos.error) throw new Error('lectura');
 
 	return {
-		orden: { estado: orden.estado, live: orden.live_reserva_id !== null },
+		orden: {
+			estado: orden.estado, live: orden.live_reserva_id !== null,
+			vencePagoEn: orden.vence_pago_en, sinPago: orden.motivo_cancelacion === 'sin_pago',
+		},
+		republicadoId: orden.republicado_id,
 		pagosActivos: pagos.data === true,
 		coordinacion: coordinacion ?? null,
 		entrega: entrega ?? null,

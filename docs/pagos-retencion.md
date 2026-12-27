@@ -108,7 +108,7 @@ Según sus páginas públicas, vistas el 2026-12-27:
 - El precio vale unos 10 minutos: el comprador tendría que aprobarlo en ese plazo o se vuelve a consultar.
 - No dice que quien recibe pueda pagar el viaje. El "pago al recibir" que figura parece ser por el producto.
 
-## Plazo para pagar (decidido el 2026-12-27, en construcción)
+## Plazo para pagar (decidido el 2026-12-27)
 
 Quien gana una subasta tiene **24 horas** para pagar. Si no paga, la compra se cancela sola y el vendedor puede volver a publicar el producto. En los lives no cambia nada: la reserva ya vence a los 15 minutos. Con los pagos apagados no corre ningún plazo, porque no habría forma de pagar. Plan en `odd/tasks/plazo-pago.md`.
 

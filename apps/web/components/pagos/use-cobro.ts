@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cobro, Origen, Pago, ProveedorPagos } from '@/lib/pagos/types';
 
-export type Momento = 'creando' | 'pagar' | 'buscando' | 'comprobando' | 'pagado' | 'vencido' | 'tarde' | 'falla';
+export type Momento = 'creando' | 'pagar' | 'buscando' | 'comprobando' | 'pagado' | 'vencido' | 'plazo' | 'tarde' | 'falla';
 
 const PAUSA_RELEER_MS = 5000;
 const PAUSA_TIC_MS = 500;
@@ -26,6 +26,8 @@ export function useCobro({ pagos, origen, abierta, esperaCierre, ahora, alCambia
   const [cobro, setCobro] = useState<Cobro | null>(null);
   const [fallo, setFallo] = useState(false);
   const [buscando, setBuscando] = useState(false);
+  // Pasó el plazo para pagar la compra: la base ya no crea otro QR.
+  const [sinPlazo, setSinPlazo] = useState(false);
   // Hora en que empezó la última lectura que terminó bien.
   const [leidoEn, setLeidoEn] = useState(0);
   const [, setTic] = useState(0);
@@ -65,6 +67,7 @@ export function useCobro({ pagos, origen, abierta, esperaCierre, ahora, alCambia
     try {
       const respuesta = await pagos.crear(de());
       if (respuesta.ok) setCobro(respuesta.cobro);
+      else if (respuesta.codigo === 'PLAZO_VENCIDO') setSinPlazo(true);
       else setFallo(true);
     } catch (error) {
       console.error('pagos: no se pudo crear el QR', error);
@@ -104,6 +107,7 @@ export function useCobro({ pagos, origen, abierta, esperaCierre, ahora, alCambia
   const momento: Momento = pagado ? 'pagado'
     : devolucion ? 'tarde'
     : buscando ? 'buscando'
+    : sinPlazo ? 'plazo'
     : cumplido ? (comprobado ? 'vencido' : 'comprobando')
     : fallo ? 'falla'
     : cobro ? 'pagar'

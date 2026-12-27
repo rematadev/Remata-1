@@ -6,6 +6,8 @@ import { SinPublicar } from '@/components/publicar/sin-publicar';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasPorVendedor } from '@/lib/subastas/queries';
+import { getOrdenesDeSubastas } from '@/lib/subastas/queries-plazos';
+import { VolverAPublicar } from '@/components/cobros/volver-a-publicar';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
 import { OrdenLiveFila } from '@/components/ordenes/orden-live-fila';
@@ -24,6 +26,8 @@ const TABS = [
 
 // Una cancelada también terminó: por ejemplo, cuando el producto se vendió en un live.
 const terminada = (s: { estado: EstadoSubasta }) => s.estado === 'finalizada' || s.estado === 'cancelada';
+
+const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 
 type TabKey = typeof TABS[number]['key'];
 
@@ -62,6 +66,14 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
     : tabConfig.filtro
       ? todasLasSubastas.filter(terminada)
       : todasLasSubastas;
+
+  const ordenes = await getOrdenesDeSubastas(todasLasSubastas.filter((s) => s.estado === 'finalizada').map((s) => s.id));
+
+  // La página abre en Activas: sin este aviso, la venta caída queda escondida en Finalizadas.
+  const caidas = tabActivo !== 'activas' ? [] : todasLasSubastas.filter((s) => {
+    const orden = ordenes.get(s.id);
+    return orden?.sinPago && !orden.republicadoId && orden.canceladaEn && Date.now() - Date.parse(orden.canceladaEn) < SEMANA_MS;
+  });
 
   // Contadores para badges
   const contadores: Record<TabKey, number> = {
@@ -102,6 +114,13 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
           <p key={aviso.id} role="status" className="mt-4 rounded-xl bg-remata-sand p-4">
             <strong>{aviso.titulo}</strong> · Adjudicación en revisión. No pidas el pago ni prepares la entrega.
           </p>
+        ))}
+
+        {caidas.map((s) => (
+          <div key={s.id} role="status" className="mt-4 rounded-xl bg-remata-sand px-4 pb-1 pt-4">
+            <p><strong>{s.producto.titulo}</strong> · No se pagó en 24 horas y se canceló la venta.</p>
+            <Link href={`/ordenes/${s.id}` as Route} className="inline-flex min-h-11 items-center font-semibold underline">Ver y volver a publicar</Link>
+          </div>
         ))}
 
         {params.pausa === 'error' && <p role="alert">No pudimos completar la acción. Revisá si la subasta sigue pausada.</p>}
@@ -160,9 +179,17 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         {/* Grid de subastas */}
         {subastasFiltradas.length > 0 ? (
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-4">
-            {subastasFiltradas.map((subasta) => (
-              <SubastaCard key={subasta.id} subasta={subasta} />
-            ))}
+            {subastasFiltradas.map((subasta) => {
+              const orden = ordenes.get(subasta.id);
+              if (!orden?.sinPago) return <SubastaCard key={subasta.id} subasta={subasta} />;
+              return (
+                <div key={subasta.id} className="flex flex-col gap-2">
+                  <SubastaCard subasta={subasta} />
+                  <p className="text-sm font-semibold text-red-700">No se pagó a tiempo</p>
+                  <VolverAPublicar ordenId={orden.id} republicadoId={orden.republicadoId} />
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="mt-12 text-center">

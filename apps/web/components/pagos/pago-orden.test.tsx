@@ -102,3 +102,14 @@ describe('pago de la orden de una subasta', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 });
+
+describe('plazo vencido', () => {
+  it('lo dice y no ofrece otro QR', async () => {
+    const { pagos } = falso();
+    pagos.crear = vi.fn(async () => ({ ok: false as const, codigo: 'PLAZO_VENCIDO', error: 'x' }));
+    montar(pagos);
+    await screen.findByRole('heading', { name: 'El plazo para pagar ya venció.' });
+    expect(screen.queryByRole('button', { name: /QR|Intentar/ })).toBeNull();
+    expect(screen.queryByText(/No pudimos/)).toBeNull();
+  });
+});

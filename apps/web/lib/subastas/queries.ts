@@ -4,6 +4,7 @@ import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, Tien
 import { ESTADOS_EN_JUEGO, estaEnJuego, pausadasAlFinal } from './pausa';
 import { CATEGORIAS } from '@/lib/categorias/catalogo';
 import { leerPuntos } from '@/lib/envios/leer';
+import type { ClientePagos } from '@/lib/pagos/base';
 import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
   MOCK_SUBASTAS,
@@ -463,7 +464,14 @@ export async function getVendedorStats(vendedorId: string): Promise<VendedorStat
   const rows = data as SubastaRow[];
 
   const activas = rows.filter((s) => estaEnJuego(s.estado));
-  const finalizadas = rows.filter((s) => s.estado === 'finalizada');
+  let finalizadas = rows.filter((s) => s.estado === 'finalizada');
+  if (finalizadas.length) {
+    // La columna todavía no está en los tipos generados.
+    const { data: impagas } = await (supabase as unknown as ClientePagos).from('ordenes').select('subasta_id')
+      .eq('motivo_cancelacion', 'sin_pago').in('subasta_id', finalizadas.map((s) => s.id));
+    const sinPagar = new Set(((impagas ?? []) as { subasta_id: string }[]).map((o) => o.subasta_id));
+    finalizadas = finalizadas.filter((s) => !sinPagar.has(s.id));
+  }
   const canceladas = rows.filter((s) => s.estado === 'cancelada');
 
   return {

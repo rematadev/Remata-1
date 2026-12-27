@@ -260,3 +260,34 @@ describe('lectura', () => {
     await screen.findByText('No pudimos mostrar esta compra.');
   });
 });
+
+describe('plazo para pagar', () => {
+  const sinPagar = (orden: Partial<DatosCompra['orden']>, extra: Cambios = {}) =>
+    datos({ compra: null, coordinacion: null, orden: { estado: 'pago_pendiente', live: false, ...orden }, ...extra });
+
+  it('dice hasta cuándo, en hora de Bolivia', async () => {
+    await abrir(sinPagar({ vencePagoEn: '2099-01-02T22:31:00Z' }));
+    expect(texto()).toContain('Pagá antes del viernes 2 a las 18:31. Si no, la compra se cancela.');
+    expect(screen.getByRole('link', { name: 'Pagar Bs 300' })).toBeTruthy();
+  });
+
+  it('vencido no ofrece pagar', async () => {
+    await abrir(sinPagar({ vencePagoEn: enMinutos(-1) }));
+    expect(texto()).toContain('El plazo para pagar ya venció.');
+    expect(screen.queryByRole('link', { name: /^Pagar/ })).toBeNull();
+  });
+
+  it('cancelada por falta de pago no se califica', async () => {
+    await abrir(sinPagar({ estado: 'cancelada', sinPago: true }));
+    expect(titulo()).toBe('Se canceló la compra');
+    expect(texto()).toContain('No se pagó en 24 horas.');
+    expect(screen.queryByText('calificar')).toBeNull();
+  });
+
+  it('un pago tardío se devuelve completo', async () => {
+    await abrir(sinPagar({ estado: 'cancelada', sinPago: true }, { compra: compra({ orden: { estado: 'cancelada' }, fase: 'devolucion' }) }));
+    expect(titulo()).toBe('Te devolvemos los Bs 300');
+    expect(texto()).toContain('La compra se canceló y te devolvemos los Bs 300 completos.');
+    expect(screen.queryByText('calificar')).toBeNull();
+  });
+});

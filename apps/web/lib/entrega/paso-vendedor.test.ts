@@ -39,3 +39,16 @@ describe('pasoVendedor', () => {
     expect(paso({ cobro: null, orden: { estado: 'completada', live: false } }).tipo).toBe('cerrada');
   });
 });
+
+describe('plazo para pagar', () => {
+  const orden = (extra: object) => ({ cobro: null, orden: { estado: 'pago_pendiente' as const, live: false, ...extra } });
+
+  it('vencido sin pagar lo dice', () => {
+    expect(paso(orden({ vencePagoEn: '2026-12-28T20:00:01Z' })).tipo).toBe('sin_pagar');
+    expect(paso(orden({ vencePagoEn: '2026-12-28T20:00:00Z' })).tipo).toBe('plazo_vencido');
+  });
+
+  it('cancelada sin pago, aunque haya entrado un pago tarde', () => {
+    expect(paso({ cobro: { estado: 'devuelto' }, orden: { estado: 'cancelada', live: false, sinPago: true } }).tipo).toBe('cancelada');
+  });
+});

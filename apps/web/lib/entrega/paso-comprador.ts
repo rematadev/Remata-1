@@ -1,9 +1,12 @@
 import type { Compra } from '@/lib/recepcion/leer';
 import type { EstadoOrden } from '@/lib/supabase/types';
 import type { CoordinacionLeida } from './paso-vendedor';
+import { plazoVencido } from './plazo';
 
 export type DatosCompra = {
-	orden: { estado: EstadoOrden; live: boolean };
+	orden: { estado: EstadoOrden; live: boolean; vencePagoEn?: string | null; sinPago?: boolean };
+	/** Vencimiento del último QR sin pagar. */
+	qrVence?: string | null;
 	pagosActivos: boolean;
 	/** Bolivianos. */
 	monto: number;
@@ -13,7 +16,7 @@ export type DatosCompra = {
 };
 
 type Detalle =
-	| { tipo: 'falta_pagar' | 'elegir' | 'elegido' | 'no_llego' | 'reclamo' | 'recibido' | 'resuelto' | 'devuelto' | 'cancelada' | 'cerrada' }
+	| { tipo: 'falta_pagar' | 'plazo_vencido' | 'elegir' | 'elegido' | 'no_llego' | 'reclamo' | 'recibido' | 'resuelto' | 'devuelto' | 'cancelada' | 'cerrada' }
 	| { tipo: 'te_llego'; vencido: boolean };
 
 export type PasoComprador = Detalle & {
@@ -48,6 +51,6 @@ export function pasoComprador(d: DatosCompra, ahora: number): PasoComprador {
 	if (reclamo) return es({ tipo: reclamo.motivo === 'no_llego' ? 'no_llego' : 'reclamo' });
 	if (compra?.entrega) return es({ tipo: 'te_llego', vencido: ahora >= Date.parse(compra.entrega.libera_en) });
 	if (orden.estado === 'completada' || orden.estado === 'entregado') return es({ tipo: 'cerrada' });
-	if (!compra && !orden.live && d.pagosActivos) return es({ tipo: 'falta_pagar' });
+	if (!compra && !orden.live && d.pagosActivos) return es({ tipo: plazoVencido(orden.vencePagoEn, ahora, d.qrVence) ? 'plazo_vencido' : 'falta_pagar' });
 	return es({ tipo: c?.forma ? 'elegido' : 'elegir' });
 }

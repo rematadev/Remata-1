@@ -3,12 +3,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getOrdenDetalle, getOrdenPorSubasta } from '@/lib/subastas/queries';
+import { getOrdenesDeSubastas } from '@/lib/subastas/queries-plazos';
+import { avisoPagar, plazoVencido } from '@/lib/entrega/plazo';
 import { getCompraQr } from '@/lib/recepcion/queries';
 import { principal } from '@/components/cobros/comun';
 import { pagosActivos } from '@/lib/pagos/queries';
 import { PagoOrden } from '@/components/pagos/pago-orden';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
-import { formatPrecio } from '@/lib/subastas/format';
+import { formatPrecio, formatPrecioCentavos } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { EstadoOrden } from '@/lib/subastas/types';
 import type { Route } from 'next';
@@ -52,6 +54,13 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
   // Una compra ya pagada se confirma y reclama aunque después se apaguen los pagos.
   const compraQr = idOrden ? await getCompraQr(idOrden) : null;
 
+  const plazo = (await getOrdenesDeSubastas([id])).get(id);
+  // Pago que entró cuando la compra ya estaba cancelada.
+  const tardio = estadoActual === 'cancelada' && compraQr?.fase === 'devolucion' && !compraQr.resolucion ? compraQr : null;
+  const cancelada = Boolean(plazo?.sinPago) || tardio !== null;
+  const vence = conQr && !compraQr && porCoordinar && plazo?.vencePagoEn && !plazoVencido(plazo.vencePagoEn, Date.now())
+    ? plazo.vencePagoEn : null;
+
   return (
     <main className="container-shell py-6 sm:py-8">
       <div className="mx-auto max-w-3xl">
@@ -83,6 +92,8 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
           />
         </div>
 
+        {vence && <p className="mt-6 rounded-2xl border border-remata-line bg-white p-4 text-sm font-semibold">{avisoPagar(vence)}</p>}
+
         {ordenId && (
           <div className="mt-6 empty:hidden">
             <PagoOrden
@@ -95,7 +106,19 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
           </div>
         )}
 
-        {idOrden && (
+        {cancelada && (
+          <section className="mt-6 flex flex-col gap-2 rounded-2xl border border-remata-line bg-white p-4">
+            <h2 className="text-base font-bold text-remata-ink">Se canceló la compra</h2>
+            {plazo?.sinPago && <p className="text-sm text-remata-secondary">No se pagó en 24 horas.</p>}
+            {tardio && (
+              <p className="text-sm text-remata-secondary">
+                La compra se canceló y {tardio.devuelta ? 'ya te devolvimos' : 'te devolvemos'} los {formatPrecioCentavos(tardio.pago.monto, tardio.pago.moneda)} completos.
+              </p>
+            )}
+          </section>
+        )}
+
+        {idOrden && !cancelada && (
           <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-remata-line bg-white p-4">
             <h2 className="text-base font-bold text-remata-ink">{compraQr ? 'Tu compra está pagada' : 'La entrega'}</h2>
             <p className="text-sm text-remata-secondary">{conQr && !compraQr ? 'Después de pagar elegís cómo recibirlo.' : 'Elegí cómo recibirlo y seguí tu entrega.'}</p>
@@ -187,7 +210,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
             <section className="rounded-2xl border border-black/[0.06] bg-white p-5">
               <h2 className="text-sm font-bold text-remata-ink">Resumen</h2>
               <dl className="mt-3 flex items-center justify-between">
-                <dt className="text-xs font-semibold text-remata-ink">{compraQr ? 'Total pagado' : 'Precio final'}</dt>
+                <dt className="text-xs font-semibold text-remata-ink">{compraQr && !cancelada ? 'Total pagado' : 'Precio final'}</dt>
                 <dd className="text-lg font-extrabold text-remata-ink">{formatPrecio(orden.precioFinal)}</dd>
               </dl>
             </section>

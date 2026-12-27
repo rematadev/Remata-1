@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { principal, secundario } from '@/components/cobros/comun';
+import { VolverAPublicar } from '@/components/cobros/volver-a-publicar';
 import { Dialogo } from '@/components/recepcion/confirmar';
 import { bs, centavos } from '@/lib/cobros/mis-cobros';
 import { franjaTexto, momentoTexto } from '@/lib/entrega/horario-texto';
@@ -11,7 +12,8 @@ import type { VentaLeida } from '@/lib/entrega/leer-vendedor';
 import type { PasoVendedor } from '@/lib/entrega/paso-vendedor';
 import { useEnviar, type Enviar } from '@/lib/entrega/usar-al-dia';
 import { useVenta } from '@/lib/entrega/usar-venta';
-import { caja, Dato, Encabezado, Marco, Producto } from './piezas';
+import { plazoTexto } from '@/lib/entrega/plazo';
+import { aviso, caja, Dato, Encabezado, Marco, Producto } from './piezas';
 import { WhatsApp } from './whatsapp';
 
 type Vista = {
@@ -57,7 +59,11 @@ function Paso({ venta, paso, ordenId, titulo, foto, ocupado, enviar }: Vista) {
 
 	switch (paso.tipo) {
 		case 'sin_pagar':
-			return mitad(`Falta que ${quien} pague`, 'Cuando pague, elige cómo recibirlo.');
+			return mitad(`Falta que ${quien} pague`, 'Cuando pague, elige cómo recibirlo.', venta.orden.vencePagoEn && (
+				<p className={aviso}>Si no paga antes del {plazoTexto(venta.orden.vencePagoEn)}, la venta se cancela y podés volver a publicar.</p>
+			));
+		case 'plazo_vencido':
+			return mitad(`Falta que ${quien} pague`, 'El plazo para pagar ya venció.');
 		case 'por_entregar': {
 			const h1 = c?.forma === 'punto' ? 'Entrega elegida'
 				: c?.forma === 'coordinar' ? 'No quiere esperar: coordinen por WhatsApp' : `${quien} todavía no eligió la entrega`;
@@ -102,6 +108,10 @@ function Paso({ venta, paso, ordenId, titulo, foto, ocupado, enviar }: Vista) {
 		case 'devuelto':
 			return mitad('Venta devuelta', `La plata se le devuelve a ${quien}.`, <Link href={enCobros} className={secundario}>Ver en Mis cobros</Link>);
 		case 'cancelada':
+			if (venta.orden.sinPago) {
+				return mitad('Se canceló la venta', `${quien} no pagó en 24 horas.`,
+					<VolverAPublicar ordenId={ordenId} republicadoId={venta.republicadoId ?? null} />);
+			}
 			return mitad('Venta cancelada', 'No hay nada para entregar.');
 		case 'cerrada':
 			return mitad('Venta cerrada', 'No queda nada por hacer.');

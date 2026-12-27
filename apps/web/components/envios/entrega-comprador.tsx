@@ -12,6 +12,7 @@ import { diaLaPaz, franjaTexto, momentoTexto } from '@/lib/entrega/horario-texto
 import type { DatosCompra, PasoComprador } from '@/lib/entrega/paso-comprador';
 import { useEnviar, type Enviar } from '@/lib/entrega/usar-al-dia';
 import { useCompra } from '@/lib/entrega/usar-compra';
+import { avisoPagar, plazoVencido } from '@/lib/entrega/plazo';
 import { antesDe, cuando } from '@/lib/recepcion/tiempo';
 import { formatPrecioCentavos } from '@/lib/subastas/format';
 import { ElegirEntrega, textoCoordinar } from './elegir-horario';
@@ -69,9 +70,20 @@ function Paso(props: VistaPaso) {
 	const enCurso = (contenido: ReactNode) => <>{contenido}{calificarSinPagos}</>;
 
 	switch (paso.tipo) {
-		case 'falta_pagar':
-			return mitad('Falta pagar', 'Después de pagar elegís cómo recibirlo.',
-				subastaId && <Link href={`/mis-ordenes/${subastaId}` as Route} className={principal}>Pagar {precio}</Link>);
+		case 'falta_pagar': {
+			const { vencePagoEn } = datos.orden;
+			return mitad('Falta pagar', 'Después de pagar elegís cómo recibirlo.', (
+				<>
+					{vencePagoEn && (
+						<p className={aviso}>{plazoVencido(vencePagoEn, ahora)
+							? 'El plazo para pagar ya venció. Todavía podés pagar con el QR que generaste.' : avisoPagar(vencePagoEn)}</p>
+					)}
+					{subastaId && <Link href={`/mis-ordenes/${subastaId}` as Route} className={principal}>Pagar {precio}</Link>}
+				</>
+			));
+		}
+		case 'plazo_vencido':
+			return mitad('Falta pagar', 'El plazo para pagar ya venció.');
 		case 'elegir':
 			return enCurso(mitad('¿Cómo lo recibís?', guardada, <>{elegir()}{respuestas}</>));
 		case 'elegido': {
@@ -150,16 +162,24 @@ function Paso(props: VistaPaso) {
 				`Ordenamos el pago a ${quien}. Esto es lo que respondió Remata:`,
 				<p className={`${aviso} whitespace-pre-line`}>{resolucion.explicacion}</p>);
 		}
-		case 'devuelto':
-			return terminada(compra!.devuelta ? `Ya te devolvimos los ${precio}` : `Te devolvemos los ${precio}`,
-				compra!.resolucion?.explicacion ?? 'Cuando entró tu pago, la compra ya no se podía completar.', (
+		case 'devuelto': {
+			// Pago tardío sobre una compra ya cancelada.
+			const cancelada = datos.orden.estado === 'cancelada' && !compra!.resolucion;
+			return (datos.orden.sinPago ? mitad : terminada)(compra!.devuelta ? `Ya te devolvimos los ${precio}` : `Te devolvemos los ${precio}`,
+				cancelada ? `La compra se canceló y ${compra!.devuelta ? 'ya te devolvimos' : 'te devolvemos'} los ${precio} completos.`
+					: compra!.resolucion?.explicacion ?? 'Cuando entró tu pago, la compra ya no se podía completar.', (
 					<Pasos pasos={[
 						{ titulo: compra!.resolucion ? (compra!.reclamo ? 'Remata resolvió tu reclamo' : 'Remata resolvió el caso') : 'Recibimos tu pago', hecho: true },
 						{ titulo: 'Preparamos la devolución', detalle: !compra!.devuelta && 'Te avisamos cuando salga.', hecho: compra!.devuelta, ahora: !compra!.devuelta },
 						{ titulo: 'Te llega la plata', hecho: compra!.devuelta },
 					]} />
 				));
+		}
 		case 'cancelada':
+			if (datos.orden.sinPago) {
+				return mitad('Se canceló la compra', 'No se pagó en 24 horas.',
+					<Link href={'/mis-ordenes?tab=ganadas' as Route} className={secundario}>Ver mis compras</Link>);
+			}
 			return terminada('Esta compra se canceló', paso.guardada ? 'Tu plata sigue guardada y lo estamos revisando.' : 'No hay nada para entregar.');
 		case 'cerrada':
 			return terminada('Compra cerrada', 'No queda nada por hacer.');

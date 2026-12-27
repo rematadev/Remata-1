@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VentaLeida } from '@/lib/entrega/leer-vendedor';
 
 const { leer, llamar } = vi.hoisted(() => ({ leer: vi.fn(), llamar: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/lib/entrega/leer-vendedor', () => ({ leerVenta: leer }));
 vi.mock('@/lib/entrega/rpc', () => ({ llamar }));
 vi.mock('@/lib/evidencia/fuente', () => ({ evidenciaDelNavegador: () => null }));
@@ -98,5 +99,30 @@ describe('EntregaVendedor', () => {
     expect(texto()).toContain('Bs 270');
     expect(texto()).not.toContain('se libera');
     expect(llamar).not.toHaveBeenCalled();
+  });
+});
+
+describe('plazo para pagar de quien compra', () => {
+  const sinPagar = (orden: Partial<VentaLeida['orden']>, extra: Partial<VentaLeida> = {}) => venta({
+    cobro: null, cuentas: null, coordinacion: null, orden: { estado: 'pago_pendiente', live: false, ...orden }, ...extra,
+  });
+
+  it('dice cuándo se cancela', async () => {
+    await abrir(sinPagar({ vencePagoEn: '2099-01-02T22:31:00Z' }));
+    expect(texto()).toContain('Si no paga antes del viernes 2 a las 18:31, la venta se cancela y podés volver a publicar.');
+  });
+
+  it('cancelada por falta de pago ofrece volver a publicar sin preguntar nada', async () => {
+    await abrir(sinPagar({ estado: 'cancelada', sinPago: true }));
+    expect(titulo()).toBe('Se canceló la venta');
+    expect(texto()).toContain('Diego no pagó en 24 horas.');
+    expect(boton('Volver a publicar')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ya republicada enlaza al borrador', async () => {
+    await abrir(sinPagar({ estado: 'cancelada', sinPago: true }, { republicadoId: 'p9' }));
+    expect(screen.getByRole('link', { name: 'Ver el producto sin publicar' }).getAttribute('href')).toBe('/publicar?producto=p9');
+    expect(screen.queryByRole('button', { name: 'Volver a publicar' })).toBeNull();
   });
 });

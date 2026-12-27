@@ -1,6 +1,6 @@
 # 24 horas para pagar una subasta ganada
 
-Estado: en construcción, solo en local.
+Estado: terminado y guardado en local (2026-12-27). Sin publicar.
 
 ## Pedido del usuario
 
@@ -9,9 +9,9 @@ Estado: en construcción, solo en local.
 ## Tareas
 
 - [x] P1 · Regla y plan
-- [ ] P2 · Base: cancelar a las 24 horas y poder volver a publicar
-- [ ] P3 · Pantallas: plazo visible, compra cancelada y volver a publicar
-- [ ] P4 · Recorrido en Chrome
+- [x] P2 · Base: cancelar a las 24 horas y poder volver a publicar
+- [x] P3 · Pantallas: plazo visible, compra cancelada y volver a publicar
+- [x] P4 · Recorrido en Chrome
 
 ## Cómo funciona
 
@@ -23,6 +23,7 @@ Estado: en construcción, solo en local.
 - Un pago que entra después de cancelada la compra se devuelve completo y no la revive.
 - El vendedor puede volver a publicar enseguida; no hace falta confirmar que tiene el producto, porque nunca lo entregó.
 - El comprador ve hasta cuándo puede pagar. Cancelada, los dos ven el motivo.
+- Al vendedor se lo avisa "Mis publicaciones" apenas entra, hasta que republica o durante una semana.
 - Sin SMS ni sanción para quien no paga: no se pidió.
 - Una compra cancelada por falta de pago no cuenta como venta ni como compra en la reputación y los ingresos, y no se puede calificar.
 - Si el comprador o el vendedor tiene la cuenta en revisión, el plazo corre igual: nadie pierde plata y el producto no queda trabado.

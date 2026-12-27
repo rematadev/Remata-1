@@ -87,3 +87,11 @@ describe('detalle de una subasta cancelada', () => {
     expect((await getSubastaById('sub-1'))?.vendidaEnLive).toBe(false);
   });
 });
+
+it('una venta que no se pagó no suma ingresos ni ventas', async () => {
+  createClientMock.mockResolvedValue(crearSupabaseFalso({
+    subastas: [terminada, { ...terminada, id: 'sub-impaga' }],
+    ordenes: [{ subasta_id: 'sub-impaga', motivo_cancelacion: 'sin_pago' }],
+  }));
+  expect(await getVendedorStats('vend-1')).toMatchObject({ subastasFinalizadas: 1, ingresosTotales: FILA_SUBASTA.precio_actual });
+});

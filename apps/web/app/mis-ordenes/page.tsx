@@ -3,6 +3,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { getSubastasGanadas, getSubastasDondePuje } from '@/lib/subastas/queries';
+import { getOrdenesDeSubastas, getPagosDeOrdenes } from '@/lib/subastas/queries-plazos';
+import { avisoPagar, plazoVencido, porPagar } from '@/lib/entrega/plazo';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
 import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
@@ -45,6 +47,22 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
     getAvisosSinLeer(userId),
     getDevoluciones(userId),
   ]);
+
+  const ordenes = await getOrdenesDeSubastas(ganadas.map((s) => s.id));
+  const conPlazo = [...ordenes.values()].filter((o) => o.vencePagoEn && !o.sinPago && porPagar(o.estado));
+  const pagos = await getPagosDeOrdenes(userId, conPlazo.map((o) => o.id));
+  const ahora = Date.now();
+  const estadoGanada = (subastaId: string) => {
+    const orden = ordenes.get(subastaId);
+    if (orden?.sinPago) return { texto: 'Cancelada: no se pagó a tiempo', clase: 'bg-red-100 text-red-700' };
+    const pago = orden && pagos?.get(orden.id);
+    // Sin saber si ya pagó, no se le pide que pague.
+    if (!orden || !pagos || !conPlazo.includes(orden) || pago?.entro) return { texto: 'Ganada', clase: 'bg-emerald-100 text-emerald-700' };
+    const plazo = orden.vencePagoEn!;
+    const detalle = plazoVencido(plazo, ahora, pago?.qrVence) ? 'El plazo para pagar ya venció.'
+      : plazoVencido(plazo, ahora) ? null : avisoPagar(plazo);
+    return { texto: 'Falta pagar', clase: 'bg-amber-100 text-amber-800', detalle };
+  };
 
   // Tab activo
   const tabActivo: TabKey = TABS.some((t) => t.key === params.tab)
@@ -137,7 +155,9 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                 contraparte={`Vendedor: ${orden.vendedor.tiendaSlug ? `@${orden.vendedor.tiendaSlug}` : orden.vendedor.nombreCompleto}`}
               />
             ))}
-            {subastasMostradas.map((subasta) => (
+            {subastasMostradas.map((subasta) => {
+              const estado = estadoGanada(subasta.id);
+              return (
               <div
                 key={subasta.id}
                 className="flex flex-wrap items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 transition-all hover:border-remata-orange/20 hover:shadow-sm"
@@ -181,11 +201,13 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
                 </div>
 
                 {/* Badge */}
-                <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
-                  Ganada
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${estado.clase}`}>
+                  {estado.texto}
                 </span>
+                {estado.detalle && <p className="basis-full text-sm text-remata-secondary">{estado.detalle}</p>}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

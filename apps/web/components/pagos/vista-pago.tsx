@@ -18,6 +18,7 @@ export const TITULOS: Record<Momento, string> = {
   buscando: 'Estamos buscando tu pago',
   pagado: '¡Es tuyo!',
   vencido: 'Se terminó el tiempo para pagar',
+  plazo: 'El plazo para pagar ya venció.',
   tarde: 'Tu pago llegó tarde',
   falla: 'No pudimos crear tu QR',
 };
@@ -157,6 +158,7 @@ export function VistaPago({ cobro, pagos, compra, subasta, reservado, onVolver, 
     buscando: 'Te avisamos acá apenas aparezca.',
     pagado: 'Pago recibido',
     vencido: TITULOS.vencido,
+    plazo: TITULOS.plazo,
     tarde: TITULOS.tarde,
     falla: TITULOS.falla,
   };
@@ -300,6 +302,13 @@ export function VistaPago({ cobro, pagos, compra, subasta, reservado, onVolver, 
           {subasta ? boton('Pedir otro QR', cobro.reintentar, styles.pri) : volver(styles.pri)}
           {boton('Ya pagué: buscar mi pago', cobro.buscar)}
         </>
+      )}
+
+      {momento === 'plazo' && (
+        <div className={styles.aviso}>
+          <TriangleAlert aria-hidden="true" size={22} />
+          <p><b>¿Pagaste igual?</b> No hace falta mandar el comprobante. Si tu pago entra con la compra cancelada, te lo devolvemos completo.</p>
+        </div>
       )}
 
       {momento === 'tarde' && pago && (

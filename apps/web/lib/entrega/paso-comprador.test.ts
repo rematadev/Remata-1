@@ -85,3 +85,17 @@ describe('pasoComprador', () => {
     expect(paso({ compra: null, orden: { estado: 'cancelada', live: false } }).tipo).toBe('cancelada');
   });
 });
+
+describe('plazo para pagar', () => {
+  const sinPagar = (vencePagoEn: string | null, qrVence?: string) => paso({
+    compra: null, coordinacion: null, orden: { estado: 'pago_pendiente', live: false, vencePagoEn }, qrVence,
+  }).tipo;
+
+  it('vencido y sin QR vigente no se ofrece pagar', () => {
+    expect(sinPagar(null)).toBe('falta_pagar');
+    expect(sinPagar(en(1))).toBe('falta_pagar');
+    expect(sinPagar(en(0))).toBe('plazo_vencido');
+    expect(sinPagar(en(-1), en(-1))).toBe('plazo_vencido');
+    expect(sinPagar(en(-1), en(5))).toBe('falta_pagar');
+  });
+});
