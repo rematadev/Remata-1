@@ -37,7 +37,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T1 · P2 · Base de los horarios: configuración del vendedor, horarios disponibles, elegir y cambiar; pgTAP
 - [x] T2 · P4, P5 · Base del envío: costo que carga el vendedor, aprobación, "ya lo pedí", vencimiento y viaje fallido; pgTAP
 - [x] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
-- [ ] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
+- [x] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [ ] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [ ] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
 - [ ] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
@@ -85,6 +85,31 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - **Venta trabada**, sin entrega ni reclamo: 7 días pagada sin horario por venir, 14 días pagada aunque lo haya, o un Yango pedido que nadie cerró 24 horas después de la hora.
 - Resolver un caso cierra el envío activo: `entregado` si se le paga al vendedor y el Yango estaba pedido; `cancelado` en los demás.
 
+## Detalles de T4
+
+- Migración nueva `20270116100000_entrega_avisos.sql`. La base decide qué avisar, a quién y hasta cuándo sirve; la web escribe el texto y manda el SMS.
+- **Avisos** (`tipo`, a quién, cuándo, hasta cuándo sirve):
+
+| Tipo | A quién | Cuándo | Vence |
+|---|---|---|---|
+| `recordatorio` | los dos | 1 hora antes, con envío o retiro | a la hora |
+| `costo` | comprador | el vendedor carga o corrige el costo | a la hora |
+| `costo_aprobado` | vendedor | el comprador lo aprueba | 1 hora después de la hora |
+| `te_llego` | comprador | entrega marcada | a las 24 horas |
+| `reclamo` | vendedor | "Todavía no" o reclamo abierto | cuando vence su plazo |
+| `sin_envio` | los dos si no salió; comprador si el viaje falló | el envío no salió o falló | 12 horas |
+| `horario_liberado` | comprador | no pagó a tiempo | 12 horas |
+| `horario_cambiado` | la otra parte | se cambió el horario | a la nueva hora |
+| `resuelto` | los dos | Remata resolvió el caso | 24 horas |
+
+- Una venta normal usa 5 SMS si el envío lo paga el comprador y 3 si lo paga el vendedor o se retira en persona. "Tu pago fue ordenado" y "tenés una entrega agendada" no van por SMS; quedan para la app.
+- Al mandarlo se vuelve a comprobar que siga valiendo: un costo corregido, un horario cambiado o una compra ya respondida no se avisan.
+- `costo` y `horario_cambiado` se pueden repetir: como mucho 5 de cada uno por orden en 24 horas, para que nadie genere gasto a propósito.
+- El teléfono sale siempre de `auth.users`, verificado, y nunca de `usuarios.telefono`. Una cuenta restringida no recibe avisos.
+- **Texto en un solo SMS:** hasta 160 caracteres del alfabeto GSM-7. "á", "í", "ó" y "ú" obligarían a pagar el doble o más, así que van sin tilde. El título del producto va recortado y solo con letras, números y espacios, para que nadie meta un enlace.
+- Sin credenciales de Twilio no se toma ni se manda nada, y lo pendiente vence solo: al encenderlo no salen avisos viejos.
+- Hasta 3 intentos si Twilio falla; un número rechazado no se reintenta. Si se corta la conexión justo al mandar, puede llegar repetido.
+
 ## Por comprobar
 
 Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a quien recibe.
@@ -95,3 +120,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: T1 hecha (`20270113100000_entrega_horarios.sql`). Suite de la base: 52 archivos, 2126 pruebas. Queda para T3: cambiar el horario muchas veces no puede postergar sin fin el caso de "venta trabada"; se cuenta también desde el pago.
 - 2026-12-27: T2 hecha (`20270114100000_entrega_envios.sql`), rehecha porque el usuario decidió que el Yango lo pida siempre el vendedor. Suite de la base: 53 archivos, 2337 pruebas. Sin probar: dos sesiones a la vez.
 - 2026-12-27: T3 hecha (`20270115100000_entrega_respuesta.sql`). Suite de la base: 54 archivos, 2490 pruebas, dos corridas. La web sigue con los textos y la foto de antes hasta T5 a T8: no publicar la base sin esas pantallas. Sin probar: dos sesiones a la vez.
+- 2026-12-27: T4 hecha (`20270116100000_entrega_avisos.sql`, `/api/avisos/telefono`). Base: 55 archivos, 2619 pruebas, dos corridas; web: 162 archivos, 1632 pruebas, tipos y lint. Se corrigieron las pruebas 29 y 54, que dependían del momento y del orden. No se mandó ningún SMS real. Por decidir: SMS al vendedor cuando queda agendada la entrega.

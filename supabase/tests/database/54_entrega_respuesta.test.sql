@@ -146,7 +146,7 @@ select col_is_null('public', 'entregas', 'foto_path', 'la foto puede faltar');
 select hasnt_function('public', 'liberar_cobros_vencidos');
 select is((select count(*)::int from cron.job where jobname = 'liberar-cobros-vencidos' or command ilike '%liberar_cobro%'), 0,
   'sin tarea que libere');
-select is((select string_agg(n.nspname || '.' || p.proname, ',' order by 1) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select is((select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where p.prosrc like '%moderacion.liberar_cobro(%'), 'public.confirmar_recepcion,public.resolver_caso',
   'solo el "Sí" y Remata liberan');
 

@@ -42,7 +42,7 @@ select results_eq($$select estado::text, ganador_id, finalizada_real_en is not n
   $$values ('cancelada'::text, null::uuid, true)$$, 'subasta cancelada');
 select results_eq($$select usuario_id from public.avisos_postores order by usuario_id$$,
   $$values ('00000000-0000-0000-0000-000000002903'::uuid), ('00000000-0000-0000-0000-000000002904'::uuid)$$, 'un aviso por postor, sin el comprador');
-select results_eq($$select subasta_id, comprador_id, vendedor_id, monto, comision, estado::text, live_reserva_id is not null from public.ordenes order by monto$$,
+select results_eq($$select subasta_id, comprador_id, vendedor_id, monto, comision, estado::text, live_reserva_id is not null from public.ordenes where vendedor_id='00000000-0000-0000-0000-000000002901' order by monto$$,
   $$values (null::uuid,'00000000-0000-0000-0000-000000002902'::uuid,'00000000-0000-0000-0000-000000002901'::uuid,50.00::numeric(12,2),5.00::numeric(12,2),'pendiente_coordinacion'::text,true),
            (null::uuid,'00000000-0000-0000-0000-000000002902'::uuid,'00000000-0000-0000-0000-000000002901'::uuid,200.00::numeric(12,2),14.00::numeric(12,2),'pendiente_coordinacion'::text,true)$$,
   'órdenes con comisión 7% mínimo 5');

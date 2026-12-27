@@ -186,3 +186,20 @@ Los carnets se borran apenas Remata decide, y las fotos de entrega o reclamo que
    ```
 
 3. Comprobar que `net._http_response` tenga estado 200. Con 503, algo no se pudo borrar: el registro de la web dice qué parte, sin rutas ni nombres, y se reintenta solo.
+
+## Avisos por SMS de la entrega (para cuando se publique)
+
+La base anota qué avisar y llama cada minuto a la web, solo si hay algo pendiente (`POST /api/avisos/telefono`). Cada SMS lo paga Remata. Mientras falte algo de esta lista no sale ninguno, y lo pendiente vence solo.
+
+1. En Twilio: un número que pueda mandar SMS a Bolivia (+591) y los envíos a ese país habilitados.
+2. En Vercel: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` y `AVISOS_TELEFONO_SECRET` (32 caracteres o más, al azar).
+3. En el SQL Editor, con la dirección pública de la app y el mismo secreto:
+
+   ```sql
+   select vault.create_secret('<dirección de la app>/api/avisos/telefono', 'avisos_telefono_url');
+   select vault.create_secret('<el mismo secreto>', 'avisos_telefono_secret');
+   ```
+
+4. Probarlo con una venta propia: que los SMS lleguen a un Entel, un Tigo y un Viva, y que el enlace abra la orden.
+
+Límite actual: 20 SMS por minuto. Alcanza para empezar; con muchas entregas a la misma hora, los recordatorios salen repartidos en varios minutos.
