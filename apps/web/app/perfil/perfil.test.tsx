@@ -111,6 +111,14 @@ describe("/perfil — Mis datos", () => {
 		expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
 	});
 
+	it("leads to Mis envíos", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion());
+
+		render(await PerfilPage());
+
+		expect(screen.getByRole("link", { name: /Mis envíos/ }).getAttribute("href")).toBe("/perfil/envios");
+	});
+
 	it("sends a visitor without a session to /auth", async () => {
 		getCurrentUserMock.mockResolvedValue({ status: "anonymous", user: null, message: null });
 

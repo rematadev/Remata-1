@@ -114,6 +114,7 @@ export default async function PerfilPage() {
 				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
 					<h2 className="text-base font-bold text-remata-ink">Actividad</h2>
 					<nav className="mt-3 flex flex-col">
+						<NavRow href="/perfil/envios" label="Mis envíos" />
 						<NavRow href="/mis-subastas" label="Mis publicaciones" />
 						<NavRow
 							href="/publicar"
@@ -130,7 +131,7 @@ export default async function PerfilPage() {
 	);
 }
 
-type NavHref = "/mis-subastas" | "/publicar" | "/mis-ordenes" | "/lives/ayudar";
+type NavHref = "/perfil/envios" | "/mis-subastas" | "/publicar" | "/mis-ordenes" | "/lives/ayudar";
 
 function NavRow({
 	href,

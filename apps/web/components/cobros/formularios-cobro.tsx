@@ -11,7 +11,7 @@ type Envio = {
 	usuarioId: string;
 	ordenId: string;
 	onCerrar(): void;
-	onEnviado(datos: Record<string, unknown>): void;
+	onEnviado(): void;
 	releer(): Promise<void>;
 };
 
@@ -61,7 +61,7 @@ function useEnvio(fotos: Fotos, { usuarioId, ordenId, onEnviado, releer }: Envio
 			setError(r.error);
 		} else {
 			await releer();
-			onEnviado(r.data);
+			onEnviado();
 		}
 		ocupado.current = false;
 		setEnviando(false);
@@ -81,44 +81,6 @@ function Pie({ envio, motivo, boton, bloqueado, onCerrar }: {
 			<button type="submit" className={principal} disabled={envio.enviando || bloqueado || Boolean(motivo)}>{boton}</button>
 			<button type="button" className={secundario} disabled={envio.enviando} onClick={onCerrar}>Cancelar</button>
 		</>
-	);
-}
-
-function porQueNoEntregar(cobro: Cobro | undefined) {
-	if (!cobro) return 'Esta venta cambió. Cerrá y revisá tus cobros.';
-	if (cobro.entrega) return 'La entrega ya está registrada.';
-	if (cobro.reclamo) return 'Hay un reclamo. Ya no podés registrar la entrega.';
-	if (cobro.estado !== 'retenido') return 'Esta venta ya está cerrada.';
-	return ['pago_confirmado', 'en_camino'].includes(cobro.ordenEstado) ? null : 'Primero coordiná la entrega.';
-}
-
-export function FormularioEntrega({ cobro, ...envioDatos }: Envio & { cobro: Cobro | undefined }) {
-	const fotos = useFotos(1);
-	const envio = useEnvio(fotos, envioDatos);
-	const [falta, setFalta] = useState(false);
-	const idFoto = useId();
-
-	function alEnviar(e: FormEvent) {
-		e.preventDefault();
-		setFalta(!fotos.fotos.length);
-		if (!fotos.fotos.length) return document.getElementById(idFoto)?.focus();
-		void envio.enviar('registrar_entrega', ([ruta]) => ({ p_foto_path: ruta }));
-	}
-
-	return (
-		<Dialogo titulo="Registrar la entrega" ocupado={envio.enviando} onCerrar={envioDatos.onCerrar}>
-			<form className="flex flex-col gap-3" onSubmit={alEnviar} noValidate>
-				<p className="text-sm">
-					Sacá una foto del producto entregado, que se vea bien.{' '}
-					{cobro ? cobro.comprador.split(' ')[0] : 'El comprador'} la va a ver y tiene 24 horas para confirmar o reclamar.
-				</p>
-				<SelectorFotos fotos={fotos} id={idFoto} etiqueta="Foto de la entrega" bloqueado={envio.enviando} />
-				{falta && !fotos.fotos.length && (
-					<p role="alert" className="text-sm font-semibold text-red-700">Falta la foto. Sin ella no podemos registrar la entrega.</p>
-				)}
-				<Pie envio={envio} motivo={porQueNoEntregar(cobro)} boton="Ya lo entregué" bloqueado={fotos.preparando} onCerrar={envioDatos.onCerrar} />
-			</form>
-		</Dialogo>
 	);
 }
 
@@ -167,7 +129,7 @@ export function FormularioVersion({ cobro, ...envioDatos }: Envio & { cobro: Cob
 	return (
 		<Dialogo titulo="Tu versión" ocupado={envio.enviando} onCerrar={envioDatos.onCerrar}>
 			<form className="flex flex-col gap-3" onSubmit={alEnviar} noValidate>
-				{cobro?.reclamo && <p className="break-words text-sm">“{cobro.reclamo.texto}”</p>}
+				{cobro?.reclamo?.texto && <p className="break-words text-sm">“{cobro.reclamo.texto}”</p>}
 				<p className="text-sm text-remata-secondary">La podés mandar una sola vez.</p>
 				<label htmlFor={idTexto} className="font-bold">Contanos qué pasó</label>
 				<textarea id={idTexto} value={texto} maxLength={1000} rows={4} readOnly={envio.enviando}

@@ -9,7 +9,8 @@ vi.mock('@/lib/cobros/imagen', () => ({ prepararFoto: preparar }));
 import { MisCobros } from './mis-cobros';
 
 type Fila = Record<string, unknown>;
-type Base = Record<'cobros' | 'ordenes' | 'productos' | 'perfiles_publicos' | 'entregas' | 'reclamos' | 'reclamo_agregados' | 'resoluciones', Fila[]>;
+type Base = Record<'cobros' | 'ordenes' | 'productos' | 'perfiles_publicos' | 'entregas' | 'reclamos' | 'reclamo_agregados' | 'resoluciones'
+	| 'coordinacion_entrega' | 'envios' | 'envios_config' | 'envios_franjas', Fila[]>;
 
 let db: Base;
 let espera: string | null;
@@ -53,6 +54,8 @@ function venta(id: string, cambios: { cobro?: Fila; orden?: Fila; titulo?: strin
 	db.productos.push({ id: `p-${id}`, titulo: cambios.titulo ?? 'Guitarra criolla', fotos: [] });
 	db.perfiles_publicos.push({ id: `c-${id}`, nombre_completo: cambios.comprador ?? 'Diego Molina' });
 }
+const horario = (id: string, cambios: Fila = {}) => db.coordinacion_entrega.push({ orden_id: id, modalidad: 'delivery', direccion: 'Calle 1',
+	horario: '2026-12-28T22:00:00Z', paga_envio: 'comprador', confirmado_comprador_en: 'x', confirmado_vendedor_en: 'x', revision: 1, ...cambios });
 const reclamo = (id: string, cambios: Fila = {}) => db.reclamos.push({ orden_id: id, motivo: 'roto', texto: 'Una pata se salió.', fotos: [],
 	estado: 'abierto', vendedor_vence_en: '2026-12-27T22:00:00Z', remata_vence_en: '2026-12-28T22:00:00Z',
 	version_texto: null, version_fotos: [], version_en: null, ...cambios });
@@ -77,7 +80,8 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date('2026-12-26T16:00:00Z'));
 	simularUrls();
-	db = { cobros: [], ordenes: [], productos: [], perfiles_publicos: [], entregas: [], reclamos: [], reclamo_agregados: [], resoluciones: [] };
+	db = { cobros: [], ordenes: [], productos: [], perfiles_publicos: [], entregas: [], reclamos: [], reclamo_agregados: [], resoluciones: [],
+		coordinacion_entrega: [], envios: [], envios_config: [{ vendedor_id: 'u1' }], envios_franjas: [{ vendedor_id: 'u1', dia: 1 }] };
 	espera = null;
 	habilitada = true;
 	sinRed = false;
@@ -108,33 +112,55 @@ describe('/perfil/cobros', () => {
 		expect(total).not.toContain('390,90');
 	});
 
-	it('para entregar: asegura la plata, abre las cuentas y lleva a la orden', async () => {
+	it('para entregar: muestra el paso y lleva a la orden, sin botones propios', async () => {
 		venta('a');
+		horario('a');
 		await ver();
 		const c = within(tarjeta('a'));
 		expect(grupo('Para entregar')).toContainElement(tarjeta('a'));
-		expect(tarjeta('a').textContent).toContain('Diego ya pagó. Entregá tranquilo, tu plata está asegurada.');
+		expect(tarjeta('a').textContent).toContain('Entrega agendada');
+		expect(tarjeta('a').textContent).toContain('Lunes 28, de 18:00 a 19:00');
 		expect(tarjeta('a').textContent).toContain('La compró Diego Molina');
 		expect(tarjeta('a').textContent).toContain('Comisión de Remata (7 %)− Bs 56');
-		expect(c.getByRole('button', { name: 'Registrar la entrega' })).toBeInTheDocument();
-		expect(c.getByRole('link', { name: 'Ver la orden' })).toHaveAttribute('href', '/ordenes/s-a');
+		expect(c.queryByRole('button')).toBeNull();
+		expect(c.getByRole('link', { name: 'Ver la entrega' })).toHaveAttribute('href', '/ordenes/s-a');
 	});
 
-	it('una venta de live sin coordinar no deja registrar la entrega', async () => {
+	it('una venta de live sin horario dice qué falta', async () => {
 		venta('a', { orden: { subasta_id: null, estado: 'coordinando' }, cobro: { monto: 50, comision: 5, neto: 45 } });
 		await ver();
-		expect(tarjeta('a').textContent).toContain('Falta acordar la entrega');
+		expect(tarjeta('a').textContent).toContain('Esperando que Diego elija el horario');
 		expect(tarjeta('a').textContent).not.toContain('7 %');
-		expect(within(tarjeta('a')).queryByRole('button', { name: 'Registrar la entrega' })).toBeNull();
-		expect(within(tarjeta('a')).getByRole('link', { name: 'Coordinar la entrega' })).toHaveAttribute('href', '/ordenes/live/a');
+		expect(within(tarjeta('a')).getByRole('link', { name: 'Ver la entrega' })).toHaveAttribute('href', '/ordenes/live/a');
 	});
 
-	it('entregado: dice la fecha máxima en hora de La Paz', async () => {
-		venta('a', { orden: { estado: 'entregado' } });
-		db.entregas.push({ orden_id: 'a', libera_en: '2026-12-27T14:00:00Z' });
+	it('el último envío manda: el costo por cargar', async () => {
+		venta('a');
+		horario('a');
+		db.envios.push(
+			{ orden_id: 'a', numero: 1, horario: '2026-12-27T22:00:00Z', estado: 'no_salio' },
+			{ orden_id: 'a', numero: 2, horario: '2026-12-28T22:00:00Z', estado: 'por_cotizar' });
 		await ver();
-		expect(grupo('Entregado, falta que se libere')).toContainElement(tarjeta('a'));
-		expect(tarjeta('a').textContent).toContain('Se libera como máximo el domingo 27 de diciembre a las 10:00. Antes, si Diego confirma.');
+		expect(tarjeta('a').textContent).toContain('Cargá el costo del Yango');
+	});
+
+	it('entregado: espera la respuesta y no promete la plata por tiempo', async () => {
+		venta('a', { orden: { estado: 'entregado' } });
+		db.entregas.push({ orden_id: 'a', registrada_en: '2026-12-26T14:00:00Z', libera_en: '2026-12-27T14:00:00Z' });
+		await ver();
+		expect(grupo('Entregado, falta que responda')).toContainElement(tarjeta('a'));
+		expect(tarjeta('a').textContent).toContain('Le preguntamos a Diego si le llegó. Cuando diga que sí, se ordena tu pago.');
+		expect(tarjeta('a').textContent).toContain('Si no responde en 24 horas, lo revisa Remata.');
+		expect(texto()).not.toContain('se libera');
+	});
+
+	it('un reclamo de "no llegó" puede venir sin texto', async () => {
+		venta('a', { cobro: { estado: 'frenado' } });
+		reclamo('a', { motivo: 'no_llego', texto: null });
+		await ver();
+		expect(tarjeta('a').textContent).toContain('Diego dice que no le llegó.');
+		expect(tarjeta('a').querySelector('blockquote')).toBeNull();
+		expect(within(tarjeta('a')).getByRole('button', { name: 'Contar mi versión' })).toBeInTheDocument();
 	});
 
 	it('reclamo: muestra lo que dijo el comprador, lo agregado y los plazos', async () => {
@@ -214,7 +240,7 @@ describe('/perfil/cobros', () => {
 	it('vacío explica cómo se cobra', async () => {
 		await ver();
 		expect(texto()).toContain('Todavía no tenés cobros');
-		expect(texto()).toContain('24 horas');
+		expect(texto()).toContain('Si no responde en 24 horas, lo revisa Remata.');
 		expect(screen.queryByRole('region', { name: 'Total por cobrar' })).toBeNull();
 	});
 
@@ -249,92 +275,6 @@ describe('/perfil/cobros', () => {
 		expect(desplazar).toHaveBeenCalledTimes(1);
 		expect(document.activeElement).toBe(document.body);
 		delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-	});
-});
-
-describe('registrar la entrega', () => {
-	const abrir = async () => {
-		await ver();
-		const boton = within(tarjeta('a')).getByRole('button', { name: 'Registrar la entrega' });
-		boton.focus();
-		await tocar(boton);
-		return boton;
-	};
-	const enviar = () => tocar(screen.getByRole('button', { name: 'Ya lo entregué' }));
-
-	it('sin foto no llama a la base', async () => {
-		venta('a');
-		await abrir();
-		await enviar();
-		expect(screen.getByRole('alert').textContent).toContain('Falta la foto. Sin ella no podemos registrar la entrega.');
-		expect(upload).not.toHaveBeenCalled();
-		expect(accion).not.toHaveBeenCalled();
-	});
-
-	it('reintenta tras un corte sin volver a subir y avisa la fecha', async () => {
-		venta('a');
-		await abrir();
-		await elegirFoto('Foto de la entrega');
-		accion.mockRejectedValueOnce(new Error('red'));
-		await enviar();
-		expect(screen.getByRole('alert').textContent).toContain('Revisá tu conexión');
-		expect(screen.getByRole('img', { name: 'Foto de la entrega' })).toBeInTheDocument();
-		await enviar();
-		expect(upload).toHaveBeenCalledTimes(1);
-		expect(accion).toHaveBeenLastCalledWith('registrar_entrega', { p_orden_id: 'a', p_foto_path: upload.mock.calls[0][0] });
-		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(screen.getByRole('status', { name: 'Novedades' }).textContent)
-			.toContain('Entrega registrada. Se libera como máximo el domingo 27 de diciembre a las 12:00.');
-		// Con un reclamo ya no es cierto que se libera sola.
-		db.cobros[0].estado = 'frenado';
-		reclamo('a');
-		await pasar(60_000);
-		expect(screen.getByRole('status', { name: 'Novedades' }).textContent).toBe('');
-	});
-
-	it('con FOTO_INVALIDA vuelve a subir', async () => {
-		venta('a');
-		await abrir();
-		await elegirFoto('Foto de la entrega');
-		accion.mockResolvedValueOnce({ data: { ok: false, codigo: 'FOTO_INVALIDA', error: 'Revisá las fotos y volvé a subirlas.' }, error: null });
-		await enviar();
-		expect(screen.getByRole('alert').textContent).toBe('Revisá las fotos y volvé a subirlas.');
-		await enviar();
-		expect(upload).toHaveBeenCalledTimes(2);
-	});
-
-	it('no envía dos veces', async () => {
-		venta('a');
-		await abrir();
-		await elegirFoto('Foto de la entrega');
-		accion.mockReturnValue(new Promise(() => {}));
-		const boton = screen.getByRole('button', { name: 'Ya lo entregué' });
-		fireEvent.click(boton);
-		fireEvent.click(boton);
-		await pasar();
-		expect(accion).toHaveBeenCalledTimes(1);
-		expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-	});
-
-	it('al cancelar devuelve el foco', async () => {
-		venta('a');
-		const boton = await abrir();
-		await tocar(screen.getByRole('button', { name: 'Cancelar' }));
-		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(document.activeElement).toBe(boton);
-	});
-
-	it('si el caso cambia, el formulario sigue y explica por qué no se puede enviar', async () => {
-		venta('a');
-		await abrir();
-		await elegirFoto('Foto de la entrega');
-		db.cobros[0].estado = 'frenado';
-		reclamo('a', { motivo: 'no_llego' });
-		await pasar(30_000);
-		const dialogo = within(screen.getByRole('dialog'));
-		expect(dialogo.getByRole('img', { name: 'Foto de la entrega' })).toBeInTheDocument();
-		expect(screen.getByRole('dialog').textContent).toContain('Hay un reclamo. Ya no podés registrar la entrega.');
-		expect(dialogo.getByRole('button', { name: 'Ya lo entregué' })).toBeDisabled();
 	});
 });
 

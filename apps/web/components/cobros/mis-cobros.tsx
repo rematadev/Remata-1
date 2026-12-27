@@ -6,12 +6,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FotoPrivada } from '@/components/evidencia/foto-privada';
 import { fechaHora } from '@/lib/cobros/fechas';
 import { bs, type Cobro, type Reclamo } from '@/lib/cobros/mis-cobros';
+import { pasoVendedor, type DatosEntrega } from '@/lib/entrega/paso-vendedor';
+import { resumenPaso } from '@/lib/entrega/resumen-paso';
 import { Aviso, principal, secundario, titulo } from './comun';
-import { FormularioEntrega, FormularioRepublicar, FormularioVersion } from './formularios-cobro';
+import { FormularioRepublicar, FormularioVersion } from './formularios-cobro';
 import { useMiQr } from './usar-mi-qr';
 import { useMisCobros } from './usar-mis-cobros';
 
-type Formulario = { tipo: 'entrega' | 'version' | 'republicar'; ordenId: string };
+type Formulario = { tipo: 'version' | 'republicar'; ordenId: string };
 type Abrir = (formulario: Formulario) => void;
 
 const DICE: Record<Reclamo['motivo'], string> = {
@@ -87,32 +89,39 @@ function Venta({ cobro, detalle, children }: { cobro: Cobro; detalle?: string; c
 	);
 }
 
-function ParaEntregar({ cobro, abrir }: { cobro: Cobro; abrir: Abrir }) {
-	const entregable = cobro.ordenEstado === 'pago_confirmado' || cobro.ordenEstado === 'en_camino';
+/** Los botones de la entrega viven en la orden; acá solo se dice en qué está. */
+function EnCurso({ cobro, configurado, ahora }: { cobro: Cobro; configurado: boolean; ahora: number }) {
+	const quien = nombreDe(cobro);
+	const datos: DatosEntrega = {
+		orden: { estado: cobro.ordenEstado, live: cobro.subastaId === null },
+		pagosActivos: true,
+		configurado,
+		coordinacion: cobro.coordinacion,
+		envio: cobro.envio,
+		entrega: cobro.entrega,
+		reclamoAbierto: cobro.reclamo?.estado === 'abierto',
+		cobro,
+	};
+	const paso = pasoVendedor(datos, ahora);
 	const orden = (cobro.subastaId ? `/ordenes/${cobro.subastaId}` : `/ordenes/live/${cobro.ordenId}`) as Route;
 	return (
 		<Venta cobro={cobro}>
-			<Aviso><p><b>{nombreDe(cobro)} ya pagó. Entregá tranquilo,</b> tu plata está asegurada.</p></Aviso>
-			{entregable ? (
-				<button type="button" className={principal} onClick={() => abrir({ tipo: 'entrega', ordenId: cobro.ordenId })}>Registrar la entrega</button>
-			) : <p className="text-sm">Falta acordar la entrega. Cuando la coordinen, la registrás acá.</p>}
-			<Link href={orden} className={entregable ? secundario : principal}>{entregable ? 'Ver la orden' : 'Coordinar la entrega'}</Link>
-			<Cuentas cobro={cobro} />
-		</Venta>
-	);
-}
-
-function Esperando({ cobro }: { cobro: Cobro }) {
-	const libera = cobro.entrega!.libera_en;
-	return (
-		<Venta cobro={cobro}>
 			<Aviso>
-				<p>
-					{Date.now() < Date.parse(libera)
-						? <><b>Se libera como máximo {fecha(libera)}.</b> Antes, si {nombreDe(cobro)} confirma.</>
-						: <><b>Ya pasaron las 24 horas.</b> Todavía no figura liberado.</>}
-				</p>
+				{paso.tipo === 'entregado' ? (
+					<>
+						<p><b>Le preguntamos a {quien} si le llegó.</b> Cuando diga que sí, se ordena tu pago.</p>
+						<p>Si no responde en 24 horas, lo revisa Remata.</p>
+					</>
+				) : paso.tipo === 'sin_respuesta' ? (
+					<p><b>{quien} todavía no respondió.</b> Lo revisa Remata.</p>
+				) : (
+					<>
+						<p><b>{resumenPaso(paso, datos, quien)}</b></p>
+						<p>{quien} ya pagó. La plata está guardada.</p>
+					</>
+				)}
 			</Aviso>
+			<Link href={orden} className={principal}>Ver la entrega</Link>
 			<Cuentas cobro={cobro} />
 		</Venta>
 	);
@@ -130,7 +139,7 @@ function ConReclamo({ cobro, abrir }: { cobro: Cobro; abrir: Abrir }) {
 			{!r ? <p className="text-sm">El reclamo sigue en revisión.</p> : (
 				<>
 					<p className="text-sm font-semibold">{quien} dice que {DICE[r.motivo]}.</p>
-					<blockquote className="break-words text-sm">“{r.texto}”</blockquote>
+					{r.texto && <blockquote className="break-words text-sm">“{r.texto}”</blockquote>}
 					<Fotos rutas={r.fotos} alt={`Foto de ${quien}`} />
 					{cobro.agregados.map((a) => (
 						<div key={a.created_at} className="flex flex-col gap-2 text-sm">
@@ -187,7 +196,7 @@ function Grupo({ id, nombre, cobros, children }: { id: string; nombre: string; c
 }
 
 export function MisCobros({ usuarioId }: { usuarioId: string }) {
-	const { datos, fallo, releer } = useMisCobros(usuarioId);
+	const { datos, fallo, releer, ahora } = useMisCobros(usuarioId);
 	const qr = useMiQr(usuarioId);
 	const [formulario, setFormulario] = useState<Formulario | null>(null);
 	const [novedad, setNovedad] = useState<{ ordenId: string; estado: Cobro['estado']; texto: string } | null>(null);
@@ -221,13 +230,11 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 		if (formulario) setEnfocar(formulario.ordenId);
 		setFormulario(null);
 	};
-	const enviado = (respuesta: Record<string, unknown>) => {
-		const libera = typeof respuesta.libera_en === 'string' ? ` Se libera como máximo ${fecha(respuesta.libera_en)}.` : '';
+	const enviado = () => {
 		if (formulario) {
 			const { ordenId, tipo } = formulario;
-			setNovedad(tipo === 'entrega' ? { ordenId, estado: 'retenido', texto: `Entrega registrada.${libera}` }
-				: tipo === 'version' ? { ordenId, estado: 'frenado', texto: 'Recibimos tu versión.' }
-					: { ordenId, estado: 'devuelto', texto: 'Listo. El producto quedó en “Sin publicar”.' });
+			setNovedad(tipo === 'version' ? { ordenId, estado: 'frenado', texto: 'Recibimos tu versión.' }
+				: { ordenId, estado: 'devuelto', texto: 'Listo. El producto quedó en “Sin publicar”.' });
 		}
 		cerrar();
 	};
@@ -268,8 +275,8 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 				<Aviso>
 					<p className="font-bold">Todavía no tenés cobros.</p>
 					<p>
-						Cuando alguien te paga con QR, la plata queda retenida. Entregás y registrás una foto. Se libera cuando el comprador
-						confirma, o a las 24 horas de registrada la entrega si no reclama, y te llega a tu QR con la comisión de Remata ya descontada.
+						Cuando alguien te paga con QR, la plata queda guardada. Entregás y marcás la entrega. Cuando el comprador diga que sí,
+						se ordena tu pago a tu QR, con la comisión de Remata ya descontada. Si no responde en 24 horas, lo revisa Remata.
 					</p>
 					<Link href="/perfil/qr" className="inline-flex min-h-11 items-center font-semibold text-remata-accent underline">Ver mi QR</Link>
 				</Aviso>
@@ -286,8 +293,12 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 					)}
 				</section>
 			)}
-			<Grupo id="para-entregar" nombre="Para entregar" cobros={porEntregar}>{(c) => <ParaEntregar cobro={c} abrir={abrir} />}</Grupo>
-			<Grupo id="esperando" nombre="Entregado, falta que se libere" cobros={entregados}>{(c) => <Esperando cobro={c} />}</Grupo>
+			<Grupo id="para-entregar" nombre="Para entregar" cobros={porEntregar}>
+				{(c) => <EnCurso cobro={c} configurado={datos!.configurado} ahora={ahora()} />}
+			</Grupo>
+			<Grupo id="esperando" nombre="Entregado, falta que responda" cobros={entregados}>
+				{(c) => <EnCurso cobro={c} configurado={datos!.configurado} ahora={ahora()} />}
+			</Grupo>
 			<Grupo id="reclamos" nombre="Con un reclamo" cobros={frenados}>{(c) => <ConReclamo cobro={c} abrir={abrir} />}</Grupo>
 			<Grupo id="liberados" nombre="Liberado, falta que te llegue" cobros={liberados}>{(c) => <Liberado cobro={c} espera={espera} />}</Grupo>
 			<Grupo id="cobrados" nombre="Ya cobrados" cobros={de('pagado')}>
@@ -310,7 +321,6 @@ export function MisCobros({ usuarioId }: { usuarioId: string }) {
 					</Venta>
 				)}
 			</Grupo>
-			{envio && formulario.tipo === 'entrega' && <FormularioEntrega key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
 			{envio && formulario.tipo === 'republicar' && <FormularioRepublicar key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
 			{envio && formulario.tipo === 'version' && <FormularioVersion key={formulario.ordenId} cobro={abierto ?? undefined} {...envio} />}
 		</div>

@@ -23,6 +23,10 @@ vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
   } : null,
 }));
 
+vi.mock('@/components/envios/entrega-vendedor', () => ({
+  EntregaVendedor: ({ ordenId, titulo }: { ordenId: string; titulo: string }) => <p>entrega de {ordenId}: {titulo}</p>,
+}));
+
 import OrdenLivePage from './page';
 
 const pagina = async () => render(await OrdenLivePage({ params: Promise.resolve({ id: 'ord-live' }) }));
@@ -43,12 +47,13 @@ describe('/ordenes/live/[id]', () => {
     expect(container.textContent).not.toMatch(/QR|banco|bancari|Pagá con|Pago pendiente|contra entrega|Bs 45,50/);
   });
 
-  it('el vendedor ve comprador y comisión', async () => {
+  it('el vendedor ve su pantalla de entrega, sin nada del comprador', async () => {
     estado.usuario = 'vend-1';
+    estado.qr = { fase: 'camino', devuelta: false };
     await pagina();
-    expect(screen.getByText('María López')).toBeTruthy();
-    expect(screen.getByText('- Bs 45,50')).toBeTruthy();
-    expect(screen.getByText('Bs 604,50')).toBeTruthy();
+    expect(screen.getByText('entrega de ord-live: Sillón azul')).toBeTruthy();
+    expect(screen.queryByText(/recepción de/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enviar propuesta' })).toBeNull();
   });
 
   it('con el horario confirmado no anuncia un pago', async () => {
@@ -62,12 +67,9 @@ describe('/ordenes/live/[id]', () => {
     expect(container.textContent).not.toMatch(/siguiente paso es el pago/);
   });
 
-  it('sin pago con QR no hay pantalla de recepción ni enlace a cobros', async () => {
+  it('sin pago con QR no hay pantalla de recepción', async () => {
     await pagina();
     expect(screen.queryByText(/recepción de/)).toBeNull();
-    estado.usuario = 'vend-1';
-    await pagina();
-    expect(screen.queryByRole('link', { name: 'Ver mis cobros' })).toBeNull();
   });
 
   it('pagada con QR: el comprador recibe y sigue coordinando', async () => {
@@ -87,14 +89,6 @@ describe('/ordenes/live/[id]', () => {
     await pagina();
     expect(screen.getByText(etiqueta)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Tu siguiente paso' })).toBeNull();
-  });
-
-  it('el vendedor no ve la pantalla del comprador, sí sus cobros', async () => {
-    estado.usuario = 'vend-1';
-    estado.qr = { fase: 'camino', devuelta: false };
-    await pagina();
-    expect(screen.queryByText(/recepción de/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ver mis cobros' }).getAttribute('href')).toBe('/perfil/cobros#orden-ord-live');
   });
 
   it('un tercero recibe 404', async () => {

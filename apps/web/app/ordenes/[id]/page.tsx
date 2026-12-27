@@ -14,6 +14,7 @@ import { CoordinacionEntregaPanel } from '@/components/ordenes/coordinacion-entr
 import { getCoordinacionEntrega } from '@/lib/entrega/queries';
 import { Recepcion } from '@/components/recepcion/recepcion';
 import { getCompraQr } from '@/lib/recepcion/queries';
+import { EntregaVendedor } from '@/components/envios/entrega-vendedor';
 import { derivarEstadosPasos } from '@/lib/entrega/pasos';
 import { MODALIDAD_ENTREGA_LABELS } from '@/lib/entrega/types';
 import type { Route } from 'next';
@@ -101,8 +102,23 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
 
   const estadoOrden: EstadoOrden = orden.estado;
 
+  if (esVendedor) {
+    const coordinacion = await getCoordinacionEntrega(orden.id);
+    return (
+      <EntregaVendedor
+        ordenId={orden.id ?? id}
+        usuarioId={userId}
+        titulo={subasta.producto.titulo}
+        foto={subasta.producto.fotos[0]}
+        propuesta={
+          <CoordinacionEntregaPanel ordenId={orden.id} subastaId={id} usuarioId={userId} esComprador={false} estado={estadoOrden} coordinacion={coordinacion} />
+        }
+      />
+    );
+  }
+
   const [reputacionVendedor, yaCalificado, coordinacion, compraQr] = await Promise.all([
-    !esVendedor ? getReputacion(subasta.vendedor.id) : Promise.resolve(null),
+    getReputacion(subasta.vendedor.id),
     esGanador ? yaCalificoOrden(id, userId) : Promise.resolve(false),
     getCoordinacionEntrega(orden.id),
     orden.id ? getCompraQr(orden.id) : null,
@@ -122,8 +138,8 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
 
         {/* Breadcrumb */}
         <nav className="mb-5 flex items-center gap-2 text-xs text-remata-stone">
-          <Link href={esVendedor ? '/mis-subastas' : '/mis-ordenes'} className="hover:text-remata-orange transition-colors">
-            {esVendedor ? 'Mis publicaciones' : 'Mis pujas'}
+          <Link href="/mis-ordenes" className="hover:text-remata-orange transition-colors">
+            Mis pujas
           </Link>
           <span>›</span>
           <span className="font-medium text-remata-ink">Coordinación</span>
@@ -133,7 +149,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="section-tag mb-2">
-              {esVendedor ? 'Vendés' : 'Comprás'}
+              Comprás
             </div>
             <h1 className="text-2xl font-bold text-remata-ink sm:text-3xl">
               {subasta.producto.titulo}
@@ -164,11 +180,6 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               calificarHref={yaCalificado ? undefined : `/ordenes/${id}#calificar`}
             />
           </div>
-        )}
-        {esVendedor && compraQr && (
-          <Link href={`/perfil/cobros#orden-${orden.id}` as Route} className="button-secondary mt-4 inline-flex text-sm">
-            Ver mis cobros
-          </Link>
         )}
 
         {/* Contenido principal */}
@@ -202,12 +213,12 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
             <section className="rounded-2xl border border-remata-stone/10 bg-white p-5">
               <h2 className="text-base font-bold text-remata-ink">Pasos de la coordinación</h2>
               <div className="mt-4 flex flex-col gap-0">
-                <CoordinacionPaso numero={1} titulo={esGanador ? 'Proponé cuándo recibirlo' : 'El comprador propone la entrega'} descripcion={esGanador ? 'Elegí una fecha y hora para la entrega.' : 'El comprador propone fecha y hora; vos podés confirmarla o proponer otra.'} estado={pasos.propuesta} />
-                <CoordinacionPaso numero={2} titulo={esGanador ? 'Elegí delivery o pickup' : 'El comprador elige cómo recibir'} descripcion={coordinacion ? `${MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad]}${coordinacion.direccion ? ` — ${coordinacion.direccion}` : ''}` : esGanador ? 'Podés elegir delivery a domicilio o pasar a buscar al vendedor.' : 'El comprador decide si quiere delivery o pickup.'} estado={pasos.modalidad} />
+                <CoordinacionPaso numero={1} titulo="Proponé cuándo recibirlo" descripcion="Elegí una fecha y hora para la entrega." estado={pasos.propuesta} />
+                <CoordinacionPaso numero={2} titulo="Elegí delivery o pickup" descripcion={coordinacion ? `${MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad]}${coordinacion.direccion ? ` — ${coordinacion.direccion}` : ''}` : 'Podés elegir delivery a domicilio o pasar a buscar al vendedor.'} estado={pasos.modalidad} />
                 <CoordinacionPaso numero={3} titulo="Confirmar horario" descripcion="Ambas partes confirman el horario coordinado." estado={pasos.confirmacion} />
-                <CoordinacionPaso numero={4} titulo={esGanador ? 'Pagá con QR' : 'El comprador paga'} descripcion={esGanador ? 'Escaneá el QR único de esta orden. También podés elegir pago contra entrega.' : 'El comprador paga por QR o elige pago contra entrega.'} estado={pasos.pago} />
+                <CoordinacionPaso numero={4} titulo="Pagá con QR" descripcion="Escaneá el QR único de esta orden. También podés elegir pago contra entrega." estado={pasos.pago} />
                 <CoordinacionPaso numero={5} titulo="Entrega con Yango" descripcion="Yango recoge el producto y lo entrega con foto obligatoria." estado={pasos.entrega} />
-                <CoordinacionPaso numero={6} titulo={esGanador ? 'Calificá al vendedor' : 'El comprador te califica'} descripcion={esGanador ? 'Contá tu experiencia para ayudar a otros compradores.' : 'El comprador califica tu atención y el producto.'} estado={pasos.calificacion} esUltimo />
+                <CoordinacionPaso numero={6} titulo="Calificá al vendedor" descripcion="Contá tu experiencia para ayudar a otros compradores." estado={pasos.calificacion} esUltimo />
               </div>
             </section>
             )}
@@ -232,7 +243,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
               <h2 className="text-sm font-bold text-remata-ink">Reglas de la coordinación</h2>
               <ul className="mt-3 flex flex-col gap-2 text-xs text-remata-stone">
                 {[
-                  { icon: '⏱️', text: esVendedor ? 'Tenés 12 horas para responder. Si no respondés, recibís penalización de reputación.' : 'Tenés 12 horas para responder. Si no respondés, perdés la reserva del producto.' },
+                  { icon: '⏱️', text: 'Tenés 12 horas para responder. Si no respondés, perdés la reserva del producto.' },
                   { icon: '📅', text: 'La entrega debe completarse dentro de las 72 horas desde la coordinación.' },
                   { icon: '💰', text: 'El precio de subasta es VINCULANTE — no se renegocia después.' },
                   { icon: '📸', text: 'La foto de entrega es OBLIGATORIA para liberar los fondos al vendedor.' },
@@ -253,31 +264,22 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
 
             {/* Contraparte */}
             <section className="rounded-2xl border border-remata-stone/10 bg-white p-5">
-              <h2 className="text-base font-bold text-remata-ink">{esVendedor ? 'Comprador' : 'Vendedor'}</h2>
+              <h2 className="text-base font-bold text-remata-ink">Vendedor</h2>
               <div className="mt-3 flex items-center gap-3">
                 <div className="avatar-amber h-10 w-10 shrink-0 text-sm">
-                  {esVendedor ? '?' : subasta.vendedor.nombreCompleto.charAt(0).toUpperCase()}
+                  {subasta.vendedor.nombreCompleto.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  {esVendedor ? (
-                    <>
-                      <p className="text-sm font-medium text-remata-ink">Ganador de la subasta</p>
-                      <p className="text-xs text-remata-stone">Los datos se muestran al coordinar</p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="truncate text-sm font-medium text-remata-ink">{subasta.vendedor.nombreCompleto}</p>
-                      {subasta.vendedor.tiendaSlug && (
-                        <Link href={`/tiendas/${subasta.vendedor.tiendaSlug}` as Route} className="text-xs font-medium text-remata-orange hover:underline">
-                          @{subasta.vendedor.tiendaSlug}
-                        </Link>
-                      )}
-                      {reputacionVendedor && (
-                        <div className="mt-2">
-                          <ReputacionBadge insignia={reputacionVendedor.insignia} esVerificado={reputacionVendedor.esVerificado} promedioCalificacion={reputacionVendedor.promedioCalificacion} totalCalificaciones={reputacionVendedor.totalCalificaciones} variante="compacta" />
-                        </div>
-                      )}
-                    </>
+                  <p className="truncate text-sm font-medium text-remata-ink">{subasta.vendedor.nombreCompleto}</p>
+                  {subasta.vendedor.tiendaSlug && (
+                    <Link href={`/tiendas/${subasta.vendedor.tiendaSlug}` as Route} className="text-xs font-medium text-remata-orange hover:underline">
+                      @{subasta.vendedor.tiendaSlug}
+                    </Link>
+                  )}
+                  {reputacionVendedor && (
+                    <div className="mt-2">
+                      <ReputacionBadge insignia={reputacionVendedor.insignia} esVerificado={reputacionVendedor.esVerificado} promedioCalificacion={reputacionVendedor.promedioCalificacion} totalCalificaciones={reputacionVendedor.totalCalificaciones} variante="compacta" />
+                    </div>
                   )}
                 </div>
               </div>
@@ -307,7 +309,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-xs text-remata-stone">Comisión Remata (7%)</dt>
                   <dd className="text-sm font-medium text-remata-stone">
-                    {esVendedor ? `- ${formatPrecioCentavos(orden.comision)}` : '—'}
+                    —
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
@@ -316,17 +318,6 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
                     {coordinacion ? MODALIDAD_ENTREGA_LABELS[coordinacion.modalidad] : 'Por coordinar'}
                   </dd>
                 </div>
-                {esVendedor && (
-                  <div className="flex items-center justify-between pt-3">
-                    <dt className="text-xs font-bold text-remata-ink">Vas a recibir</dt>
-                    <dd
-                      className="text-xl font-bold text-emerald-600"
-                      style={{ fontFamily: 'var(--font-display)' }}
-                    >
-                      {formatPrecioCentavos(orden.monto - orden.comision)}
-                    </dd>
-                  </div>
-                )}
               </dl>
             </section>
 

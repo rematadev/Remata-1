@@ -38,7 +38,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T2 · P4, P5 · Base del envío: costo que carga el vendedor, aprobación, "ya lo pedí", vencimiento y viaje fallido; pgTAP
 - [x] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
 - [x] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
-- [ ] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
+- [x] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [ ] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
 - [ ] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
 - [ ] T8 · Etiqueta "Envío gratis", textos viejos (foto obligatoria, liberación a las 24 o 72 horas) y recorrido en Chrome con los tres
@@ -110,6 +110,31 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - Sin credenciales de Twilio no se toma ni se manda nada, y lo pendiente vence solo: al encenderlo no salen avisos viejos.
 - Hasta 3 intentos si Twilio falla; un número rechazado no se reintenta. Si se corta la conexión justo al mandar, puede llegar repetido.
 
+## Detalles de T5
+
+- **"Mis envíos"**, desde el perfil: dirección de retiro, días y horas, quién paga el Yango y retiro en persona. Un bloque de días con su desde y hasta, y "Agregar otros días u horas" para más bloques.
+- **La entrega del vendedor vive en la página de la orden** (`/ordenes/[id]` y `/ordenes/live/[id]`), que es adonde lleva el SMS. "Mis cobros" muestra en qué paso está cada venta y lleva ahí; no repite los botones.
+- Pasos: sin horarios cargados, esperando que el comprador elija, agendada, cargar el costo, esperar la aprobación, pedir el Yango, entregar el paquete, entregado, no salió. El retiro en persona salta de agendada a entregar.
+- El paso lo decide una función pura con lo que dice la base, no el reloj del celular. La pantalla se actualiza sola.
+- "Marcar como entregado" sin foto. Se saca el formulario con foto del vendedor.
+- "No se pudo entregar" pregunta quién faltó y avisa que esa persona paga el próximo viaje.
+- Ante un reclamo, el vendedor sigue pudiendo contar su versión; "no llegó" puede venir sin texto.
+- Coordinaciones viejas ya confirmadas: se muestra lo acordado y "Marcar como entregado".
+
+## Detalles de T6
+
+- **La entrega del comprador vive en la página de la orden**, igual que la del vendedor: `/ordenes/[id]` y `/ordenes/live/[id]`, adonde llevan los SMS. `/mis-ordenes/[id]` queda para pagar y lleva ahí.
+- Pasos según `02-comprador-entrega.html`: elegir horario, falta pagar, agendada, esperando el costo, aprobar el costo, esperar que salga, en camino o retirar, "¿Te llegó tu producto?", respondió que sí, respondió que todavía no, reclamo, no salió, devuelto, cancelada y cerrada. Los decide una función pura con lo que dice la base y la hora del servidor.
+- Elegir: envío o retiro (solo si el vendedor lo permite), dirección, día y hora. En una subasta, "Confirmar y pagar" lleva al QR; en un live ya pagado, "Confirmar".
+- Si el vendedor todavía no cargó sus horarios, se le dice que los va a ver ahí apenas los cargue. No se piden otros datos.
+- Quien paga el envío se dice antes de confirmar: "Envío gratis" o que el costo llega antes para aprobarlo y se le paga al repartidor.
+- `aprobar_envio` recibe el costo que se está mostrando. Ante `COSTO_DISTINTO` se muestra el nuevo y se vuelve a pedir la aprobación; nunca se aprueba solo.
+- La dirección de retiro se muestra solo cuando la base la entrega (después de pagar).
+- "Todavía no" frena la plata con un toque, sin texto ni foto. "Llegó con un problema" sigue pidiendo qué pasó y foto, sin vencer a las 24 horas mientras la plata esté retenida.
+- Nada promete que la plata se libera sola.
+- Se retira lo anterior: el panel de propuestas, sus acciones y la entrega con foto. Una propuesta vieja a medio confirmar se resuelve eligiendo un horario. Migración `20270117100000_entrega_retirar_propuestas.sql`: `proponer_entrega`, `confirmar_entrega` y `registrar_entrega` dejan de estar disponibles para `authenticated`.
+- No entra "Usar mi ubicación" ni la zona del vendedor antes de pagar, que figuran en el diseño: la primera necesita un servicio de mapas y la segunda, un dato que hoy no se pide.
+
 ## Por comprobar
 
 Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a quien recibe.
@@ -121,3 +146,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: T2 hecha (`20270114100000_entrega_envios.sql`), rehecha porque el usuario decidió que el Yango lo pida siempre el vendedor. Suite de la base: 53 archivos, 2337 pruebas. Sin probar: dos sesiones a la vez.
 - 2026-12-27: T3 hecha (`20270115100000_entrega_respuesta.sql`). Suite de la base: 54 archivos, 2490 pruebas, dos corridas. La web sigue con los textos y la foto de antes hasta T5 a T8: no publicar la base sin esas pantallas. Sin probar: dos sesiones a la vez.
 - 2026-12-27: T4 hecha (`20270116100000_entrega_avisos.sql`, `/api/avisos/telefono`). Base: 55 archivos, 2619 pruebas, dos corridas; web: 162 archivos, 1632 pruebas, tipos y lint. Se corrigieron las pruebas 29 y 54, que dependían del momento y del orden. No se mandó ningún SMS real. Por decidir: SMS al vendedor cuando queda agendada la entrega.
+- 2026-12-27: T5 hecha. Web: 166 archivos, 1668 pruebas, tipos, lint y compilación. Recorrido en Chrome contra la base real a 390 y 320 px: configuración, envío pagado por cada parte, retiro, viaje fallido, envío que no salió y "Todavía no", con la hora del celular cambiada. El comprador actuó por la base: sus pantallas son T6.
