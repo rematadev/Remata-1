@@ -76,35 +76,28 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 - Pago tardío con el producto otra vez en subasta y con pujas: se devuelve el dinero completo y la subasta sigue. Sin pujas, se lo queda quien pagó.
 - Producto devuelto: el vendedor lo puede volver a publicar desde "Mis cobros", después de confirmar que ya lo tiene. Se crea una publicación nueva en "Sin publicar" y la venta anterior queda como estaba. Lo que Remata retiró no se puede volver a publicar así.
 
-## Entrega con horarios y Yango (decidido entre el 2026-12-26 y el 2026-12-27, en construcción)
+## Entrega: la arreglan entre ellos (decidido el 2026-12-27, en construcción)
 
-Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/tasks/entrega-horarios.md`. Reemplaza las reglas 1 y 3 y el reclamo "no llegó". La base ya no libera la plata por tiempo ni exige foto; las pantallas todavía muestran lo anterior.
+Plan en `odd/tasks/entrega-whatsapp.md`. Reemplaza las reglas 1 y 3, el reclamo "no llegó" y la versión anterior, donde Remata seguía el costo del Yango, su aprobación, quién lo pagaba y el "envío gratis".
 
-1. El vendedor deja configurados los días y horas en que puede hacer envíos. El comprador elige el que mejor le queda y la entrega queda agendada.
-2. **El Yango lo pide siempre el vendedor, desde su celular.** Remata le avisa cuándo. Reemplaza la idea de que Remata lo pidiera solo: el usuario no quiere que el pago del envío pase por Remata.
-3. Una hora antes, los dos reciben un recordatorio. Si el envío lo paga el comprador, el vendedor carga ahí cuánto le marca Yango.
-4. Nadie saca fotos para confirmar la entrega.
-5. Al marcarse como entregado, al comprador le aparece "¿Te llegó tu producto?". "Sí, me llegó" ordena el pago al vendedor. "Todavía no" frena la plata al instante, sin fotos ni explicaciones.
-6. Si no contesta en 24 horas, **la plata no se libera sola**: Remata lo revisa siempre antes de pagar.
-7. Los avisos llegan al teléfono por SMS y, cuando exista, también por la app de Remata.
-8. En las subastas, el comprador elige dirección y horario y paga enseguida. Si no paga a tiempo, el horario se libera.
-9. También puede retirar en persona.
-10. Si uno de los dos no está cuando llega el Yango, se elige otro horario y el viaje extra lo paga quien faltó.
+**Remata no tiene nada que ver con el envío ni con su pago.** No pregunta cuánto cuesta, quién lo paga ni si ya se pidió.
+
+1. Como en TikTok, el vendedor carga qué días, a qué hora y en qué lugar entrega.
+2. Eso se ve antes de comprar. Por eso se le avisa al vendedor que el lugar es público.
+3. Con la compra pagada, el comprador elige una de esas entregas o toca "No quiero esperar".
+4. Si no quiere esperar, coordinan por WhatsApp un Yango o que pase a recogerlo.
+5. El botón de WhatsApp aparece recién con la compra pagada, y solo entre el comprador y el vendedor de esa compra. Cada uno ve el número del otro.
+6. Nadie saca fotos para confirmar la entrega.
+7. Al marcarse como entregado, al comprador le aparece "¿Te llegó tu producto?". "Sí, me llegó" ordena el pago al vendedor. "Todavía no" frena la plata al instante, sin fotos ni explicaciones.
+8. Si no contesta en 24 horas, **la plata no se libera sola**: Remata lo revisa siempre antes de pagar.
+9. Los avisos llegan al teléfono por SMS y, cuando exista, también por la app de Remata.
 
 Agregado al construirlo e informado al usuario, sin objeción hasta ahora:
 
-- También lo revisa Remata si el vendedor falla dos veces, o si pasan 14 días desde el pago sin entrega aunque se siga cambiando el horario.
+- También lo revisa Remata si pasan 14 días desde el pago sin entrega.
 - Si llegó con un problema, el comprador puede reclamar, con foto, mientras la plata siga retenida. Antes vencía a las 24 horas.
 
-La tarifa de Yango es la del momento: **Remata no la cobra, no fija tarifas ni cubre diferencias: se le paga directo al repartidor.**
-
-- Si el vendedor ofrece envío gratis, le paga al repartidor cuando retira el paquete.
-- "Envío gratis" se ve en las subastas y en los lives si quien vende paga el Yango y cargó horarios. Queda fijo al crearse la compra: si después cambia su configuración, igual lo paga. Si falla un viaje, el próximo lo paga quien faltó.
-- Por decidir: en una subasta, si deja de ofrecerlo antes de que termine, quien ya pujó lo pierde. Se propuso fijarlo desde la primera puja.
-- Si no, lo paga el comprador. Al elegir el horario se le dice que el costo le llega antes del envío; sin su aprobación, el vendedor no lo pide. Le llega cuando el vendedor lo carga, en la última hora, y le paga al repartidor al recibir.
-- Si no lo aprueba a tiempo, elige otro horario. A la segunda vez lo revisa Remata.
-
-Falta comprobar en la app de Yango, con un viaje de prueba, que el repartidor pueda cobrarle a quien recibe.
+Remata no ve lo que hablan por WhatsApp: en un reclamo, cada uno cuenta su versión.
 
 ### Si se quiere volver a que Remata pida el Yango
 

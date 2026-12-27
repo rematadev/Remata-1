@@ -1,6 +1,6 @@
 # Entrega con horarios, Yango y "¿Te llegó?"
 
-Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-27). Reglas en `docs/pagos-retencion.md`, sección "Entrega con horarios y Yango"; pantallas aprobadas en `design/entrega-horarios/`.
+Estado: **terminado y reemplazado en parte** por `odd/tasks/entrega-whatsapp.md` (Remata ya no sigue el costo ni el pago del envío), en local, rama `feat/lives-venta` (planificado el 2026-12-27). Reglas en `docs/pagos-retencion.md`, sección "Entrega con horarios y Yango"; pantallas aprobadas en `design/entrega-horarios/`.
 
 ## Pedido del usuario
 
