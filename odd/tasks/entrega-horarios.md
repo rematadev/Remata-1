@@ -5,7 +5,8 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 ## Pedido del usuario
 
 - P1: que la plata no se libere sin que el comprador reciba el producto, y sin pedirle fotos a nadie.
-- P2: el vendedor configura días y horas, el comprador elige y el Yango se pide solo 15 minutos antes.
+- P2: el vendedor configura días y horas y el comprador elige.
+- P5 (2026-12-27): "Que siempre el vendedor pida el yango, me preocupa el tema del pago". Reemplaza el pedido automático.
 - P3: avisos al teléfono por SMS y, cuando exista, por la app de Remata.
 - P4: Remata no cobra el envío. Se le paga directo al repartidor; el comprador aprueba el costo antes.
 
@@ -15,7 +16,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - **Horarios en hora de Bolivia** (`America/La_Paz`), de una hora, con 3 horas de anticipación como mínimo y hasta 7 días adelante. Sin cupo: un vendedor puede entregar varios paquetes en la misma hora.
 - **Sin horarios configurados**, el comprador ve que faltan y el vendedor, que tiene que cargarlos.
 - **Un registro por intento de envío** (`public.envios`): costo, aprobación, repartidor y resultado. Retirar en persona no crea envío.
-- **Proveedor de envío apagado por defecto**, igual que el de pagos: ninguna migración prende el `simulado`.
+- **Remata no pide el Yango ni se conecta con Yango**: guarda lo que el vendedor informa y avisa a tiempo. Solo aplica a los horarios elegidos con el flujo nuevo (`paga_envio` cargado).
 - **Una bandeja de avisos** (`moderacion.avisos_telefono`): la base anota qué hay que avisar, con una clave única para no repetir, y la web lo manda. Así la app se suma después como otro canal. Sin credenciales no se manda nada.
 - **Los avisos no llevan dirección, teléfono ni nombre completo.**
 
@@ -23,17 +24,18 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 
 | Cuándo | Qué pasa |
 |---|---|
-| 1 hora antes | Recordatorio a los dos. En una subasta sin pagar, el horario se libera |
-| 30 minutos antes | Si paga el comprador, le llega el costo para aprobar |
-| 15 minutos antes | Se pide el Yango, si está aprobado o lo paga el vendedor. Si aprueba después, se pide en el momento |
-| A la hora | Sin aprobación, el envío no sale y elige otro horario. A la segunda vez, lo ve Remata |
+| 1 hora antes | Recordatorio a los dos. Si paga el comprador, el vendedor ya puede cargar el costo. En una subasta sin pagar, el horario se libera |
+| Al cargar el costo | El comprador lo recibe y lo aprueba. El vendedor puede corregirlo mientras no esté aprobado |
+| 15 minutos antes | El vendedor pide el Yango y toca "Ya lo pedí". Desde acá ya no se puede cambiar el horario |
+| A la hora | Sin costo o sin aprobación, el envío no sale y se elige otro horario |
+| 1 hora después de la hora | Aprobado pero nunca pedido: no salió, faltó el vendedor |
 | Entregado | Al comprador le llega "¿Te llegó tu producto?" |
 | 24 horas después, sin respuesta | Lo revisa Remata. La plata nunca se libera sola |
 
 ## Tareas, en orden
 
 - [x] T1 · P2 · Base de los horarios: configuración del vendedor, horarios disponibles, elegir y cambiar; pgTAP
-- [ ] T2 · P2, P4 · Base del envío: costo, aprobación, pedido, vencimiento y viaje fallido; proveedor simulado; pgTAP
+- [x] T2 · P4, P5 · Base del envío: costo que carga el vendedor, aprobación, "ya lo pedí", vencimiento y viaje fallido; pgTAP
 - [ ] T3 · P1 · Base de la respuesta: "entregado" sin foto, "Sí", "Todavía no", sin respuesta en 24 horas, casos de Remata y fin de la liberación automática; pgTAP
 - [ ] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [ ] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
@@ -56,24 +58,26 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 ## Detalles de T2
 
 - Migración nueva `20270114100000_entrega_envios.sql`.
-- `moderacion.envios_ajustes`: una fila con el proveedor (vacío o `simulado`), como `moderacion.pagos_config`. Sin proveedor no se crea ningún envío.
-- `public.envios`: orden, horario, quién paga, estado, costo, repartidor, placa, enlace y fechas. Un solo envío activo por orden. Lo leen el comprador y el vendedor de la orden.
-- Estados: `cotizando`, `por_aprobar`, `aprobado`, `pedido`, `entregado` (lo pone T3), `no_salio`, `fallido`, `cancelado`.
-- Una tarea por minuto, `public.avanzar_envios()`, aplica la tabla de tiempos. Cada orden se procesa aparte y con candado: una falla no frena a las demás. Atrasada, hace lo que corresponde a la hora actual sin repetir ni saltear la aprobación.
-- Si paga el vendedor, no hay aprobación: pasa directo a `aprobado`.
-- `aprobar_envio(p_envio_id, p_costo)`: solo el comprador, antes de la hora y por el costo que vio. Si ya pasaron los 15 minutos previos, se pide en el momento.
-- **No salió:** se libera el horario y la orden vuelve a `coordinando`. Solo cuenta como falta del comprador si tuvo el costo para aprobar; si el proveedor nunca lo dio, no.
-- **Subasta sin pagar 1 hora antes:** se libera el horario y se anula su QR, solo con proveedor de pagos activo. Un pago que entra después sigue la regla de pago tardío y no se pierde.
+- `public.envios`: orden, horario, quién paga, estado, costo, quién faltó y fechas. Un solo envío activo por orden. Lo leen el comprador y el vendedor de la orden. Sin proveedor, referencia, repartidor, placa ni enlace.
+- Estados: `por_cotizar`, `por_aprobar`, `aprobado`, `pedido`, `entregado` (lo pone T3), `no_salio`, `fallido`, `cancelado`.
+- Una tarea por minuto, `public.avanzar_envios()`, aplica la tabla de tiempos. Cada orden se procesa aparte y con candado: una falla no frena a las demás.
+- Una hora antes crea el envío: `por_cotizar` si paga el comprador, `aprobado` si paga el vendedor (sin costo).
+- `informar_costo_envio(p_envio_id, p_costo)`: solo el vendedor, de Bs 1 a Bs 999, antes de la hora. Sirve también para corregirlo mientras está `por_aprobar`.
+- `aprobar_envio(p_envio_id, p_costo)`: solo el comprador, antes de la hora y por el costo que vio.
+- `informar_envio_pedido(p_envio_id)`: solo el vendedor, con el envío `aprobado`, desde 15 minutos antes hasta una hora después de la hora.
+- **Quién faltó si no salió:** el vendedor, si no cargó el costo, si lo cargó con menos de 15 minutos o si no pidió el Yango; el comprador, si tuvo al menos 15 minutos y no aprobó. Si la tarea llega más de 5 minutos tarde (por ejemplo, la compra estaba frenada y se destrabó), nadie.
+- **Subasta sin pagar 1 hora antes:** se libera el horario y se anula su QR, solo con proveedor de pagos activo. Un pago que entra después vale, y el comprador elige otro horario.
 - **Elegir de nuevo en una compra ya pagada**, subasta o live, la deja en `pago_confirmado`: nunca se paga dos veces.
 - `cambiar_horario` se rechaza con el Yango pedido; antes, cancela el envío activo y su aprobación.
-- **Viaje fallido:** `informar_envio_fallido(p_orden_id, p_falto)`, solo el vendedor, con el Yango pedido y desde la hora elegida. Dice si faltó `comprador` o `vendedor`; se libera el horario y el próximo viaje lo paga quien faltó.
-- Órdenes coordinadas antes, sin `paga_envio`: paga el comprador.
+- **Viaje fallido:** `informar_envio_fallido(p_orden_id, p_falto)`, solo el vendedor, con el Yango pedido y desde la hora elegida. Se libera el horario y el próximo viaje lo paga quien faltó.
+- `moderacion.faltas(p_orden_id, p_parte)` cuenta las faltas de cada parte, para los casos de T3.
 
-## Por confirmar con Yango
+## Por comprobar
 
-Si hay cuenta de empresa con pedidos automáticos en Bolivia, y si el repartidor puede cobrarle a quien recibe o a quien entrega un viaje pedido por Remata.
+Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a quien recibe.
 
 ## Log
 
 - 2026-12-27: plan escrito. Diseño en `design/entrega-horarios/`: `01-vendedor-envios.html` y `02-comprador-entrega.html`, aprobado por el usuario.
 - 2026-12-27: T1 hecha (`20270113100000_entrega_horarios.sql`). Suite de la base: 52 archivos, 2126 pruebas. Queda para T3: cambiar el horario muchas veces no puede postergar sin fin el caso de "venta trabada"; se cuenta también desde el pago.
+- 2026-12-27: T2 hecha (`20270114100000_entrega_envios.sql`), rehecha porque el usuario decidió que el Yango lo pida siempre el vendedor. Suite de la base: 53 archivos, 2337 pruebas. Sin probar: dos sesiones a la vez.

@@ -81,8 +81,8 @@ El QR no es del live ni del producto: es de **cada reserva**. Lo crea el sistema
 Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/tasks/entrega-horarios.md`. Reemplaza las reglas 1 y 3 y el reclamo "no llegó". Hasta que se construya, el código sigue con foto obligatoria y pago a las 24 horas.
 
 1. El vendedor deja configurados los días y horas en que puede hacer envíos. El comprador elige el que mejor le queda y la entrega queda agendada.
-2. Remata pide el Yango solo, 15 minutos antes de la hora. El vendedor le da el paquete al repartidor.
-3. Una hora antes, los dos reciben un recordatorio.
+2. **El Yango lo pide siempre el vendedor, desde su celular.** Remata le avisa cuándo. Reemplaza la idea de que Remata lo pidiera solo: el usuario no quiere que el pago del envío pase por Remata.
+3. Una hora antes, los dos reciben un recordatorio. Si el envío lo paga el comprador, el vendedor carga ahí cuánto le marca Yango.
 4. Nadie saca fotos para confirmar la entrega.
 5. Al marcarse como entregado, al comprador le aparece "¿Te llegó tu producto?". "Sí, me llegó" ordena el pago al vendedor. "Todavía no" frena la plata al instante, sin fotos ni explicaciones.
 6. Si no contesta en 24 horas, **la plata no se libera sola**: Remata lo revisa siempre antes de pagar.
@@ -94,10 +94,19 @@ Pantallas aprobadas el 2026-12-27 en `design/entrega-horarios/`. Plan en `odd/ta
 La tarifa de Yango es la del momento: **Remata no la cobra, no fija tarifas ni cubre diferencias: se le paga directo al repartidor.**
 
 - Si el vendedor ofrece envío gratis, le paga al repartidor cuando retira el paquete.
-- Si no, lo paga el comprador. Al elegir el horario se le dice que el costo le llega antes del envío; sin su aprobación, el Yango no se pide. Le llega media hora antes y le paga al repartidor al recibir.
+- Si no, lo paga el comprador. Al elegir el horario se le dice que el costo le llega antes del envío; sin su aprobación, el vendedor no lo pide. Le llega cuando el vendedor lo carga, en la última hora, y le paga al repartidor al recibir.
 - Si no lo aprueba a tiempo, elige otro horario. A la segunda vez lo revisa Remata.
 
-Falta confirmar que Yango ofrezca en Bolivia una cuenta de empresa con pedidos automáticos. También que el repartidor pueda cobrarle a quien recibe o a quien entrega un viaje pedido por Remata. Mientras tanto, el pedido es simulado.
+Falta comprobar en la app de Yango, con un viaje de prueba, que el repartidor pueda cobrarle a quien recibe.
+
+### Si se quiere volver a que Remata pida el Yango
+
+Según sus páginas públicas, vistas el 2026-12-27:
+
+- Yango tiene una [conexión para empresas](https://yandex.com/support/delivery-profile/en/api/express/quickstart) que consulta el costo, pide el envío, lo programa, lo sigue y lo cancela. También funciona fuera de Rusia, con una cuenta y una clave que da un gerente de Yango.
+- **No está confirmada para Bolivia.** Las páginas de [Colombia](https://delivery.yango.com/co-es) y [Perú](https://delivery.yango.com/pe-es) la ofrecen; la de [Bolivia](https://delivery.yango.com/bo-es) solo habla de envíos personales.
+- El precio vale unos 10 minutos: el comprador tendría que aprobarlo en ese plazo o se vuelve a consultar.
+- No dice que quien recibe pueda pagar el viaje. El "pago al recibir" que figura parece ser por el producto.
 
 ## Por decidir
 
