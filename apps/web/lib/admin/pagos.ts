@@ -1,10 +1,20 @@
 import { hoyLaPaz } from '@/lib/cobros/fechas';
+import type { EstadoEnvio, Parte } from '@/lib/entrega/paso-vendedor';
 import { uuid } from '@/lib/lives/carga-rapida/foto';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export type Numeros = { qr_creados: number; pagados: number; pendientes: number; vencidos: number; retenido: number };
+export type EnvioCaso = {
+	horario: string;
+	estado: EstadoEnvio;
+	paga: Parte;
+	costo: number | null;
+	falto: Parte | null;
+	aprobado_en: string | null;
+	pedido_en: string | null;
+};
 export type CasoOrden = {
-	tipo: 'reclamo' | 'vendedor_suspendido' | 'sin_movimiento';
+	tipo: 'reclamo' | 'vendedor_suspendido' | 'sin_respuesta' | 'envios_fallidos' | 'sin_movimiento';
 	orden_id: string;
 	titulo: string;
 	monto: number;
@@ -29,6 +39,10 @@ export type CasoOrden = {
 	modalidad: string | null;
 	direccion: string | null;
 	horario: string | null;
+	faltas_comprador: number;
+	faltas_vendedor: number;
+	/** Un registro por intento, del primero al último. */
+	envios: EnvioCaso[];
 };
 export type CasoDevolucion = {
 	tipo: 'devolucion';

@@ -40,7 +40,7 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - [x] T4 · P3 · Avisos: bandeja, tarea por minuto y envío por SMS desde la web; pgTAP y pruebas web
 - [x] T5 · Vendedor: "Mis envíos" y sus entregas (`01`)
 - [x] T6 · Comprador: elegir, aprobar el costo y responder si le llegó (`02`)
-- [ ] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
+- [x] T7 · Panel de Remata: "no llegó", "sin respuesta" y "no aprobó dos veces"
 - [ ] T8 · Etiqueta "Envío gratis", textos viejos (foto obligatoria, liberación a las 24 o 72 horas) y recorrido en Chrome con los tres
 
 ## Detalles de T1
@@ -135,6 +135,15 @@ Estado: **en curso** en local, rama `feat/lives-venta` (planificado el 2026-12-2
 - Se retira lo anterior: el panel de propuestas, sus acciones y la entrega con foto. Una propuesta vieja a medio confirmar se resuelve eligiendo un horario. Migración `20270117100000_entrega_retirar_propuestas.sql`: borra `proponer_entrega`, `confirmar_entrega` y `registrar_entrega`. Tiene que publicarse junto con la web nueva o después.
 - No entra "Usar mi ubicación" ni la zona del vendedor antes de pagar, que figuran en el diseño: la primera necesita un servicio de mapas y la segunda, un dato que hoy no se pide.
 
+## Detalles de T8
+
+- **Etiqueta "Envío gratis"** en la tarjeta de la subasta, en su detalle y en el producto de un live, solo si quien vende eligió pagar el Yango y cargó horarios. Si no, no se muestra nada nuevo.
+- La configuración es privada. Migración `20270118100000_entrega_envio_gratis.sql`: `public.vendedores_envio_gratis(p_vendedores uuid[]) returns setof uuid`, para `anon` y `authenticated`, con tope de cantidad y sin exponer dirección ni horarios. No devuelve cuentas suspendidas.
+- **Lo ofrecido se cumple:** `ordenes.envio_gratis` se fija al crear la orden, por cualquiera de los caminos que la crean. Si está en verdadero, paga quien vende aunque después cambie su configuración. Si está en falso, vale la configuración del momento de elegir, como hasta ahora. Un viaje fallido sigue teniendo prioridad: lo paga quien faltó. Las órdenes anteriores quedan en falso.
+- Si no se puede leer si hay envío gratis, la página abre igual, sin la etiqueta.
+- Textos viejos: nada dice que la entrega se acuerda, que la foto es obligatoria ni que la plata se libera sola a las 24 o 72 horas. Revisar portada, avisos de los lives, cobros y ayuda.
+- Recorrido final en Chrome con vendedor, comprador y Remata.
+
 ## Por comprobar
 
 Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a quien recibe.
@@ -148,3 +157,4 @@ Con un viaje de prueba en la app de Yango: que el repartidor pueda cobrarle a qu
 - 2026-12-27: T4 hecha (`20270116100000_entrega_avisos.sql`, `/api/avisos/telefono`). Base: 55 archivos, 2619 pruebas, dos corridas; web: 162 archivos, 1632 pruebas, tipos y lint. Se corrigieron las pruebas 29 y 54, que dependían del momento y del orden. No se mandó ningún SMS real. Por decidir: SMS al vendedor cuando queda agendada la entrega.
 - 2026-12-27: T5 hecha. Web: 166 archivos, 1668 pruebas, tipos, lint y compilación. Recorrido en Chrome contra la base real a 390 y 320 px: configuración, envío pagado por cada parte, retiro, viaje fallido, envío que no salió y "Todavía no", con la hora del celular cambiada. El comprador actuó por la base: sus pantallas son T6.
 - 2026-12-27: T6 hecha (`20270117100000_entrega_retirar_propuestas.sql`). Base: 55 archivos, 2563 pruebas, dos corridas. Web: 162 archivos, 1635 pruebas, tipos, lint y compilación. Recorridos en Chrome contra la base real, comprador y vendedor por pantalla, a 390 y 320 px: subasta con QR, live ya pagado, pagos apagados, costo que cambia, viaje fallido, envío que no salió, retiro, "Sí", "Todavía no" y "Llegó con un problema" pasadas las 24 horas. En la página de pago el QR quedó arriba de todo.
+- 2026-12-27: T7 hecha. El panel muestra "sin respuesta", "envíos fallidos" y el Yango pedido sin cerrar, con cada envío, quién faltó, quién paga y cuánto. Web: 162 archivos, 1639 pruebas, tipos, lint y compilación. Base: 2563 pruebas. Recorrido en Chrome a 1280 y 320 px: los cuatro casos, un pago y una devolución, y lo que ve cada parte.

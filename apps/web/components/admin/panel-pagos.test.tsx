@@ -19,6 +19,7 @@ const reclamo: Fila = {
 	vendedor_vence_en: '2026-12-27T22:00:00Z', remata_vence_en: '2026-12-28T22:00:00Z',
 	foto_entrega: 'v/o1/e.jpg', entregada_en: '2026-12-26T19:00:00Z', libera_en: '2026-12-27T19:00:00Z',
 	pagado_en: '2026-12-26T12:00:00Z', modalidad: 'delivery', direccion: 'Av. Busch', horario: '2026-12-26T19:00:00Z',
+	faltas_comprador: 0, faltas_vendedor: 0, envios: [],
 };
 const devolucion: Fila = {
 	tipo: 'devolucion', origen: 'pago_tardio', pago_id: 'p9', orden_id: null, titulo: 'Lámpara de pie', monto: 350,
@@ -32,6 +33,10 @@ const trabada: Fila = {
 const suspendido: Fila = {
 	...trabada, tipo: 'vendedor_suspendido', orden_id: 'o3', titulo: 'Bici', foto_entrega: 'v/o3/e.jpg',
 	entregada_en: '2026-12-20T12:00:00Z', libera_en: '2026-12-21T12:00:00Z',
+};
+const viaje: Fila = {
+	horario: '2026-12-24T15:00:00Z', estado: 'no_salio', paga: 'comprador', costo: 20, falto: 'comprador',
+	costo_en: '2026-12-24T14:10:00Z', aprobado_en: null, pedido_en: null, cerrado_en: '2026-12-24T15:00:00Z',
 };
 const qrAjeno: Fila = {
 	qr_id: 'q1', vendedor_id: 'n', vendedor_nombre: 'Nadia Vargas', vendedor_usuario: 'nadia.deco', de_otra_persona: true,
@@ -206,8 +211,48 @@ it('una venta sin movimiento y un vendedor suspendido también se deciden', asyn
 	expect(screen.getByText(/no hay entrega registrada ni reclamo/)).toBeTruthy();
 	expect(boton('Devolver Bs 420 a Martín')).toBeTruthy();
 	tocar(/Bici: vendedor suspendido/);
-	expect(screen.getByText(/La plata no se libera sola/)).toBeTruthy();
+	expect(screen.getByText(/está suspendida\. La plata sigue retenida/)).toBeTruthy();
 	expect(boton('Pagar Bs 390,60 a Valeria')).toBeTruthy();
+});
+
+it('un «no llegó» sin texto ni fotos no muestra comillas vacías ni reprocha las fotos', async () => {
+	casos = [{ ...reclamo, motivo: 'no_llego', texto: null, fotos: [], agregados: [], foto_entrega: null }];
+	await abrir(/Mesa ratona: no llegó/);
+	expect(screen.getByText(/Avisó que no le llegó/)).toBeTruthy();
+	expect(screen.queryByText('No mandó fotos.')).toBeNull();
+	expect(screen.queryByText('“”')).toBeNull();
+});
+
+it('sin respuesta en 24 horas lo explica y se decide', async () => {
+	casos = [{ ...suspendido, tipo: 'sin_respuesta', foto_entrega: null }];
+	await abrir(/Bici: sin respuesta/);
+	expect(screen.getByText(/Martín no respondió si le llegó\. La plata sigue retenida/)).toBeTruthy();
+	expect(screen.getByText(/Marcó la entrega/)).toBeTruthy();
+	expect(boton(/^Devolver/)).toBeTruthy();
+	expect(boton(/^Pagar/)).toBeTruthy();
+});
+
+it('los envíos fallidos dicen quién faltó en cada intento', async () => {
+	casos = [{
+		...trabada, tipo: 'envios_fallidos', faltas_comprador: 2, faltas_vendedor: 1,
+		envios: [
+			viaje,
+			{ ...viaje, horario: '2026-12-25T15:00:00Z', estado: 'fallido', aprobado_en: 'x', pedido_en: 'x' },
+			{ ...viaje, horario: '2026-12-26T15:00:00Z', falto: 'vendedor', costo: null },
+		],
+	}];
+	await abrir(/Silla: no se pudo entregar/);
+	expect(screen.getByText(/2 por Martín y 1 por Valeria/)).toBeTruthy();
+	const filas = within(screen.getByRole('list', { name: 'Envíos' })).getAllByRole('listitem').map((l) => l.textContent);
+	expect(filas[0]).toMatch(/no salió: Martín no aprobó el costo.*Lo paga Martín · Bs 20/);
+	expect(filas[1]).toMatch(/Valeria avisó que Martín no estaba/);
+	expect(filas[2]).toMatch(/no salió: Valeria no cargó el costo/);
+});
+
+it('un Yango pedido y sin cerrar se dice', async () => {
+	casos = [{ ...trabada, envios: [{ ...viaje, estado: 'pedido', falto: null }] }];
+	await abrir(/Silla: sin entrega/);
+	expect(screen.getByText(/Valeria pidió el Yango y no dijo cómo terminó/)).toBeTruthy();
 });
 
 it('la devolución pide confirmación y no dice que se movió plata', async () => {
