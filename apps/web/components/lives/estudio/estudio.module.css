@@ -29,6 +29,9 @@
 .campo input, .campo select, .campo textarea { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1.5px solid var(--color-remata-secondary); border-radius: 0.6rem; background: var(--color-remata-white); font-size: 1rem; font-weight: 400; }
 .campo input[aria-invalid], .campo textarea[aria-invalid] { border-color: var(--color-remata-red-live); }
 .campo input[readonly] { background: var(--color-remata-surface-muted); }
+.filaTag { display: flex; gap: 0.5rem; }
+.filaTag input { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; min-width: 0; }
 .lista { display: grid; gap: 0.6rem; }
 .producto { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; min-width: 0; }
 .fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.75rem; border: 1px solid var(--color-remata-line); border-radius: 0.9rem; }

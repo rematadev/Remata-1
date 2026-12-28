@@ -14,6 +14,7 @@ type Props = {
   feedback: ReactNode;
   camara: Camara;
   vista: ReactNode;
+  tags: ReactNode;
   ocupado: boolean;
   error: string;
   onSalir(titulo: string): void;
@@ -45,7 +46,7 @@ function Selector({ etiqueta, lista, valor, onElegir }: {
   );
 }
 
-export function Preparar({ live, productos, listaControles, feedback, camara, vista, ocupado, error, onSalir, onAgregar, onDescartar, onCargar, onModeradores, cantidadModeradores }: Props) {
+export function Preparar({ live, productos, listaControles, feedback, camara, vista, tags, ocupado, error, onSalir, onAgregar, onDescartar, onCargar, onModeradores, cantidadModeradores }: Props) {
   const [escrito, setTitulo] = useState('');
   const titulo = live?.titulo ?? escrito;
   const [faltaTitulo, setFaltaTitulo] = useState<'producto' | 'moderadores' | null>(null);
@@ -115,6 +116,7 @@ export function Preparar({ live, productos, listaControles, feedback, camara, vi
               {faltaTitulo === 'moderadores' ? 'Para invitar moderadores, primero poné el título del live.' : 'Antes de cargar un producto, poné el título del live: después no se puede cambiar.'}
             </p>
           )}
+          {tags}
           <Selector etiqueta="Cámara" lista={camara.camaras} valor={camara.eleccion.camaraId} onElegir={(camaraId) => void camara.abrir({ camaraId })} />
           <Selector etiqueta="Micrófono" lista={camara.microfonos} valor={camara.eleccion.microfonoId} onElegir={(microfonoId) => void camara.abrir({ microfonoId })} />
           {live && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
+import { useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { Hoja } from '@/components/lives/feed/hoja';
 import { descripcionOpcionalLive } from '@/lib/lives/carga-rapida/schema';
 import { errorDePrecio } from '@/lib/lives/estudio/salir';
@@ -166,6 +166,14 @@ export function AgregarProducto({ disponibles, agregar, onCerrar, onCargar, vend
         ))}
       </ul>
     </Shell>
+  );
+}
+
+export function TagsLive({ children, onCerrar }: { children: ReactNode; onCerrar(): void }) {
+  return (
+    <Hoja titulo="Tags del live" etiquetaCerrar="Cerrar tags" onCerrar={onCerrar}>
+      {children}
+    </Hoja>
   );
 }
 

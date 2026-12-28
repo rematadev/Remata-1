@@ -14,6 +14,8 @@ export type ProductoCatalogo = {
   moneda: string;
   enSubasta: boolean;
   pujaMasAlta: number | null;
+  /** Nombre de la subcategoría: de ahí salen los tags sugeridos. */
+  subcategoria?: string;
 };
 
 /** Una reserva abierta de un live propio. */
@@ -51,6 +53,7 @@ export type SinRecompra = { id: string; titulo: string; compradorNombre: string;
 
 type Fallo = { ok: false; codigo: string | null; error: string };
 export type Resultado = { ok: true; id?: string } | Fallo;
+export type ResultadoTags = { ok: true; tags: string[] } | Fallo;
 export type ResultadoPase = { ok: true; id: string | null } | Fallo;
 
 export interface FuenteEstudio {
@@ -69,6 +72,9 @@ export interface FuenteEstudio {
   permitirRecompra(reservaId: string): Promise<Resultado>;
   suscribirReservas(alCambiar: () => void): () => void;
   crearLive(titulo: string): Promise<Resultado>;
+  tags(liveId: string): Promise<string[]>;
+  /** Reemplaza la lista completa. */
+  guardarTags(liveId: string, tags: string[]): Promise<ResultadoTags>;
   agregarProducto(liveId: string, productoId: string, precio: number): Promise<Resultado>;
   actualizarPrecio(liveProductoId: string, precio: number): Promise<Resultado>;
   pasarSiguiente(liveId: string, desde: string | null): Promise<ResultadoPase>;

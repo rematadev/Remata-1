@@ -146,3 +146,16 @@ describe('estudio de muestra, carga rápida', () => {
     expect(await fuente.catalogo()).toHaveLength(4);
   });
 });
+
+describe('tags de muestra', () => {
+  it('junta repetidos, rechaza inválidos sin cambiar nada y no cambia un live finalizado', async () => {
+    const fuente = crearFuenteEstudioMock({ demoraMs: 0 });
+    const creado = await fuente.crearLive('Muebles');
+    const id = creado.ok ? creado.id! : '';
+    expect(await fuente.guardarTags(id, ['#Bebé', 'bebes', 'cunas'])).toEqual({ ok: true, tags: ['Bebé', 'cunas'] });
+    expect(await fuente.guardarTags(id, ['x'])).toMatchObject({ ok: false, codigo: 'TAGS_INVALIDOS' });
+    await fuente.finalizar(id);
+    expect(await fuente.guardarTags(id, [])).toMatchObject({ ok: false, codigo: 'ESTADO_LIVE' });
+    expect(await fuente.tags(id)).toEqual(['Bebé', 'cunas']);
+  });
+});

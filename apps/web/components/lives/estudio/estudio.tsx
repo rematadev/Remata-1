@@ -20,7 +20,8 @@ import { agruparProductosLive } from '@/lib/lives/feed/lista-productos';
 import type { ProductoLive } from '@/lib/lives/feed/types';
 import { crearReloj, type Reloj } from '@/lib/lives/feed/reloj';
 import { ConfirmarPago } from './confirmar-pago';
-import { AgregarProducto, DescartarLive, EditarProducto, QuitarProducto, TerminarLive } from './dialogos';
+import { CampoTags } from './campo-tags';
+import { AgregarProducto, DescartarLive, EditarProducto, QuitarProducto, TagsLive, TerminarLive } from './dialogos';
 import { EnVivo } from './en-vivo';
 import { elegirSiguiente, HojaLista, vendible } from './lista-productos';
 import { AvisoPase, ProductosAlAire } from './productos-al-aire';
@@ -31,6 +32,7 @@ import { useAlAire } from './use-al-aire';
 import { useCamara } from './use-camara';
 import { useEstudio } from './use-estudio';
 import { useOrdenDeLista } from './use-orden-de-lista';
+import { useTags } from './use-tags';
 import { usePaseAutomatico } from './use-pase-automatico';
 import { usePestanas } from './use-pestanas';
 import { VistaPrevia } from './vista-previa';
@@ -72,7 +74,7 @@ type Dialogo =
   | { tipo: 'editar' | 'quitar'; producto: ProductoLive }
   /** tituloLive: el que tendrá el live si la carga rápida tiene que crearlo. */
   | { tipo: 'carga' | 'agregar'; tituloLive: string }
-  | { tipo: 'terminar' | 'descartar' };
+  | { tipo: 'terminar' | 'descartar' | 'tags' };
 
 const PERDIDA = {
   video: { que: 'Se perdió la cámara.', efecto: 'Los compradores no te ven.', boton: 'Recuperar cámara' },
@@ -150,6 +152,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   }, [reloj, relojDado]);
 
   const { live, habilitada, releer } = estudio;
+  const tags = useTags(fuente, live?.id);
   const equipo = useGestionModeradores(habilitada && live?.estado !== 'finalizado' ? live?.id ?? null : null, userId, equipoHabilitado);
   const [abridorEquipo, setAbridorEquipo] = useState<HTMLButtonElement | null>(null);
   const cantidadEquipo = equipo.datos?.miembros.filter((m) => !m.quitado_en).length ?? 0;
@@ -276,16 +279,20 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     iniciando.current = true;
     setOcupado(true);
     setError('');
+    tags.alSalir();
     try {
       const armado = await prepararLive(fuente, { live, titulo, elegidos: [], catalogo: estudio.catalogo });
       if (!armado.ok) {
         setError(armado.error);
         await releer();
-      } else if ((await fuente.obtener(armado.liveId))?.estado === 'en_vivo') {
-        // Se inició desde otro lado: tomar esa emisión se pide a propósito.
-        await releer();
       } else {
-        await transmitir(armado.liveId);
+        tags.vincular(armado.liveId);
+        if ((await fuente.obtener(armado.liveId))?.estado === 'en_vivo') {
+          // Se inició desde otro lado: tomar esa emisión se pide a propósito.
+          await releer();
+        } else {
+          await transmitir(armado.liveId);
+        }
       }
     } catch (e) {
       console.error('estudio: no se pudo salir en vivo', e);
@@ -381,6 +388,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     setErrorLista('');
     setEmision({ fase: 'inactiva' });
     setPreparacion((n) => n + 1);
+    tags.reiniciar();
     estudio.olvidar();
     return salida;
   }
@@ -524,6 +532,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     </>
   );
 
+  const campoTags = <CampoTags control={tags} subcategorias={(live?.productos ?? [])
+    .map((p) => estudio.catalogo.find((c) => c.id === p.productoId)?.subcategoria ?? '')} />;
+
   let contenido;
   if (estudio.cargando) {
     contenido = <Aviso>Cargando el estudio…</Aviso>;
@@ -543,6 +554,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
             onClick={() => {
               setTerminado(null);
               setEmision({ fase: 'inactiva' });
+              tags.reiniciar();
               estudio.olvidar();
             }}
           >
@@ -564,6 +576,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         otraEmite={otraEmite}
         avisoPase={!listaVisible && avisoPase}
         moderadores={equipoHabilitado && <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={(e) => setAbridorEquipo(e.currentTarget)}>Moderadores{cantidadEquipo ? ` · ${cantidadEquipo}` : ''}</button>}
+        tags={<button type="button" className={`${styles.btn} ${styles.sec}`} onClick={() => setDialogo({ tipo: 'tags' })}>Tags{tags.tags.length ? ` · ${tags.tags.length}` : ''}</button>}
         onTerminar={() => setDialogo({ tipo: 'terminar' })}
         onTransmitir={() => void transmitir(live.id)}
         productos={
@@ -584,6 +597,12 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
             <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={alAire.entendido}>Entendido</button>
           </div>
         )}
+        {tags.error && dialogo?.tipo !== 'tags' && (
+          <div className={styles.urgente}>
+            <p role="alert">{tags.error}</p>
+            {tags.reintento && <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={tags.reintentar}>{tags.reintento}</button>}
+          </div>
+        )}
         {!listaVisible && feedbackLista}
         {cobros}
       </EnVivo>
@@ -598,6 +617,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         </div>
         <Preparar
           key={preparacion}
+          tags={campoTags}
           live={live}
           productos={orden.productos}
           listaControles={listaControles}
@@ -675,6 +695,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
           onCerrar={() => setDialogo(null)}
         />
       )}
+      {live && dialogo?.tipo === 'tags' && <TagsLive onCerrar={() => setDialogo(null)}>{campoTags}</TagsLive>}
       {live && dialogo?.tipo === 'terminar' && <TerminarLive terminar={() => terminar(live.id)} onCerrar={() => setDialogo(null)} />}
       {live && dialogo?.tipo === 'descartar' && <DescartarLive descartar={() => descartar(live.id)} onCerrar={() => setDialogo(null)} />}
       {/* Al final: queda delante de cualquier otra ventana. */}

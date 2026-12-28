@@ -42,7 +42,7 @@ describe('fuente Supabase del estudio', () => {
   it('lista el catálogo propio vendible con la puja más alta', async () => {
     const { cliente, filtros } = clienteFalso({
       productos: [
-        { id: 'a', vendedor_id: 'yo', titulo: 'Sillón', fotos: ['f.jpg'], condicion: 'nuevo', precio_base: '650', moneda: 'BOB', estado: 'en_subasta' },
+        { id: 'a', vendedor_id: 'yo', titulo: 'Sillón', fotos: ['f.jpg'], condicion: 'nuevo', precio_base: '650', moneda: 'BOB', estado: 'en_subasta', subcategoria_id: 'hogar-muebles' },
         { id: 'b', vendedor_id: 'yo', titulo: 'Lámpara', fotos: null, condicion: 'nuevo', precio_base: 120, moneda: 'BOB', estado: 'borrador' },
         { id: 'c', vendedor_id: 'yo', titulo: 'Vendido', fotos: [], condicion: 'nuevo', precio_base: 1, moneda: 'BOB', estado: 'vendido' },
         { id: 'd', vendedor_id: 'otro', titulo: 'Ajeno', fotos: [], condicion: 'nuevo', precio_base: 1, moneda: 'BOB', estado: 'borrador' },
@@ -51,7 +51,7 @@ describe('fuente Supabase del estudio', () => {
     });
     const catalogo = await fuente(cliente).catalogo();
     expect(catalogo.map((p) => p.id)).toEqual(['a', 'b']);
-    expect(catalogo[0]).toMatchObject({ precioBase: 650, enSubasta: true, pujaMasAlta: 480, foto: 'f.jpg' });
+    expect(catalogo[0]).toMatchObject({ subcategoria: 'Muebles', precioBase: 650, enSubasta: true, pujaMasAlta: 480, foto: 'f.jpg' });
     expect(catalogo[1]).toMatchObject({ enSubasta: false, pujaMasAlta: null, foto: null });
     expect(filtros).toContain('productos.vendedor_id=yo');
   });
@@ -145,5 +145,21 @@ describe('fuente Supabase del estudio', () => {
     expect(canal.on).toHaveBeenCalledWith('postgres_changes', expect.objectContaining({ table: 'live_reservas', filter: 'vendedor_id=eq.yo' }), expect.any(Function));
     salir();
     expect(cliente.removeChannel).toHaveBeenCalled();
+  });
+});
+
+describe('tags en Supabase', () => {
+  it('los lee del live en orden y sin pedir todas las columnas', async () => {
+    const { cliente, filtros } = clienteFalso({ live_tags: [{ live_id: 'l', tag: 'bebé' }, { live_id: 'otro', tag: 'ajeno' }] });
+    expect(await fuente(cliente).tags('l')).toEqual(['bebé']);
+    expect(filtros).toContain('live_tags.live_id=l');
+  });
+
+  it('guarda por función y devuelve la lista o el error del servidor', async () => {
+    const bien = clienteFalso({}, { ok: true, tags: ['bebé'] });
+    expect(await fuente(bien.cliente).guardarTags('l', ['bebé', 'bebe'])).toEqual({ ok: true, tags: ['bebé'] });
+    expect(bien.rpc).toHaveBeenCalledWith('guardar_tags_live', { p_live_id: 'l', p_tags: ['bebé', 'bebe'] });
+    const mal = clienteFalso({}, { ok: false, codigo: 'TAG_RETIRADO', error: 'Remata quitó ese tag.' });
+    expect(await fuente(mal.cliente).guardarTags('l', ['x'])).toEqual({ ok: false, codigo: 'TAG_RETIRADO', error: 'Remata quitó ese tag.' });
   });
 });

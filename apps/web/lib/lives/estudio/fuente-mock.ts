@@ -1,3 +1,4 @@
+import { agregarTag, claveTag } from '../tags';
 import { descripcionOpcionalLive } from '../carga-rapida/schema';
 import { agruparProductosLive } from '../feed/lista-productos';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -17,11 +18,12 @@ const CLAVE = 'remata-estudio-muestra';
 const PLAZO_MS = 15 * 60_000;
 
 const CATALOGO: ProductoCatalogo[] = [
-  ['sillon', 'Sillón tapizado azul', 650, 480],
-  ['lampara', 'Lámpara de mesa', 120, null],
-  ['mesa', 'Mesa de comedor', 900, 720],
-  ['guitarra', 'Guitarra criolla', 420, null],
-].map(([id, titulo, precio, puja]) => ({
+  ['sillon', 'Sillón tapizado azul', 650, 480, 'Muebles'],
+  ['lampara', 'Lámpara de mesa', 120, null, 'Decoración e iluminación'],
+  ['mesa', 'Mesa de comedor', 900, 720, 'Muebles'],
+  ['guitarra', 'Guitarra criolla', 420, null, 'Instrumentos musicales'],
+].map(([id, titulo, precio, puja, subcategoria]) => ({
+  subcategoria: subcategoria as string,
   id: id as string,
   titulo: titulo as string,
   foto: null,
@@ -33,7 +35,7 @@ const CATALOGO: ProductoCatalogo[] = [
   pujaMasAlta: puja as number | null,
 }));
 
-type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[]; creados?: ProductoCatalogo[]; quitados?: Live['productos']; descripciones?: Record<string, string>; solicitudes?: Record<string, string> };
+type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[]; creados?: ProductoCatalogo[]; quitados?: Live['productos']; descripciones?: Record<string, string>; solicitudes?: Record<string, string>; tags?: Record<string, string[]> };
 
 const no = (codigo: string, error: string) => ({ ok: false as const, codigo, error });
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
@@ -261,6 +263,24 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
       ];
       guardar();
       return { ok: true, id };
+    },
+    async tags(liveId) {
+      return copia(estado.tags?.[liveId] ?? []);
+    },
+    async guardarTags(liveId, tags) {
+      const live = propio(liveId);
+      if (!live) return sinLive();
+      if (live.estado === 'finalizado') return no('ESTADO_LIVE', 'Este live ya finalizó.');
+      let lista: string[] = [];
+      for (const tag of tags) {
+        if (lista.some((t) => claveTag(t) === claveTag(tag))) continue;
+        const salida = agregarTag(lista, tag);
+        if (!salida.ok) return no('TAGS_INVALIDOS', salida.error);
+        lista = salida.tags;
+      }
+      (estado.tags ??= {})[liveId] = lista;
+      guardar();
+      return { ok: true, tags: copia(lista) };
     },
     async agregarProducto(liveId, productoId, precio) {
       const live = propio(liveId);
