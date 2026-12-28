@@ -38,9 +38,9 @@ Migración `supabase/migrations/20270122100000_lives_tags.sql` (la `202701211000
 - El usuario pidió: "no apliques nada de este plan, primero decírmelo para ver cómo hacemos sobre todo el tema algoritmo".
 - "Me parece bien 2-1-1": de cada 4 lugares, 2 para lo que más vende, 1 para vendedores nuevos y 1 para lo que menos se mostró.
 - "Si para ambas": vale para lives y subastas. Falta acordar la fórmula de subastas, donde también cuenta cuánto falta para que terminen.
-- Antes hay que registrar vistas: hoy no existe ninguna medición.
+- Antes hay que registrar vistas: `odd/tasks/vistas.md`.
 
-### Propuesta para subastas (sin confirmar por el usuario)
+### Fórmula para subastas (aprobada el 2026-12-28, sin aplicar)
 
 Hoy `/subastas` muestra primero la que termina antes. De cada 4 lugares:
 
@@ -57,3 +57,4 @@ Si un grupo no tiene subastas, su lugar pasa al siguiente. No van dos seguidas d
 - 2026-12-28: T1 a T5 terminadas, sin publicar. Base: 2502 pruebas. Web: 1706 pruebas, tipos, lint y compilación. Recorrido en Chrome: 10 pasos, sin errores, en 320, 390, 844x390 y 1280.
 - La búsqueda compara palabras enteras: "beb" no encuentra "bebida". Con 300 lives y 1500 productos tarda unos 125 ms en la base de prueba.
 - Los tags que cambian en vivo se ven en el feed al volver a cargar el live, no al instante. La búsqueda sí los toma enseguida.
+- 2026-12-28: el usuario respondió "Si" a publicar los tags, a la fórmula de subastas y a registrar las vistas. Tags en la base real y en `main` (`8f2a4e7`).
