@@ -40,6 +40,16 @@ Migración `supabase/migrations/20270122100000_lives_tags.sql` (la `202701211000
 - "Si para ambas": vale para lives y subastas. Falta acordar la fórmula de subastas, donde también cuenta cuánto falta para que terminen.
 - Antes hay que registrar vistas: hoy no existe ninguna medición.
 
+### Propuesta para subastas (sin confirmar por el usuario)
+
+Hoy `/subastas` muestra primero la que termina antes. De cada 4 lugares:
+
+- 2 para lo que más se vende: personas distintas que pujaron sobre personas que la vieron, sumado a cuánto se vende su subcategoría. Suma un poco más si termina en menos de 24 horas.
+- 1 para vendedores nuevos: menos de 3 ventas pagadas. Va primero la menos vista.
+- 1 para lo que menos se mostró: menos personas la vieron. Si empatan, la que termina antes.
+
+Si un grupo no tiene subastas, su lugar pasa al siguiente. No van dos seguidas del mismo vendedor si hay otras. El vendedor no suma pujas ni vistas propias. No se aplica al buscar ni al elegir un orden. Primero se registran las vistas unas dos semanas y después se cambia el orden.
+
 ## Log
 
 - L1. 2026-12-28, pedido del usuario: "Necesito que vaya haciendo un plan para integrar un tema de tax para que alguien antes de hacer su Streaming. Ejemplo ponga que va a vender ropa de bebé artículo bebé la palabra bebé, cosa de que la persona que esté buscando ese tipo de de artículos pueda buscar bebé y ese Life sea uno de los que le salga al comienzo, no por temas de interés. Después quiero saber qué tan complejo es hacer un algoritmo para mostrar las cosas que se están vendiendo mucho un poco más también intentar siempre potenciar a los a los que tienen pocos virus o son nuevos, no dándole prioridad a ello, pero que todo se han visto que no quede nadie sin verse como pasa ahora en las otras redes sociales no apliques nada de este plan, primero decírmelo para ver cómo hacemos sobre todo el tema algoritmo lo de los taxes podemos ir implementándolo y son TAGS no taxes"
