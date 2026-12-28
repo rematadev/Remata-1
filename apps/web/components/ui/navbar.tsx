@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import { Video } from 'lucide-react';
-import { FotoPerfil } from '@/components/ui/foto-perfil';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { AvisoAyuda } from '@/components/lives/moderadores/aviso-ayuda';
+import { MenuPerfil } from './menu-perfil';
 import { NavLink } from './nav-link';
 import { NavbarMobile } from './navbar-mobile';
 
@@ -64,13 +64,10 @@ export async function Navbar() {
             )}
 
             {isAuth ? (
-              <Link
-                href="/perfil"
-                className="avatar-amber h-9 w-9 text-sm transition-transform hover:scale-105"
-                title="Mi perfil"
-              >
-                <FotoPerfil ruta={profile?.fotoPerfil}>{profile?.fullName?.charAt(0).toUpperCase() ?? '?'}</FotoPerfil>
-              </Link>
+              <MenuPerfil
+                fotoPerfil={profile?.fotoPerfil}
+                inicial={profile?.fullName?.charAt(0).toUpperCase() ?? '?'}
+              />
             ) : (
               <Link
                 href="/auth"

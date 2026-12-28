@@ -1,14 +1,16 @@
-import { cleanup, render, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUserLookup, UserProfile } from "@/lib/types/auth";
 
-const { getCurrentUserMock, rutaActual } = vi.hoisted(() => ({
+const { getCurrentUserMock, rutaActual, signOutMock } = vi.hoisted(() => ({
 	getCurrentUserMock: vi.fn(),
 	rutaActual: { valor: "/" },
+	signOutMock: vi.fn(async () => {}),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => rutaActual.valor }));
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
+vi.mock("@/lib/auth/actions/sign-out", () => ({ signOut: signOutMock }));
 
 import { Navbar } from "./navbar";
 
@@ -40,6 +42,7 @@ function hrefs(contenedor: HTMLElement) {
 afterEach(() => {
 	cleanup();
 	getCurrentUserMock.mockReset();
+	signOutMock.mockClear();
 	rutaActual.valor = "/";
 });
 
@@ -51,6 +54,62 @@ function secciones(contenedor: HTMLElement) {
 }
 
 describe("Navbar", () => {
+	it("opens the profile actions from the avatar and dismisses them without changing other navigation", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion(PERFIL_SIN_TIENDA));
+		const navbar = await Navbar();
+		const { container, rerender } = render(navbar);
+		const { header } = secciones(container);
+		const superior = within(header);
+		const avatar = superior.getByRole("button", { name: "Mi perfil" });
+		const verPerfil = () => superior.getByRole("link", { name: "Ver Perfil" });
+		const cerrarSesion = () => superior.getByRole("button", { name: "Cerra sesión" });
+		const comprobarCerrado = () => {
+			expect(avatar).toHaveAttribute("aria-expanded", "false");
+			expect(superior.queryByRole("link", { name: "Ver Perfil" })).not.toBeInTheDocument();
+			expect(superior.queryByRole("button", { name: "Cerra sesión" })).not.toBeInTheDocument();
+		};
+
+		expect(avatar).toHaveTextContent("D");
+		comprobarCerrado();
+		fireEvent.click(avatar);
+		expect(avatar).toHaveAttribute("aria-expanded", "true");
+		expect(verPerfil()).toHaveAttribute("href", "/perfil");
+		expect(verPerfil()).toHaveFocus();
+		expect(cerrarSesion()).toHaveAttribute("type", "submit");
+		expect(signOutMock).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(verPerfil(), { key: "Escape" });
+		comprobarCerrado();
+		expect(avatar).toHaveFocus();
+
+		const inicio = superior.getByRole("link", { name: "Remata" });
+		fireEvent.click(avatar);
+		fireEvent.pointerDown(inicio);
+		comprobarCerrado();
+
+		fireEvent.click(avatar);
+		act(() => inicio.focus());
+		comprobarCerrado();
+		expect(inicio).toHaveFocus();
+
+		fireEvent.click(avatar);
+		rutaActual.valor = "/subastas";
+		rerender(await Navbar());
+		comprobarCerrado();
+
+		fireEvent.click(avatar);
+		const prevenirNavegacion = (evento: MouseEvent) => evento.preventDefault();
+		document.addEventListener("click", prevenirNavegacion, { once: true });
+		fireEvent.click(verPerfil());
+		comprobarCerrado();
+		expect(signOutMock).not.toHaveBeenCalled();
+
+		fireEvent.click(avatar);
+		fireEvent.click(cerrarSesion());
+		await waitFor(() => expect(signOutMock).toHaveBeenCalledTimes(1));
+		comprobarCerrado();
+	});
+
 	it("shows Mis publicaciones, Mis pujas and Publicar to a signed-in user without a store", async () => {
 		getCurrentUserMock.mockResolvedValue(sesion(PERFIL_SIN_TIENDA));
 

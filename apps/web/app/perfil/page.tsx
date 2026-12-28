@@ -90,8 +90,8 @@ export default async function PerfilPage() {
 				)}
 
 				{/* Sección: Información de cuenta */}
-				<section className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
-					<h2 className="text-base font-bold text-remata-ink">Cuenta</h2>
+				<section aria-labelledby="perfil-cuenta" className="mt-4 rounded-2xl border border-remata-stone/10 bg-white p-5">
+					<h2 id="perfil-cuenta" className="text-base font-bold text-remata-ink">Cuenta</h2>
 					<dl className="mt-3 flex flex-col divide-y divide-remata-stone/8">
 						<div className="flex items-center justify-between py-2.5">
 							<dt className="text-xs text-remata-stone">Celular verificado</dt>
@@ -108,6 +108,7 @@ export default async function PerfilPage() {
 							</div>
 						)}
 					</dl>
+					<NavRow href="/auth/recuperar" label="Cambiar contraseña" accent />
 				</section>
 
 				{/* Links rápidos */}
@@ -131,7 +132,7 @@ export default async function PerfilPage() {
 	);
 }
 
-type NavHref = "/perfil/envios" | "/mis-subastas" | "/publicar" | "/mis-ordenes" | "/lives/ayudar";
+type NavHref = "/auth/recuperar" | "/perfil/envios" | "/mis-subastas" | "/publicar" | "/mis-ordenes" | "/lives/ayudar";
 
 function NavRow({
 	href,

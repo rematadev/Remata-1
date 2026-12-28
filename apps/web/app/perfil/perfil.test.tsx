@@ -111,6 +111,16 @@ describe("/perfil — Mis datos", () => {
 		expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy();
 	});
 
+	it("links from Cuenta to SMS password recovery without a store or payments", async () => {
+		getCurrentUserMock.mockResolvedValue(sesion());
+
+		render(await PerfilPage());
+
+		const cuenta = screen.getByRole("region", { name: "Cuenta" });
+		const enlace = within(cuenta).getByRole("link", { name: /Cambiar contraseña/ });
+		expect(enlace.getAttribute("href")).toBe("/auth/recuperar");
+	});
+
 	it("leads to Mis envíos", async () => {
 		getCurrentUserMock.mockResolvedValue(sesion());
 
