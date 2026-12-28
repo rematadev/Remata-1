@@ -485,6 +485,28 @@ export type Database = {
           },
         ];
       };
+      /** Solo se escribe con guardar_tags_live() y quitar_tag_live(). */
+      live_tags: {
+        Row: {
+          live_id: string;
+          clave: string;
+          tag: string;
+          orden: number;
+        };
+        Insert: {
+          live_id: string;
+          clave: string;
+          tag: string;
+          orden: number;
+        };
+        Update: {
+          live_id?: string;
+          clave?: string;
+          tag?: string;
+          orden?: number;
+        };
+        Relationships: [];
+      };
       live_productos: {
         Row: {
           id: string;
@@ -1030,6 +1052,27 @@ export type Database = {
         Args: {
           p_live_id: string;
         };
+        Returns: Json;
+      };
+      palabras_busqueda: {
+        Args: { p_texto: string };
+        Returns: string[];
+      };
+      guardar_tags_live: {
+        Args: { p_live_id: string; p_tags: string[] };
+        Returns: Json;
+      };
+      /** Lives al aire ya ordenados; grupo 1 = tag, 2 = título, 3 = productos. */
+      buscar_lives: {
+        Args: { p_q: string };
+        Returns: { live_id: string; grupo: number }[];
+      };
+      listar_tags_admin: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      quitar_tag_live: {
+        Args: { p_live_id: string; p_clave: string };
         Returns: Json;
       };
       publicar_borrador: {
