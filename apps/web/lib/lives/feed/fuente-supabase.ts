@@ -1,4 +1,5 @@
 import { leerPuntos } from '@/lib/envios/leer';
+import { buscarLives, leerTags } from '@/lib/lives/buscar/consultar';
 import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Database, Json } from '@/lib/supabase/types';
@@ -135,13 +136,14 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     const visibles = items.filter((i) => !i.quitado_en);
     const ids = unicos(visibles.map((i) => i.producto_id));
     const vendedorIds = unicos(lives.map((l) => l.vendedor_id));
-    const [porProducto, porVendedor, puntos, subastas] = await Promise.all([
+    const [porProducto, porVendedor, puntos, subastas, tags] = await Promise.all([
       productos(ids),
       perfiles(vendedorIds),
       leerPuntos(cliente, vendedorIds),
       ids.length
         ? leer<FilaSubasta>(cliente.from('subastas').select('producto_id, precio_actual, total_pujas, estado, finaliza_en').in('producto_id', ids))
         : Promise.resolve([]),
+      leerTags(cliente, lives.map((l) => l.id)),
     ]);
     const cierres = new Map(subastas.filter((s) => s.estado === 'activa').map((s) => [s.producto_id, s.finaliza_en]));
     const puja = new Map<string, number>();
@@ -179,6 +181,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         ...(vendedor?.foto_perfil ? { vendedorFoto: vendedor.foto_perfil } : {}),
         zona: vendedor?.zona ?? null,
         titulo: live.titulo,
+        ...(tags ? { tags: tags.get(live.id) ?? [] } : {}),
         poster: propios.find((p) => p.id === live.producto_mostrado_id)?.foto ?? null,
         productos: propios,
       };
@@ -279,6 +282,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       );
       return filas.map((f) => f.id);
     },
+    buscar: (texto) => buscarLives(cliente, texto),
     suscribirAlAire(alCambiar) {
       return suscribir(
         'lives-al-aire',

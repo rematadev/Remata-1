@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { lineaEntrega } from '@/lib/envios/config';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
-import { ArrowLeft, ChevronDown, ChevronUp, Eye, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Eye, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
@@ -45,6 +45,7 @@ export type SlideProps = {
   sesionPerdida: boolean;
   onCatalogo(): void;
   onEnviar(texto: string): Promise<boolean>;
+  onBuscar(texto: string, abridor: HTMLButtonElement): void;
 };
 
 
@@ -121,6 +122,9 @@ export function LiveSlide(props: SlideProps) {
       </Link>
 
       <div className={styles.lado}>
+        <button type="button" className={styles.ico} aria-label="Buscar lives" onClick={(e) => props.onBuscar('', e.currentTarget)}>
+          <Search aria-hidden="true" size={21} />
+        </button>
         <button type="button" className={styles.ico} aria-label={conSonido ? 'Silenciar' : 'Activar sonido'} onClick={() => props.onSonido(!conSonido)}>
           {conSonido ? <Volume2 aria-hidden="true" size={21} /> : <VolumeX aria-hidden="true" size={21} />}
         </button>
@@ -145,6 +149,18 @@ export function LiveSlide(props: SlideProps) {
       )}
 
       <div className={styles.pie}>
+        {/* Va primero: si falta alto se achica el chat y no se corre la compra. */}
+        {!!live.tags?.length && (
+          <ul className={styles.tags} aria-label="Tags del live">
+            {live.tags.map((tag) => (
+              <li key={tag}>
+                <button type="button" className={styles.tag} aria-label={`Buscar lives con el tag ${tag}`} onClick={(e) => props.onBuscar(tag, e.currentTarget)}>
+                  <span>#{tag}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} />
         {activo && props.sesionPerdida && <SesionCerrada destino={`/lives/${live.id}`} />}
         {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}

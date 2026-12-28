@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
+import { TagsLives } from '@/components/admin/tags-lives';
 import { consultasAdmin } from '@/lib/admin/consultas';
 import { limpiarCanalesFinalizados } from '@/lib/lives/canales';
 
@@ -19,7 +20,7 @@ export default async function AdminPage({ searchParams }: Props) {
   if (Array.isArray(q) && !texto) {
     return <main className="container-shell py-8"><p role="alert">Los filtros están vacíos.</p><Link href="/admin">Volver a Administración</Link></main>;
   }
-  const [cuentas, historial] = await Promise.all([admin.cuentas(texto), admin.historial()]);
+  const [cuentas, historial, tags] = await Promise.all([admin.cuentas(texto), admin.historial(), admin.tags()]);
   const fila = 'break-words border-b border-remata-stone/20 py-4';
 
   return (
@@ -49,6 +50,7 @@ export default async function AdminPage({ searchParams }: Props) {
           </>
         )}
       </section>
+      <TagsLives lives={tags.error || !tags.data?.ok ? null : tags.data.lives ?? []} />
       <section aria-labelledby="historial">
         <h2 id="historial" className="text-xl font-bold">Historial · últimas 100 acciones</h2>
         {historial.error ? <p role="alert">No pudimos cargar el historial.</p> : !historial.data?.length ? (

@@ -1,3 +1,4 @@
+import { buscarEnLives } from '@/lib/lives/buscar/mock';
 import { crearLivesMock } from '@/lib/mocks/lives';
 import type { Origen, Pago, ProveedorPagos } from '@/lib/pagos/types';
 import { agruparProductosLive } from './lista-productos';
@@ -201,6 +202,9 @@ export function crearFuenteMock({
     },
     async alAire() {
       return [...estado.lives, ...(moderacion?.lives() ?? [])].filter((l) => l.estado === 'en_vivo').map((l) => l.id);
+    },
+    async buscar(texto) {
+      return buscarEnLives([...estado.lives, ...(moderacion?.lives() ?? [])], texto);
     },
     suscribirAlAire() {
       return () => {};

@@ -1,4 +1,5 @@
 import type { PuntoEntrega } from '@/lib/envios/config';
+import type { ResultadoLive } from '@/lib/lives/buscar/types';
 import type { ProveedorPagos } from '@/lib/pagos/types';
 import type { EstadoLive, EstadoLiveProducto, EstadoReservaLive } from '@/lib/supabase/types';
 
@@ -38,6 +39,8 @@ export type Live = {
   poster: string | null;
   productoMostradoId: string | null;
   mensajesOcultos: string[];
+  /** Falta si no se pudieron leer. */
+  tags?: string[];
   /** Solo en datos de muestra: todavía no hay fuente real de espectadores. */
   espectadores?: number;
   productos: ProductoLive[];
@@ -96,6 +99,8 @@ export interface FuenteLives {
   listar(primeroId?: string): Promise<Live[]>;
   /** Solo los ids de los que están al aire: consulta liviana para saber si empezó otro. */
   alAire(): Promise<string[]>;
+  /** Lives al aire que coinciden, ya ordenados. */
+  buscar(texto: string): Promise<ResultadoLive[]>;
   /** Avisa cuando puede haber empezado un live. */
   suscribirAlAire(alCambiar: () => void): () => void;
   obtener(liveId: string): Promise<Live | null>;

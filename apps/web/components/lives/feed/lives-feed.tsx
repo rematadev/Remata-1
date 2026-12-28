@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { Route } from 'next';
+import { BuscarLives } from '@/components/lives/buscar/buscar-lives';
 import { MisAyudas, useCompraModeracion } from '@/components/lives/moderadores/dirigidas';
 import { crearFuenteModeracion, type FuenteModeracion } from '@/lib/lives/moderadores/fuente';
 import { crearModeracionMock, guardarMensajeCompradorMock, livesModeracionMock, mensajesModeracionMock, moderaMock, observarModeracionMock, ocultosModeracionMock } from '@/lib/lives/moderadores/mock';
@@ -58,6 +59,9 @@ export function LivesFeed({
   const [conSonido, setConSonido] = useState(false);
   const [catalogoId, setCatalogoId] = useState<string | null>(null);
   const [listaPagos, setListaPagos] = useState(false);
+  /** Texto con el que abre el buscador; null si está cerrado. */
+  const [busqueda, setBusqueda] = useState<string | null>(null);
+  const abridorBusqueda = useRef<HTMLElement | null>(null);
   const principal = useRef<HTMLButtonElement>(null);
   const contenedor = useRef<HTMLDivElement>(null);
   const finScroll = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -165,6 +169,11 @@ export function LivesFeed({
     void feed.comprar(live, { ...item });
   }
 
+  function buscar(texto: string, abridor: HTMLElement) {
+    abridorBusqueda.current = abridor;
+    setBusqueda(texto);
+  }
+
   // Se anota antes de que el botón se deshabilite o desaparezca.
   const recordarAbridor = () => {
     abridorPago.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -192,7 +201,7 @@ export function LivesFeed({
     <button type="button" className={styles.irAviso} onClick={() => { setAviso(''); setCatalogoId(productosDe); }}>{aviso} <span>Ver los productos</span></button>
   ) : aviso;
 
-  const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar) => (
+  const vacio = (titulo: string, texto: string, boton: string, alTocar: () => void = feed.reintentar, conBuscador = false) => (
     <div className={styles.vacio}>
       <h2>{titulo}</h2>
       <p>{texto}</p>
@@ -200,6 +209,9 @@ export function LivesFeed({
       {aviso && <p className={styles.toast} role="status">{avisoVisible}</p>}
       <PagosPendientes reservas={feed.reservas} ahora={ahora} onVerPago={verPago} onVerTodos={verPagos} />
       <button ref={principal} type="button" className={`${styles.btn} ${styles.pri}`} onClick={alTocar}>{boton}</button>
+      {conBuscador && (
+        <button type="button" className={`${styles.btn} ${styles.sec}`} onClick={(e) => buscar('', e.currentTarget)}>Buscar lives</button>
+      )}
       <Link className={`${styles.btn} ${styles.sec}`} href={'/subastas' as Route}>Ver subastas</Link>
     </div>
   );
@@ -224,7 +236,7 @@ export function LivesFeed({
         ) : total === 0 && feed.restringida ? (
           vacio('Tu cuenta no puede usar lives', 'Mientras esté restringida no podés ver, comprar ni chatear en lives.', 'Actualizar')
         ) : total === 0 ? (
-          vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá.', 'Actualizar')
+          vacio('No hay lives ahora', 'Cuando alguien salga en vivo, aparece acá.', 'Actualizar', feed.reintentar, true)
         ) : (
           <div
             key={feed.tanda}
@@ -261,9 +273,20 @@ export function LivesFeed({
                 onVerPago={verPago}
                 onCatalogo={() => setCatalogoId(live.id)}
                 onEnviar={(texto) => feed.enviar(live.id, texto)}
+                onBuscar={buscar}
               />
             ))}
           </div>
+        )}
+        {busqueda !== null && fuente && !pago && (
+          <BuscarLives
+            inicial={busqueda}
+            buscar={fuente.buscar}
+            onElegir={feed.abrir}
+            onCerrar={() => setBusqueda(null)}
+            abridor={abridorBusqueda.current}
+            alternativa={() => contenedor.current ?? principal.current}
+          />
         )}
         {catalogo && !pago && (
           <CatalogoHoja

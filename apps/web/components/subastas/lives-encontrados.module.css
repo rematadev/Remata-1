@@ -1,0 +1,9 @@
+.seccion { min-width: 0; }
+.titulo { margin-bottom: 0.5rem; color: var(--color-remata-ink); font-size: 1.125rem; font-weight: 700; }
+.fila { display: flex; gap: 0.75rem; margin: 0; padding: 0.25rem; overflow-x: auto; list-style: none; }
+.fila li { display: flex; flex: none; width: min(16rem, 80%); }
+.live { display: flex; flex-direction: column; gap: 0.15rem; width: 100%; min-height: 2.75rem; padding: 0.75rem 0.9rem; border: 1px solid var(--color-remata-line); border-radius: 1rem; background: var(--color-remata-white); color: var(--color-remata-ink); overflow-wrap: anywhere; }
+.live:hover { background: var(--color-remata-surface-muted); }
+.meta { color: var(--color-remata-secondary); font-size: 0.9rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.875rem; font-weight: 650; }
+.motivo { color: var(--color-remata-accent); font-size: 0.875rem; font-weight: 650; }
