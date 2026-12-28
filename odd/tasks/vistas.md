@@ -24,8 +24,13 @@ Migración `supabase/migrations/20270123100000_vistas.sql`, pruebas en `61_vista
 
 ## Tasks
 
-- [ ] V1 · Base (S2, S3, S5, S6, S7)
-- [ ] V2 · Web: lives, tarjetas y página de subasta (S2, S4, S8)
-- [ ] V3 · Pruebas completas y recorrido en Chrome
+- [x] V1 · Base (S2, S3, S5, S6, S7)
+- [x] V2 · Web: lives, tarjetas y página de subasta (S2, S4, S8)
+- [x] V3 · Pruebas completas y recorrido en Chrome
 
 ## Log
+
+- 2026-12-28: V1 a V3 terminadas. Base: 2550 pruebas. Web: 1728 pruebas, tipos, lint y compilación. Recorrido en Chrome: 7 pasos, sin errores.
+- Las tarjetas cuentan en todos los lugares donde aparecen (inicio, tiendas, listas propias), no solo en `/subastas`.
+- El tope es de 300 vistas nuevas por hora y por visitante sin cuenta. Se puede esquivar cambiando el número del navegador: por eso los totales van separados.
+- Un vendedor que mira lo suyo sin iniciar sesión sí cuenta, porque no se lo puede reconocer. Una persona que mira con y sin cuenta suma una vez en cada total.
