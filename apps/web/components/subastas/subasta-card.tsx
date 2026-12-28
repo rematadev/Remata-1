@@ -6,6 +6,7 @@ import type { SubastaFeedItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
 import { EstadoBadge } from './estado-badge';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
+import { VistaTarjeta } from '@/components/vistas/vista-tarjeta';
 
 type SubastaCardProps = {
   subasta: SubastaFeedItem;
@@ -98,6 +99,8 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
           </div>
         </div>
       </div>
+
+      {subasta.estado === 'activa' && <VistaTarjeta tipo="subasta" id={subasta.id} />}
     </Link>
   );
 }

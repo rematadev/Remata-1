@@ -17,6 +17,7 @@ import { PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
 import { Video } from './video';
 import { FotoPerfil } from '@/components/ui/foto-perfil';
+import { VistaAbierta } from '@/components/vistas/vista-abierta';
 import { iniciales } from '../mensaje-chat';
 import styles from './lives-feed.module.css';
 
@@ -99,6 +100,7 @@ export function LiveSlide(props: SlideProps) {
           onSonidoBloqueado={() => props.onSonido(false)}
         />
       )}
+      {activo && !terminado && <VistaAbierta tipo="live" id={live.id} />}
       <div className={styles.sombra} />
 
       <header className={styles.top}>
