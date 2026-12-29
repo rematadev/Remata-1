@@ -44,7 +44,13 @@ function credenciales(redirect = '/publicar', nombreUsuario = 'carla_v') {
 beforeEach(() => {
   cookie();
   m.getUser.mockResolvedValue({ data: { user: usuario }, error: null });
-  m.moderar.mockResolvedValue({ data: true, error: null });
+  let titular: string | null = null;
+  m.moderar.mockImplementation(async (fn: string, args: { p_operacion: string; p_liberar: boolean }) => {
+    if (fn !== 'reservar_finalizacion_alta') return { data: true, error: null };
+    if (args.p_liberar ? titular !== args.p_operacion : titular !== null) return { data: false, error: null };
+    titular = args.p_liberar ? null : args.p_operacion;
+    return { data: true, error: null };
+  });
   m.leerPerfil.mockResolvedValue({ data: perfil, error: null });
   m.eqLectura.mockReturnValue({ maybeSingle: m.leerPerfil });
   m.eqEscritura.mockReturnValue({ is: m.esNulo });
@@ -126,6 +132,46 @@ describe('alta con OTP restringido', () => {
     expect(m.actualizar).toHaveBeenLastCalledWith({ nombre_usuario: 'carla_otro' });
     expect(estado.nextStepHref).toBe('/auth');
     expect(estado.status).toBe('success');
+  });
+
+  it('keeps the successful login pair when a second tab submits during the first password write', async () => {
+    let avisar!: () => void, continuar!: () => void;
+    const escribiendo = new Promise<void>(resolve => { avisar = resolve; });
+    const terminar = new Promise<void>(resolve => { continuar = resolve; });
+    let vigente = '', nombre = '';
+    m.guardarContrasena.mockImplementation(async (_id, { password }) => {
+      vigente = password;
+      if (password === clave) { avisar(); await terminar; }
+      return { error: null };
+    });
+    m.actualizar.mockImplementation(({ nombre_usuario }) => ({ eq: () => ({ is: () => ({ select: () => ({
+      maybeSingle: async () => {
+        if (nombre_usuario === 'ocupado') return { error: { code: '23505', message: 'usuarios_nombre_usuario_key' } };
+        nombre = nombre_usuario;
+        return { data: { nombre_usuario }, error: null };
+      },
+    }) }) }) }));
+    const primera = credenciales();
+    await escribiendo;
+    const otra = 'OtraPrueba#456';
+    const segunda = await crearAcceso(initialCrearAccesoActionState, formulario({
+      nombreUsuario: 'ocupado', password: otra, confirmarPassword: otra,
+    }));
+    continuar();
+    expect(await primera).toMatchObject({ status: 'success', nombreUsuarioFijado: 'carla_v' });
+    expect(segunda.status).toBe('error');
+    const ingresar = (usuario: string, password: string) => usuario === nombre && password === vigente;
+    expect(ingresar('carla_v', clave)).toBe(true);
+    expect(ingresar('carla_v', otra)).toBe(false);
+    expect(m.guardarContrasena).toHaveBeenCalledOnce();
+  });
+
+  it('rechecks the profile after acquiring the reservation before writing either credential', async () => {
+    m.leerPerfil.mockResolvedValueOnce({ data: perfil, error: null })
+      .mockResolvedValue({ data: { ...perfil, nombre_usuario: 'ya_fijo' }, error: null });
+    expect((await credenciales()).status).toBe('error');
+    expect(m.guardarContrasena).not.toHaveBeenCalled();
+    expect(m.actualizar).not.toHaveBeenCalled();
   });
 
   it('does not overwrite credentials if another request already fixed the username', async () => {

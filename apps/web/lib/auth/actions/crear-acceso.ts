@@ -103,15 +103,16 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 		return error(REVISAR_DATOS, null, { password: [CONTRASENA_FILTRADA] });
 	}
 
-	// Todavía se puede volver a pedir un OTP si guardar la contraseña falla.
-	// same_password confirma que el secreto enviado ya quedó guardado (registro o reintento).
-	const { error: falloContrasena } = await alta.guardarContrasena(datos.password);
-	if (falloContrasena && falloContrasena.code !== 'same_password') {
-		return falloContrasena.code === 'weak_password'
+	const resultado = await alta.finalizar(datos.nombreUsuarioNuevo, datos.password);
+	if (resultado.estado === 'ocupada') {
+		return error('No pudimos confirmar el alta. Si ya creaste tu acceso, entrá con tu usuario y contraseña.', null, {}, rutaAlta('/auth', destino));
+	}
+	if (resultado.estado === 'contrasena') {
+		return resultado.codigo === 'weak_password'
 			? error(REVISAR_DATOS, null, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] })
 			: error('No pudimos guardar tu contraseña. Intentá de nuevo.', null);
 	}
-	const usuario = await alta.fijarUsuario(datos.nombreUsuarioNuevo);
+	const { usuario } = resultado;
 	if (usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key')) {
 		return error(REVISAR_DATOS, null, { nombreUsuario: ['Ese usuario ya está en uso. Elegí otro.'] });
 	}

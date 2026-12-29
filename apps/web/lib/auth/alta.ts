@@ -55,12 +55,36 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         : admin.from('usuarios').insert({ ...campos, id, telefono }))
         .select('id').maybeSingle();
     },
-    guardarContrasena(password: string) {
-      return admin.auth.admin.updateUserById(id, { password });
-    },
-    fijarUsuario(nombreUsuario: string) {
-      return admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
-        .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
+    async finalizar(nombreUsuario: string, password: string) {
+      const operacion = crypto.randomUUID();
+      const reserva = (liberar: boolean) => admin.rpc('reservar_finalizacion_alta', {
+        p_usuario_id: id, p_operacion: operacion, p_liberar: liberar,
+      });
+      const inicio = await reserva(false);
+      if (inicio.error || inicio.data !== true) return { estado: 'ocupada' } as const;
+      // No liberar ante una escritura de resultado incierto: podría seguir en curso.
+      let liberar = true;
+      try {
+        const actual = await revisarAlta(auth, token, telefono);
+        if (actual.estado !== 'ok' || actual.datosPendientes) return { estado: 'ocupada' } as const;
+        liberar = false;
+        const { error } = await admin.auth.admin.updateUserById(id, { password });
+        if (error && error.code !== 'same_password') {
+          liberar = error.status === undefined ? !!error.code : error.status >= 400 && error.status < 500;
+          return { estado: 'contrasena', codigo: error.code } as const;
+        }
+        const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
+          .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
+        liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500) || usuario.error.code === '23505';
+        return { estado: 'usuario', usuario } as const;
+      } finally {
+        if (liberar) {
+          const fin = await reserva(true);
+          if (fin.error || !fin.data) console.error('No se pudo liberar la reserva de alta.');
+        } else {
+          console.error('Alta pendiente de conciliación por una escritura sin confirmar.');
+        }
+      }
     },
   };
 }

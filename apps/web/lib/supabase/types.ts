@@ -816,6 +816,10 @@ export type Database = {
       };
     };
     Functions: {
+      reservar_finalizacion_alta: {
+        Args: { p_usuario_id: string; p_operacion: string; p_liberar: boolean };
+        Returns: boolean;
+      };
       necesita_alta_sms: {
         Args: { p_telefono: string };
         Returns: boolean;
