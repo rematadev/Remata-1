@@ -139,16 +139,22 @@ export async function completeProfile(
 	}
 
 	if (alta.estado === 'ok') {
-		if (alta.datosPendientes) {
-			const { data, error } = await alta.guardarPerfil(parsedInput.data);
-			if (error || !data) {
-				return datosCuentaError(error?.message) ?? {
-					status: 'error',
-					message: 'No pudimos guardar tu perfil inicial. Recargá la página e intentá de nuevo.',
-					fieldErrors: {},
-					redirectTo: null,
-				};
-			}
+		if (!alta.datosPendientes) {
+			return {
+				status: 'error',
+				message: 'El perfil ya se completó. No guardamos estos cambios. Recargá la página para seguir.',
+				fieldErrors: {},
+				redirectTo: null,
+			};
+		}
+		const { data, error } = await alta.guardarPerfil(parsedInput.data);
+		if (error || !data) {
+			return datosCuentaError(error?.message) ?? {
+				status: 'error',
+				message: 'No pudimos guardar tu perfil inicial. Recargá la página e intentá de nuevo.',
+				fieldErrors: {},
+				redirectTo: null,
+			};
 		}
 		return {
 			status: 'success',

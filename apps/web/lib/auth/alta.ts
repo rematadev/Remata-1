@@ -6,6 +6,7 @@ import type { Database } from '@/lib/supabase/types';
 import { nombreUsuarioSchema } from '@/lib/validations/auth/nombre-usuario';
 import type { DatosCuentaInput } from '@/lib/validations/auth/profile';
 import { buildAuthPath } from './build-auth-path';
+import { marcarContrasenaActualizada } from './marcar-contrasena-actualizada';
 import { isAllowedAuthRedirect } from './resolve-auth-redirect';
 
 type AltaRechazada = { estado: 'sin-sesion' | 'invalida' | 'suspendida' | 'error' | 'completa' };
@@ -57,11 +58,23 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
     },
     async finalizar(nombreUsuario: string, password: string) {
       const operacion = crypto.randomUUID();
-      const reserva = (liberar: boolean) => admin.rpc('reservar_finalizacion_alta', {
-        p_usuario_id: id, p_operacion: operacion, p_liberar: liberar,
-      });
+      const reserva = async (liberar: boolean) => {
+        try {
+          const { data, error } = await admin.rpc('reservar_finalizacion_alta', {
+            p_usuario_id: id, p_operacion: operacion, p_liberar: liberar,
+          });
+          return !error && typeof data === 'boolean' ? data : null;
+        } catch {
+          return null;
+        }
+      };
       const inicio = await reserva(false);
-      if (inicio.error || inicio.data !== true) return { estado: 'ocupada' } as const;
+      // Si se perdió la respuesta, solo podemos borrar la reserva de esta operación.
+      if (inicio === null && await reserva(true) !== true) {
+        console.error('Soporte: no se pudo confirmar la liberación de la reserva de alta.');
+        return { estado: 'conciliar' } as const;
+      }
+      if (inicio !== true) return { estado: 'ocupada' } as const;
       // No liberar ante una escritura de resultado incierto: podría seguir en curso.
       let liberar = true;
       try {
@@ -76,11 +89,14 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
           .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
         liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500) || usuario.error.code === '23505';
+        if (!usuario.error && usuario.data?.nombre_usuario) {
+          const marcado = await marcarContrasenaActualizada(id).catch(() => ({ ok: false }));
+          if (!marcado.ok) console.error('[crearAcceso] marcar_contrasena_actualizada falló');
+        }
         return { estado: 'usuario', usuario } as const;
       } finally {
         if (liberar) {
-          const fin = await reserva(true);
-          if (fin.error || !fin.data) console.error('No se pudo liberar la reserva de alta.');
+          if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.');
         } else {
           console.error('Alta pendiente de conciliación por una escritura sin confirmar.');
         }

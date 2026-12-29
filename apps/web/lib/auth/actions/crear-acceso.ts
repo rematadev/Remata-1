@@ -104,6 +104,9 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 	}
 
 	const resultado = await alta.finalizar(datos.nombreUsuarioNuevo, datos.password);
+	if (resultado.estado === 'conciliar') {
+		return error('No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.', null);
+	}
 	if (resultado.estado === 'ocupada') {
 		return error('No pudimos confirmar el alta. Si ya creaste tu acceso, entrá con tu usuario y contraseña.', null, {}, rutaAlta('/auth', destino));
 	}

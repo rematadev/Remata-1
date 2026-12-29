@@ -83,6 +83,16 @@ describe('alta con OTP restringido', () => {
     expect(m.setCookie).not.toHaveBeenCalled();
   });
 
+  it('rejects a stale second tab without saving its email or phone visibility', async () => {
+    const estado = await completeProfile(initialCompleteProfileActionState, formulario({
+      ...datos, email: 'otra@example.com', mostrarTelefono: 'on', redirect: '/publicar',
+    }));
+    expect(estado).toEqual({ status: 'error', message: 'El perfil ya se completó. No guardamos estos cambios. Recargá la página para seguir.',
+      fieldErrors: {}, redirectTo: null });
+    expect(m.actualizar).not.toHaveBeenCalled();
+    expect(m.insertar).not.toHaveBeenCalled();
+  });
+
   it('completes missing legacy data in place without writing credentials or replacing the row', async () => {
     m.leerPerfil.mockResolvedValue({ data: { ...perfil, email: null }, error: null });
     const prematuro = await credenciales();
@@ -115,6 +125,7 @@ describe('alta con OTP restringido', () => {
     expect(m.eqLectura).toHaveBeenLastCalledWith('id', usuario.id);
     expect(m.eqEscritura).toHaveBeenCalledExactlyOnceWith('id', usuario.id);
     expect(m.esNulo).toHaveBeenCalledExactlyOnceWith('nombre_usuario', null);
+    expect(m.moderar).toHaveBeenCalledWith('marcar_contrasena_actualizada', { p_usuario_id: usuario.id });
     expect(m.setCookie).toHaveBeenCalledExactlyOnceWith('remata-alta', '', { path: '/auth', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 0 });
     expect(m.commit).not.toHaveBeenCalled();
     expect(m.normal).not.toHaveBeenCalled();
@@ -126,12 +137,64 @@ describe('alta con OTP restringido', () => {
     expect(fallo.fieldErrors).toEqual({ nombreUsuario: ['Ese usuario ya está en uso. Elegí otro.'] });
     expect(fallo.nombreUsuarioFijado).toBeNull();
     expect(m.setCookie).not.toHaveBeenCalled();
+    let debeCambiarContrasena = true;
+    const rpc = m.moderar.getMockImplementation()!;
+    m.moderar.mockImplementation((fn, args) => {
+      if (fn === 'marcar_contrasena_actualizada' && args.p_usuario_id === usuario.id) debeCambiarContrasena = false;
+      return rpc(fn, args);
+    });
     m.guardarContrasena.mockResolvedValueOnce({ error: { code: 'same_password' } });
     m.fijarUsuario.mockResolvedValueOnce({ data: { nombre_usuario: 'carla_otro' }, error: null });
     const estado = await credenciales('//fuera.example.com', 'carla_otro');
     expect(m.actualizar).toHaveBeenLastCalledWith({ nombre_usuario: 'carla_otro' });
     expect(estado.nextStepHref).toBe('/auth');
     expect(estado.status).toBe('success');
+    expect(debeCambiarContrasena).toBe(false);
+  });
+
+  it.each(['returned', 'thrown'])('can retry a committed reservation with a %s response error', async (modo) => {
+    const rpc = m.moderar.getMockImplementation()!;
+    m.moderar.mockImplementationOnce(rpc).mockImplementationOnce(async (fn, args) => {
+      await rpc(fn, args);
+      if (modo === 'thrown') throw new Error('sin respuesta');
+      return { data: null, error: { message: 'sin respuesta' } };
+    });
+    expect(await credenciales()).toMatchObject({ status: 'error', nombreUsuarioFijado: null });
+    const adquisicion = m.moderar.mock.calls[1][1];
+    expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', { ...adquisicion, p_liberar: true });
+    expect(m.guardarContrasena).not.toHaveBeenCalled();
+    expect(m.actualizar).not.toHaveBeenCalled();
+    expect(m.setCookie).not.toHaveBeenCalled();
+    expect(await credenciales()).toMatchObject({ status: 'success', nombreUsuarioFijado: 'carla_v' });
+  });
+
+  it('alerts support without unlocking a competing reservation after an unknown response', async () => {
+    const rpc = m.moderar.getMockImplementation()!;
+    await rpc('reservar_finalizacion_alta', { p_operacion: 'otra', p_liberar: false });
+    m.moderar.mockImplementationOnce(rpc).mockRejectedValueOnce(new Error('sin respuesta'));
+    const alerta = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await credenciales()).toEqual({ status: 'error', nombreUsuarioFijado: null, fieldErrors: {}, nextStepHref: null,
+        message: 'No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.' });
+      expect(alerta).toHaveBeenCalledWith('Soporte: no se pudo confirmar la liberación de la reserva de alta.');
+      expect(m.moderar.mock.calls[2][1]).toMatchObject({ p_liberar: true, p_operacion: expect.not.stringMatching(/^otra$/) });
+      expect(await credenciales()).toMatchObject({ status: 'error' });
+      expect(m.guardarContrasena).not.toHaveBeenCalled();
+      expect(m.actualizar).not.toHaveBeenCalled();
+      expect(m.setCookie).not.toHaveBeenCalled();
+    } finally { alerta.mockRestore(); }
+  });
+
+  it('does not release the reservation after an uncertain password write', async () => {
+    m.guardarContrasena.mockResolvedValueOnce({ error: { status: 503 } });
+    const alerta = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await credenciales()).toMatchObject({ status: 'error' });
+      expect(await credenciales()).toMatchObject({ status: 'error' });
+      expect(m.guardarContrasena).toHaveBeenCalledOnce();
+      expect(m.actualizar).not.toHaveBeenCalled();
+      expect(m.setCookie).not.toHaveBeenCalled();
+    } finally { alerta.mockRestore(); }
   });
 
   it('keeps the successful login pair when a second tab submits during the first password write', async () => {

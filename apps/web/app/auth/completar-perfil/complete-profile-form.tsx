@@ -103,7 +103,9 @@ export function CompleteProfileForm({
 				disabled={isPending}
 				className="button-primary mt-1 w-full disabled:opacity-60"
 			>
-				{isPending ? "Guardando..." : altaRestringida ? "Guardar y continuar" : "Crear mi cuenta"}
+				{altaRestringida
+					? (isPending ? "Guardando..." : "Guardar y continuar")
+					: (isPending ? "Creando tu cuenta..." : "Crear mi cuenta")}
 			</button>
 		</form>
 	);
