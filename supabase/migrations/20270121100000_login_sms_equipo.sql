@@ -56,15 +56,14 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Corte único durante la ventana de mantenimiento, antes de activar el hook.
--- Solo se conservan sesiones ya existentes de cuentas con acceso completo.
--- Nunca se decide por antigüedad en el hook ni se repite al renovar.
+-- Solo se conservan sesiones vigentes de cuentas habilitadas con nombre de usuario,
+-- aunque no tengan contraseña guardada. Nunca se repite el corte al renovar.
 insert into private.sesiones_login_aprobadas(sesion_id, usuario_id)
   select s.id, s.user_id from auth.sessions s
-  join auth.users u on u.id = s.user_id
   join public.usuarios p on p.id = s.user_id
   where (s.not_after is null or s.not_after > now())
-    and p.nombre_usuario is not null and nullif(u.encrypted_password, '') is not null
-    and public.cuenta_habilitada_recuperacion(u.id);
+    and p.nombre_usuario is not null
+    and public.cuenta_habilitada_recuperacion(s.user_id);
 
 create function public.necesita_alta_sms(p_telefono text) returns boolean
 language sql stable security definer set search_path = '' as $$
