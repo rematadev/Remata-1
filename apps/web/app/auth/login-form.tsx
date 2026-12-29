@@ -15,6 +15,8 @@ type LoginFormProps = {
 export function LoginForm({ redirect }: LoginFormProps) {
 	const router = useRouter();
 	const [mostrarPassword, setMostrarPassword] = useState(false);
+	const [recordar, setRecordar] = useState(false);
+	const [mantener, setMantener] = useState(false);
 	const [state, formAction, isPending] = useActionState(
 		iniciarSesion,
 		initialIniciarSesionActionState,
@@ -89,6 +91,46 @@ export function LoginForm({ redirect }: LoginFormProps) {
 					>
 						{mostrarPassword ? <EyeOff size={18} /> : <Eye size={18} />}
 					</button>
+				</div>
+			</div>
+
+			{/* React reinicia el formulario tras la respuesta: conserva las preferencias, no la contraseña. */}
+			<div className="flex flex-col gap-2">
+				<div className="relative pl-7">
+					<input
+						id="login-recordar"
+						name="recordar"
+						type="checkbox"
+						value="on"
+						defaultChecked={recordar}
+						onChange={(event) => setRecordar(event.currentTarget.checked)}
+						aria-describedby="login-recordar-ayuda"
+						className="absolute left-0 top-2 size-4 accent-remata-orange"
+					/>
+					<label htmlFor="login-recordar" className="block cursor-pointer py-1.5 text-xs font-semibold text-remata-ink">
+						Recordar este equipo por 30 días
+					</label>
+					<p id="login-recordar-ayuda" className="text-xs text-remata-stone">
+						Seguí usando tu contraseña sin repetir el código SMS en este navegador. Solo en equipos personales.
+					</p>
+				</div>
+				<div className="relative pl-7">
+					<input
+						id="login-mantener"
+						name="mantener"
+						type="checkbox"
+						value="on"
+						defaultChecked={mantener}
+						onChange={(event) => setMantener(event.currentTarget.checked)}
+						aria-describedby="login-mantener-ayuda"
+						className="absolute left-0 top-2 size-4 accent-remata-orange"
+					/>
+					<label htmlFor="login-mantener" className="block cursor-pointer py-1.5 text-xs font-semibold text-remata-ink">
+						Mantener sesión iniciada
+					</label>
+					<p id="login-mantener-ayuda" className="text-xs text-remata-stone">
+						Dejá tu sesión abierta después de cerrar el navegador. Solo en equipos personales.
+					</p>
 				</div>
 			</div>
 

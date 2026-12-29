@@ -20,7 +20,7 @@ const BLOQUEOS = {
     mensaje: 'Verificá tu celular para transmitir en vivo.',
     enlace: 'Completar verificación',
     // Manda el código por SMS a una cuenta que ya existe y vuelve acá.
-    href: buildAuthPath('/auth/celular', '/lives/estudio'),
+    href: buildAuthPath('/auth', '/lives/estudio'),
   },
   sin_perfil: {
     mensaje: 'Completá tu perfil para transmitir en vivo.',

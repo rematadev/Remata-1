@@ -29,7 +29,7 @@ export function isAllowedAuthRedirect(value: string) {
     return false;
   }
 
-  if (EXACT_PATHS.test(pathname)) {
+  if (pathname === '/lives/ayudar' || EXACT_PATHS.test(pathname)) {
     return true;
   }
 

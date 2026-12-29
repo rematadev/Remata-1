@@ -8,9 +8,11 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/auth/actions/iniciar-sesion", () => ({ iniciarSesion: vi.fn() }));
 vi.mock("@/lib/auth/actions/request-phone-otp", () => ({ requestPhoneOtp: vi.fn() }));
+vi.mock("@/lib/auth/actions/verify-phone-otp", () => ({ verifyPhoneOtp: vi.fn() }));
 
 import AuthPage from "./page";
 import AuthCelularPage from "./celular/page";
+import AuthVerificarPage from "./verificar/page";
 
 afterEach(() => {
 	cleanup();
@@ -46,12 +48,13 @@ describe("/auth login", () => {
 		expect(password.getAttribute("type")).toBe("password");
 	});
 
-	it("links to recovery, signup and the legacy SMS login", async () => {
+	it("links to recovery, signup and one-time access setup instead of SMS login", async () => {
 		render(await AuthPage({ searchParams: Promise.resolve({}) }));
 
 		expect(enlace("¿Olvidaste tu contraseña?")).toBe("/auth/recuperar");
 		expect(enlace("Creá una")).toBe("/auth/registro");
-		expect(enlace("Entrar con código por SMS (cuentas anteriores)")).toBe("/auth/celular");
+		expect(enlace("Crear acceso para una cuenta anterior")).toBe("/auth/celular");
+		expect(screen.queryByRole("link", { name: /entrar.*sms/i })).toBeNull();
 	});
 
 	it("keeps the redirect target in the form and the links", async () => {
@@ -64,20 +67,41 @@ describe("/auth login", () => {
 		).toBe("/publicar");
 		expect(enlace("¿Olvidaste tu contraseña?")).toBe("/auth/recuperar?redirect=%2Fpublicar");
 		expect(enlace("Creá una")).toBe("/auth/registro?redirect=%2Fpublicar");
-		expect(enlace("Entrar con código por SMS (cuentas anteriores)")).toBe(
+		expect(enlace("Crear acceso para una cuenta anterior")).toBe(
 			"/auth/celular?redirect=%2Fpublicar",
 		);
 	});
 });
 
-describe("/auth/celular legacy login", () => {
-	it("renders the SMS code form and a link back to usuario + contraseña", async () => {
+describe("/auth/celular access setup", () => {
+	it("explains one-time credential setup and links back to usuario + contraseña", async () => {
 		const { container } = render(
 			await AuthCelularPage({ searchParams: Promise.resolve({ redirect: "/publicar" }) }),
 		);
 
+		expect(screen.getByRole("heading", { name: "Crear acceso para una cuenta anterior" })).toBeTruthy();
+		expect(screen.getByText(/verificá tu celular y elegí un usuario y una contraseña antes de entrar/i)).toBeTruthy();
 		expect(container.querySelector('input[name="phone"]')).not.toBeNull();
 		expect(screen.getByRole("button", { name: "Enviar código SMS" })).toBeTruthy();
 		expect(enlace("Entrar con usuario y contraseña")).toBe("/auth?redirect=%2Fpublicar");
+	});
+});
+
+describe("/auth/verificar", () => {
+	it("does not claim an SMS was sent for the neutral access-setup request", async () => {
+		render(await AuthVerificarPage({ searchParams: Promise.resolve({ phone: "72222299", redirect: "/publicar" }) }));
+
+		expect(screen.getByRole("heading", { name: "Verificá tu celular para crear tu acceso" })).toBeTruthy();
+		expect(screen.getByText(/si recibiste un sms/i)).toBeTruthy();
+		expect(enlace("Cambiarlo")).toBe("/auth/celular?redirect=%2Fpublicar");
+	});
+
+	it("keeps signup verification and its change-number link", async () => {
+		const { container } = render(await AuthVerificarPage({ searchParams: Promise.resolve({ phone: "72222299", modo: "registro", redirect: "/publicar" }) }));
+
+		expect(screen.getByRole("heading", { name: "Verificá tu celular" })).toBeTruthy();
+		expect(screen.getByText(/enviamos un sms/i)).toBeTruthy();
+		expect(container.querySelector<HTMLInputElement>('input[name="modo"]')?.value).toBe("registro");
+		expect(enlace("Cambiarlo")).toBe("/auth/registro?redirect=%2Fpublicar");
 	});
 });

@@ -53,7 +53,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
 
         <p className="mt-3 text-center text-sm text-remata-stone">
           <a href={buildAuthPath('/auth/celular', redirect)} className="underline hover:text-remata-ink">
-            Entrar con código por SMS (cuentas anteriores)
+            Crear acceso para una cuenta anterior
           </a>
         </p>
 
