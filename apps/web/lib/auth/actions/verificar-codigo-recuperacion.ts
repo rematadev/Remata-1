@@ -1,12 +1,11 @@
 "use server";
 
-import { comprobarCuentaParaCredenciales } from '../comprobar-cuenta-para-credenciales';
 import type { VerificarCodigoRecuperacionActionState } from "@/lib/auth/actions/recuperar-acceso-state";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
 import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createRecoveryClient } from "@/lib/supabase/recovery";
 import { nombreUsuarioSchema } from "@/lib/validations/auth/nombre-usuario";
 import { verificationCodeSchema } from "@/lib/validations/auth/verification";
 
@@ -44,7 +43,7 @@ export async function verificarCodigoRecuperacion(
 		return error(CODIGO_INVALIDO);
 	}
 
-	const supabase = await createServerSupabaseClient();
+	const supabase = await createRecoveryClient();
 	const admin = createAdminSupabaseClient();
 
 	if (!supabase || !admin) {
@@ -68,12 +67,13 @@ export async function verificarCodigoRecuperacion(
 		type: "sms",
 	});
 
-	if (otpError || !data.session) {
+	if (otpError || !data.session || !data.user) {
 		return error(CODIGO_INVALIDO);
 	}
 
-  const bloqueo = await comprobarCuentaParaCredenciales(supabase);
-  if (bloqueo) {
+  const cuenta = await admin.rpc('cuenta_habilitada_recuperacion', { p_usuario_id: data.user.id });
+  if (cuenta.error || cuenta.data !== true) {
+    const bloqueo = !cuenta.error && cuenta.data === false ? 'Tu cuenta está suspendida.' : 'No pudimos verificar tu cuenta. Intentá de nuevo.';
     const cierre = await supabase.auth.signOut({scope:'local'});
     if (cierre.error) console.error('No se pudo cerrar la sesión SMS restringida.');
     return error(bloqueo);

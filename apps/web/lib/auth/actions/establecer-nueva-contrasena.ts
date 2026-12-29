@@ -5,7 +5,7 @@ import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
 import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createRecoveryClient, publicarRecuperacion } from "@/lib/supabase/recovery";
 import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
 import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password";
 
@@ -42,7 +42,7 @@ export async function establecerNuevaContrasena(
 		return error(REVISAR_DATOS, { password: [CONTRASENA_FILTRADA] });
 	}
 
-	const supabase = await createServerSupabaseClient();
+	const supabase = await createRecoveryClient();
 
 	if (!supabase) {
 		return error("La recuperación de contraseña no está disponible en este entorno.");
@@ -86,10 +86,11 @@ export async function establecerNuevaContrasena(
 		console.error("[establecerNuevaContrasena] marcar_contrasena_actualizada falló");
 	}
 
+	const sesionAbierta = await publicarRecuperacion(supabase, user.id);
 	return {
 		status: "success",
-		message: "Listo, actualizamos tu contraseña.",
+		message: sesionAbierta ? "Listo, actualizamos tu contraseña." : "Actualizamos tu contraseña. Volvé a ingresar.",
 		fieldErrors: {},
-		nextStepHref: resolveAuthRedirect(texto(formData, "redirect")),
+		nextStepHref: sesionAbierta ? resolveAuthRedirect(texto(formData, "redirect")) : "/auth",
 	};
 }
