@@ -6,7 +6,7 @@ import { AtSign } from "lucide-react";
 import { completeProfile } from "@/lib/auth/actions/complete-profile";
 import { initialCompleteProfileActionState } from "@/lib/auth/actions/complete-profile-state";
 import type { Route } from "next";
-import { DatosCuentaFields } from "@/app/auth/datos-cuenta-fields";
+import { DatosCuentaFields, type DatosCuentaValoresIniciales } from "@/app/auth/datos-cuenta-fields";
 import { NombreUsuarioField } from "@/app/auth/nombre-usuario-field";
 
 type CompleteProfileFormProps = {
@@ -15,6 +15,8 @@ type CompleteProfileFormProps = {
 	/** Username from the signup metadata; persisted by the action. */
 	nombreUsuarioRegistro?: string | null;
 	nombreUsuarioDisponible?: boolean;
+	valoresIniciales?: DatosCuentaValoresIniciales;
+	altaRestringida?: boolean;
 };
 
 export function CompleteProfileForm({
@@ -22,6 +24,8 @@ export function CompleteProfileForm({
 	redirect,
 	nombreUsuarioRegistro = null,
 	nombreUsuarioDisponible = true,
+	valoresIniciales,
+	altaRestringida = false,
 }: CompleteProfileFormProps) {
 	const router = useRouter();
 
@@ -55,7 +59,7 @@ export function CompleteProfileForm({
 	return (
 		<form action={formAction} className="flex flex-col gap-4">
 			{/* Hidden fields */}
-			<input type="hidden" name="phone" value={phone} />
+			{!altaRestringida && <input type="hidden" name="phone" value={phone} />}
 			{redirect && <input type="hidden" name="redirect" value={redirect} />}
 
 			{/* Usuario elegido al registrarse */}
@@ -81,7 +85,7 @@ export function CompleteProfileForm({
 			)}
 
 			{/* Datos de la cuenta (S2) */}
-			<DatosCuentaFields fieldErrors={datosErrors} autoFocus={!pedirNombreUsuario} />
+			<DatosCuentaFields valoresIniciales={valoresIniciales} fieldErrors={datosErrors} autoFocus={!pedirNombreUsuario} />
 
 			{/* Feedback general */}
 			{state?.status === "error" &&
@@ -99,7 +103,7 @@ export function CompleteProfileForm({
 				disabled={isPending}
 				className="button-primary mt-1 w-full disabled:opacity-60"
 			>
-				{isPending ? "Creando tu cuenta..." : "Crear mi cuenta"}
+				{isPending ? "Guardando..." : altaRestringida ? "Guardar y continuar" : "Crear mi cuenta"}
 			</button>
 		</form>
 	);

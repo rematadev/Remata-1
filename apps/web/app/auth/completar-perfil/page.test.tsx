@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const { leerAlta } = vi.hoisted(() => ({ leerAlta: vi.fn<() => Promise<{ estado: string; datosPendientes?: boolean }>>(async () => ({ estado: 'sin-sesion' })) }));
+vi.mock('@/lib/auth/alta', () => ({
+  leerAlta,
+  rutaAlta: (path: string, destino?: string) => destino ? `${path}?redirect=${encodeURIComponent(destino)}` : path,
+}));
 import CompletarPerfilPage from './page';
 
 vi.mock('next/navigation', () => ({
@@ -11,6 +17,12 @@ vi.mock('@/lib/auth/queries/get-nombre-usuario-registro', () => ({
   getNombreUsuarioRegistro: vi.fn(),
 }));
 vi.mock('./complete-profile-form', () => ({ CompleteProfileForm: () => null }));
+
+it('routes a verified account with complete details to credential setup instead of the destination', async () => {
+  leerAlta.mockResolvedValueOnce({ estado: 'ok', datosPendientes: false });
+  await expect(CompletarPerfilPage({ searchParams: Promise.resolve({ redirect: '/publicar' }) }))
+    .rejects.toThrow('/auth/crear-acceso?redirect=%2Fpublicar');
+});
 
 describe('/auth/completar-perfil with an existing profile', () => {
   it.each([

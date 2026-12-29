@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminSupabaseClient: vi.fn() }));
+
 const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -228,7 +231,7 @@ describe("completeProfile (buyer)", () => {
 		]);
 	});
 
-	it("keeps the previous upsert shape for accounts without a username", async () => {
+	it("keeps the legacy profile shape and goes to create credentials before the destination", async () => {
 		const cliente = new ClienteFalso();
 		createClientMock.mockResolvedValue(cliente);
 
@@ -251,6 +254,7 @@ describe("completeProfile (buyer)", () => {
 			],
 		]);
 		expect(estado.status).toBe("success");
+		expect(estado.redirectTo).toBe("/auth/crear-acceso?redirect=%2Fsubastas");
 	});
 });
 

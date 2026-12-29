@@ -13,9 +13,11 @@ type CrearAccesoFormProps = {
 	redirect?: string;
 	/** Username already stored for this account (immutable), if any. */
 	nombreUsuarioActual: string | null;
+	nombreUsuarioSugerido?: string;
+	altaRestringida?: boolean;
 };
 
-export function CrearAccesoForm({ redirect, nombreUsuarioActual }: CrearAccesoFormProps) {
+export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSugerido, altaRestringida }: CrearAccesoFormProps) {
 	const router = useRouter();
 	const [state, formAction, isPending] = useActionState(
 		crearAcceso,
@@ -28,7 +30,7 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual }: CrearAccesoFo
 		}
 	}, [state.status, state.nextStepHref, router]);
 
-	// After a password failure the username stays set; only the password is retried.
+	// Compatibilidad con cuentas que ya tenían un usuario guardado.
 	const nombreUsuarioFijado = state.nombreUsuarioFijado ?? nombreUsuarioActual;
 	const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
 
@@ -49,12 +51,14 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual }: CrearAccesoFo
 				</div>
 			) : (
 				<NombreUsuarioField
+					defaultValue={nombreUsuarioSugerido}
 					autoFocus
 					serverErrors={state.fieldErrors.nombreUsuario}
 					icon={<AtSign size={18} />}
 				/>
 			)}
 
+			{nombreUsuarioSugerido && <p className="text-xs text-remata-stone">Si te acabás de registrar, podés usar la contraseña que elegiste.</p>}
 			<ContrasenaField
 				id="crear-acceso-password"
 				name="password"
@@ -96,7 +100,7 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual }: CrearAccesoFo
 				disabled={isPending}
 				className="button-primary mt-1 w-full disabled:opacity-60"
 			>
-				{isPending ? "Guardando..." : "Guardar y entrar"}
+				{isPending ? "Guardando..." : altaRestringida ? "Guardar mi acceso" : "Guardar y entrar"}
 			</button>
 		</form>
 	);

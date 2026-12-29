@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock, filtradaMock } = vi.hoisted(() => ({
-	createClientMock: vi.fn(),
+const { createClientMock, filtradaMock, commit } = vi.hoisted(() => ({
+	createClientMock: vi.fn(), commit: vi.fn(),
 	filtradaMock: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-	createServerSupabaseClient: createClientMock,
+vi.mock("@/lib/supabase/pending", () => ({
+	createPendingSupabaseClient: async () => {
+		const client = await createClientMock();
+		return client ? { client, commit } : null;
+	},
 }));
 
 // Keep the real message; only the HIBP request is replaced.
@@ -31,6 +34,7 @@ class ClienteFalso {
 	sesion: { access_token: string } | null = null;
 
 	auth = {
+		signInWithOtp: vi.fn().mockResolvedValue({ error: null }),
 		signUp: (args: unknown) => {
 			this.llamadasSignUp.push(args);
 			return Promise.resolve({
@@ -246,7 +250,7 @@ describe("registrarCuenta", () => {
 		expect(estado.nextStepHref).toBeNull();
 	});
 
-	it("goes straight to completar-perfil when the environment returns a session (SMS confirmations off)", async () => {
+	it("requires an explicit SMS without publishing the signup session if confirmations are off", async () => {
 		const cliente = new ClienteFalso();
 		cliente.sesion = { access_token: "t" };
 		createClientMock.mockResolvedValue(cliente);
@@ -254,7 +258,9 @@ describe("registrarCuenta", () => {
 		const estado = await registrarCuenta(initialRegistroActionState, formulario());
 
 		expect(estado.status).toBe("success");
-		expect(estado.nextStepHref).toBe("/auth/completar-perfil");
+		expect(estado.nextStepHref).toBe("/auth/verificar?phone=72222299&modo=registro");
+		expect(commit).not.toHaveBeenCalled();
+		expect(cliente.auth.signInWithOtp).toHaveBeenCalledWith({ phone: "+59172222299", options: { shouldCreateUser: false } });
 	});
 
 	it("rejects a leaked password with a field error and never calls Supabase", async () => {

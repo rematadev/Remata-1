@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
 	createServerMock: vi.fn(),
 	createAdminMock: vi.fn(),
@@ -150,7 +152,7 @@ afterEach(() => {
 });
 
 describe("crearAcceso", () => {
-	it("sets the username first, then the password, and goes to the allowed redirect", async () => {
+	it("saves the password before the username and goes to the allowed redirect", async () => {
 		const servidor = preparar();
 
 		const estado = await crearAcceso(
@@ -160,8 +162,8 @@ describe("crearAcceso", () => {
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(estado).toEqual({
@@ -195,13 +197,13 @@ describe("crearAcceso", () => {
 			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 		],
-	])("maps the RPC error %j to the username field and never sets the password", async (rpcError, campo) => {
+	])("maps the RPC error %j to the username field without fixing the username", async (rpcError, campo) => {
 		const servidor = preparar();
 		servidor.respuestaRpc = { data: { ok: false, error: rpcError }, error: null };
 
 		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 
-		expect(servidor.pasos.some((paso) => Array.isArray(paso) && paso[0] === "updateUser")).toBe(false);
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
 		expect(estado).toEqual({
 			status: "error",
 			message: REVISAR,
@@ -240,7 +242,7 @@ describe("crearAcceso", () => {
 		});
 	});
 
-	it("keeps the username when the password update fails and lets the user retry only the password", async () => {
+	it("does not fix the username when the password update fails and allows retry", async () => {
 		const servidor = preparar();
 		servidor.errorUpdate = { message: "weak", code: "weak_password", status: 422 };
 
@@ -251,19 +253,21 @@ describe("crearAcceso", () => {
 			message: REVISAR,
 			fieldErrors: { password: ["La contraseña no cumple los requisitos de seguridad."] },
 			nextStepHref: null,
-			nombreUsuarioFijado: "diego_scz",
+			nombreUsuarioFijado: null,
 		});
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
 
 		servidor.pasos = [];
 		servidor.errorUpdate = null;
 		const reintento = await crearAcceso(
 			fallido,
-			formulario({ password: "Remata#2027", confirmarPassword: "Remata#2027" }),
+			formulario({ ...VALIDO, password: "Remata#2027", confirmarPassword: "Remata#2027" }),
 		);
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2027" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(reintento.status).toBe("success");
@@ -272,6 +276,7 @@ describe("crearAcceso", () => {
 
 	it("maps same_password and unexpected password errors after the username is set", async () => {
 		const misma = preparar();
+		misma.perfil = { ...DATOS, nombre_usuario: "diego_scz" };
 		misma.errorUpdate = { message: "same", code: "same_password", status: 422 };
 		const estadoMisma = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 		expect(estadoMisma).toEqual({
@@ -283,6 +288,7 @@ describe("crearAcceso", () => {
 		});
 
 		const roto = preparar();
+		roto.perfil = { ...DATOS, nombre_usuario: "diego_scz" };
 		roto.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };
 		const estadoRoto = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 		expect(estadoRoto).toEqual({
@@ -373,8 +379,8 @@ describe("crearAcceso", () => {
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(estado).toEqual({

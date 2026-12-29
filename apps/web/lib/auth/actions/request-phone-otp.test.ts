@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }));
+const { createClientMock, rpc } = vi.hoisted(() => ({ createClientMock: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminSupabaseClient: () => ({ rpc }) }));
 
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createClientMock,
@@ -34,6 +35,7 @@ function formulario(campos: Record<string, string>): FormData {
 function preparar() {
 	const cliente = new ClienteFalso();
 	createClientMock.mockResolvedValue(cliente);
+	rpc.mockReset().mockResolvedValue({ data: true, error: null });
 	return cliente;
 }
 
@@ -41,7 +43,16 @@ afterEach(() => {
 	createClientMock.mockReset();
 });
 
-describe("requestPhoneOtp (legacy SMS entry)", () => {
+describe("requestPhoneOtp (alta anterior)", () => {
+	it("no envía un código de alta a una cuenta que ya tiene acceso", async () => {
+		const cliente = preparar();
+		rpc.mockResolvedValue({ data: false, error: null });
+		const estado = await requestPhoneOtp(initialPhoneOtpActionState, formulario({ phone: "72222222" }));
+		expect(rpc).toHaveBeenCalledWith("necesita_alta_sms", { p_telefono: "59172222222" });
+		expect(cliente.llamadasOtp).toEqual([]);
+		expect(estado).toEqual({ status: "success", message: GENERICO, fieldErrors: {},
+			nextStepHref: "/auth/verificar?phone=72222222", phone: "72222222" });
+	});
 	it("never creates new accounts and answers generically", async () => {
 		const cliente = preparar();
 

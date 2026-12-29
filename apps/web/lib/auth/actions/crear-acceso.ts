@@ -1,26 +1,20 @@
 "use server";
 
 import type { CrearAccesoActionState } from "@/lib/auth/actions/crear-acceso-state";
+import { leerAlta, rutaAlta } from "@/lib/auth/alta";
+import { borrarCookieAlta } from "@/lib/supabase/alta";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
 import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createServerSupabaseClient, type SupabasePublicClient } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/types";
 import {
 	NOMBRE_USUARIO_FORMATO_MENSAJE,
 	nombreUsuarioSchema,
 } from "@/lib/validations/auth/nombre-usuario";
 import { nuevaContrasenaSchema } from "@/lib/validations/auth/nueva-contrasena";
 import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password";
-
-type Funcion = Database["public"]["Functions"]["establecer_nombre_usuario"];
-
-type EstablecerNombreUsuarioRpc = (
-	fn: "establecer_nombre_usuario",
-	args: Funcion["Args"],
-) => Promise<{ data: Funcion["Returns"] | null; error: { message: string } | null }>;
 
 const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
@@ -81,16 +75,74 @@ function respuestaRpc(data: unknown): { ok: boolean; error: string | null } {
 	return { ok: ok === true, error: typeof mensaje === "string" ? mensaje : null };
 }
 
-/**
- * Accounts from before usernames (S4): set the username (immutable) and then
- * the password. If the password fails, the username stays and the next submit
- * only retries the password.
- */
+function validarCredenciales(formData: FormData, nombreUsuarioFijado: string | null) {
+	const fieldErrors: Campos = {};
+	let nombreUsuarioNuevo: string | null = null;
+	if (!nombreUsuarioFijado) {
+		const parsedNombre = nombreUsuarioSchema.safeParse(texto(formData, 'nombreUsuario'));
+		if (parsedNombre.success) nombreUsuarioNuevo = parsedNombre.data;
+		else fieldErrors.nombreUsuario = [parsedNombre.error.issues[0]?.message ?? NOMBRE_USUARIO_FORMATO_MENSAJE];
+	}
+	const parsedPassword = nuevaContrasenaSchema.safeParse({
+		password: texto(formData, 'password'),
+		confirmarPassword: texto(formData, 'confirmarPassword'),
+	});
+	if (!parsedPassword.success) Object.assign(fieldErrors, parsedPassword.error.flatten().fieldErrors);
+	if (!parsedPassword.success || Object.keys(fieldErrors).length) return { ok: false as const, fieldErrors };
+	return { ok: true as const, nombreUsuarioNuevo, password: parsedPassword.data.password };
+}
+
+async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof leerAlta>>, { estado: 'ok' }>, formData: FormData) {
+	const destino = formData.get('redirect');
+	if (alta.datosPendientes) return error('Primero completá tu perfil.', null, {}, rutaAlta('/auth/completar-perfil', destino));
+
+	const datos = validarCredenciales(formData, null);
+	if (!datos.ok) return error(REVISAR_DATOS, null, datos.fieldErrors);
+	if (!datos.nombreUsuarioNuevo) return error(REVISAR_DATOS, null);
+	if ((await contrasenaFiltrada(datos.password)) === true) {
+		return error(REVISAR_DATOS, null, { password: [CONTRASENA_FILTRADA] });
+	}
+
+	// Todavía se puede volver a pedir un OTP si guardar la contraseña falla.
+	// same_password confirma que el secreto enviado ya quedó guardado (registro o reintento).
+	const { error: falloContrasena } = await alta.guardarContrasena(datos.password);
+	if (falloContrasena && falloContrasena.code !== 'same_password') {
+		return falloContrasena.code === 'weak_password'
+			? error(REVISAR_DATOS, null, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] })
+			: error('No pudimos guardar tu contraseña. Intentá de nuevo.', null);
+	}
+	const usuario = await alta.fijarUsuario(datos.nombreUsuarioNuevo);
+	if (usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key')) {
+		return error(REVISAR_DATOS, null, { nombreUsuario: ['Ese usuario ya está en uso. Elegí otro.'] });
+	}
+	if (usuario.error || !usuario.data?.nombre_usuario) {
+		return error('No pudimos confirmar tu usuario. Si ya creaste tu acceso, intentá entrar con tu usuario y contraseña.', null, {}, rutaAlta('/auth', destino));
+	}
+	await borrarCookieAlta();
+	return {
+		status: 'success' as const,
+		message: 'Listo, ya podés entrar con tu usuario y contraseña.',
+		fieldErrors: {},
+		nextStepHref: rutaAlta('/auth', destino),
+		nombreUsuarioFijado: usuario.data.nombre_usuario,
+	};
+}
+
 export async function crearAcceso(
 	_previousState: CrearAccesoActionState,
 	formData: FormData,
 ): Promise<CrearAccesoActionState> {
 	const redirect = texto(formData, "redirect");
+	const alta = await leerAlta();
+	if (alta.estado === 'ok') return crearAccesoRestringido(alta, formData);
+	if (alta.estado === 'completa') {
+		await borrarCookieAlta();
+		return error('Tu cuenta ya tiene un usuario. Entrá con tu usuario y contraseña.', null, {}, rutaAlta('/auth', redirect));
+	}
+	if (alta.estado !== 'sin-sesion') {
+		return alta.estado === 'suspendida' ? error('Tu cuenta está suspendida.', null)
+			: error(SESION_VENCIDA, null, {}, rutaAlta('/auth/celular', redirect));
+	}
 	const supabase = await createServerSupabaseClient();
 
 	if (!supabase) {
@@ -126,44 +178,40 @@ export async function crearAcceso(
 	}
 
 	let nombreUsuarioFijado = perfil.nombreUsuario;
-	const fieldErrors: Campos = {};
-	let nombreUsuarioNuevo: string | null = null;
-
-	if (!nombreUsuarioFijado) {
-		const parsedNombre = nombreUsuarioSchema.safeParse(texto(formData, "nombreUsuario"));
-
-		if (parsedNombre.success) {
-			nombreUsuarioNuevo = parsedNombre.data;
-		} else {
-			fieldErrors.nombreUsuario = [
-				parsedNombre.error.issues[0]?.message ?? NOMBRE_USUARIO_FORMATO_MENSAJE,
-			];
-		}
-	}
-
-	const parsedPassword = nuevaContrasenaSchema.safeParse({
-		password: texto(formData, "password"),
-		confirmarPassword: texto(formData, "confirmarPassword"),
-	});
-
-	if (!parsedPassword.success) {
-		Object.assign(fieldErrors, parsedPassword.error.flatten().fieldErrors);
-	}
-
-	if (!parsedPassword.success || Object.keys(fieldErrors).length > 0) {
-		return error(REVISAR_DATOS, nombreUsuarioFijado, fieldErrors);
-	}
+	const datos = validarCredenciales(formData, nombreUsuarioFijado);
+	if (!datos.ok) return error(REVISAR_DATOS, nombreUsuarioFijado, datos.fieldErrors);
+	const { nombreUsuarioNuevo, password } = datos;
 
 	// S4: checked before fixing the username, so a rejected password changes
 	// nothing. null (check unavailable) lets it through; it is already logged.
-	if ((await contrasenaFiltrada(parsedPassword.data.password)) === true) {
+	if ((await contrasenaFiltrada(password)) === true) {
 		return error(REVISAR_DATOS, nombreUsuarioFijado, { password: [CONTRASENA_FILTRADA] });
 	}
 
+	const { error: updateError } = await supabase.auth.updateUser({
+		password,
+	});
+
+	if (updateError && !(nombreUsuarioNuevo && updateError.code === 'same_password')) {
+		if (updateError.code === "same_password") {
+			return error(MISMA_CONTRASENA, nombreUsuarioFijado, { password: [MISMA_CONTRASENA] });
+		}
+
+		if (updateError.code === "weak_password") {
+			return error(REVISAR_DATOS, nombreUsuarioFijado, {
+				password: [CONTRASENA_NO_CUMPLE_REQUISITOS],
+			});
+		}
+
+		return error(
+			nombreUsuarioFijado ? "Tu usuario quedó guardado, pero no pudimos guardar tu contraseña. Intentá de nuevo."
+				: "No pudimos guardar tu contraseña. Intentá de nuevo.",
+			nombreUsuarioFijado,
+		);
+	}
+
 	if (nombreUsuarioNuevo) {
-		// bind: rpc is a class method that reads this.rest (same pattern as the other RPC callers).
-		const rpc = supabase.rpc.bind(supabase) as unknown as EstablecerNombreUsuarioRpc;
-		const { data, error: rpcError } = await rpc("establecer_nombre_usuario", {
+		const { data, error: rpcError } = await supabase.schema('public').rpc("establecer_nombre_usuario", {
 			p_nombre_usuario: nombreUsuarioNuevo,
 		});
 		const resultado = respuestaRpc(data);
@@ -186,7 +234,10 @@ export async function crearAcceso(
 		} else if (resultado.error === RPC_YA_TIENE_USUARIO) {
 			// A concurrent submit set it first: keep that one and continue with the password.
 			const actual = await leerNombreUsuario(supabase, user.id);
-			nombreUsuarioFijado = actual.estado === "ok" ? actual.nombreUsuario : null;
+			if (actual.estado !== 'ok' || !actual.nombreUsuario) {
+				return error("No pudimos confirmar tu usuario. Intentá de nuevo.", null);
+			}
+			nombreUsuarioFijado = actual.nombreUsuario;
 		} else if (resultado.error === RPC_SIN_PERFIL) {
 			return error(
 				"Primero completá tu perfil.",
@@ -202,27 +253,6 @@ export async function crearAcceso(
 				null,
 			);
 		}
-	}
-
-	const { error: updateError } = await supabase.auth.updateUser({
-		password: parsedPassword.data.password,
-	});
-
-	if (updateError) {
-		if (updateError.code === "same_password") {
-			return error(MISMA_CONTRASENA, nombreUsuarioFijado, { password: [MISMA_CONTRASENA] });
-		}
-
-		if (updateError.code === "weak_password") {
-			return error(REVISAR_DATOS, nombreUsuarioFijado, {
-				password: [CONTRASENA_NO_CUMPLE_REQUISITOS],
-			});
-		}
-
-		return error(
-			"Tu usuario quedó guardado, pero no pudimos guardar tu contraseña. Intentá de nuevo.",
-			nombreUsuarioFijado,
-		);
 	}
 
 	// Not fatal: if it fails, the middleware sends the user to /auth/actualizar-contrasena.
