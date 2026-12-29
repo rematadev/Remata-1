@@ -7,7 +7,7 @@ const [container, ...extra] = process.argv.slice(2);
 if (container !== 'supabase_db_remata-cutover-local-6421' || extra.length) {
   throw new Error('Supply the designated disposable DB container explicitly.');
 }
-const migration = readFileSync(new URL('../migrations/20270121100000_login_sms_equipo.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../migrations/20270125100000_login_sms_equipo.sql', import.meta.url), 'utf8');
 const snapshots = [...migration.matchAll(/^insert into private\.sesiones_login_aprobadas\([\s\S]*?;/gm)];
 if (snapshots.length !== 1) throw new Error('Expected exactly one top-level cutover statement.');
 
