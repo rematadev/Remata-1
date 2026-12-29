@@ -4,21 +4,21 @@ const PASOS = [
     icono: '🔍',
     titulo: 'Encontrá lo que buscás',
     descripcion:
-      'Navegá subastas activas en tiempo real. Filtrá por categoría, precio o condición. Todo verificado.',
+      'Navegá subastas activas en tiempo real. Filtrá por categoría, precio o condición.',
   },
   {
     numero: '02',
     icono: '🔨',
-    titulo: 'Pujá o comprá',
+    titulo: 'Pujá o comprá en vivo',
     descripcion:
-      'Hacé tu oferta en la subasta o comprá a precio fijo. El precio es vinculante — nada de regateo después.',
+      'Hacé tu oferta en la subasta o comprá al instante en un live. El precio es vinculante — nada de regateo después.',
   },
   {
     numero: '03',
     icono: '📦',
-    titulo: 'Recibí con garantía',
+    titulo: 'Recibilo',
     descripcion:
-      'Elegís uno de los días y lugares de quien vende, o coordinan un Yango por WhatsApp. Tu plata queda protegida hasta que confirmés que recibiste el producto.',
+      'Elegís uno de los días y lugares de quien vende, o coordinan un Yango por WhatsApp.',
   },
 ] as const;
 

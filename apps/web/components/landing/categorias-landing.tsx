@@ -23,7 +23,7 @@ export function CategoriasLanding() {
             ¿Qué estás buscando?
           </h2>
           <p className="mt-3 text-base text-remata-stone">
-            Miles de artículos en subasta y a precio fijo.
+            Artículos en subasta y en ventas en vivo.
           </p>
         </div>
 

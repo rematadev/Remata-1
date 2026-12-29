@@ -6,7 +6,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Remata | Subastas online en Bolivia',
   description:
-    'Remata conecta compradores y vendedores en Bolivia con subastas confiables, rápidas y pensadas para celular.',
+    'Remata conecta compradores y vendedores en Bolivia con subastas y ventas en vivo, pensadas para celular.',
   metadataBase: new URL('https://remata.bo')
 };
 
