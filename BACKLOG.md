@@ -3,15 +3,17 @@
 > Qué está hecho y qué falta. Revisado contra el código el 2026-12-29.
 > Al terminar algo, moverlo a "Hecho" en el mismo cambio.
 
-## En curso
+## Listo, falta publicar
 
-Plan: `odd/tasks/cierre-pendientes.md`. Nada de esto está publicado todavía.
+Plan: `odd/tasks/cierre-pendientes.md`. Probado junto el 2026-12-29 en la rama `feat/login-sms-cierre`.
 
-- [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
-- [ ] Portada sin promesas que todavía no se cumplen
-- [ ] Horas siempre en hora de Bolivia
-- [ ] Archivar a los 7 días lo que quedó "Sin publicar"
-- [ ] Borrador de términos y privacidad
+- [x] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
+- [x] Portada sin promesas que todavía no se cumplen
+- [x] Horas siempre en hora de Bolivia
+- [x] Archivar a los 7 días lo que quedó "Sin publicar"
+- [x] Borrador de términos y privacidad, oculto hasta la revisión de un abogado
+- [x] Calificar solo con una subasta ganada, y "Miembro desde" con la fecha real de la tienda
+- [ ] Publicar: la base y la web salen juntas, y el ingreso por SMS necesita Twilio y su propia ventana (`docs/login-sms.md`)
 
 ## Falta para salir
 
