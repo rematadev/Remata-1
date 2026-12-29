@@ -1,201 +1,88 @@
-# REMATA — Backlog
+# REMATA: pendientes
 
-> Tareas pendientes organizadas por fase y prioridad.
-> Actualizar este archivo a medida que se completan tareas.
+> Qué está hecho y qué falta. Revisado contra el código el 2026-12-29.
+> Al terminar algo, moverlo a "Hecho" en el mismo cambio.
 
----
+## En curso
 
-## Estado actual
+Plan: `odd/tasks/cierre-pendientes.md`. Nada de esto está publicado todavía.
 
-**Fase:** MVP — UI Completa, pendiente lógica backend  
-**Última actualización:** 2026-12-05
+- [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
+- [ ] Portada sin promesas que todavía no se cumplen
+- [ ] Horas siempre en hora de Bolivia
+- [ ] Archivar a los 7 días lo que quedó "Sin publicar"
+- [ ] Borrador de términos y privacidad
 
----
+## Falta para salir
 
-## ✅ Completado
+### Para construir
 
-### Infraestructura
-- [x] Monorepo pnpm con Next.js 15 + Tailwind v4 (CSS-first)
-- [x] Vitest configurado en apps/web
-- [x] TypeScript estricto — 0 errores
-- [x] Mock mode para probar sin Supabase (15 subastas, 5 vendedores)
-- [x] next/image en todos los componentes (0 tags `<img>`)
-- [x] next.config.ts con remotePatterns (picsum.photos, supabase.co)
+- [ ] **Fotos al publicar una subasta.** El formulario no las pide y `lib/publicar/actions.ts` guarda `fotos: []`. Solo la carga rápida de lives sube fotos.
+- [ ] **Controles al crear una subasta desde fuera del formulario.** La base revisa estado, pujas, ganador y precio inicial, pero no la duración, la moneda ni `precio_reserva`; un producto nuevo puede entrar con cualquier estado.
+- [ ] **Publicar en un solo paso.** Son dos altas separadas; si falla la segunda, el producto puede quedar suelto, porque el vendedor no tiene permiso para borrarlo.
 
-### Schema Supabase
-- [x] Schema completo corrido (categorias, productos, subastas, pujas, usuarios, tiendas)
-- [x] Función `procesar_puja()` — pujas atómicas con extensión de timer
-- [x] Función `complete_vendedor_onboarding()` — usuario + tienda en una transacción
-- [x] RLS + Realtime habilitado en subastas y pujas
-- [x] Seed de datos demo
+### Depende de decisiones o cuentas
 
-### Auth
-- [x] Sistema de auth construido (celular → OTP → perfil)
-- [x] Middleware de protección de rutas (con `/subastas/` como ruta pública)
-- [x] `createProfile` usa RPC atómico
-- [x] Validaciones Zod (phone, verification, profile)
-- [x] Sign out funcional
+- [ ] Elegir la empresa de pagos y conectarla. Hoy los pagos son simulados y están apagados (`docs/pagos-retencion.md`, "Por decidir")
+- [ ] Twilio: Verify para los códigos y Messaging para los avisos de entrega, con prueba en un número boliviano
+- [ ] Amazon IVS y sus claves en Vercel, con prueba de video real (`docs/lives.md`)
+- [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
+- [ ] Abogado o contador: retener plata de otros, guardar carnets, y revisar términos y privacidad
+- [ ] Copias de seguridad de la base real
+- [ ] Configurar el borrado de fotos privadas (`docs/pagos-retencion.md`)
+- [ ] Decidir qué pasa con el pago contra entrega cuando se activen los pagos
 
-### Pantallas — TODAS construidas
-- [x] Landing con hero, subastas showcase, categorías, cómo funciona, CTA
-- [x] Feed de subastas con sidebar filtros, SearchBar, grid
-- [x] Detalle de subasta con Realtime, countdown, puja form, historial
-- [x] Tienda pública con tabs activas/finalizadas
-- [x] Auth: celular, verificar OTP, completar perfil
-- [x] Publicar producto (Zod + server action atómica)
-- [x] Mis subastas (tabs por estado + contadores)
-- [x] Mis órdenes (tabs pujando/ganadas)
-- [x] Detalle de orden (timeline 6 pasos, producto, vendedor, pago)
-- [x] Coordinación de entrega (vista dual vendedor/comprador, 5 pasos, reglas)
-- [x] Perfil (avatar, editar nombre, links, sign out)
-- [x] Panel de vendedor (stats, acciones rápidas, subastas recientes)
-- [x] Editar tienda (slug + nombre con check disponibilidad + danger zone)
+### Última prueba
 
-### Navegación y UI
-- [x] Navbar desktop sticky + bottom nav mobile
-- [x] Loading skeletons (7 rutas con loading.tsx)
-- [x] Error boundary global (error.tsx + not-found.tsx)
-- [x] SEO metadata dinámica en /subastas/[id] y /tiendas/[slug]
+- [ ] Una venta completa con plata real, en subasta y en live, con teléfonos Android y iPhone
 
----
+## Deuda técnica
 
-## 🔴 P0 — Crítico (MVP bloqueante)
+- [ ] El email no se verifica: alguien podría registrar el de otra persona (decidido: "Solo se guarda")
+- [ ] Faltan pruebas de envío en los formularios de datos y de ingreso
+- [ ] El reenvío de código dice "te enviamos un código" aunque se haya llegado al límite
+- [ ] Una subasta que falla al cerrarse se reintenta cada minuto, sin marca de error ni tope por vuelta
+- [ ] Un guardado de tags cortado por tiempo podría llegar después de uno más nuevo
 
-### Módulo: Auth
-- [ ] Integrar Twilio Verify para envío real de SMS
-- [ ] Crear Twilio Verify Service y agregar SID al `.env.local`
-- [ ] Probar flujo completo con número boliviano real
+## Después de salir
 
-### Módulo: Publicar
-- [ ] Upload de fotos real (múltiples, Supabase Storage)
-- [ ] Modo: precio fijo o subasta (UI existe pero sin precio fijo aún)
+- [ ] Orden 2-1-1 en lives y subastas: aprobado, sin aplicar. Espera unas dos semanas de vistas reales y el visto bueno (`odd/tasks/lives-tags.md`)
+- [ ] Precio fijo fuera de los lives, con oferta y contraoferta
+- [ ] Marcar un producto como vendido por fuera
+- [ ] Destacar publicaciones (bump) con pago por QR
+- [ ] Notificaciones en la app y centro de notificaciones
+- [ ] Avisar por SMS al vendedor apenas le pagan (sin decidir)
+- [ ] Verificación de vendedores: la insignia existe, falta el proceso
+- [ ] Compartir una subasta
+- [ ] Reportar a una persona o publicación
+- [ ] Modo oscuro y guía para vendedores nuevos
 
-### Módulo: Órdenes
-- [x] Creación automática de orden al terminar subasta (`finalizar_subastas_vencidas()` + pg_cron cada minuto + respaldo al abrir la página)
-- [x] Coordinación de horario de entrega con confirmación dual (`coordinacion_entrega`)
-- [x] QR único por orden y confirmación automática del pago, con pagos simulados y apagados por defecto (`docs/pagos-retencion.md`)
-- [ ] Conectar la empresa de pagos real (falta elegirla)
-- [ ] Lógica de 12 horas para responder o penalización
+### Más adelante
 
-### Módulo: Entrega
-- [x] Adaptador `DeliveryProvider` (`apps/web/lib/entrega/delivery/`) con proveedor mock y guard de despacho (delivery + ambas confirmaciones + `pago_confirmado`)
-- [ ] Integración real con Yango API (hoy es stub sin llamadas de red; depende de #002)
-- [x] Foto de entrega obligatoria, confirmación del comprador, reclamos y liberación a las 24 horas (simulado)
-- [ ] Dispatch a Yango post-confirmación (conectar `despacharEnvio` cuando exista la confirmación de pago, y guardar el envío en una tabla)
+- [ ] Remata Flash con TikTok Live
+- [ ] Oferta privada a visitantes frecuentes y precio sugerido
+- [ ] App móvil
+- [ ] Verificación física de artículos caros
+- [ ] API para vendedores frecuentes
+- [ ] Más ciudades
 
-### Deuda técnica (datos de la cuenta, 2026-12-06)
-- [ ] El email no se verifica: alguien podría registrar el email de otra persona antes que ella (decisión: "Solo se guarda")
-- [ ] Faltan tests del envío de los formularios de datos (navegación y errores en pantalla)
+## Hecho y publicado
 
-### Deuda técnica (login con usuario y contraseña, 2026-12-06)
-- [ ] Si falla la contraseña en `/auth/crear-acceso` después de fijar el usuario, nada lo vuelve a llevar ahí; hoy debe usar "¿Olvidaste tu contraseña?"
-- [ ] Reenvío de código con límite de SMS alcanzado igual dice "te enviamos un código"; sin enfriamiento en el cliente
-- [ ] `weak_password` siempre se muestra como "mínimo 8 caracteres"; el límite de 72 se cuenta en caracteres, no bytes
-- [ ] Faltan tests de los formularios de auth al enviar (navegación y errores en pantalla)
-- [ ] Antes de aplicar en el remoto: revisar políticas existentes de `usuarios`/`tiendas`, nombres de constraints y si hay filas con `incremento_minimo` < 10
+- [x] Registro, ingreso con usuario y contraseña, recuperación y bloqueo por intentos
+- [x] Subastas en tiempo real, pujas, extensión de tiempo y cierre automático
+- [x] Tiendas opcionales, subcategorías, "Mis publicaciones" y panel de vendedor
+- [x] Calificaciones después de la compra
+- [x] Administración: moderación de cuentas y publicaciones, casos y tags
+- [x] Lives: feed, chat, compra con reserva de 15 minutos, estudio, lista de productos y moderadores. El video real espera la cuenta de Amazon
+- [x] Tags y buscador de lives
+- [x] Registro de vistas de lives y subastas
+- [x] Pagos con QR y retención, simulados y apagados
+- [x] Plazo de 24 horas para pagar y volver a publicar
+- [x] Entrega entre comprador y vendedor: días y lugares, o coordinación por WhatsApp
 
-### Deuda técnica (de la revisión de órdenes/entrega, 2026-12-05)
-- [ ] Subastas que fallan al cerrar se reintentan cada minuto sin marca de fallo; sin LIMIT por lote
-- [ ] Panel de coordinación dice "El siguiente paso es el pago" también después del pago o si la orden se cancela
-- [ ] Error al leer `coordinacion_entrega` se muestra como "sin propuesta"
-- [ ] `/mis-ordenes/[id]` no muestra la coordinación; `coordinacion_entrega` no está en Realtime
-- [ ] Comisión: la DB guarda centavos; revisar el resto de pantallas que calculen comisión por su cuenta
+## Descartado
 
----
-
-## 🔴 Lives con venta directa (adelantado desde V3, DEC-010)
-
-- [x] Feed, chat, compra con reserva de 15 minutos, estudio del vendedor, carga rápida y "Sin publicar"
-- [x] Proveedor de video simulado y Amazon IVS
-- [x] QR por reserva y venta automática, con pagos simulados
-- [ ] Pago real: elegir y conectar la empresa (en evaluación: Libélula, Multipago y BNB; ver `docs/pagos-retencion.md`)
-- [ ] Cuenta de AWS, variables y prueba con video real (`docs/lives.md`)
-- [ ] Migraciones de lives en el remoto, corte automático y limpieza de fotos
-- [ ] Probar en teléfonos reales (Android y iPhone)
-- [x] El vendedor escribe en el chat desde el estudio
-- [ ] **Próximo, en este orden** (plan y decisiones pendientes en `odd/tasks/lives-lista-y-moderadores.md`):
-  1. Lista de productos del live: ordenada, con precio y descripción, pasar al siguiente y volver a mostrar uno anterior
-  2. Moderadores de chat
-  3. Moderadores de productos: agregar, quitar y modificar
-  4. Marcar vendido por un moderador, si se aprueba
-
-### Deuda técnica encontrada al construir los lives
-- [ ] `obtener_reputacion` falla siempre (`uuid = text`) y no cuenta las ventas en lives
-- [ ] `countdown-timer.tsx` da error de hidratación con menos de una hora restante
-- [ ] Un cliente puede crear una subasta con fechas, moneda o `precio_reserva` arbitrarios, y un producto con cualquier estado
-- [ ] Publicar una subasta nueva son dos inserts no atómicos y el rollback no borra nada
-- [ ] Sin variables de Supabase, producción trata a cada visitante como el usuario de muestra
-
----
-
-## 🟡 P1 — Importante (MVP deseable)
-
-### Módulo: Tiendas
-- [ ] Catálogo con precio fijo
-- [ ] Marcar como vendido externamente
-- [ ] Archivado automático a los 7 días
-
-### Módulo: Oferta/Contraoferta
-- [ ] Botón "Hacer oferta" en items de precio fijo
-- [ ] Flujo completo: oferta → contraoferta → aceptar/rechazar
-- [ ] Expiración automática a las 24 horas
-
-### Módulo: Bump
-- [ ] Botón "Destacar" en panel del vendedor
-- [ ] Lógica de pago por QR para el bump
-- [ ] Badge "Destacado" visible en el feed por 24h
-
-### Módulo: Reputación
-- [ ] Sistema de calificación 1-5 post-entrega
-- [ ] Mostrar calificación en perfil y tienda
-- [ ] Badge de vendedor verificado
-
-### Módulo: Chat
-- [ ] Chat acotado por orden
-- [ ] Restricción: no renegociar precio
-- [ ] Notificación de nuevo mensaje
-
-### Módulo: Notificaciones
-- [ ] Notificaciones push en tiempo real
-- [ ] Centro de notificaciones en la app
-- [ ] Marcar como leídas
-
----
-
-## 🟢 P2 — Mejoras (post-MVP)
-
-- [ ] Compartir subasta (link directo)
-- [ ] Modo oscuro completo
-- [ ] Onboarding tutorial para nuevos vendedores
-- [ ] Reportar un usuario o producto
-- [ ] Validación UI vendedor no puede pujar en su subasta (RPC ya lo valida)
-
----
-
-## 🔵 V2 (con tracción)
-
-- [ ] Remata Flash — integración con TikTok Live
-- [ ] Oferta privada a visitantes frecuentes
-- [ ] Precio sugerido basado en datos históricos
-- [ ] App móvil React Native + Expo
-- [ ] Tracking de Yango embebido en la app
-- [ ] Expansión a La Paz y Cochabamba
-
----
-
-## 🟣 V3 (con inversión)
-
-- [ ] Verificación física de items de alto valor
-- [ ] API pública para vendedores frecuentes
-- [ ] Panel de administración interno
-
----
-
-## 🐛 Issues conocidos
-
-| ID | Descripción | Prioridad | Estado |
-|---|---|---|---|
-| #001 | Flujo COD (cash on delivery) con Yango no está definido en detalle | P0 | Pendiente |
-| #002 | Confirmar si Yango Bolivia expone tracking por API empresarial | P1 | Pendiente |
-| #003 | Definir qué pasa si el comprador no está disponible para el delivery | P0 | Pendiente |
-| #004 | Mecanismo de escrow manual al inicio — flujo definido y construido con pagos simulados; falta la empresa (`docs/pagos-retencion.md`) | P0 | En curso |
+- **Chat por compra:** lo reemplaza WhatsApp (propuesto el 2026-12-29).
+- **Remata pide y cobra el Yango:** lo coordinan ellos. El código quedó en `apps/web/lib/entrega/delivery/` por si se retoma.
+- **Foto obligatoria al entregar** y **código del comprador para liberar el pago.**
+- **12 horas para responder:** lo reemplazan el plazo de pago y la revisión de Remata a las 24 horas sin respuesta.
