@@ -1,9 +1,10 @@
+import { getSubcategoria } from '@/lib/categorias/catalogo';
 import { leerPagosActivos } from '../pagos-activos';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
 import type { FinalizarLiveResult, PrepararCanalResult } from '@/lib/lives/action-state';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Json } from '@/lib/supabase/types';
-import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado, ResultadoPase, SinRecompra } from './types';
+import type { FuenteEstudio, ProductoCatalogo, ReservaVencida, ReservaVendedor, Resultado, ResultadoPase, ResultadoTags, SinRecompra } from './types';
 
 export type AccionesLive = {
   prepararCanalLive(liveId: string): Promise<PrepararCanalResult>;
@@ -19,6 +20,7 @@ type FilaProducto = {
   precio_base: number | string;
   moneda: string;
   estado: string;
+  subcategoria_id: string;
 };
 type FilaSubasta = { producto_id: string; precio_actual: number | string; total_pujas: number };
 type FilaReserva = {
@@ -89,7 +91,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       const productos = await leer<FilaProducto>(
         cliente
           .from('productos')
-          .select('id, titulo, descripcion, fotos, condicion, precio_base, moneda, estado')
+          .select('id, titulo, descripcion, fotos, condicion, precio_base, moneda, estado, subcategoria_id')
           .eq('vendedor_id', userId)
           .in('estado', VENDIBLES)
           .order('created_at', { ascending: false }),
@@ -105,6 +107,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
           id: p.id,
           titulo: p.titulo,
           foto: primeraFoto(p.fotos),
+          subcategoria: getSubcategoria(p.subcategoria_id)?.nombre,
           descripcion: p.descripcion,
           detalle: CONDICION_LABELS[p.condicion],
           precioBase: Number(p.precio_base),
@@ -113,6 +116,21 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
           pujaMasAlta: pujas.length ? Math.max(...pujas) : null,
         };
       });
+    },
+    async tags(liveId) {
+      const filas = await leer<{ tag: string }>(cliente.from('live_tags').select('tag').eq('live_id', liveId).order('orden', { ascending: true }));
+      return filas.map((f) => f.tag);
+    },
+    async guardarTags(liveId, tags): Promise<ResultadoTags> {
+      const { data, error } = await cliente.rpc('guardar_tags_live', { p_live_id: liveId, p_tags: tags });
+      const salida = !error && data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+      if (salida?.ok === true && Array.isArray(salida.tags)) return { ok: true, tags: salida.tags as string[] };
+      if (!salida || salida.ok === true) console.error('estudio: guardar_tags_live falló', error?.message);
+      return {
+        ok: false,
+        codigo: typeof salida?.codigo === 'string' ? salida.codigo : null,
+        error: typeof salida?.error === 'string' ? salida.error : SIN_RESPUESTA,
+      };
     },
     async reservas() {
       const filas = await leer<FilaReserva>(

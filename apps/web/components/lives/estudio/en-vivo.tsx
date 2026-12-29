@@ -25,6 +25,7 @@ type Props = {
   onTransmitir(): void;
   productos: ReactNode;
   moderadores?: ReactNode;
+  tags: ReactNode;
   /** Cuenta para pasar al siguiente: queda siempre a la vista. */
   avisoPase: ReactNode;
   onOcultar(mensajeId: string): void;
@@ -115,6 +116,7 @@ export function EnVivo(props: Props) {
         )}
         {emision.fase === 'reconectando' && <p role="alert" className={styles.aviso}>Se cortó la conexión. Estamos reconectando tu video.</p>}
         {props.moderadores}
+        {props.tags}
         {children}
         {props.productos}
         <p className={styles.meta}>Dejá esta pantalla abierta: si salís o bloqueás el teléfono, el video puede cortarse.</p>

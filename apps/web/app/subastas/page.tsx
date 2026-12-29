@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { getSubastasActivas, getCategorias } from "@/lib/subastas/queries";
+import { LivesEncontrados } from "@/components/subastas/lives-encontrados";
+import { livesAlAire } from "@/lib/lives/buscar/servidor";
 import { FeedHeader } from "@/components/subastas/feed-header";
 import { FeedRealtimeRefresher } from "@/components/subastas/feed-realtime-refresher";
 import { SearchBar } from "@/components/subastas/search-bar";
@@ -16,9 +18,11 @@ export default async function SubastasPage({
 	searchParams,
 }: SubastasPageProps) {
 	const filtros = await searchParams;
-	const [subastas, categorias] = await Promise.all([
+	const q = typeof filtros.q === "string" ? filtros.q.trim() : "";
+	const [subastas, categorias, lives] = await Promise.all([
 		getSubastasActivas(),
 		getCategorias(),
+		q ? livesAlAire(q) : [],
 	]);
 
 	const subastasFiltradas = aplicarFiltros(subastas, filtros);
@@ -34,6 +38,7 @@ export default async function SubastasPage({
 				<Suspense fallback={null}>
 					<SearchBar />
 				</Suspense>
+				<LivesEncontrados lives={lives} />
 			</div>
 
 			{/* Contenido: Sidebar izquierda + Grid */}

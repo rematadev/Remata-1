@@ -37,11 +37,11 @@ export function crearLivesMock(ahora: number): { lives: Live[]; mensajes: Record
     orden: 0, salioEn: null, estado: 'disponible', venceEn: null, compradorNombre: null, pujaMasAlta: null, ...extra,
   });
   const live = (
-    id: string, vendedorNombre: string, zona: string, espectadores: number, poster: string, productos: ProductoLive[],
+    id: string, vendedorNombre: string, zona: string, espectadores: number, poster: string, tags: string[], productos: ProductoLive[],
   ): Live => ({
     id, vendedorId: `vendedor-${id}`, vendedorNombre, zona, titulo: `Live de ${vendedorNombre}`, estado: 'en_vivo',
     playbackUrl: `https://mock.playback.invalid/${id}.m3u8`, poster, productoMostradoId: productos[0]?.id ?? null,
-    mensajesOcultos: [], espectadores,
+    mensajesOcultos: [], espectadores, tags,
     productos: productos.map((p, i) => ({ ...p, orden: i + 1, salioEn: i === 0 ? salida : p.salioEn })),
   });
   const mensajes = (lista: [string, string, boolean?][], liveId: string): Mensaje[] =>
@@ -52,20 +52,20 @@ export function crearLivesMock(ahora: number): { lives: Live[]; mensajes: Record
 
   return {
     lives: [
-      live(MOCK_LIVE_CASA, 'Valeria Rojas', 'Equipetrol', 128, escena('#64748B', '#E1EBF5', '#2A1A14', DIBUJOS.sillon), [
+      live(MOCK_LIVE_CASA, 'Valeria Rojas', 'Equipetrol', 128, escena('#64748B', '#E1EBF5', '#2A1A14', DIBUJOS.sillon), ['Muebles', 'Hogar'], [
         item(MOCK_LIVE_CASA, 'sillon', 'Sillón tapizado azul', 650, DIBUJOS.sillon, 'Buen estado', 'Tapizado de tela azul, sin manchas.', { pujaMasAlta: 480 }),
         item(MOCK_LIVE_CASA, 'mesa', 'Mesa de comedor', 900, DIBUJOS.mesa, 'Buen estado', 'Mesa de madera para seis personas.', { pujaMasAlta: 720 }),
         item(MOCK_LIVE_CASA, 'guitarra-casa', 'Guitarra criolla', 420, DIBUJOS.guitarra, 'Buen estado', 'Incluye funda. Cuerdas recién cambiadas.'),
         item(MOCK_LIVE_CASA, 'lampara', 'Lámpara de mesa', 120, DIBUJOS.lampara, 'Como nuevo', 'Pantalla de tela, luz cálida.', { salioEn: salida }),
         item(MOCK_LIVE_CASA, 'velador', 'Velador de noche', 95, DIBUJOS.lampara, 'Buen estado', 'Velador con pantalla de tela.', { salioEn: salida, estado: 'vendido' }),
       ]),
-      live(MOCK_LIVE_MUSICA, 'Diego Suárez', 'Centro', 46, escena('#475569', '#154B70', '#0F172A', DIBUJOS.guitarra), [
+      live(MOCK_LIVE_MUSICA, 'Diego Suárez', 'Centro', 46, escena('#475569', '#154B70', '#0F172A', DIBUJOS.guitarra), ['Instrumentos', 'Música'], [
         item(MOCK_LIVE_MUSICA, 'guitarra', 'Guitarra criolla con funda', 420, DIBUJOS.guitarra, 'Usada, buen estado', 'Incluye funda y cuerdas nuevas.', {
           estado: 'reservado', compradorNombre: 'Andrea S.', venceEn: new Date(ahora + 760_000).toISOString(),
         }),
         item(MOCK_LIVE_MUSICA, 'lampara-escritorio', 'Lámpara de escritorio', 95, DIBUJOS.lampara, 'Buen estado', 'Lámpara de escritorio con brazo ajustable.'),
       ]),
-      live(MOCK_LIVE_ZAPAS, 'Lucía Méndez', 'Villa 1ro de Mayo', 73, escena('#94A3B8', '#761B36', '#3B1F14', DIBUJOS.zapatillas), [
+      live(MOCK_LIVE_ZAPAS, 'Lucía Méndez', 'Villa 1ro de Mayo', 73, escena('#94A3B8', '#761B36', '#3B1F14', DIBUJOS.zapatillas), ['Calzado', 'Deporte'], [
         item(MOCK_LIVE_ZAPAS, 'zapatillas', 'Zapatillas talla 39', 280, DIBUJOS.zapatillas, 'Nuevas, sin caja', 'Zapatillas sin uso, talle 39.'),
       ]),
     ],

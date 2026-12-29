@@ -103,7 +103,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
           const previos = new Set(mensajesRef.current[liveId]?.map((x) => x.id));
           const [live, lista] = await conLimite(Promise.all([fuente.obtener(liveId), fuente.mensajes(liveId)]));
           if (versiones.current.get(liveId) !== antes) continue;
-          if (live) cambiarLive(liveId, () => live);
+          if (live) cambiarLive(liveId, (l) => ({ ...live, tags: live.tags ?? l.tags }));
           // Los mensajes que llegaron durante la consulta no se pierden.
           setMensajes((m) => ({
             ...m,
@@ -116,6 +116,22 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       }
     },
     [fuente, cambiarLive],
+  );
+
+  /** Pone ese live primero; false si ya no está al aire. */
+  const abrir = useCallback(
+    async (liveId: string, sigue: () => boolean) => {
+      if (activoRef.current === liveId) return true;
+      if (!fuente) return false;
+      const live = await conLimite(fuente.obtener(liveId));
+      if (live?.estado !== 'en_vivo') return false;
+      if (!sigue()) return true;
+      setLives((actual) => [live, ...(actual ?? []).filter((l) => l.id !== liveId)]);
+      setIndice(0);
+      setTanda((t) => t + 1);
+      return true;
+    },
+    [fuente],
   );
 
   const cargarReservas = useCallback(async () => {
@@ -473,7 +489,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
   return {
     usuario, sesionPerdida, pagos: conQr ? pagos : undefined, recargarReservas: cargarReservas,
     lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
-    pagoId, setPagoId, restringida, propios, comprar, accion, enviar,
+    pagoId, setPagoId, restringida, propios, comprar, accion, enviar, abrir,
     reintentar: () => setIntento((i) => i + 1),
   };
 }

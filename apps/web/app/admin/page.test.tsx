@@ -16,7 +16,7 @@ const vacio = async () => ({ data: [], error: null });
 beforeEach(() => vi.clearAllMocks());
 
 it('tras cargar para un admin, limpia los canales de lives finalizados', async () => {
-  mocks.admin.mockResolvedValue({ cuentas: vacio, historial: vacio });
+  mocks.admin.mockResolvedValue({ cuentas: vacio, historial: vacio, tags: async () => ({ data: { ok: true, lives: [] }, error: null }) });
   await AdminPage({ searchParams: Promise.resolve({}) });
   expect(mocks.limpiar).not.toHaveBeenCalled();
   expect(mocks.despues).toHaveBeenCalledTimes(1);

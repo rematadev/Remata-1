@@ -8,6 +8,7 @@ import { SubastaDetailView } from '@/components/subastas/subasta-detail-view';
 import styles from '@/components/subastas/subasta-detail-view.module.css';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
+import { VistaAbierta } from '@/components/vistas/vista-abierta';
 
 type SubastaDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -72,6 +73,7 @@ export default async function SubastaDetailPage({ params }: SubastaDetailPagePro
         pujasIniciales={pujas}
         userId={userId}
       />
+      {subasta.estado === 'activa' && <VistaAbierta tipo="subasta" id={subasta.id} />}
     </main>
   );
 }
