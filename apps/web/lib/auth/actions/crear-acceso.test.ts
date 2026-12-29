@@ -41,10 +41,11 @@ type PerfilFalso = {
 	nombre: string | null;
 	apellido: string | null;
 	email: string | null;
+	debe_cambiar_contrasena?: boolean;
 };
 
 const DATOS = { nombre: "Diego", apellido: "Suárez", email: "diego@example.com" };
-const COLUMNAS = "nombre_usuario, nombre, apellido, email";
+const COLUMNAS = "nombre_usuario, nombre, apellido, email, debe_cambiar_contrasena";
 
 class ServidorFalso {
 	cuenta = { data: true, error: null as { message: string } | null };
@@ -163,8 +164,8 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -267,8 +268,8 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2027" }],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(reintento.status).toBe("success");
 		expect(reintento.nombreUsuarioFijado).toBe("diego_scz");
@@ -380,8 +381,8 @@ describe("crearAcceso", () => {
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2026" }],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -392,16 +393,40 @@ describe("crearAcceso", () => {
 		});
 	});
 
-	it("still succeeds when clearing the forced-change flag fails (logged)", async () => {
+	it("does not report success nor fix the username when the password mark fails; a retry finishes", async () => {
 		const servidor = preparar();
 		servidor.errorMarcar = { message: "boom" };
 		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
+		const fallido = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(fallido).toEqual({
+			status: "error",
+			message: "Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
+		expect(consola).toHaveBeenCalled();
+
+		servidor.errorMarcar = null;
+		servidor.errorUpdate = { message: "same", code: "same_password", status: 422 };
+		const reintento = await crearAcceso(fallido, formulario(VALIDO));
+		expect(reintento.status).toBe("success");
+		expect(servidor.perfil?.nombre_usuario).toBe("diego_scz");
+		consola.mockRestore();
+	});
+
+	it("lets an account with a username retry the same password while the forced change is pending", async () => {
+		const servidor = preparar();
+		servidor.perfil = { ...DATOS, nombre_usuario: "diego_scz", debe_cambiar_contrasena: true };
+		servidor.errorUpdate = { message: "same", code: "same_password", status: 422 };
+
 		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 
 		expect(estado.status).toBe("success");
-		expect(consola).toHaveBeenCalled();
-		consola.mockRestore();
+		expect(servidor.pasos).toContainEqual(["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }]);
 	});
 
 	it("shows every failing password rule at once and never updates", async () => {

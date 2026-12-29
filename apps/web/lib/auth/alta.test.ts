@@ -131,6 +131,29 @@ describe('alta con OTP restringido', () => {
     expect(m.normal).not.toHaveBeenCalled();
   });
 
+  it.each(['returned', 'thrown'])('never reports success when the password mark fails (%s); a retry finishes', async (modo) => {
+    const rpc = m.moderar.getMockImplementation()!;
+    let fallar = true;
+    m.moderar.mockImplementation(async (fn, args) => {
+      if (fn === 'marcar_contrasena_actualizada' && fallar) {
+        fallar = false;
+        if (modo === 'thrown') throw new Error('sin respuesta');
+        return { data: null, error: { message: 'sin respuesta' } };
+      }
+      return rpc(fn, args);
+    });
+    const alerta = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await credenciales()).toEqual({ status: 'error', message: 'Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.',
+        nombreUsuarioFijado: null, nextStepHref: null, fieldErrors: {} });
+      // Sin usuario fijado la cuenta puede repetir el alta: no queda a medias.
+      expect(m.actualizar).not.toHaveBeenCalled();
+      expect(m.setCookie).not.toHaveBeenCalled();
+      m.guardarContrasena.mockResolvedValueOnce({ error: { code: 'same_password' } });
+      expect(await credenciales()).toMatchObject({ status: 'success', nombreUsuarioFijado: 'carla_v' });
+    } finally { alerta.mockRestore(); }
+  });
+
   it('maps a username conflict and allows retry with the already saved password', async () => {
     m.fijarUsuario.mockResolvedValueOnce({ data: null, error: { code: '23505', message: 'usuarios_nombre_usuario_key' } });
     const fallo = await credenciales();

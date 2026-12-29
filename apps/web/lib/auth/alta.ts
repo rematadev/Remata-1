@@ -86,13 +86,15 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
           liberar = error.status === undefined ? !!error.code : error.status >= 400 && error.status < 500;
           return { estado: 'contrasena', codigo: error.code } as const;
         }
+        // La marca va antes del usuario: si falla, el alta se puede repetir.
+        if (!(await marcarContrasenaActualizada(id)).ok) {
+          console.error('[crearAcceso] marcar_contrasena_actualizada falló');
+          liberar = true;
+          return { estado: 'marca' } as const;
+        }
         const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
           .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
         liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500) || usuario.error.code === '23505';
-        if (!usuario.error && usuario.data?.nombre_usuario) {
-          const marcado = await marcarContrasenaActualizada(id).catch(() => ({ ok: false }));
-          if (!marcado.ok) console.error('[crearAcceso] marcar_contrasena_actualizada falló');
-        }
         return { estado: 'usuario', usuario } as const;
       } finally {
         if (liberar) {

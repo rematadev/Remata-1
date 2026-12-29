@@ -21,7 +21,10 @@ export async function marcarContrasenaActualizada(userId: string) {
   }
   // bind: rpc is a class method that reads this.rest (same pattern as the other RPC callers).
   const rpc = admin.rpc.bind(admin) as unknown as MarcarContrasenaActualizadaRpc;
-  const { error } = await rpc('marcar_contrasena_actualizada', { p_usuario_id: userId });
-
-  return { ok: !error };
+  try {
+    const { error } = await rpc('marcar_contrasena_actualizada', { p_usuario_id: userId });
+    return { ok: !error };
+  } catch {
+    return { ok: false };
+  }
 }

@@ -19,6 +19,7 @@ import { CONTRASENA_NO_CUMPLE_REQUISITOS } from "@/lib/validations/auth/password
 const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
 const SESION_VENCIDA = "Tu sesión venció. Entrá de nuevo con tu código.";
+const MARCA_PENDIENTE = "Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.";
 
 // Spanish errors returned by public.establecer_nombre_usuario.
 const RPC_USUARIO_OCUPADO = "Ese usuario ya está en uso.";
@@ -46,7 +47,7 @@ async function leerNombreUsuario(supabase: SupabasePublicClient, userId: string)
 	const { data, error: lecturaError } = await supabase
 		.schema("public")
 		.from("usuarios")
-		.select("nombre_usuario, nombre, apellido, email")
+		.select("nombre_usuario, nombre, apellido, email, debe_cambiar_contrasena")
 		.eq("id", userId)
 		.maybeSingle();
 
@@ -61,6 +62,7 @@ async function leerNombreUsuario(supabase: SupabasePublicClient, userId: string)
 	return {
 		estado: "ok" as const,
 		nombreUsuario: data.nombre_usuario,
+		cambioPendiente: data.debe_cambiar_contrasena === true,
 		// S7: nombre, apellido and email still to fill in after this step.
 		datosPendientes: !data.nombre || !data.apellido || !data.email,
 	};
@@ -115,6 +117,7 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 			? error(REVISAR_DATOS, null, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] })
 			: error('No pudimos guardar tu contraseña. Intentá de nuevo.', null);
 	}
+	if (resultado.estado === 'marca') return error(MARCA_PENDIENTE, null);
 	const { usuario } = resultado;
 	if (usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key')) {
 		return error(REVISAR_DATOS, null, { nombreUsuario: ['Ese usuario ya está en uso. Elegí otro.'] });
@@ -196,7 +199,9 @@ export async function crearAcceso(
 		password,
 	});
 
-	if (updateError && !(nombreUsuarioNuevo && updateError.code === 'same_password')) {
+	// same_password es un reintento cuando falta fijar el usuario o limpiar la marca.
+	const reintento = updateError?.code === "same_password" && (!!nombreUsuarioNuevo || perfil.cambioPendiente);
+	if (updateError && !reintento) {
 		if (updateError.code === "same_password") {
 			return error(MISMA_CONTRASENA, nombreUsuarioFijado, { password: [MISMA_CONTRASENA] });
 		}
@@ -212,6 +217,12 @@ export async function crearAcceso(
 				: "No pudimos guardar tu contraseña. Intentá de nuevo.",
 			nombreUsuarioFijado,
 		);
+	}
+
+	// La marca va antes del usuario: sin ella no se informa éxito.
+	if (!(await marcarContrasenaActualizada(user.id)).ok) {
+		console.error("[crearAcceso] marcar_contrasena_actualizada falló");
+		return error(MARCA_PENDIENTE, nombreUsuarioFijado);
 	}
 
 	if (nombreUsuarioNuevo) {
@@ -257,13 +268,6 @@ export async function crearAcceso(
 				null,
 			);
 		}
-	}
-
-	// Not fatal: if it fails, the middleware sends the user to /auth/actualizar-contrasena.
-	const marcado = await marcarContrasenaActualizada(user.id);
-
-	if (!marcado.ok) {
-		console.error("[crearAcceso] marcar_contrasena_actualizada falló");
 	}
 
 	return {
