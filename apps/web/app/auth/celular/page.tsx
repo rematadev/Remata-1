@@ -1,3 +1,4 @@
+import { AceptacionLegal } from '@/components/legales/aceptacion';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { PhoneForm } from '../phone-form';
 
@@ -36,9 +37,9 @@ export default async function AuthCelularPage({ searchParams }: AuthCelularPageP
         </p>
 
         <p className="mt-4 text-center text-sm leading-relaxed text-remata-stone">
-          Al continuar, aceptás nuestros Términos de Servicio y Política de Privacidad.
-          No compartimos tu número con terceros.
+          La otra persona de una compra puede ver tu número para coordinar la entrega.
         </p>
+        <AceptacionLegal />
       </div>
     </main>
   );
