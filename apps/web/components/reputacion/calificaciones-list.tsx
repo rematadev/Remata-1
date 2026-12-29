@@ -1,4 +1,5 @@
 import { Estrella } from '@/components/reputacion/estrella';
+import { fechaBolivia } from '@/lib/fechas';
 import type { CalificacionItem } from '@/lib/subastas/types';
 
 type CalificacionesListProps = {
@@ -61,7 +62,7 @@ function CalificacionCard({
           <time
             dateTime={fecha.toISOString()}
             className="shrink-0 text-xs text-remata-stone"
-            title={fecha.toLocaleDateString('es-BO', {
+            title={fechaBolivia(fecha, {
               day: 'numeric',
               month: 'long',
               year: 'numeric',
@@ -110,9 +111,10 @@ function formatFechaRelativa(fecha: Date): string {
   if (dias < 7) return `Hace ${dias}d`;
   if (dias < 30) return `Hace ${Math.floor(dias / 7)} sem`;
 
-  return fecha.toLocaleDateString('es-BO', {
+  const anio = (f: Date) => fechaBolivia(f, { year: 'numeric' });
+  return fechaBolivia(fecha, {
     day: 'numeric',
     month: 'short',
-    year: fecha.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+    year: anio(fecha) !== anio(new Date()) ? 'numeric' : undefined,
   });
 }

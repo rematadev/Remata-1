@@ -1,4 +1,5 @@
 import { redirect, notFound } from 'next/navigation';
+import { fechaBolivia } from '@/lib/fechas';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
@@ -38,7 +39,7 @@ export default async function OrdenDetailPage({ params }: OrdenDetailPageProps) 
     notFound();
   }
 
-  const fechaFinalizacion = new Date(orden.finalizadaEn).toLocaleDateString('es-BO', {
+  const fechaFinalizacion = fechaBolivia(orden.finalizadaEn, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

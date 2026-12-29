@@ -39,17 +39,17 @@ export function CountdownTimer({ finalizaEn, className = '' }: CountdownTimerPro
         ${className}
       `}
     >
-      {!esTerminada && (
-        <span
-          className={`inline-block h-1.5 w-1.5 rounded-full ${
-            urgencia === 'critica'
-              ? 'bg-white'
-              : urgencia === 'alta'
-                ? 'bg-white/80'
-                : 'bg-remata-orange'
-          }`}
-        />
-      )}
+      {/* Siempre en el árbol: si el cierre cae entre servidor y navegador, solo cambia la clase. */}
+      <span
+        suppressHydrationWarning
+        className={`h-1.5 w-1.5 rounded-full ${esTerminada ? 'hidden' : 'inline-block'} ${
+          urgencia === 'critica'
+            ? 'bg-white'
+            : urgencia === 'alta'
+              ? 'bg-white/80'
+              : 'bg-remata-orange'
+        }`}
+      />
       {tiempo}
     </span>
   );

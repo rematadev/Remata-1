@@ -23,6 +23,7 @@ vi.mock("@/lib/subastas/queries", () => ({
 			ingresosTotales: 0,
 			totalPujas: 3,
 		}),
+	getTiendaPorSlug: () => Promise.resolve({ creadaEn: "2026-03-01T02:00:00Z" }),
 }));
 vi.mock("@/lib/tienda/crear-tienda", () => ({ crearTienda: vi.fn() }));
 vi.mock("@/lib/auth/actions/update-store", () => ({ updateStore: vi.fn() }));
@@ -105,6 +106,8 @@ describe("/tienda/editar", () => {
 		expect(screen.getByRole("link", { name: "Panel de ventas" }).getAttribute("href")).toBe("/vender");
 		expect(screen.queryByRole("button", { name: "Crear mi tienda" })).toBeNull();
 		expect(screen.queryByRole("status")).toBeNull();
+		// Las 2:00 UTC del 1 de marzo todavía son febrero en Bolivia.
+		expect(screen.getByText(/Miembro desde febrero/)).toBeTruthy();
 	});
 
 	it("confirms a newly created store", async () => {

@@ -1,3 +1,4 @@
+import { fechaBolivia } from '@/lib/fechas';
 import { formatPrecio } from '@/lib/subastas/format';
 import type { PujaItem } from '@/lib/subastas/types';
 
@@ -27,10 +28,7 @@ export function PujasHistorial({ pujas, userId }: PujasHistorialProps) {
         {pujas.map((puja, index) => {
           const esMia = userId === puja.compradorId;
           const esGanadora = index === 0;
-          const hora = new Date(puja.creadaEn).toLocaleTimeString('es-BO', {
-            hour: '2-digit',
-            minute: '2-digit'
-          });
+          const hora = fechaBolivia(puja.creadaEn, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
           return (
             <div
