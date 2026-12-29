@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import { fechaBolivia } from "@/lib/fechas";
 import { getBorradores } from "@/lib/publicar/borradores";
 import { formatPrecio } from "@/lib/subastas/format";
 
@@ -49,6 +50,13 @@ export async function SinPublicar({ userId }: { userId: string }) {
 									) : (
 										<>
 											<p className="text-xs text-remata-stone">Todavía sin subastar</p>
+											{borrador.seArchivaEn && (
+												<p className="mt-1 text-xs font-semibold text-red-700">
+													Se archiva el{" "}
+													{fechaBolivia(borrador.seArchivaEn, { weekday: "long", day: "numeric", month: "long" })}.
+													Subastalo o sumalo a un live para que no se archive.
+												</p>
+											)}
 											<Link
 												href={`/publicar?producto=${borrador.id}` as Route}
 												aria-label={`Subastar ${borrador.titulo}`}

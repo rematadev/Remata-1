@@ -1075,6 +1075,10 @@ export type Database = {
         Args: { p_live_id: string; p_clave: string };
         Returns: Json;
       };
+      recuperar_producto: {
+        Args: { p_producto_id: string };
+        Returns: Json;
+      };
       publicar_borrador: {
         Args: {
           p_producto_id: string;
