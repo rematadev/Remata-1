@@ -34,7 +34,7 @@ export function CtaFinal() {
           </div>
 
           <p className="mt-6 text-sm text-white">
-            Sin comisión para compradores · Vendedores: solo pagás cuando vendés
+            Sin comisión para compradores
           </p>
         </div>
       </div>

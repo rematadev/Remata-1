@@ -5,13 +5,10 @@
 
 ## En curso
 
-Plan: `odd/tasks/cierre-pendientes.md`. Nada de esto está publicado todavía.
+Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en la rama `feat/login-sms-cierre`; se publica cuando Twilio esté conectado.
 
 - [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
-- [ ] Portada sin promesas que todavía no se cumplen
-- [ ] Horas siempre en hora de Bolivia
-- [ ] Archivar a los 7 días lo que quedó "Sin publicar"
-- [ ] Borrador de términos y privacidad
+- [ ] Fotos obligatorias al publicar una subasta
 
 ## Falta para salir
 
