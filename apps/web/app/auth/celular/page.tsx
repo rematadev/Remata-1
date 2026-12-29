@@ -1,12 +1,14 @@
+import { textoAviso } from '@/lib/auth/avisos';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { PhoneForm } from '../phone-form';
 
 type AuthCelularPageProps = {
-  searchParams: Promise<{ redirect?: string }>;
+  searchParams: Promise<{ redirect?: string; aviso?: string }>;
 };
 
 export default async function AuthCelularPage({ searchParams }: AuthCelularPageProps) {
-  const { redirect } = await searchParams;
+  const { redirect, aviso } = await searchParams;
+  const mensaje = textoAviso(aviso);
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
@@ -24,6 +26,7 @@ export default async function AuthCelularPage({ searchParams }: AuthCelularPageP
         </div>
 
         <div className="auth-surface p-6">
+          {mensaje && <p className="feedback-error mb-4" role="alert">{mensaje}</p>}
           <PhoneForm redirect={redirect} />
         </div>
 

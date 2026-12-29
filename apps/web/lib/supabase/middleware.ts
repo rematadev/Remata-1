@@ -1,6 +1,6 @@
-import { authorizedFetch } from './authorized-fetch';
+import { authorizedFetch, rolDelToken } from './authorized-fetch';
 import { createServerClient } from '@supabase/ssr';
-import { sessionCookieAdapter } from '@/lib/supabase/session-cookies';
+import { sessionCookieAdapter, sessionCookieMatcher } from '@/lib/supabase/session-cookies';
 import type { NextRequest, NextResponse } from 'next/server';
 import type { Database } from '@/lib/supabase/types';
 import { hasSupabaseEnv, SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/shared';
@@ -39,17 +39,28 @@ export async function refreshAuthSession(
     };
   }
 
+  const adaptador = sessionCookieAdapter(SUPABASE_URL, () => request.cookies.getAll(), ({ name, value, options }) => {
+    request.cookies.set(name, value);
+    response.cookies.set(name, value, options);
+  });
   const supabase = createServerClient<Database, 'public'>(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { fetch: authorizedFetch },
-    cookies: sessionCookieAdapter(SUPABASE_URL, () => request.cookies.getAll(), ({ name, value, options }) => {
-      request.cookies.set(name, value);
-      response.cookies.set(name, value, options);
-    })
+    cookies: adaptador
   });
 
   const {
     data: { user }
   } = await supabase.auth.getUser();
+
+  // A session without the authenticated role would stay in the cookies and break public queries.
+  // Not signOut(): it calls Auth first and keeps the session if that call fails.
+  const deSesion = user ? [] : request.cookies.getAll().filter(sessionCookieMatcher(SUPABASE_URL));
+  if (deSesion.length > 0) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session && rolDelToken(session.access_token) !== 'authenticated') {
+      adaptador.setAll(deSesion.map(({ name }) => ({ name, value: '', options: { path: '/', sameSite: 'lax', maxAge: 0 } })));
+    }
+  }
 
   if (!user || !revisarNombreUsuario) {
     return {

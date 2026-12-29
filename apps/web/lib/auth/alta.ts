@@ -70,8 +70,9 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
       };
       const inicio = await reserva(false);
       // Si se perdió la respuesta, solo podemos borrar la reserva de esta operación.
+      const rastro = { usuarioId: id, operacion };
       if (inicio === null && await reserva(true) !== true) {
-        console.error('Soporte: no se pudo confirmar la liberación de la reserva de alta.');
+        console.error('No se pudo confirmar la liberación de la reserva de alta.', rastro);
         return { estado: 'conciliar' } as const;
       }
       if (inicio !== true) return { estado: 'ocupada' } as const;
@@ -80,17 +81,20 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
       try {
         const actual = await revisarAlta(auth, token, telefono);
         if (actual.estado !== 'ok' || actual.datosPendientes) return { estado: 'ocupada' } as const;
+        const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
+        if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
+        if (titular.data) return { estado: 'usuario-tomado' } as const;
+        // Todo lo que puede fallar va antes: escribir la contraseña cierra la sesión del alta.
+        // Sin usuario no se entra con contraseña, y cada ingreso vuelve a evaluarla.
+        if (!(await marcarContrasenaActualizada(id)).ok) {
+          console.error('[crearAcceso] marcar_contrasena_actualizada falló', rastro);
+          return { estado: 'marca' } as const;
+        }
         liberar = false;
         const { error } = await admin.auth.admin.updateUserById(id, { password });
-        if (error && error.code !== 'same_password') {
+        if (error) {
           liberar = error.status === undefined ? !!error.code : error.status >= 400 && error.status < 500;
           return { estado: 'contrasena', codigo: error.code } as const;
-        }
-        // La marca va antes del usuario: si falla, el alta se puede repetir.
-        if (!(await marcarContrasenaActualizada(id)).ok) {
-          console.error('[crearAcceso] marcar_contrasena_actualizada falló');
-          liberar = true;
-          return { estado: 'marca' } as const;
         }
         const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
           .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
@@ -98,9 +102,9 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         return { estado: 'usuario', usuario } as const;
       } finally {
         if (liberar) {
-          if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.');
+          if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.', rastro);
         } else {
-          console.error('Alta pendiente de conciliación por una escritura sin confirmar.');
+          console.error('Alta pendiente por una escritura sin confirmar.', rastro);
         }
       }
     },

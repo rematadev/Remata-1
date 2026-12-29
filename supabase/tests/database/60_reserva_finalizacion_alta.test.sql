@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(16);
 insert into auth.users (id, phone) values (md5('alta')::uuid, '59171064209');
 insert into public.usuarios (id, telefono, nombre_completo, es_vendedor)
 values (md5('alta')::uuid, '71064209', 'Alta de prueba', false);
@@ -11,6 +11,21 @@ select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uui
 select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, true), 'second request cannot unlock first');
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('a')::uuid, true), 'owner can release after failure');
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, false), 'retry reserves again');
+reset role;
+update private.finalizaciones_alta set creada_en = now() - interval '59 minutes' where usuario_id = md5('alta')::uuid;
+set local role service_role;
+select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, false), 'reservation younger than one hour still blocks');
+reset role;
+update private.finalizaciones_alta set creada_en = now() - interval '61 minutes' where usuario_id = md5('alta')::uuid;
+set local role service_role;
+select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, false), 'reservation older than one hour is taken over');
+select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, true), 'previous owner cannot release the new one');
+select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('e')::uuid, false), 'taking over refreshes the age');
+reset role;
+select is((select operacion from private.finalizaciones_alta where usuario_id = md5('alta')::uuid), md5('d')::uuid, 'new owner holds the reservation');
+set local role service_role;
+select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, true), 'new owner can release');
+select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, false), 'reserves again after release');
 update public.usuarios set nombre_usuario = 'alta_lista' where id = md5('alta')::uuid;
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, true), 'release after completion');
 select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('c')::uuid, false), 'completed profile cannot reserve again');

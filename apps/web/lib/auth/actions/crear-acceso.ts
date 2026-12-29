@@ -1,7 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import type { CrearAccesoActionState } from "@/lib/auth/actions/crear-acceso-state";
 import { leerAlta, rutaAlta } from "@/lib/auth/alta";
+import { conAviso } from "@/lib/auth/avisos";
 import { borrarCookieAlta } from "@/lib/supabase/alta";
 import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { sesionTieneCodigoReciente } from "@/lib/auth/codigo-reciente";
@@ -20,6 +22,8 @@ const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
 const SESION_VENCIDA = "Tu sesión venció. Entrá de nuevo con tu código.";
 const MARCA_PENDIENTE = "Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.";
+const ALTA_SIN_CONFIRMAR = "No pudimos confirmar el alta. Si ya creaste tu acceso, entrá con tu usuario y contraseña. Si no, probá de nuevo en una hora.";
+const USUARIO_EN_USO = "Ese usuario ya está en uso. Elegí otro.";
 
 // Spanish errors returned by public.establecer_nombre_usuario.
 const RPC_USUARIO_OCUPADO = "Ese usuario ya está en uso.";
@@ -94,6 +98,11 @@ function validarCredenciales(formData: FormData, nombreUsuarioFijado: string | n
 	return { ok: true as const, nombreUsuarioNuevo, password: parsedPassword.data.password };
 }
 
+// Redirigir desde el servidor: al borrar la cookie, la página actual se vuelve a dibujar y perdería el mensaje.
+function irAlIngreso(destino: unknown): never {
+	redirect(conAviso(rutaAlta('/auth', destino), 'acceso-creado'));
+}
+
 async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof leerAlta>>, { estado: 'ok' }>, formData: FormData) {
 	const destino = formData.get('redirect');
 	if (alta.datosPendientes) return error('Primero completá tu perfil.', null, {}, rutaAlta('/auth/completar-perfil', destino));
@@ -106,33 +115,27 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 	}
 
 	const resultado = await alta.finalizar(datos.nombreUsuarioNuevo, datos.password);
-	if (resultado.estado === 'conciliar') {
-		return error('No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.', null);
+	if (resultado.estado === 'conciliar' || resultado.estado === 'ocupada') {
+		return error(ALTA_SIN_CONFIRMAR, null, {}, rutaAlta('/auth', destino));
 	}
-	if (resultado.estado === 'ocupada') {
-		return error('No pudimos confirmar el alta. Si ya creaste tu acceso, entrá con tu usuario y contraseña.', null, {}, rutaAlta('/auth', destino));
+	if (resultado.estado === 'usuario-tomado') {
+		return error(REVISAR_DATOS, null, { nombreUsuario: [USUARIO_EN_USO] });
 	}
+	if (resultado.estado === 'usuario-sin-revisar') return error('No pudimos revisar ese usuario. Intentá de nuevo.', null);
 	if (resultado.estado === 'contrasena') {
 		return resultado.codigo === 'weak_password'
 			? error(REVISAR_DATOS, null, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] })
 			: error('No pudimos guardar tu contraseña. Intentá de nuevo.', null);
 	}
-	if (resultado.estado === 'marca') return error(MARCA_PENDIENTE, null);
+	if (resultado.estado === 'marca') return error('No pudimos terminar de crear tu acceso. Intentá de nuevo.', null);
 	const { usuario } = resultado;
-	if (usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key')) {
-		return error(REVISAR_DATOS, null, { nombreUsuario: ['Ese usuario ya está en uso. Elegí otro.'] });
-	}
-	if (usuario.error || !usuario.data?.nombre_usuario) {
-		return error('No pudimos confirmar tu usuario. Si ya creaste tu acceso, intentá entrar con tu usuario y contraseña.', null, {}, rutaAlta('/auth', destino));
-	}
+	// La contraseña ya se guardó y la sesión del alta no sirve más.
 	await borrarCookieAlta();
-	return {
-		status: 'success' as const,
-		message: 'Listo, ya podés entrar con tu usuario y contraseña.',
-		fieldErrors: {},
-		nextStepHref: rutaAlta('/auth', destino),
-		nombreUsuarioFijado: usuario.data.nombre_usuario,
-	};
+	if (usuario.error || !usuario.data?.nombre_usuario) {
+		const tomado = usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key');
+		redirect(conAviso(rutaAlta('/auth/celular', destino), tomado ? 'usuario-tomado' : 'usuario-pendiente'));
+	}
+	irAlIngreso(destino);
 }
 
 export async function crearAcceso(
@@ -144,7 +147,7 @@ export async function crearAcceso(
 	if (alta.estado === 'ok') return crearAccesoRestringido(alta, formData);
 	if (alta.estado === 'completa') {
 		await borrarCookieAlta();
-		return error('Tu cuenta ya tiene un usuario. Entrá con tu usuario y contraseña.', null, {}, rutaAlta('/auth', redirect));
+		irAlIngreso(redirect);
 	}
 	if (alta.estado !== 'sin-sesion') {
 		return alta.estado === 'suspendida' ? error('Tu cuenta está suspendida.', null)

@@ -17,7 +17,9 @@ begin
     select id, p_operacion from public.usuarios
     where id = p_usuario_id and nombre_usuario is null
       and public.cuenta_habilitada_recuperacion(p_usuario_id)
-    on conflict (usuario_id) do nothing;
+    -- Pasada una hora ya no puede haber una escritura en curso: otra solicitud toma la reserva.
+    on conflict (usuario_id) do update set operacion = excluded.operacion, creada_en = now()
+      where finalizaciones_alta.creada_en < now() - interval '1 hour';
   return found;
 end;
 $$;

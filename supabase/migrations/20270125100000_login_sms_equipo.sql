@@ -48,6 +48,25 @@ create trigger revocar_equipos_login after update of encrypted_password, phone o
   for each row when (old.encrypted_password is distinct from new.encrypted_password or old.phone is distinct from new.phone)
   execute function private.revocar_equipos_login();
 
+-- Una sesión pendiente (solo contraseña) sigue siendo válida para Auth: sin esto podría
+-- poner y confirmar otro celular. No es SECURITY DEFINER porque necesita ver el rol real.
+-- El borrado lógico ofusca el celular y tiene que seguir funcionando.
+create function private.proteger_telefono_confirmado() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user = 'supabase_auth_admin' and old.phone_confirmed_at is not null
+    and coalesce(old.phone, '') <> '' and new.phone is distinct from old.phone
+    and new.deleted_at is null then
+    raise exception 'El celular confirmado no se puede cambiar.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.proteger_telefono_confirmado()
+  from public, anon, authenticated, service_role, supabase_auth_admin;
+create trigger proteger_telefono_confirmado before update of phone on auth.users
+  for each row execute function private.proteger_telefono_confirmado();
+
 create function public.cuenta_habilitada_recuperacion(p_usuario_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from auth.users where id = p_usuario_id and deleted_at is null

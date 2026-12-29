@@ -19,17 +19,50 @@ La recuperación usa una sesión separada de diez minutos: el código no inicia 
 
 1. Confirmar que `pg_cron` está disponible y que no existen roles de PostgreSQL llamados `remata_pendiente` ni `remata_alta`. No crearlos ni otorgarles permisos. Revisar si hay otro Custom Access Token Hook antes de reemplazar nada.
 2. Verificar que el proveedor de SMS sea **Twilio Verify**, que el registro exija confirmación del celular y que la clave de servicio esté disponible solo en el servidor. No copiar todo `supabase/config.toml` al proyecto alojado. No hace falta contratar MFA telefónico; cada SMS puede generar cargos.
-3. En una ventana de mantenimiento, impedir nuevos ingresos antes de aplicar `20270125100000_login_sms_equipo.sql` tras las migraciones previas (las ya publicadas llegan hasta `20270123100000_vistas.sql`) y luego `20270125110000_reserva_finalizacion_alta.sql`. La primera migración conserva una sola vez las sesiones vigentes de cuentas habilitadas con nombre de usuario, incluso si no tienen contraseña guardada. No conserva sesiones vencidas, suspendidas o de altas incompletas sin usuario. No volver a ejecutar la captura.
-4. En Supabase Auth → Hooks, activar **Custom Access Token** con `public.login_access_token_hook` y desplegar la versión compatible de la web usando HTTPS. No reabrir los ingresos entre la captura y la activación. La continuidad corresponde a cada sesión anterior, no a la cuenta: una nueva sesión de esa misma persona debe pasar los controles habituales. Las cuentas con usuario que no conocen una contraseña pueden definirla mediante la recuperación por SMS.
+3. Abrir la ventana de mantenimiento **antes de tocar la base**: en Supabase Auth → Providers, desactivar **Phone**. Eso frena el ingreso con contraseña, el código SMS y el registro con celular, y las sesiones abiertas se siguen renovando. Confirmarlo primero en el proyecto aislado. Recién con el proveedor apagado, aplicar `20270125100000_login_sms_equipo.sql` tras las migraciones previas (las ya publicadas llegan hasta `20270123100000_vistas.sql`) y luego `20270125110000_reserva_finalizacion_alta.sql`. La primera migración conserva una sola vez las sesiones vigentes de cuentas habilitadas con nombre de usuario, incluso si no tienen contraseña guardada. No conserva sesiones vencidas, suspendidas o de altas incompletas sin usuario. No volver a ejecutar la captura.
+4. En Supabase Auth → Hooks, activar **Custom Access Token** con `public.login_access_token_hook` y desplegar la versión compatible de la web usando HTTPS. No volver a activar **Phone** hasta tener el hook activo y la web nueva desplegada: es el último paso antes de las pruebas. No reabrir los ingresos entre la captura y la activación. La continuidad corresponde a cada sesión anterior, no a la cuenta: una nueva sesión de esa misma persona debe pasar los controles habituales. Las cuentas con usuario que no conocen una contraseña pueden definirla mediante la recuperación por SMS.
 5. Validar con cuentas de prueba: contraseña correcta sin sesión visible hasta verificar, código erróneo, equipo recordado al volver a entrar, persistencia con y sin la opción, registro, alta anterior y recuperación. Comprobar que PostgREST, Storage y Realtime no concedan acceso privado a una sesión pendiente, incluidos los tags de lives, el registro de vistas, los pagos y las entregas. Como `remata_pendiente` no existe en PostgreSQL, PostgREST rechaza el pedido entero: ni siquiera devuelve lo que ve un visitante. Si un control falla, mantener el acceso cerrado y revisar la configuración; no desactivar solo el hook.
+
+## Cómo volver atrás
+
+Respetar este orden:
+
+1. Mantener los ingresos bloqueados: proveedor **Phone** desactivado.
+2. Borrar las sesiones que Remata no aprobó (como `postgres`, desde el editor SQL):
+
+   ```sql
+   delete from auth.sessions s
+   where not exists (select 1 from private.sesiones_login_aprobadas a where a.sesion_id = s.id);
+   ```
+
+3. Desplegar la web anterior.
+4. Recién entonces desactivar el hook **Custom Access Token**.
+5. Volver a activar **Phone**.
+
+Si se desactiva el hook primero, las sesiones que solo pasaron la contraseña reciben acceso completo al renovarse. Las migraciones quedan aplicadas.
+
+## Riesgo que queda
+
+Quien conoce la contraseña de una cuenta puede cambiarla directamente contra Supabase Auth sin el código SMS. No entra a Remata, pero el titular tiene que recuperar el acceso por SMS.
+
+El celular confirmado ya no se puede cambiar desde Supabase Auth, ni con una sesión ni con la API de administración. Remata no tiene una función para cambiarlo. Si hace falta, soporte verifica la identidad de la persona y lo cambia como `postgres` desde el editor SQL, en Auth y en el perfil:
+
+```sql
+begin;
+update auth.users set phone = '591XXXXXXXX' where id = '<id de la cuenta>';
+update public.usuarios set telefono = 'XXXXXXXX' where id = '<id de la cuenta>';
+commit;
+```
+
+El cambio revoca los equipos recordados y los códigos pendientes de esa cuenta; no cierra las sesiones abiertas.
 
 ## Si un alta queda pendiente
 
-El alta solo se informa como lista si quedó limpia la marca de cambio de contraseña. Se escribe después de la contraseña y antes del usuario: si falla, Remata avisa que no pudo terminar y la persona puede volver a enviar el formulario, incluso con la misma contraseña. No hace falta soporte.
+Guardar la contraseña cierra en Supabase Auth todas las sesiones de la cuenta, también la del alta. Por eso Remata primero comprueba que el usuario esté libre y limpia la marca de cambio de contraseña: si algo de eso falla, no guarda nada y la persona puede volver a enviar el formulario. Si falla guardar el usuario cuando la contraseña ya quedó, la persona tiene que pedir un código nuevo en `/auth/celular` y repetir el alta.
 
 Una sola solicitud por cuenta puede guardar la contraseña y fijar el usuario. Si dos pestañas envían el formulario, usá las credenciales de la que confirmó el alta. Si ninguna respondió, probá el ingreso antes de volver a enviar.
 
-La reserva no vence automáticamente: ante una escritura incierta, liberar por tiempo permitiría que una solicitud anterior sobrescribiera una posterior. Ante el aviso de conciliación, soporte debe verificar que no haya operaciones en curso, comprobar el estado de Auth y del perfil, y liberar solo la operación correspondiente de `private.finalizaciones_alta` con `reservar_finalizacion_alta` desde el servicio. Nunca pedir la contraseña ni el código.
+Ante una escritura sin confirmar la reserva se conserva una hora, para que una solicitud anterior no sobrescriba una posterior. Pasado ese plazo, el siguiente intento la toma solo. La persona prueba entrar con su usuario y contraseña y, si no puede, repite el alta una hora después. Los errores quedan en el registro del servidor con el identificador de la cuenta y de la operación, nunca con la contraseña, el celular ni el usuario.
 
 ## Qué controla el servidor
 
