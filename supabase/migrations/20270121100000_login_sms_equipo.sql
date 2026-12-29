@@ -55,6 +55,17 @@ language sql stable security definer set search_path = '' as $$
     and not exists (select 1 from moderacion.cuentas where usuario_id = p_usuario_id);
 $$;
 
+-- Corte único durante la ventana de mantenimiento, antes de activar el hook.
+-- Solo se conservan sesiones ya existentes de cuentas con acceso completo.
+-- Nunca se decide por antigüedad en el hook ni se repite al renovar.
+insert into private.sesiones_login_aprobadas(sesion_id, usuario_id)
+  select s.id, s.user_id from auth.sessions s
+  join auth.users u on u.id = s.user_id
+  join public.usuarios p on p.id = s.user_id
+  where (s.not_after is null or s.not_after > now())
+    and p.nombre_usuario is not null and nullif(u.encrypted_password, '') is not null
+    and public.cuenta_habilitada_recuperacion(u.id);
+
 create function public.necesita_alta_sms(p_telefono text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -123,7 +134,11 @@ $$;
 create function public.aprobar_sesion_login(p_usuario_id uuid, p_sesion_id uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not public.cuenta_habilitada_recuperacion(p_usuario_id) then return false; end if;
+  if not public.cuenta_habilitada_recuperacion(p_usuario_id) or not exists (
+    select 1 from auth.users u join public.usuarios p on p.id = u.id
+      where u.id = p_usuario_id and p.nombre_usuario is not null
+        and nullif(u.encrypted_password, '') is not null
+  ) then return false; end if;
   insert into private.sesiones_login_aprobadas(sesion_id, usuario_id)
     select id, user_id from auth.sessions where id = p_sesion_id and user_id = p_usuario_id
       and (not_after is null or not_after > now()) on conflict do nothing;
@@ -159,11 +174,15 @@ begin
   if sesion is not null and usuario is not null then
     aprobado := exists (select 1 from private.sesiones_login_aprobadas
       where sesion_id = sesion and usuario_id = usuario);
-    -- Registro y alta anterior: solo mientras aún no existe el nombre de usuario.
-    if not aprobado and event->>'authentication_method' in ('otp','signup') and not exists (
-      select 1 from public.usuarios where id = usuario and nombre_usuario is not null
-    ) then
-      aprobado := public.aprobar_sesion_login(usuario, sesion);
+    -- remata_alta tampoco existe como rol PostgreSQL. El servidor permite solo
+    -- completar credenciales con OTP reciente, sin registrar una aprobación.
+    if not aprobado and event->>'authentication_method' in ('otp','signup')
+      and public.cuenta_habilitada_recuperacion(usuario)
+      and exists (select 1 from auth.sessions where id = sesion and user_id = usuario
+        and (not_after is null or not_after > now()))
+      and not exists (select 1 from public.usuarios where id = usuario and nombre_usuario is not null)
+    then
+      return jsonb_build_object('claims', jsonb_set(claims, '{role}', '"remata_alta"'::jsonb));
     end if;
   end if;
   if not aprobado then

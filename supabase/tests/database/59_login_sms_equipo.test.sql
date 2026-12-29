@@ -9,6 +9,7 @@ insert into auth.users (id, phone, deleted_at) values
   ('00000000-0000-0000-0000-0000000059a4', '59179995904', now()),
   ('00000000-0000-0000-0000-0000000059a5', null, null),
   ('00000000-0000-0000-0000-0000000059a6', '59179995906', null);
+update auth.users set encrypted_password = 'fixture' where id = '00000000-0000-0000-0000-0000000059a1';
 insert into public.usuarios (id, telefono, nombre_completo, nombre_usuario, es_vendedor) values
   ('00000000-0000-0000-0000-0000000059a1', '71115901', 'Prueba Uno', 'login59a', false),
   ('00000000-0000-0000-0000-0000000059a2', '71115902', 'Prueba Dos', 'login59b', false),
@@ -145,13 +146,16 @@ select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-00
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a1","authentication_method":"otp","claims":{"session_id":"00000000-0000-0000-0000-0000000059b2","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'cuenta con nombre no gana acceso solo por OTP');
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"password","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'legacy sin OTP queda en cuarentena');
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"signup","claims":{"session_id":"00000000-0000-0000-0000-0000000059b1","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'el alta no aprueba una sesión ajena');
-select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"otp","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'authenticated', 'OTP legítimo habilita completar un perfil legacy');
-select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a6","authentication_method":"signup","claims":{"session_id":"00000000-0000-0000-0000-0000000059b5","role":"authenticated"}}') #>> '{claims,role}', 'authenticated', 'alta legítima habilita crear un perfil');
+select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"otp","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'remata_alta', 'OTP de alta no concede privilegios de aplicación');
+select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a6","authentication_method":"signup","claims":{"session_id":"00000000-0000-0000-0000-0000000059b5","role":"authenticated"}}') #>> '{claims,role}', 'remata_alta', 'sin perfil solo puede completar el alta');
 reset role;
 
 set local role service_role;
 select is(public.aprobar_sesion_login('00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-0000000059b1'), true, 'servidor aprueba la sesión exacta');
 select is(public.aprobar_sesion_login('00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-0000000059b1'), true, 'aprobación idempotente');
+reset role;
+set local role service_role;
+select is(public.aprobar_sesion_login('00000000-0000-0000-0000-0000000059a3','00000000-0000-0000-0000-0000000059b3'), false, 'sin usuario no se aprueba una sesión de alta');
 reset role;
 update public.usuarios set nombre_usuario = 'login59c' where id = '00000000-0000-0000-0000-0000000059a3';
 -- postgres de Supabase no puede asumir supabase_auth_admin. Verificar sus permisos
@@ -163,9 +167,18 @@ select ok(has_schema_privilege('supabase_auth_admin', 'public', 'usage')
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a1","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b1","role":"authenticated","aud":"authenticated"}}'),
   '{"claims":{"session_id":"00000000-0000-0000-0000-0000000059b1","role":"authenticated","aud":"authenticated"}}'::jsonb, 'renovación aprobada conserva todos los claims');
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a1","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b2","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'otra sesión de la misma cuenta sigue en cuarentena');
-select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'authenticated', 'la aprobación de alta perdura luego de elegir usuario');
+select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'elegir usuario no basta para renovar con acceso');
 select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b4","role":"authenticated"}}') #>> '{claims,role}', 'remata_pendiente', 'una renovación legacy nunca autoaprueba');
 reset role;
+set local role service_role;
+select is(public.aprobar_sesion_login('00000000-0000-0000-0000-0000000059a3','00000000-0000-0000-0000-0000000059b3'), false, 'sin contraseña no se aprueba el alta');
+reset role;
+update auth.users set encrypted_password = 'nueva' where id = '00000000-0000-0000-0000-0000000059a3';
+set local role service_role;
+select is(public.aprobar_sesion_login('00000000-0000-0000-0000-0000000059a3','00000000-0000-0000-0000-0000000059b3'), true, 'los dos datos habilitan la aprobación explícita del servidor');
+reset role;
+select is(public.login_access_token_hook('{"user_id":"00000000-0000-0000-0000-0000000059a3","authentication_method":"token_refresh","claims":{"session_id":"00000000-0000-0000-0000-0000000059b3","role":"authenticated"}}') #>> '{claims,role}', 'authenticated', 'alta completa y aprobada puede renovar');
+select is((select count(*) from pg_roles where rolname = 'remata_alta'), 0::bigint, 'el alta no tiene permisos PostgreSQL');
 delete from auth.sessions where id = '00000000-0000-0000-0000-0000000059b1';
 select is((select count(*) from private.sesiones_login_aprobadas where sesion_id = '00000000-0000-0000-0000-0000000059b1'), 0::bigint, 'borrar sesión en Auth elimina su aprobación');
 
