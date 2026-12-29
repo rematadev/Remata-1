@@ -5,10 +5,10 @@
 
 ## En curso
 
-Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en la rama `feat/login-sms-cierre`; se publica cuando Twilio esté conectado.
+Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en la rama `feat/login-sms-cierre`; los códigos por SMS ya llegan en el sitio publicado (comprobado el 2026-12-28 con un celular). Falta publicarlo.
 
 - [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
-- [ ] Fotos obligatorias al publicar una subasta
+- [ ] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`)
 
 ## Falta para salir
 
@@ -21,7 +21,7 @@ Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en 
 ### Depende de decisiones o cuentas
 
 - [ ] Elegir la empresa de pagos y conectarla. Hoy los pagos son simulados y están apagados (`docs/pagos-retencion.md`, "Por decidir")
-- [ ] Twilio: Verify para los códigos y Messaging para los avisos de entrega, con prueba en un número boliviano
+- [ ] Twilio: probar los códigos con más números (ya llegó a uno el 2026-12-28) y conectar Messaging para los avisos de entrega
 - [ ] Amazon IVS y sus claves en Vercel, con prueba de video real (`docs/lives.md`)
 - [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
 - [ ] Abogado o contador: retener plata de otros, guardar carnets, y revisar términos y privacidad
@@ -68,7 +68,7 @@ Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en 
 - [x] Registro, ingreso con usuario y contraseña, recuperación y bloqueo por intentos
 - [x] Subastas en tiempo real, pujas, extensión de tiempo y cierre automático
 - [x] Tiendas opcionales, subcategorías, "Mis publicaciones" y panel de vendedor
-- [x] Calificaciones después de la compra
+- [x] Calificaciones, solo de quien ganó la subasta
 - [x] Administración: moderación de cuentas y publicaciones, casos y tags
 - [x] Lives: feed, chat, compra con reserva de 15 minutos, estudio, lista de productos y moderadores. El video real espera la cuenta de Amazon
 - [x] Tags y buscador de lives
@@ -76,6 +76,9 @@ Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en 
 - [x] Pagos con QR y retención, simulados y apagados
 - [x] Plazo de 24 horas para pagar y volver a publicar
 - [x] Entrega entre comprador y vendedor: días y lugares, o coordinación por WhatsApp
+- [x] Portada sin promesas que todavía no se cumplen y horas siempre en hora de Bolivia
+- [x] Archivado a los 7 días de lo que quedó "Sin publicar", con aviso un día antes
+- [x] Borrador de términos y privacidad, oculto hasta la revisión de un abogado
 
 ## Descartado
 
