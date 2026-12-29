@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Pausas from './pausas';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
+import { Archivados } from '@/components/publicar/archivados';
 import { SinPublicar } from '@/components/publicar/sin-publicar';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
@@ -145,6 +146,8 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
         )}
 
         {await SinPublicar({ userId: currentUser.user.id })}
+
+        {await Archivados({ userId: currentUser.user.id })}
 
         {/* Tabs */}
         <div className="mt-6 flex flex-wrap gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">

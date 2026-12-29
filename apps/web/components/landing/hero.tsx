@@ -38,8 +38,8 @@ export function Hero() {
           </h1>
 
           <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-remata-stone sm:text-base">
-            Subastas en tiempo real y tu plata protegida hasta que recibas.
-            Nada de &quot;te deposito y confío&quot;.
+            Subastas en tiempo real y ventas en vivo.
+            El precio con el que ganás es el que vale.
           </p>
 
           {/* Barra de búsqueda — protagonista */}

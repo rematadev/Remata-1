@@ -14,6 +14,8 @@ export type Borrador = {
 	foto: string | null;
 	/** En un live en preparación o al aire: todavía no se puede subastar. */
 	enLive: boolean;
+	/** Desde el día 6 sin actividad: cuándo se archiva. */
+	seArchivaEn?: string;
 };
 
 export type ResultadoBorradores = { tipo: "ok"; borradores: Borrador[] } | { tipo: "error" };
@@ -23,8 +25,9 @@ export type ResultadoBorrador =
 	| { tipo: "error" };
 
 const COLUMNAS =
-	"id, titulo, descripcion, categoria_id, subcategoria_id, condicion, precio_base, moneda, estado, fotos";
+	"id, titulo, descripcion, categoria_id, subcategoria_id, condicion, precio_base, moneda, estado, fotos, actividad_en";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DIA_MS = 86_400_000;
 const NO_ENCONTRADO = "No encontramos ese producto entre los tuyos.";
 
 const MOCK_BORRADORES: Borrador[] = [
@@ -70,6 +73,7 @@ type Fila = {
 	moneda: string;
 	estado: string;
 	fotos: unknown;
+	actividad_en?: string;
 };
 
 function fallo(tabla: string, error: { code?: string }): null {
@@ -90,7 +94,14 @@ function aBorrador(fila: Fila, enLive: boolean): Borrador {
 		moneda: fila.moneda,
 		foto: typeof foto === "string" ? foto : null,
 		enLive,
+		...avisoArchivo(fila.actividad_en, enLive),
 	};
+}
+
+function avisoArchivo(actividadEn: string | undefined, enLive: boolean) {
+	if (enLive || !actividadEn) return {};
+	const desde = Date.parse(actividadEn);
+	return Date.now() - desde >= 6 * DIA_MS ? { seArchivaEn: new Date(desde + 7 * DIA_MS).toISOString() } : {};
 }
 
 /** Ids que ya tuvieron subasta y los que están en un live abierto; null si falla una lectura. */

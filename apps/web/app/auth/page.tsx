@@ -1,4 +1,5 @@
 import { textoAviso } from '@/lib/auth/avisos';
+import { AceptacionLegal } from '@/components/legales/aceptacion';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { LoginForm } from './login-form';
 
@@ -62,9 +63,9 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
 
         {/* Nota legal */}
         <p className="mt-4 text-center text-sm leading-relaxed text-remata-secondary">
-          Al continuar, aceptás nuestros Términos de Servicio y Política de Privacidad.
-          No compartimos tu número con terceros.
+          La otra persona de una compra puede ver tu número para coordinar la entrega.
         </p>
+        <AceptacionLegal />
       </div>
     </main>
   );

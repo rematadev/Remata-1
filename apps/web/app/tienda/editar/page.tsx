@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
+import { fechaBolivia } from '@/lib/fechas';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { resolveAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
-import { getVendedorStats } from '@/lib/subastas/queries';
+import { getTiendaPorSlug, getVendedorStats } from '@/lib/subastas/queries';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CrearTiendaForm } from './crear-tienda-form';
 import { EditStoreForm } from './edit-store-form';
@@ -56,12 +57,9 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
     params.creada === '1'
       ? `Tu tienda quedó creada.${params.vinculadas === '1' ? ' Tus subastas ya aparecen en ella.' : ''}`
       : null;
-  const stats = await getVendedorStats(currentUser.user.id);
+  const [stats, tienda] = await Promise.all([getVendedorStats(currentUser.user.id), getTiendaPorSlug(storeSlug)]);
 
-  const miembro = new Date().toLocaleDateString('es-BO', {
-    month: 'long',
-    year: 'numeric',
-  });
+  const miembro = tienda && fechaBolivia(tienda.creadaEn, { month: 'long', year: 'numeric' });
 
   return (
     <main className="container-shell py-6 sm:py-8">
@@ -102,9 +100,11 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
             <p className="text-sm font-medium text-remata-orange">
               @{storeSlug}
             </p>
-            <p className="mt-0.5 text-xs text-remata-stone">
-              Miembro desde {miembro}
-            </p>
+            {miembro && (
+              <p className="mt-0.5 text-xs text-remata-stone">
+                Miembro desde {miembro}
+              </p>
+            )}
           </div>
           {/* Mini stats */}
           <div className="hidden shrink-0 gap-4 sm:flex">

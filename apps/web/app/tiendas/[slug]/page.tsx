@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fechaBolivia } from '@/lib/fechas';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion } from '@/lib/subastas/queries';
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: TiendaPageProps): Promise<Met
   const tienda = await getTiendaPorSlug(slug);
   if (!tienda) return { title: 'Tienda no encontrada | Remata' };
   const titulo = `@${tienda.slug} — ${tienda.vendedor.nombreCompleto} | Remata`;
-  const descripcion = `Tienda de ${tienda.vendedor.nombreCompleto} en Remata. Subastas online con tu plata protegida hasta que recibas, en Santa Cruz.`;
+  const descripcion = `Tienda de ${tienda.vendedor.nombreCompleto} en Remata. Subastas online en Santa Cruz.`;
   return {
     title: titulo,
     description: descripcion,
@@ -65,7 +66,7 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
     resenas:     reputacion.totalCalificaciones,
   };
 
-  const miembro = new Date(tienda.creadaEn).toLocaleDateString('es-BO', {
+  const miembro = fechaBolivia(tienda.creadaEn, {
     month: 'long', year: 'numeric',
   });
 

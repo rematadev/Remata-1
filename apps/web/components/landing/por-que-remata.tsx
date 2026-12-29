@@ -1,4 +1,4 @@
-import { Shield, Truck, Star, Clock } from 'lucide-react';
+import { Tag, Truck, Star, Clock } from 'lucide-react';
 import type { ElementType } from 'react';
 
 type Diferenciador = {
@@ -10,11 +10,11 @@ type Diferenciador = {
 
 const DIFERENCIADORES: Diferenciador[] = [
   {
-    icono: Shield,
-    titulo: 'Pago protegido',
+    icono: Tag,
+    titulo: 'Precio que se respeta',
     descripcion:
-      'Tu plata queda retenida hasta que confirmés la entrega. Si algo falla, te la devolvemos.',
-    vs: 'Marketplace: pagás adelantado y rezás',
+      'El precio con el que ganás es el que vale. Nadie te lo cambia después.',
+    vs: 'Marketplace: el precio cambia a último momento',
   },
   {
     icono: Truck,
@@ -25,9 +25,9 @@ const DIFERENCIADORES: Diferenciador[] = [
   },
   {
     icono: Star,
-    titulo: 'Reputación verificada',
+    titulo: 'Reputación a la vista',
     descripcion:
-      'Cada vendedor tiene calificación real basada en transacciones completadas. Sabés con quién tratás.',
+      'Las calificaciones salen de compras hechas en Remata. Sabés con quién tratás.',
     vs: 'Marketplace: perfil falso con 2 fotos',
   },
   {

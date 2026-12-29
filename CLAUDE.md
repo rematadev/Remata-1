@@ -290,19 +290,17 @@ stores/
   - Contraseñas filtradas: se rechazan con Have I Been Pwned (solo se envían 5 caracteres del SHA-1; si el servicio no responde, se permite y se registra)
   - Bloqueo: 5 intentos fallidos en 15 min bloquean ese usuario 15 min (`reservar_intento_login`, atómico); los intentos se purgan cada hora con pg_cron
   - Contraseñas viejas que no cumplen la regla: al entrar se exige cambiarla en `/auth/actualizar-contrasena`
-- [ ] Feed de subastas activas en tiempo real
-- [ ] Publicar producto con fotos y condición obligatoria
-- [ ] Subastas con timer en tiempo real (Supabase Realtime)
-- [ ] Tiendas de vendedor con URL pública (@slug)
+- [x] Feed de subastas activas en tiempo real
+- [ ] Publicar producto con fotos y condición obligatoria (faltan las fotos en subastas: hoy solo las llevan los productos de lives)
+- [x] Subastas con timer en tiempo real (Supabase Realtime)
+- [x] Tiendas de vendedor con URL pública (@slug), opcionales
 - [x] Cierre automático de subastas + creación de orden (pg_cron + respaldo al abrir la página)
-- [x] Coordinación de entrega post-subasta (propuesta del comprador + confirmación dual)
-- [ ] Despacho real con Yango (adaptador `lib/entrega/delivery/` listo con mock; Yango es stub hasta confirmar API, ver BACKLOG #002)
-- [ ] Pago QR único por orden
-- [ ] Chat acotado por orden
+- [x] Entrega entre comprador y vendedor: días y lugares del vendedor, o coordinación por WhatsApp. Remata no pide ni cobra el envío
+- [ ] Pago QR único por orden (simulado y apagado; falta elegir la empresa, ver `docs/pagos-retencion.md`)
 - [ ] Oferta/contraoferta en precio fijo
 - [ ] Bump para destacar productos
 - [ ] Lives con venta directa (código listo; faltan pago real, cuenta de AWS y activación, ver `docs/lives.md`)
-- [ ] Sistema de reputación y calificaciones
+- [x] Sistema de reputación y calificaciones
 
 ## Features fuera del MVP — NO construir ahora
 

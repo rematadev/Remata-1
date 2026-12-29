@@ -34,6 +34,24 @@ describe("getBorradores", () => {
 		});
 	});
 
+	it.each([
+		["6 days minus a second", 6 * 86_400 - 1, undefined],
+		["6 days", 6 * 86_400, "2027-01-02T12:00:00.000Z"],
+	])("warns about archiving after %s without activity", async (_caso, segundos, seArchivaEn) => {
+		vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
+		const tablas = datos();
+		const actividad_en = new Date(Date.now() - segundos * 1000).toISOString();
+		tablas.productos = tablas.productos!.map((p) => ({ ...p, actividad_en }));
+		createClientMock.mockResolvedValue(clienteFalso(tablas));
+
+		const resultado = await getBorradores("user-1");
+		vi.useRealTimers();
+
+		const [libre, enLive] = resultado.tipo === "ok" ? resultado.borradores : [];
+		expect(libre!.seArchivaEn).toBe(seArchivaEn);
+		expect(enLive!.seArchivaEn).toBeUndefined();
+	});
+
 	it("returns an empty list when there are no drafts", async () => {
 		createClientMock.mockResolvedValue(clienteFalso({ ...datos(), productos: [] }));
 
