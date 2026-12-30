@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useEffect, useRef, useState } from 'react';
+import { NombreVendedor } from '@/components/identidad/nombre-vendedor';
 import { Hoja } from '@/components/lives/feed/hoja';
 import { LARGO_BUSQUEDA, TEXTO_MOTIVO, type ResultadoLive } from '@/lib/lives/buscar/types';
 import { conLimite } from '@/lib/lives/feed/con-limite';
@@ -104,7 +105,7 @@ export function BuscarLives({ inicial, buscar, onElegir, onCerrar, abridor, alte
             <li key={live.id}>
               <button type="button" className={propios.resultado} disabled={abriendo} onClick={() => void elegir(live.id)}>
                 <strong>{live.titulo}</strong>
-                <span className={styles.meta}>{live.vendedorNombre}</span>
+                <NombreVendedor nombre={live.vendedorNombre} verificado={live.vendedorVerificado} className={styles.meta} />
                 {live.tags.length > 0 && <span className={propios.tags}>{live.tags.map((t) => <span key={t}>#{t}</span>)}</span>}
                 {TEXTO_MOTIVO[live.motivo] && <span className={styles.estado}>{TEXTO_MOTIVO[live.motivo]}</span>}
               </button>

@@ -4,6 +4,7 @@ import type { CalificacionItem, Categoria, SubastaDetalle, SubastaFeedItem, Tien
 import { ESTADOS_EN_JUEGO, estaEnJuego, pausadasAlFinal } from './pausa';
 import { CATEGORIAS } from '@/lib/categorias/catalogo';
 import { leerPuntos } from '@/lib/envios/leer';
+import { leerVerificadas } from '@/lib/identidad/verificadas';
 import type { ClientePagos } from '@/lib/pagos/base';
 import { crearOrdenResumenMock, mapearOrdenDetalle, mapearOrdenResumen } from './ordenes';
 import {
@@ -65,10 +66,10 @@ async function hidratarSubastas(
   const vendedorMap = new Map(vendedores.map((v) => [v.id, v]));
 
   // Traer slugs de tiendas
-  const { data: tiendasRaw } = await supabase
-    .from('tiendas')
-    .select('*')
-    .in('usuario_id', vendedorIds);
+  const [{ data: tiendasRaw }, verificadas] = await Promise.all([
+    supabase.from('tiendas').select('*').in('usuario_id', vendedorIds),
+    leerVerificadas(supabase, vendedorIds),
+  ]);
 
   const tiendas = (tiendasRaw ?? []) as TiendaRow[];
   const slugPorVendedor = new Map(tiendas.map((t) => [t.usuario_id, t.slug]));
@@ -102,7 +103,8 @@ async function hidratarSubastas(
         vendedor: {
           id: vendedor.id,
           nombreCompleto: vendedor.nombre_completo,
-          tiendaSlug: slugPorVendedor.get(vendedor.id) ?? null
+          tiendaSlug: slugPorVendedor.get(vendedor.id) ?? null,
+          ...(verificadas.has(vendedor.id) ? { verificado: true } : {})
         }
       } satisfies SubastaFeedItem;
     })
@@ -257,9 +259,10 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
   if (!vendedorRaw) return null;
   const vendedor = vendedorRaw as PerfilPublico;
 
-  const [{ data: tiendaRaw }, puntos] = await Promise.all([
+  const [{ data: tiendaRaw }, puntos, verificadas] = await Promise.all([
     supabase.from('tiendas').select('*').eq('usuario_id', vendedor.id).maybeSingle(),
     leerPuntos(supabase, [vendedor.id]),
+    leerVerificadas(supabase, [vendedor.id]),
   ]);
 
   const tienda = tiendaRaw as TiendaRow | null;
@@ -291,7 +294,8 @@ export async function getSubastaById(id: string): Promise<SubastaDetalle | null>
     vendedor: {
       id: vendedor.id,
       nombreCompleto: vendedor.nombre_completo,
-      tiendaSlug: tienda?.slug ?? null
+      tiendaSlug: tienda?.slug ?? null,
+      ...(verificadas.has(vendedor.id) ? { verificado: true } : {})
     }
   };
 }
@@ -339,6 +343,12 @@ export async function getTiendaPorSlug(slug: string): Promise<TiendaPublica | nu
     },
     creadaEn: t.created_at,
   };
+}
+
+/** Para el encabezado de la tienda, que puede no tener subastas. */
+export async function estaVerificado(usuarioId: string): Promise<boolean> {
+  const supabase = await createServerSupabaseClient();
+  return supabase ? (await leerVerificadas(supabase, [usuarioId])).has(usuarioId) : false;
 }
 
 /**

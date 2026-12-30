@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { DatosCuentaFields } from "@/app/auth/datos-cuenta-fields";
 import { actualizarDatosCuenta } from "@/lib/auth/actions/actualizar-datos-cuenta";
 import { initialActualizarDatosCuentaActionState } from "@/lib/auth/actions/actualizar-datos-cuenta-state";
+import type { EstadoVerificacion } from "@/lib/verificacion/estado";
 
 type DatosCuentaSectionProps = {
 	datos: {
@@ -15,13 +16,20 @@ type DatosCuentaSectionProps = {
 		zona: string | null;
 		mostrarTelefono: boolean;
 	};
+	verificacion?: EstadoVerificacion;
+};
+
+const AVISOS_NOMBRE: Partial<Record<EstadoVerificacion, string>> = {
+	verificada: "Si cambiás tu nombre o apellido, perdés el “Verificado” y vas a tener que pedirlo de nuevo.",
+	en_revision: "Si cambiás tu nombre o apellido, se cancela tu pedido de verificación.",
 };
 
 const botonSecundario =
 	"inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] px-3 py-1.5 text-xs font-semibold text-remata-stone transition-all hover:border-remata-orange/30 hover:text-remata-orange";
 
 /** /perfil "Mis datos" (S2, S6): summary of the account data and its edit form. */
-export function DatosCuentaSection({ datos }: DatosCuentaSectionProps) {
+export function DatosCuentaSection({ datos, verificacion }: DatosCuentaSectionProps) {
+	const avisoNombre = verificacion && AVISOS_NOMBRE[verificacion];
 	const [editando, setEditando] = useState(false);
 	const [ultimoEstado, formAction, isPending] = useActionState(
 		actualizarDatosCuenta,
@@ -96,9 +104,16 @@ export function DatosCuentaSection({ datos }: DatosCuentaSectionProps) {
 						</div>
 					)}
 
+					{avisoNombre && (
+						<p id="aviso-nombre" role="note" className="text-sm font-semibold text-remata-ink">
+							{avisoNombre}
+						</p>
+					)}
+
 					<div className="flex gap-2">
 						<button
 							type="submit"
+							aria-describedby={avisoNombre ? "aviso-nombre" : undefined}
 							disabled={isPending}
 							className="button-primary px-4 py-2 text-xs disabled:opacity-60"
 						>

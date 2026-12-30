@@ -1,4 +1,5 @@
 import { leerPuntos } from '@/lib/envios/leer';
+import { leerVerificadas } from '@/lib/identidad/verificadas';
 import { buscarLives, leerTags } from '@/lib/lives/buscar/consultar';
 import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -136,7 +137,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
     const visibles = items.filter((i) => !i.quitado_en);
     const ids = unicos(visibles.map((i) => i.producto_id));
     const vendedorIds = unicos(lives.map((l) => l.vendedor_id));
-    const [porProducto, porVendedor, puntos, subastas, tags] = await Promise.all([
+    const [porProducto, porVendedor, puntos, subastas, tags, verificadas] = await Promise.all([
       productos(ids),
       perfiles(vendedorIds),
       leerPuntos(cliente, vendedorIds),
@@ -144,6 +145,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         ? leer<FilaSubasta>(cliente.from('subastas').select('producto_id, precio_actual, total_pujas, estado, finaliza_en').in('producto_id', ids))
         : Promise.resolve([]),
       leerTags(cliente, lives.map((l) => l.id)),
+      leerVerificadas(cliente, vendedorIds),
     ]);
     const cierres = new Map(subastas.filter((s) => s.estado === 'activa').map((s) => [s.producto_id, s.finaliza_en]));
     const puja = new Map<string, number>();
@@ -179,6 +181,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
         vendedorId: live.vendedor_id,
         vendedorNombre: vendedor?.nombre_completo ?? 'Vendedor',
         ...(vendedor?.foto_perfil ? { vendedorFoto: vendedor.foto_perfil } : {}),
+        ...(verificadas.has(live.vendedor_id) ? { vendedorVerificado: true } : {}),
         zona: vendedor?.zona ?? null,
         titulo: live.titulo,
         ...(tags ? { tags: tags.get(live.id) ?? [] } : {}),

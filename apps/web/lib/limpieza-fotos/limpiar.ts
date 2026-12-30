@@ -2,10 +2,11 @@ import 'server-only';
 
 import { createAdminSupabaseClient, type SupabaseAdminClient } from '@/lib/supabase/admin';
 
-export type Parte = 'qr' | 'evidencia';
+export type Parte = 'qr' | 'verificaciones' | 'evidencia';
 
 export type ResultadoLimpieza = {
   qr: { borradas: number; confirmadas: number };
+  verificaciones: { borradas: number; confirmadas: number };
   evidencia: { borradas: number };
   fallas: Parte[];
 };
@@ -13,13 +14,20 @@ export type ResultadoLimpieza = {
 type Respuesta = { data: unknown; error: unknown };
 // Estas funciones no están en los tipos generados.
 type Rpc = (
-  fn: 'fotos_qr_para_borrar' | 'evidencia_huerfana' | 'confirmar_fotos_qr_borradas',
+  fn: (typeof BUCKETS)[keyof typeof BUCKETS][number],
   args: { p_limite: number } | { p_paths: string[] },
 ) => PromiseLike<Respuesta>;
 
+// Por bucket: la función que lista y, si la base lo registra, la que confirma.
+const BUCKETS = {
+  'revision-qr': ['fotos_qr_para_borrar', 'confirmar_fotos_qr_borradas'],
+  verificaciones: ['verificaciones_para_borrar', 'confirmar_verificaciones_borradas'],
+  'evidencia-ordenes': ['evidencia_huerfana'],
+} as const;
+
 const LOTE = 100;
-// Por bucket: pasado este tiempo no se empieza otra tanda, así siempre se llega a los dos.
-const PLAZO_MS = 20_000;
+// Por bucket: pasado este tiempo no se empieza otra tanda, así siempre se llega a todos.
+const PLAZO_MS = 15_000;
 
 // Los errores de la base y de Storage pueden traer rutas: solo se registra el paso.
 function fallo(paso: string): false {
@@ -29,15 +37,15 @@ function fallo(paso: string): false {
 
 async function limpiarBucket(
   admin: SupabaseAdminClient,
-  bucket: 'revision-qr' | 'evidencia-ordenes',
+  bucket: keyof typeof BUCKETS,
   total: { borradas: number; confirmadas?: number },
 ): Promise<boolean> {
   const rpc = admin.rpc.bind(admin) as unknown as Rpc;
-  const esQr = bucket === 'revision-qr';
+  const [listar, confirmar]: readonly [Parameters<Rpc>[0], Parameters<Rpc>[0]?] = BUCKETS[bucket];
   const fin = Date.now() + PLAZO_MS;
 
   do {
-    const lista = await rpc(esQr ? 'fotos_qr_para_borrar' : 'evidencia_huerfana', { p_limite: LOTE });
+    const lista = await rpc(listar, { p_limite: LOTE });
     if (lista.error || !Array.isArray(lista.data)) return fallo(`listar ${bucket}`);
     const rutas = lista.data.filter((ruta): ruta is string => typeof ruta === 'string');
     if (rutas.length === 0) return true;
@@ -48,9 +56,9 @@ async function limpiarBucket(
     total.borradas += borrado.data.length;
     let avance = borrado.data.length;
 
-    if (esQr) {
+    if (confirmar) {
       // Se confirma todo lo listado, no solo lo recién borrado: completa una corrida cortada.
-      const confirmacion = await rpc('confirmar_fotos_qr_borradas', { p_paths: rutas });
+      const confirmacion = await rpc(confirmar, { p_paths: rutas });
       const data = confirmacion.data as { ok?: boolean; borradas?: number } | null;
       if (confirmacion.error || !data?.ok) return fallo(`confirmar ${bucket}`);
       total.confirmadas = (total.confirmadas ?? 0) + (data.borradas ?? 0);
@@ -64,10 +72,16 @@ async function limpiarBucket(
 
 /** Borra las fotos privadas que ya no hacen falta, los carnets primero. Repetible. */
 export async function limpiarFotosPrivadas(): Promise<ResultadoLimpieza> {
-  const resultado: ResultadoLimpieza = { qr: { borradas: 0, confirmadas: 0 }, evidencia: { borradas: 0 }, fallas: [] };
+  const resultado: ResultadoLimpieza = {
+    qr: { borradas: 0, confirmadas: 0 },
+    verificaciones: { borradas: 0, confirmadas: 0 },
+    evidencia: { borradas: 0 },
+    fallas: [],
+  };
   const admin = createAdminSupabaseClient();
   const partes = [
     ['qr', 'revision-qr'],
+    ['verificaciones', 'verificaciones'],
     ['evidencia', 'evidencia-ordenes'],
   ] as const;
 

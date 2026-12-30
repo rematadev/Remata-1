@@ -16,6 +16,7 @@ const rutas = (prefijo: string, cuantas: number) =>
 
 let objetos: Record<string, Set<string>>;
 let sinConfirmar: Set<string>;
+let verifSinConfirmar: Set<string>;
 let fallos: Set<string>;
 let pasos: string[];
 let registros: unknown[][];
@@ -28,6 +29,13 @@ const cliente = {
     if (fallos.has(fn)) return { data: null, error: FALLA };
     if (fn === 'fotos_qr_para_borrar') {
       return { data: [...new Set([...objetos['revision-qr'], ...sinConfirmar])].slice(0, args.p_limite), error: null };
+    }
+    if (fn === 'verificaciones_para_borrar') {
+      return { data: [...new Set([...objetos.verificaciones, ...verifSinConfirmar])].slice(0, args.p_limite), error: null };
+    }
+    if (fn === 'confirmar_verificaciones_borradas') {
+      const hechas = (args.p_paths ?? []).filter((p) => !objetos.verificaciones.has(p) && verifSinConfirmar.delete(p));
+      return { data: { ok: true, borradas: hechas.length }, error: null };
     }
     if (fn === 'evidencia_huerfana') {
       return { data: [...objetos['evidencia-ordenes']].slice(0, args.p_limite), error: null };
@@ -46,15 +54,21 @@ const cliente = {
   },
 };
 
-const cargar = (carnets: number, evidencias: number) => {
-  objetos = { 'revision-qr': new Set(rutas('carnet', carnets)), 'evidencia-ordenes': new Set(rutas('entrega', evidencias)) };
+const cargar = (carnets: number, evidencias: number, verificaciones = 0) => {
+  objetos = {
+    'revision-qr': new Set(rutas('carnet', carnets)),
+    verificaciones: new Set(rutas('identidad', verificaciones)),
+    'evidencia-ordenes': new Set(rutas('entrega', evidencias)),
+  };
   sinConfirmar = new Set(objetos['revision-qr']);
+  verifSinConfirmar = new Set(objetos.verificaciones);
 };
 const pedir = (authorization: string | undefined = `Bearer ${SECRETO}`) =>
   route.POST(new Request(URL_LIMPIEZA, { method: 'POST', headers: authorization ? { authorization } : {} }));
 const sinAutorizacion = () => route.POST(new Request(URL_LIMPIEZA, { method: 'POST' }));
-const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = []) => ({
-  qr: { borradas, confirmadas }, evidencia: { borradas: evidencia }, fallas,
+const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = [], verif = 0, verifConfirmadas = verif) => ({
+  qr: { borradas, confirmadas }, verificaciones: { borradas: verif, confirmadas: verifConfirmadas },
+  evidencia: { borradas: evidencia }, fallas,
 });
 
 beforeEach(() => {
@@ -109,14 +123,14 @@ describe('POST /api/pagos/limpieza', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers.get('cache-control')).toBe('no-store');
     expect(await respuesta.json()).toEqual(resumen());
-    expect(pasos).toEqual(['fotos_qr_para_borrar', 'evidencia_huerfana']);
+    expect(pasos).toEqual(['fotos_qr_para_borrar', 'verificaciones_para_borrar', 'evidencia_huerfana']);
   });
 
   it('borra y confirma los carnets antes que las evidencias', async () => {
     expect(await (await pedir()).json()).toEqual(resumen(2, 2, 3));
     expect(pasos).toEqual([
       'fotos_qr_para_borrar', 'remove revision-qr', 'confirmar_fotos_qr_borradas',
-      'evidencia_huerfana', 'remove evidencia-ordenes',
+      'verificaciones_para_borrar', 'evidencia_huerfana', 'remove evidencia-ordenes',
     ]);
     expect(sinConfirmar.size).toBe(0);
   });
@@ -185,7 +199,37 @@ describe('POST /api/pagos/limpieza', () => {
     mocks.admin.mockReturnValue(null);
     const respuesta = await pedir();
     expect(respuesta.status).toBe(503);
-    expect(await respuesta.json()).toEqual(resumen(0, 0, 0, ['qr', 'evidencia']));
+    expect(await respuesta.json()).toEqual(resumen(0, 0, 0, ['qr', 'verificaciones', 'evidencia']));
+  });
+
+  it('borra y confirma las fotos de verificación', async () => {
+    cargar(0, 0, 3);
+    expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, [], 3));
+    expect(pasos).toEqual([
+      'fotos_qr_para_borrar', 'verificaciones_para_borrar', 'remove verificaciones',
+      'confirmar_verificaciones_borradas', 'evidencia_huerfana',
+    ]);
+    expect(verifSinConfirmar.size).toBe(0);
+  });
+
+  it.each([
+    ['verificaciones_para_borrar', resumen(2, 2, 3, ['verificaciones'])],
+    ['remove verificaciones', resumen(2, 2, 3, ['verificaciones'])],
+    ['confirmar_verificaciones_borradas', resumen(2, 2, 3, ['verificaciones'], 3, 0)],
+  ])('si falla %s responde 503 y hace los otros buckets', async (paso, esperado) => {
+    cargar(2, 3, 3);
+    fallos.add(paso);
+    const respuesta = await pedir();
+    expect(respuesta.status).toBe(503);
+    expect(await respuesta.json()).toEqual(esperado);
+  });
+
+  it('completa la confirmación de verificaciones cortada', async () => {
+    cargar(0, 0, 2);
+    fallos.add('confirmar_verificaciones_borradas');
+    await pedir();
+    fallos.clear();
+    expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, [], 0, 2));
   });
 
   it('ni la respuesta ni los registros llevan rutas o ids', async () => {

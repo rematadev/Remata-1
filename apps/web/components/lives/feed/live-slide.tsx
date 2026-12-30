@@ -16,6 +16,7 @@ import { estadoItem, subastaCerrada } from './estado-item';
 import { PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
 import { Video } from './video';
+import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { FotoPerfil } from '@/components/ui/foto-perfil';
 import { VistaAbierta } from '@/components/vistas/vista-abierta';
 import { iniciales } from '../mensaje-chat';
@@ -107,7 +108,12 @@ export function LiveSlide(props: SlideProps) {
         <span className={styles.avatar} aria-hidden="true"><FotoPerfil ruta={live.vendedorFoto}>{iniciales(live.vendedorNombre)}</FotoPerfil></span>
         <div className={styles.quien}>
           <h2>{live.vendedorNombre}</h2>
-          {live.zona && <p>{live.zona}</p>}
+          {(live.vendedorVerificado || live.zona) && (
+            <div className={styles.datos}>
+              {live.vendedorVerificado && <VerificadoBadge variante="tocable" />}
+              {live.zona && <p>{live.zona}</p>}
+            </div>
+          )}
         </div>
         <span className={terminado ? styles.pill : styles.vivo}>{terminado ? 'Terminado' : 'En vivo'}</span>
         {!terminado && live.espectadores !== undefined && (

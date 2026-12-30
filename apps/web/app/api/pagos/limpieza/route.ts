@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { limpiarFotosPrivadas } from '@/lib/limpieza-fotos/limpiar';
 
-// La llama la base (pg_net) para borrar los carnets ya revisados y las fotos de órdenes sin usar.
+// La llama la base (pg_net) para borrar los carnets y selfies ya revisados y las fotos de órdenes sin usar.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;

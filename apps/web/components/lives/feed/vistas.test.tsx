@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearFuenteMock } from '@/lib/lives/feed/fuente-mock';
 import { LivesFeed } from './lives-feed';
@@ -25,7 +25,7 @@ describe('vistas en el feed de lives', () => {
       />,
     );
     const primero = await screen.findByRole('region', { name: `Live de ${lives[0]!.vendedorNombre}` });
-    expect(mirar.mock.calls).toEqual([['live', lives[0]!.id]]);
+    await waitFor(() => expect(mirar.mock.calls).toEqual([['live', lives[0]!.id]]));
     fireEvent.click(within(primero).getByRole('button', { name: 'Live siguiente' }));
     expect(parar).toHaveBeenCalledTimes(1);
     expect(mirar.mock.calls.at(-1)).toEqual(['live', lives[1]!.id]);

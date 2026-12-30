@@ -6,6 +6,7 @@ import type { SubastaFeedItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
 import { EstadoBadge } from './estado-badge';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
+import { NombreVendedor } from '@/components/identidad/nombre-vendedor';
 import { VistaTarjeta } from '@/components/vistas/vista-tarjeta';
 
 type SubastaCardProps = {
@@ -93,9 +94,11 @@ export function SubastaCard({ subasta }: SubastaCardProps) {
                 variante="compacta"
               />
             )}
-            <p className="max-w-full truncate text-xs text-remata-stone">
-              {vendedor.tiendaSlug ? `@${vendedor.tiendaSlug}` : vendedor.nombreCompleto}
-            </p>
+            <NombreVendedor
+              nombre={vendedor.tiendaSlug ? `@${vendedor.tiendaSlug}` : vendedor.nombreCompleto}
+              verificado={vendedor.verificado}
+              className="text-xs text-remata-stone"
+            />
           </div>
         </div>
       </div>

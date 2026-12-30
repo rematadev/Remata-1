@@ -82,3 +82,29 @@ describe("DatosCuentaSection", () => {
 		expect(screen.getByText("Elegí una ciudad de la lista.")).toBeTruthy();
 	});
 });
+
+describe("DatosCuentaSection — aviso de Verificado (S9)", () => {
+	const editar = () => fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+
+	it.each([
+		["verificada", "perdés el “Verificado”"],
+		["en_revision", "se cancela tu pedido de verificación"],
+	] as const)("avisa antes de guardar si está %s", (verificacion, texto) => {
+		render(<DatosCuentaSection datos={DATOS} verificacion={verificacion} />);
+		expect(screen.queryByRole("note")).toBeNull();
+		editar();
+		const aviso = screen.getByRole("note").textContent!;
+		expect(aviso).toContain(texto);
+		expect(aviso).toContain("nombre o apellido");
+		expect(screen.getByRole("button", { name: "Guardar" }).getAttribute("aria-describedby")).toBe(
+			screen.getByRole("note").id,
+		);
+		expect(actualizarMock).not.toHaveBeenCalled();
+	});
+
+	it.each(["sin_pedir", "rechazada", "quitada", "cancelada", undefined] as const)("no avisa con %s", (verificacion) => {
+		render(<DatosCuentaSection datos={DATOS} verificacion={verificacion} />);
+		editar();
+		expect(screen.queryByRole("note")).toBeNull();
+	});
+});
