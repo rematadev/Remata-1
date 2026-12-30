@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { puntoTexto, SIN_PUNTOS } from '@/lib/envios/config';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -20,6 +20,84 @@ type SubastaDetailViewProps = {
   pujasIniciales: PujaItem[];
   userId: string | null;
 };
+
+function Galeria({ fotos, titulo }: { fotos: string[]; titulo: string }) {
+  const pista = useRef<HTMLUListElement>(null);
+  const [actual, setActual] = useState(0);
+  const vista = useRef(0);
+  const total = fotos.length;
+
+  useEffect(() => { vista.current = actual; }, [actual]);
+
+  // Al girar el celular cambia el ancho y el navegador quedaría en otra foto.
+  useEffect(() => {
+    const lista = pista.current;
+    if (!lista || typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(() => {
+      lista.scrollTo?.({ left: vista.current * lista.clientWidth, behavior: 'instant' });
+    });
+    observador.observe(lista);
+    return () => observador.disconnect();
+  }, []);
+
+  function ir(i: number) {
+    const destino = Math.max(0, Math.min(total - 1, i));
+    setActual(destino);
+    pista.current?.scrollTo?.({ left: destino * pista.current.clientWidth });
+  }
+
+  function conTeclado(evento: KeyboardEvent) {
+    const paso = { ArrowLeft: -1, ArrowRight: 1 }[evento.key];
+    if (!paso) return;
+    evento.preventDefault();
+    ir(actual + paso);
+  }
+
+  if (total < 2) {
+    return (
+      <div className={styles.photo}>
+        {fotos[0] ? (
+          <Image src={fotos[0]} alt={titulo} fill sizes="(max-width: 760px) 100vw, 55vw" className="object-cover" priority />
+        ) : (
+          <div className={styles.photoFallback}>Sin foto</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className={styles.carousel}>
+        <ul
+          ref={pista}
+          className={styles.track}
+          tabIndex={0}
+          aria-label="Fotos, usá las flechas para cambiar"
+          onKeyDown={conTeclado}
+          onScroll={(e) => {
+            const { scrollLeft, clientWidth } = e.currentTarget;
+            if (clientWidth) setActual(Math.round(scrollLeft / clientWidth));
+          }}
+        >
+          {fotos.map((foto, i) => (
+            <li key={foto} className={styles.photo}>
+              <Image src={foto} alt={`${titulo}, foto ${i + 1} de ${total}`} fill sizes="(max-width: 760px) 100vw, 55vw" className="object-cover" priority={i === 0} />
+            </li>
+          ))}
+        </ul>
+        <p className={styles.counter} aria-live="polite">{actual + 1} de {total}</p>
+      </div>
+      <div className={styles.thumbs}>
+        {fotos.map((foto, i) => (
+          <button key={foto} type="button" className={styles.thumb} aria-label={`Ver foto ${i + 1} de ${total}`}
+            aria-current={i === actual ? 'true' : undefined} onClick={() => ir(i)}>
+            <Image src={foto} alt="" fill sizes="64px" className="object-cover" />
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: SubastaDetailViewProps) {
   const [precioActual, setPrecioActual] = useState(initial.precioActual);
@@ -155,20 +233,7 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
       </section>
 
       <section className={styles.gallery} aria-label="Fotos del producto">
-        <div className={styles.photo}>
-          {producto.fotos[0] ? (
-            <Image
-              src={producto.fotos[0]}
-              alt={producto.titulo}
-              fill
-              sizes="(max-width: 760px) 100vw, 55vw"
-              className="object-cover"
-              priority
-            />
-          ) : (
-            <div className={styles.photoFallback}>Sin foto</div>
-          )}
-        </div>
+        <Galeria fotos={producto.fotos} titulo={producto.titulo} />
       </section>
 
       <section className={styles.description} aria-label="Detalles del producto">

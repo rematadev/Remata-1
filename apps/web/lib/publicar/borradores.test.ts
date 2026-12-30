@@ -27,9 +27,9 @@ describe("getBorradores", () => {
 				{
 					id: ID.libre, titulo: "Florero rápido", descripcion: "", categoriaId: "otros",
 					subcategoriaId: "otros-otros", condicion: "buen_estado", precioBase: 80, moneda: "BOB",
-					foto: "https://picsum.photos/florero.jpg", enLive: false,
+					fotos: ["https://picsum.photos/florero.jpg"], enLive: false,
 				},
-				expect.objectContaining({ id: ID.enLive, enLive: true, foto: null }),
+				expect.objectContaining({ id: ID.enLive, enLive: true, fotos: [] }),
 			],
 		});
 	});

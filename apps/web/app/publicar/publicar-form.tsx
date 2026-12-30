@@ -1,7 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
-import Image from "next/image";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
 	Package,
@@ -15,7 +14,13 @@ import {
 } from "lucide-react";
 import { CATEGORIAS, getSubcategorias } from "@/lib/categorias/catalogo";
 import { publicarBorrador, publicarProducto } from "@/lib/publicar/actions";
-import { initialPublicarActionState } from "@/lib/publicar/action-state";
+import { initialPublicarActionState, type PublicarActionState } from "@/lib/publicar/action-state";
+import { MAX_FOTOS } from "@/lib/validations/publicar/producto";
+import { SelectorFotos } from "@/components/evidencia/selector-fotos";
+import { useFotos } from "@/components/evidencia/use-fotos";
+import { rutaDeFoto, uuid } from "@/lib/lives/carga-rapida/foto";
+import { prepararArchivo } from "@/lib/lives/carga-rapida/imagen";
+import { crearServicios } from "@/lib/lives/carga-rapida/servicios";
 import { CONDICION_LABELS } from "@/lib/subastas/types";
 import type { Borrador } from "@/lib/publicar/borradores";
 import type { CondicionProducto } from "@/lib/supabase/types";
@@ -42,14 +47,37 @@ const DURACIONES = [
 
 type BorradorFormulario = Pick<
 	Borrador,
-	"id" | "titulo" | "descripcion" | "categoriaId" | "subcategoriaId" | "condicion" | "precioBase" | "foto"
+	"id" | "titulo" | "descripcion" | "categoriaId" | "subcategoriaId" | "condicion" | "precioBase" | "fotos"
 >;
 
-export function PublicarForm({ borrador }: { borrador?: BorradorFormulario }) {
+const ID_FOTOS = "pub-fotos";
+
+const preparar = async (archivo: File) => {
+	const r = await prepararArchivo(archivo);
+	return r.ok ? r.foto : null;
+};
+
+export function PublicarForm({ usuarioId, borrador }: { usuarioId: string; borrador?: BorradorFormulario }) {
 	const router = useRouter();
+	const fotos = useFotos(MAX_FOTOS, { iniciales: borrador?.fotos, preparar });
+	// Uno solo por formulario: con él la base reconoce un pedido repetido.
+	const productoId = useRef(borrador?.id);
+	const rutasFallidas = useRef(new WeakMap<Blob, string>());
+	const enCurso = useRef(false);
+	const [subiendo, setSubiendo] = useState("");
+	const [errorSubida, setErrorSubida] = useState("");
+	const [faltaFoto, setFaltaFoto] = useState(false);
 
 	const [state, formAction, isPending] = useActionState(
-		borrador ? publicarBorrador : publicarProducto,
+		async (previo: PublicarActionState, datos: FormData): Promise<PublicarActionState> => {
+			try {
+				const r = await (borrador ? publicarBorrador : publicarProducto)(previo, datos);
+				if (r.codigo === "FOTO_INVALIDA") fotos.olvidarSubidas();
+				return r;
+			} catch {
+				return { ...initialPublicarActionState, status: "error", message: "No pudimos publicar el producto. Intentá de nuevo." };
+			}
+		},
 		initialPublicarActionState,
 	);
 
@@ -68,29 +96,70 @@ export function PublicarForm({ borrador }: { borrador?: BorradorFormulario }) {
 	const subcategorias = getSubcategorias(categoriaId);
 	const sinCategoria = subcategorias.length === 0;
 
-	// React vacía el formulario tras la acción; con un producto ya cargado se conserva lo escrito.
-	const enviarSinVaciar = (event: FormEvent<HTMLFormElement>) => {
+	async function subirFotos() {
+		const servicios = crearServicios();
+		if (!servicios) return { ok: false as const, error: "No hay conexión con Supabase en este entorno." };
+		return fotos.subir({
+			async subir(usuario, _orden, jpg) {
+				// Si la subida falló sin respuesta, se reintenta en la misma ruta.
+				const ruta = rutasFallidas.current.get(jpg) ?? rutaDeFoto(usuario, jpg);
+				if (!ruta) return { ok: false, codigo: null, error: "No pudimos usar esa foto. Probá con otra." };
+				const r = await servicios.subir(ruta, jpg);
+				if (!r.ok) {
+					rutasFallidas.current.set(jpg, ruta);
+					return { ...r, codigo: null };
+				}
+				rutasFallidas.current.delete(jpg);
+				return { ok: true, ruta };
+			},
+		}, usuarioId, "", setSubiendo);
+	}
+
+	// Se envía a mano: React vaciaría el formulario tras la acción.
+	const enviar = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (enCurso.current || fotos.preparando) return;
+		if (fotos.fotos.length === 0) {
+			setFaltaFoto(true);
+			document.getElementById(ID_FOTOS)?.focus();
+			return;
+		}
 		const datos = new FormData(event.currentTarget);
+		datos.set("productoId", (productoId.current ??= uuid()));
+		enCurso.current = true;
+		setErrorSubida("");
+		const r = await subirFotos().catch(() => ({ ok: false as const, error: "No pudimos subir la foto. Intentá de nuevo." }));
+		enCurso.current = false;
+		setSubiendo("");
+		if (!r.ok) {
+			setErrorSubida(r.error);
+			return;
+		}
+		r.rutas.forEach((ruta) => datos.append("fotos", ruta));
 		startTransition(() => formAction(datos));
 	};
+
+	const ocupado = !!subiendo || isPending || state.status === "success";
+	const errorFotos = faltaFoto && fotos.fotos.length === 0 ? "Agregá al menos una foto." : errors.fotos?.[0];
+	const errorGeneral =
+		errorSubida ||
+		(!subiendo && state.status === "error" && Object.keys(errors).length === 0 ? state.message : "");
 
 	return (
 		<form
 			action={formAction}
-			onSubmit={borrador ? enviarSinVaciar : undefined}
+			onSubmit={enviar}
 			className="flex flex-col gap-5"
 		>
-			{borrador && (
-				<>
-					<input type="hidden" name="productoId" value={borrador.id} />
-					{borrador.foto && (
-						<div className="relative mx-auto aspect-square w-40 overflow-hidden rounded-2xl bg-remata-sand">
-							<Image src={borrador.foto} alt={borrador.titulo} fill sizes="160px" className="object-cover" />
-						</div>
-					)}
-				</>
-			)}
+			{borrador && <input type="hidden" name="productoId" value={borrador.id} />}
+			<fieldset className="min-w-0">
+				<legend className="mb-1.5 block text-sm font-semibold text-remata-ink">Fotos</legend>
+				<p className="mb-2 text-sm text-remata-secondary">Hasta {MAX_FOTOS}. La primera es la portada.</p>
+				<SelectorFotos fotos={fotos} id={ID_FOTOS} etiqueta="Foto del producto" bloqueado={ocupado} portada />
+				{errorFotos && (
+					<p role="alert" className="mt-1 text-sm font-semibold text-red-700">{errorFotos}</p>
+				)}
+			</fieldset>
 
 			{/* Título */}
 			<div>
@@ -376,9 +445,7 @@ export function PublicarForm({ borrador }: { borrador?: BorradorFormulario }) {
 			</div>
 
 			{/* Feedback general */}
-			{state?.status === "error" &&
-				Object.keys(errors).length === 0 &&
-				state.message && <div className="feedback-error">{state.message}</div>}
+			{errorGeneral && <div role="alert" className="feedback-error">{errorGeneral}</div>}
 
 			{state?.status === "success" && state.message && (
 				<div className="feedback-success">{state.message}</div>
@@ -387,10 +454,10 @@ export function PublicarForm({ borrador }: { borrador?: BorradorFormulario }) {
 			{/* Submit */}
 			<button
 				type="submit"
-				disabled={isPending}
+				disabled={ocupado || fotos.preparando}
 				className="button-primary mt-2 w-full disabled:opacity-60"
 			>
-				{isPending ? "Publicando..." : "Publicar subasta"}
+				{subiendo || (isPending ? "Publicando..." : "Publicar subasta")}
 			</button>
 		</form>
 	);

@@ -30,8 +30,8 @@ export async function SinPublicar({ userId }: { userId: string }) {
 								className="flex min-w-0 gap-3 rounded-2xl border border-remata-line bg-white p-3"
 							>
 								<div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-remata-sand">
-									{borrador.foto ? (
-										<Image src={borrador.foto} alt={borrador.titulo} fill sizes="80px" className="object-cover" />
+									{borrador.fotos[0] ? (
+										<Image src={borrador.fotos[0]} alt={borrador.titulo} fill sizes="80px" className="object-cover" />
 									) : (
 										<span aria-hidden="true" className="flex h-full items-center justify-center text-2xl">📦</span>
 									)}

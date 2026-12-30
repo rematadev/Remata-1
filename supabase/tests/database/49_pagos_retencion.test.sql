@@ -568,6 +568,11 @@ select results_eq($$select estado::text, titulo, descripcion, precio_base, fotos
   $$select 'borrador', titulo, descripcion, precio_base, fotos, vendedor_id from public.productos where id = pg_temp.uid(5170)$$, 'sin publicar, con los mismos datos');
 select is(pg_temp.est(70), 'devuelto:cancelada:a_devolver', 'la venta anterior no cambia');
 select is((select estado::text from public.subastas where id = pg_temp.uid(5270)), 'finalizada', 'ni su subasta');
+-- Para subastarla hace falta una foto propia.
+insert into storage.objects(bucket_id, name)
+values ('fotos-productos', pg_temp.uid(4901) || '/bbbbbbbb-0000-0000-0000-000000000001.jpg');
+update public.productos set fotos = jsonb_build_array('https://proyecto.supabase.co/storage/v1/object/public/fotos-productos/'
+  || pg_temp.uid(4901) || '/bbbbbbbb-0000-0000-0000-000000000001.jpg') where id = pg_temp.copia(70);
 set local role authenticated;
 select is(public.publicar_borrador(pg_temp.copia(70), 'Producto 70', 'Descripción nueva.', 'otros', 'otros-otros', 'buen_estado', 60, 10, '1d')->>'ok',
   'true', 'y se puede subastar otra vez');

@@ -11,7 +11,8 @@ export type Borrador = {
 	condicion: CondicionProducto;
 	precioBase: number;
 	moneda: string;
-	foto: string | null;
+	/** En orden: la primera es la portada. */
+	fotos: string[];
 	/** En un live en preparación o al aire: todavía no se puede subastar. */
 	enLive: boolean;
 	/** Desde el día 6 sin actividad: cuándo se archiva. */
@@ -40,7 +41,7 @@ const MOCK_BORRADORES: Borrador[] = [
 		condicion: "buen_estado",
 		precioBase: 120,
 		moneda: "BOB",
-		foto: "https://picsum.photos/seed/licuadora/400/400",
+		fotos: ["https://picsum.photos/seed/licuadora/400/400"],
 		enLive: false,
 	},
 	{
@@ -52,7 +53,7 @@ const MOCK_BORRADORES: Borrador[] = [
 		condicion: "como_nuevo",
 		precioBase: 90,
 		moneda: "BOB",
-		foto: null,
+		fotos: [],
 		enLive: true,
 	},
 ];
@@ -82,7 +83,6 @@ function fallo(tabla: string, error: { code?: string }): null {
 }
 
 function aBorrador(fila: Fila, enLive: boolean): Borrador {
-	const foto: unknown = Array.isArray(fila.fotos) ? fila.fotos[0] : null;
 	return {
 		id: fila.id,
 		titulo: fila.titulo,
@@ -92,7 +92,7 @@ function aBorrador(fila: Fila, enLive: boolean): Borrador {
 		condicion: fila.condicion,
 		precioBase: Number(fila.precio_base),
 		moneda: fila.moneda,
-		foto: typeof foto === "string" ? foto : null,
+		fotos: Array.isArray(fila.fotos) ? fila.fotos.filter((f): f is string => typeof f === "string") : [],
 		enLive,
 		...avisoArchivo(fila.actividad_en, enLive),
 	};

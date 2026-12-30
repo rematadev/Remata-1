@@ -9,6 +9,9 @@ insert into public.usuarios(id, telefono, nombre_completo) values
   ('00000000-0000-0000-0000-000000002401','71002401','Vendedor Test'),
   ('00000000-0000-0000-0000-000000002402','71002402','Comprador Test');
 
+update auth.users set phone_confirmed_at = now() where id = '00000000-0000-0000-0000-000000002401';
+insert into storage.objects(bucket_id, name) values ('fotos-productos', '00000000-0000-0000-0000-000000002401/bbbbbbbb-0000-0000-0000-000000000001.jpg');
+
 -- 2410: subasta existente. 2421-2426: productos sin subasta para altas falsificadas.
 insert into public.productos(id,vendedor_id,categoria_id,subcategoria_id,titulo,condicion,estado,precio_base)
 select ('00000000-0000-0000-0000-00000000' || n)::uuid, '00000000-0000-0000-0000-000000002401',
@@ -23,7 +26,7 @@ select (select to_jsonb(s) from public.subastas s where id='00000000-0000-0000-0
        (select to_jsonb(p) from public.productos p where id='00000000-0000-0000-0000-000000002410') as producto;
 
 set local role authenticated;
-set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002401"}';
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000002401","iss":"https://proyecto.supabase.co/auth/v1"}';
 
 select throws_ok($$update public.subastas set precio_actual=999999 where id='00000000-0000-0000-0000-000000002411'$$, '42501', null, 'update precio_actual rechazado');
 select throws_ok($$update public.subastas set total_pujas=50 where id='00000000-0000-0000-0000-000000002411'$$, '42501', null, 'update total_pujas rechazado');
@@ -55,8 +58,8 @@ select is((select count(*)::int from public.subastas where vendedor_id='00000000
 
 -- Flujos legítimos.
 set local role authenticated;
-select lives_ok($$insert into public.productos(id,vendedor_id,categoria_id,subcategoria_id,titulo,condicion,estado,precio_base)
-  values ('00000000-0000-0000-0000-000000002430','00000000-0000-0000-0000-000000002401','otros','otros-otros','Publicado','buen_estado','en_subasta',250.50)$$, 'publicar: alta de producto');
+select lives_ok($$insert into public.productos(id,vendedor_id,categoria_id,subcategoria_id,titulo,condicion,estado,precio_base,fotos)
+  values ('00000000-0000-0000-0000-000000002430','00000000-0000-0000-0000-000000002401','otros','otros-otros','Publicado','buen_estado','en_subasta',250.50,'["https://proyecto.supabase.co/storage/v1/object/public/fotos-productos/00000000-0000-0000-0000-000000002401/bbbbbbbb-0000-0000-0000-000000000001.jpg"]')$$, 'publicar: alta de producto');
 select lives_ok($$insert into public.subastas(id,producto_id,vendedor_id,estado,precio_actual,incremento_minimo,inicia_en,finaliza_en)
   values ('00000000-0000-0000-0000-000000002431','00000000-0000-0000-0000-000000002430','00000000-0000-0000-0000-000000002401','activa',250.50,10,now(),now()+interval '1 hour') returning id$$, 'publicar: alta de subasta');
 insert into public.tiendas(id,usuario_id,slug) values ('00000000-0000-0000-0000-000000002440','00000000-0000-0000-0000-000000002401','tienda-t24');

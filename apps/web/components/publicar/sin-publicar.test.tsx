@@ -9,7 +9,7 @@ import { SinPublicar } from "./sin-publicar";
 
 const borrador = {
 	id: "p1", titulo: "Florero rápido", descripcion: "", categoriaId: "otros", subcategoriaId: "otros-otros",
-	condicion: "buen_estado", precioBase: 80, moneda: "BOB", foto: "https://picsum.photos/f.jpg", enLive: false,
+	condicion: "buen_estado", precioBase: 80, moneda: "BOB", fotos: ["https://picsum.photos/f.jpg"], enLive: false,
 };
 
 async function mostrar(resultado: unknown) {
@@ -38,7 +38,7 @@ describe("SinPublicar", () => {
 	});
 
 	it("explains instead of offering the button when the product is in a current live", async () => {
-		await mostrar({ tipo: "ok", borradores: [{ ...borrador, enLive: true, foto: null }] });
+		await mostrar({ tipo: "ok", borradores: [{ ...borrador, enLive: true, fotos: [] }] });
 
 		expect(screen.getByText("Está en un live. Podés subastarlo cuando termine.")).toBeTruthy();
 		expect(screen.queryByRole("link")).toBeNull();

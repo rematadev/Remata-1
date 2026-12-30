@@ -1,25 +1,32 @@
 'use client';
 
 import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { secundario } from '@/components/cobros/comun';
 import type { Fotos } from './use-fotos';
 
 const boton = `${secundario} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-remata-ink`;
 
 /** Elegir fotos con la cámara o de la galería, verlas y sacar las que no van. */
-export function SelectorFotos({ fotos, id, etiqueta, bloqueado = false }: {
+export function SelectorFotos({ fotos, id, etiqueta, bloqueado = false, portada = false }: {
 	fotos: Fotos;
 	/** Id del botón de la cámara, para llevar el foco cuando falta una foto. */
 	id: string;
 	etiqueta: string;
 	bloqueado?: boolean;
+	/** La primera es la portada y las demás se pueden poner adelante. */
+	portada?: boolean;
 }) {
 	const { maximo } = fotos;
 	const lleno = maximo > 1 && fotos.fotos.length >= maximo;
+	// El botón tocado desaparece: el foco pasa a la marca de la nueva portada.
+	const marca = useRef<HTMLParagraphElement>(null);
+	const [cambios, setCambios] = useState(0);
+	useEffect(() => { if (cambios) marca.current?.focus(); }, [cambios]);
 	return (
 		<div className="flex flex-col gap-2">
 			{fotos.fotos.length > 0 && (
-				<ul className={maximo === 1 ? 'grid' : 'grid grid-cols-3 gap-2'}>
+				<ul className={maximo === 1 ? 'grid' : portada ? 'grid grid-cols-2 gap-2 sm:grid-cols-3' : 'grid grid-cols-3 gap-2'}>
 					{fotos.fotos.map((foto, i) => (
 						<li key={foto.id} className="relative">
 							<img src={foto.url} alt={maximo === 1 ? etiqueta : `${etiqueta} ${i + 1}`}
@@ -30,6 +37,15 @@ export function SelectorFotos({ fotos, id, etiqueta, bloqueado = false }: {
 									<span className="flex h-7 w-7 items-center justify-center rounded-full bg-remata-ink text-white"><X size={16} aria-hidden="true" /></span>
 								</button>
 							)}
+							{portada && (i === 0 ? (
+								<p ref={marca} tabIndex={-1} className="flex min-h-11 items-center justify-center text-sm font-bold">Portada</p>
+							) : (
+								<button type="button" disabled={bloqueado} aria-label={`Usar como portada la ${etiqueta.toLowerCase()} ${i + 1}`}
+									onClick={() => { fotos.hacerPortada(foto.id); setCambios((n) => n + 1); }}
+									className="min-h-11 w-full text-sm font-semibold underline">
+									Usar como portada
+								</button>
+							))}
 						</li>
 					))}
 				</ul>

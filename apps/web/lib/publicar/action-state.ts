@@ -3,6 +3,7 @@ export type PublicarActionState = {
 	message: string | null;
 	fieldErrors: Record<string, string[] | undefined>;
 	subastaId: string | null;
+	codigo?: string;
 };
 
 export const initialPublicarActionState: PublicarActionState = {

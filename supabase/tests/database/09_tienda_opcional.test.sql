@@ -20,6 +20,9 @@ insert into public.usuarios (id, telefono, nombre_completo, es_vendedor) values
 insert into public.tiendas (id, usuario_id, slug) values
   ('00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000009a2', 'tienda-nueve');
 
+update auth.users set phone_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000009a1';
+insert into storage.objects(bucket_id, name) values ('fotos-productos', '00000000-0000-0000-0000-0000000009a1/bbbbbbbb-0000-0000-0000-000000000001.jpg');
+
 -- Schema
 select col_is_null('public', 'productos', 'tienda_id', 'productos.tienda_id is nullable');
 select is(
@@ -30,12 +33,12 @@ select is(
 );
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000009a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000009a1","role":"authenticated","iss":"https://proyecto.supabase.co/auth/v1"}', true);
 
 -- A user without a store publishes a product and an auction.
 select lives_ok(
-  $$insert into public.productos (id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base) values
-    ('00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'otros', 'otros-otros', 'Producto sin tienda', 'buen_estado', 'en_subasta', 100)$$,
+  $$insert into public.productos (id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base, fotos) values
+    ('00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'otros', 'otros-otros', 'Producto sin tienda', 'buen_estado', 'en_subasta', 100, '["https://proyecto.supabase.co/storage/v1/object/public/fotos-productos/00000000-0000-0000-0000-0000000009a1/bbbbbbbb-0000-0000-0000-000000000001.jpg"]')$$,
   'a user can insert a product without tienda_id'
 );
 select is((select tienda_id from public.productos where id = '00000000-0000-0000-0000-000000000901'), null, 'the product has no store');

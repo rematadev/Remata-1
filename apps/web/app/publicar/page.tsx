@@ -65,7 +65,7 @@ export default async function PublicarPage({ searchParams }: PublicarPageProps) 
               </Link>
             </div>
           ) : (
-            <PublicarForm borrador={borrador?.borrador} />
+            <PublicarForm usuarioId={currentUser.user.id} borrador={borrador?.borrador} />
           )}
         </div>
 

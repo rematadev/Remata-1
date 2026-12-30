@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabaseClient: () => null }));
@@ -131,5 +131,48 @@ describe("SubastaDetailView entregas", () => {
 	it.each(["finalizada", "cancelada"] as const)("no la muestra en una subasta %s", (estado) => {
 		ver({ estado, entregas });
 		expect(screen.queryByRole("region", { name: "Entregas" })).toBeNull();
+	});
+});
+
+describe("SubastaDetailView photos", () => {
+	const ver = (fotos: string[]) => {
+		const base = detalle(null);
+		return render(<SubastaDetailView subasta={{ ...base, producto: { ...base.producto, fotos } }} pujasIniciales={[]} userId={null} />);
+	};
+	const region = () => screen.getByRole("region", { name: "Fotos del producto" });
+	const url = (n: number) => `https://picsum.photos/seed/${n}/400/300`;
+
+	it.each([0, 1])("with %i photos looks like before: no controls", (n) => {
+		ver(Array.from({ length: n }, (_, i) => url(i)));
+		expect(within(region()).queryByRole("button")).toBeNull();
+		expect(within(region()).queryAllByRole("img")).toHaveLength(n);
+		if (!n) expect(within(region()).getByText("Sin foto")).toBeTruthy();
+	});
+
+	it("shows every photo, a counter, thumbnail buttons and arrow keys", () => {
+		ver([url(1), url(2), url(3)]);
+		const galeria = within(region());
+		expect(galeria.getAllByRole("img", { name: /^Florero|foto \d de 3$/ }).length).toBe(3);
+		expect(galeria.getByText("1 de 3")).toBeTruthy();
+		const miniatura = galeria.getByRole("button", { name: "Ver foto 3 de 3" });
+		fireEvent.click(miniatura);
+		expect(galeria.getByText("3 de 3")).toBeTruthy();
+		expect(miniatura.getAttribute("aria-current")).toBe("true");
+		const pista = galeria.getByRole("list", { name: "Fotos, usá las flechas para cambiar" });
+		expect(pista.getAttribute("tabindex")).toBe("0");
+		fireEvent.keyDown(pista, { key: "ArrowLeft" });
+		expect(galeria.getByText("2 de 3")).toBeTruthy();
+		fireEvent.keyDown(pista, { key: "ArrowRight" });
+		fireEvent.keyDown(pista, { key: "ArrowRight" });
+		expect(galeria.getByText("3 de 3")).toBeTruthy();
+	});
+
+	it("follows a swipe", () => {
+		ver([url(1), url(2)]);
+		const pista = within(region()).getByRole("list", { name: /Fotos/ });
+		Object.defineProperty(pista, "clientWidth", { value: 300 });
+		pista.scrollLeft = 300;
+		fireEvent.scroll(pista);
+		expect(within(region()).getByText("2 de 2")).toBeTruthy();
 	});
 });

@@ -56,6 +56,9 @@ insert into public.subastas(producto_id, vendedor_id, estado, precio_actual, tot
 values (pg_temp.uid(3814), pg_temp.uid(3801), 'activa', 40, 1, now() - interval '1 day', now() + interval '1 day');
 insert into storage.objects(bucket_id, name)
 values ('fotos-productos', pg_temp.uid(3801)::text || '/bbbbbbbb-0000-0000-0000-000000000001.jpg');
+-- 3815 se publica más abajo: necesita una foto.
+update public.productos set fotos = jsonb_build_array('https://proyecto.supabase.co/storage/v1/object/public/fotos-productos/'
+  || pg_temp.uid(3801) || '/bbbbbbbb-0000-0000-0000-000000000001.jpg') where id = pg_temp.uid(3815);
 
 set local role authenticated;
 select pg_temp.como(3801);

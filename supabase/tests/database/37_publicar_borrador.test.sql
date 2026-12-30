@@ -11,11 +11,16 @@ select ('00000000-0000-0000-0000-00000000' || n)::uuid, '7200' || n, 'Usuario ' 
 
 create function pg_temp.uid(n int) returns uuid language sql
 as $$ select ('00000000-0000-0000-0000-00000000' || n)::uuid $$;
+create function pg_temp.foto(dueno int) returns text language sql
+as $$ select 'https://proyecto.supabase.co/storage/v1/object/public/fotos-productos/' || pg_temp.uid(dueno)
+  || '/bbbbbbbb-0000-0000-0000-000000000001.jpg' $$;
+insert into storage.objects(bucket_id, name)
+select 'fotos-productos', pg_temp.uid(n) || '/bbbbbbbb-0000-0000-0000-000000000001.jpg' from generate_series(3701,3702) as n;
 create function pg_temp.borrador(n int, dueno int default 3701, estado text default 'borrador') returns void language sql
 as $$
   insert into public.productos(id, vendedor_id, categoria_id, subcategoria_id, titulo, condicion, estado, precio_base, fotos)
   values (pg_temp.uid(n), pg_temp.uid(dueno), 'otros', 'otros-otros', 'Florero rápido', 'aceptable',
-    estado::public.estado_producto, 50, '["https://proyecto.supabase.co/foto.jpg"]'::jsonb)
+    estado::public.estado_producto, 50, jsonb_build_array(pg_temp.foto(dueno)))
 $$;
 select pg_temp.borrador(n) from generate_series(3710,3717) as n;
 select pg_temp.borrador(n) from generate_series(3720,3729) as n;
@@ -47,7 +52,7 @@ values (pg_temp.uid(3723), pg_temp.uid(3701), 'activa', 50, 10, now(), now() + i
        (pg_temp.uid(3724), pg_temp.uid(3701), 'finalizada', 50, 10, now() - interval '2 days', now() - interval '1 day');
 
 create function pg_temp.como(n int) returns text language sql
-as $$ select set_config('request.jwt.claims', format('{"sub":"%s"}', pg_temp.uid(n)), true) $$;
+as $$ select set_config('request.jwt.claims', format('{"sub":"%s","iss":"https://proyecto.supabase.co/auth/v1"}', pg_temp.uid(n)), true) $$;
 create function pg_temp.publicar(
   id int, titulo text default 'Florero de cerámica', descripcion text default 'Sin golpes ni rajaduras.',
   categoria text default 'hogar', subcategoria text default 'hogar-decoracion-iluminacion',
@@ -66,12 +71,12 @@ create temp table antes as select pg_temp.huella() as h;
 grant select on antes to authenticated;
 
 select ok(has_function_privilege('authenticated',
-  'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text)', 'execute'), 'authenticated ejecuta');
+  'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text,text[])', 'execute'), 'authenticated ejecuta');
 select ok(not has_function_privilege('anon',
-  'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text)', 'execute'), 'anon no ejecuta');
+  'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text,text[])', 'execute'), 'anon no ejecuta');
 select is(
   (select prosecdef::text || ' ' || array_to_string(proconfig, ',') from pg_proc where oid =
-    'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text)'::regprocedure),
+    'public.publicar_borrador(uuid,text,text,text,text,text,numeric,numeric,text,text[])'::regprocedure),
   'true search_path=""', 'security definer con search_path vacío');
 
 set local role authenticated;
@@ -128,7 +133,7 @@ select results_eq(
       from public.productos where id = pg_temp.uid(3710)$$,
   $$values ('Florero de cerámica'::text, 'Sin golpes ni rajaduras.'::text, 'hogar'::text,
     'hogar-decoracion-iluminacion'::text, 'buen_estado'::text, 'en_subasta'::text, 80.01::numeric, pg_temp.uid(3709),
-    '["https://proyecto.supabase.co/foto.jpg"]'::jsonb)$$, 'producto actualizado con su foto');
+    jsonb_build_array(pg_temp.foto(3701)))$$, 'producto actualizado con su foto');
 select results_eq(
   $$select vendedor_id, estado::text, precio_actual, incremento_minimo, total_pujas, ganador_id,
       finaliza_en - inicia_en, inicia_en between now() and clock_timestamp()

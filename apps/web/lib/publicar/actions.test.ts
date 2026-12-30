@@ -9,60 +9,6 @@ vi.mock("@/lib/supabase/server", () => ({
 import { publicarBorrador, publicarProducto } from "./actions";
 import { initialPublicarActionState } from "./action-state";
 
-type Respuesta = { data: unknown; error: { message: string } | null };
-
-class ClienteFalso {
-	inserts: { tabla: string; fila: Record<string, unknown> }[] = [];
-	borrados: string[] = [];
-	errorSubasta: { message: string } | null = null;
-	errorTienda: { message: string } | null = null;
-
-	constructor(private readonly tienda: { id: string } | null) {}
-
-	auth = {
-		getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
-	};
-
-	schema() {
-		return {
-			from: (tabla: string) => ({
-				select: () => ({
-					eq: () => ({
-						maybeSingle: (): Promise<Respuesta> =>
-							Promise.resolve(
-								this.errorTienda
-									? { data: null, error: this.errorTienda }
-									: { data: this.tienda, error: null },
-							),
-					}),
-				}),
-				insert: (fila: Record<string, unknown>) => {
-					this.inserts.push({ tabla, fila });
-					return {
-						select: () => ({
-							single: (): Promise<Respuesta> => {
-								if (tabla === "subastas" && this.errorSubasta) {
-									return Promise.resolve({ data: null, error: this.errorSubasta });
-								}
-								return Promise.resolve({
-									data: { id: tabla === "productos" ? "prod-1" : "sub-1" },
-									error: null,
-								});
-							},
-						}),
-					};
-				},
-				delete: () => ({
-					eq: (_col: string, id: string) => {
-						this.borrados.push(`${tabla}:${id}`);
-						return Promise.resolve({ data: null, error: null });
-					},
-				}),
-			}),
-		};
-	}
-}
-
 function formulario(): FormData {
 	const datos = new FormData();
 	datos.set("titulo", "Bicicleta de montaña");
@@ -73,123 +19,15 @@ function formulario(): FormData {
 	datos.set("precioBase", "1000");
 	datos.set("incrementoMinimo", "50");
 	datos.set("duracion", "1d");
+	datos.append("fotos", "user-1/a.jpg");
+	datos.append("fotos", "https://x.supabase.co/b.jpg");
 	return datos;
-}
-
-function productoInsertado(cliente: ClienteFalso) {
-	return cliente.inserts.find((i) => i.tabla === "productos")?.fila;
 }
 
 afterEach(() => {
 	createClientMock.mockReset();
 });
 
-describe("publicarProducto", () => {
-	it("publishes without a store: the product goes in with tienda_id null", async () => {
-		const cliente = new ClienteFalso(null);
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await publicarProducto(initialPublicarActionState, formulario());
-
-		expect(estado).toEqual({
-			status: "success",
-			message: "¡Tu subasta está en vivo!",
-			fieldErrors: {},
-			subastaId: "sub-1",
-		});
-		expect(productoInsertado(cliente)).toMatchObject({ tienda_id: null, vendedor_id: "user-1" });
-		expect(cliente.inserts.map((i) => i.tabla)).toEqual(["productos", "subastas"]);
-	});
-
-	it("attaches the user's own store when there is one", async () => {
-		const cliente = new ClienteFalso({ id: "tienda-1" });
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await publicarProducto(initialPublicarActionState, formulario());
-
-		expect(estado.status).toBe("success");
-		expect(productoInsertado(cliente)).toMatchObject({ tienda_id: "tienda-1", vendedor_id: "user-1" });
-	});
-
-	it("does not insert anything when the store lookup fails", async () => {
-		const cliente = new ClienteFalso({ id: "tienda-1" });
-		cliente.errorTienda = { message: "boom" };
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await publicarProducto(initialPublicarActionState, formulario());
-
-		expect(estado).toEqual({
-			status: "error",
-			message: "No pudimos crear el producto. Intentá de nuevo.",
-			fieldErrors: {},
-			subastaId: null,
-		});
-		expect(cliente.inserts).toEqual([]);
-		expect(cliente.borrados).toEqual([]);
-	});
-
-	it("still removes the product when the auction cannot be created", async () => {
-		const cliente = new ClienteFalso(null);
-		cliente.errorSubasta = { message: "boom" };
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await publicarProducto(initialPublicarActionState, formulario());
-
-		expect(estado).toEqual({
-			status: "error",
-			message: "No pudimos crear la subasta. Intentá de nuevo.",
-			fieldErrors: {},
-			subastaId: null,
-		});
-		expect(cliente.borrados).toEqual(["productos:prod-1"]);
-	});
-
-	it("keeps validating the form before touching the database", async () => {
-		const cliente = new ClienteFalso(null);
-		createClientMock.mockResolvedValue(cliente);
-
-		const datos = formulario();
-		datos.set("titulo", "");
-		const estado = await publicarProducto(initialPublicarActionState, datos);
-
-		expect(estado.status).toBe("error");
-		expect(estado.message).toBe("Hay campos que necesitan revisión.");
-		expect(cliente.inserts).toEqual([]);
-	});
-
-	it("persists the subcategory in the product insert", async () => {
-		const cliente = new ClienteFalso(null);
-		createClientMock.mockResolvedValue(cliente);
-
-		const estado = await publicarProducto(initialPublicarActionState, formulario());
-
-		expect(estado.status).toBe("success");
-		expect(productoInsertado(cliente)).toMatchObject({
-			categoria_id: "deportes",
-			subcategoria_id: "deportes-bicicletas",
-		});
-	});
-
-	it("rejects a subcategory from another category without inserting", async () => {
-		const cliente = new ClienteFalso(null);
-		createClientMock.mockResolvedValue(cliente);
-
-		const datos = formulario();
-		datos.set("subcategoriaId", "electronica-celulares");
-		const estado = await publicarProducto(initialPublicarActionState, datos);
-
-		expect(estado).toEqual({
-			status: "error",
-			message: "Hay campos que necesitan revisión.",
-			fieldErrors: {
-				subcategoriaId: ["La subcategoría no corresponde a la categoría elegida."],
-			},
-			subastaId: null,
-		});
-		expect(cliente.inserts).toEqual([]);
-		expect(cliente.borrados).toEqual([]);
-	});
-});
 function clienteRpc(respuesta: { data: unknown; error: { code: string } | null }, user: object | null = { id: "user-1" }) {
 	const rpc = vi.fn(() => Promise.resolve(respuesta));
 	createClientMock.mockResolvedValue({
@@ -229,6 +67,7 @@ describe("publicarBorrador", () => {
 			p_precio: 1000,
 			p_incremento: 50,
 			p_duracion: "1d",
+			p_fotos: ["user-1/a.jpg", "https://x.supabase.co/b.jpg"],
 		});
 	});
 
@@ -248,7 +87,7 @@ describe("publicarBorrador", () => {
 		clienteRpc({ data: { ok: false, codigo: "PRODUCTO_EN_LIVE", error: "El producto está en un live." }, error: null });
 
 		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
-			error("El producto está en un live."),
+			{ ...error("El producto está en un live."), codigo: "PRODUCTO_EN_LIVE" },
 		);
 	});
 
@@ -273,6 +112,59 @@ describe("publicarBorrador", () => {
 		createClientMock.mockResolvedValue(null);
 		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
 			error("No hay conexión con Supabase en este entorno."),
+		);
+	});
+});
+
+describe("publicarProducto", () => {
+	it("creates product and auction in one call, with the form's product id and photo order", async () => {
+		const rpc = clienteRpc({ data: { ok: true, subasta_id: "sub-1" }, error: null });
+
+		const estado = await publicarProducto(initialPublicarActionState, formularioBorrador());
+
+		expect(estado).toEqual({ status: "success", message: "¡Tu subasta está en vivo!", fieldErrors: {}, subastaId: "sub-1" });
+		expect(rpc).toHaveBeenCalledTimes(1);
+		expect(rpc).toHaveBeenCalledWith("publicar_subasta", expect.objectContaining({
+			p_producto_id: "prod-9",
+			p_subcategoria_id: "deportes-bicicletas",
+			p_precio: 1000,
+			p_fotos: ["user-1/a.jpg", "https://x.supabase.co/b.jpg"],
+		}));
+	});
+
+	it.each([
+		[0, "Agregá al menos una foto."],
+		[7, "Podés subir hasta 6 fotos."],
+	])("rejects %i photos without calling the database", async (cantidad, mensaje) => {
+		const rpc = clienteRpc({ data: null, error: null });
+		const datos = formularioBorrador();
+		datos.delete("fotos");
+		for (let i = 0; i < cantidad; i++) datos.append("fotos", `user-1/${i}.jpg`);
+
+		for (const accion of [publicarProducto, publicarBorrador]) {
+			const estado = await accion(initialPublicarActionState, datos);
+			expect(estado.fieldErrors.fotos).toEqual([mensaje]);
+			expect(estado.status).toBe("error");
+		}
+		expect(rpc).not.toHaveBeenCalled();
+	});
+
+	it("keeps validating the form before touching the database", async () => {
+		const rpc = clienteRpc({ data: null, error: null });
+		const datos = formularioBorrador();
+		datos.set("subcategoriaId", "electronica-celulares");
+
+		const estado = await publicarProducto(initialPublicarActionState, datos);
+
+		expect(estado.fieldErrors.subcategoriaId).toEqual(["La subcategoría no corresponde a la categoría elegida."]);
+		expect(rpc).not.toHaveBeenCalled();
+	});
+
+	it("passes on the refusal and its code", async () => {
+		clienteRpc({ data: { ok: false, codigo: "FOTO_INVALIDA", error: "Volvé a subir la foto." }, error: null });
+
+		expect(await publicarProducto(initialPublicarActionState, formularioBorrador())).toEqual(
+			{ ...error("Volvé a subir la foto."), codigo: "FOTO_INVALIDA" },
 		);
 	});
 });

@@ -22,7 +22,7 @@ import PublicarPage from "./page";
 const conSesion = { status: "authenticated", user: { id: "user-1", profile: { id: "user-1" } } };
 const borrador = {
 	id: "p1", titulo: "Florero rápido", descripcion: "", categoriaId: "otros", subcategoriaId: "otros-otros",
-	condicion: "buen_estado", precioBase: 80, moneda: "BOB", foto: "https://picsum.photos/f.jpg", enLive: false,
+	condicion: "buen_estado", precioBase: 80, moneda: "BOB", fotos: ["https://picsum.photos/f.jpg"], enLive: false,
 };
 
 async function abrir(params: { producto?: string | string[] } = {}) {
@@ -52,7 +52,7 @@ describe("PublicarPage", () => {
 
 		expect(borradorMock).toHaveBeenCalledWith("user-1", "p1");
 		expect(screen.getByLabelText<HTMLInputElement>("Título del producto").value).toBe("Florero rápido");
-		expect(screen.getByRole("img", { name: "Florero rápido" })).toBeTruthy();
+		expect(screen.getByRole("img", { name: "Foto del producto 1" })).toBeTruthy();
 	});
 
 	it("says why a product cannot be published, without a form", async () => {

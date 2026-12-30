@@ -1090,6 +1090,22 @@ export type Database = {
           p_precio: number;
           p_incremento: number;
           p_duracion: '1h' | '3h' | '6h' | '12h' | '1d' | '3d' | '7d';
+          p_fotos?: string[] | null;
+        };
+        Returns: Json;
+      };
+      publicar_subasta: {
+        Args: {
+          p_producto_id: string;
+          p_titulo: string;
+          p_descripcion: string;
+          p_categoria_id: string;
+          p_subcategoria_id: string;
+          p_condicion: CondicionProducto;
+          p_precio: number;
+          p_incremento: number;
+          p_duracion: '1h' | '3h' | '6h' | '12h' | '1d' | '3d' | '7d';
+          p_fotos: string[];
         };
         Returns: Json;
       };

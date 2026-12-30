@@ -92,3 +92,10 @@ export const publicarProductoSchema = z
 export type PublicarProductoInput = z.infer<typeof publicarProductoSchema>;
 
 export { CONDICIONES_VALIDAS, DURACIONES_SUBASTA };
+
+export const MAX_FOTOS = 6;
+
+export const fotosSchema = z
+	.array(z.string())
+	.min(1, "Agregá al menos una foto.")
+	.max(MAX_FOTOS, `Podés subir hasta ${MAX_FOTOS} fotos.`);

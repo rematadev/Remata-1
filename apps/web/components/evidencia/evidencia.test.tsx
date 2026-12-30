@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearFuenteEvidencia, type ClienteEvidencia } from '@/lib/evidencia/fuente';
@@ -93,6 +94,16 @@ describe('fotos elegidas', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Quitar foto del problema 1' }));
 		expect(screen.queryByRole('img')).toBeNull();
 	});
+});
+
+it('con fotos ya guardadas: van primero, se manda su dirección y sobreviven al desmontaje de prueba', async () => {
+	const { result } = renderHook(() => useFotos(6, { iniciales: ['https://x/a.jpg'] }), { wrapper: StrictMode });
+	expect(result.current.fotos.map((f) => f.url)).toEqual(['https://x/a.jpg']);
+	await act(() => result.current.agregar([archivo('b')]));
+	act(() => result.current.hacerPortada(result.current.fotos[1]!.id));
+	const r = await result.current.subir(fuente, 'u1', 'o1');
+	expect(r).toEqual({ ok: true, rutas: [upload.mock.calls[0]![0], 'https://x/a.jpg'] });
+	expect(upload).toHaveBeenCalledTimes(1);
 });
 
 it('una foto privada que falla se puede reintentar', async () => {
