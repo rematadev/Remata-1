@@ -161,6 +161,24 @@ describe('alta con OTP restringido', () => {
     expect(m.setCookie).not.toHaveBeenCalled();
   });
 
+  it('requires support immediately if a rejected password leaves the reservation unreleased', async () => {
+    const rpc = m.moderar.getMockImplementation()!;
+    m.moderar.mockImplementation((fn, args) => fn === 'reservar_finalizacion_alta' && args.p_liberar
+      ? Promise.reject(new Error('sin respuesta')) : rpc(fn, args));
+    m.guardarContrasena.mockResolvedValueOnce({ error: { code: 'validation_failed', status: 422 } });
+    const alerta = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const primera = await credenciales();
+      expect(await credenciales()).toEqual(CONCILIAR);
+      expect(m.guardarContrasena).toHaveBeenCalledOnce();
+      expect(m.actualizar).not.toHaveBeenCalled();
+      expect(m.commit).not.toHaveBeenCalled();
+      expect(alerta).toHaveBeenCalledWith('No se pudo liberar la reserva de alta.',
+        { usuarioId: usuario.id, operacion: m.moderar.mock.calls[1][1].p_operacion });
+      expect(primera).toEqual(CONCILIAR);
+    } finally { alerta.mockRestore(); }
+  });
+
   it('never fixes a username when the password write fails; a retry ends at regular login', async () => {
     m.guardarContrasena.mockResolvedValueOnce({ error: { code: 'validation_failed', status: 422 } });
     const fallo = await credenciales();

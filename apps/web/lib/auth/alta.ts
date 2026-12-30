@@ -83,7 +83,7 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
       if (inicio !== true) return { estado: 'ocupada' } as const;
       // No liberar ante una escritura de resultado incierto: podría seguir en curso.
       let liberar = true;
-      try {
+      const ejecutar = async () => {
         const actual = await revisarAlta(auth, token, telefono);
         if (actual.estado !== 'ok' || actual.datosPendientes) return { estado: 'ocupada' } as const;
         const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
@@ -105,16 +105,20 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         if (!liberar) return { estado: 'conciliar' } as const;
         const confirmado = usuario.data?.nombre_usuario === nombreUsuario && usuario.data.debe_cambiar_contrasena === false;
         return { estado: 'usuario', usuario: confirmado ? usuario : { ...usuario, data: null } } as const;
-      } catch (error) {
-        if (liberar) throw error;
-        return { estado: 'conciliar' } as const;
-      } finally {
-        if (liberar) {
-          if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.', rastro);
-        } else {
-          console.error('Alta pendiente por una escritura sin confirmar.', rastro);
+      };
+      const resultado = await ejecutar().catch(() => ({ estado: 'conciliar' } as const));
+      if (!liberar) {
+        console.error('Alta pendiente por una escritura sin confirmar.', rastro);
+        return resultado;
+      }
+      if (await reserva(true) !== true) {
+        console.error('No se pudo liberar la reserva de alta.', rastro);
+        // Un alta ya confirmada no necesita reintento. En cualquier otro caso no prometerlo.
+        if (resultado.estado !== 'usuario' || resultado.usuario.error || !resultado.usuario.data) {
+          return { estado: 'conciliar' } as const;
         }
       }
+      return resultado;
     },
   };
 }
