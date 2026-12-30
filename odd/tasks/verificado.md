@@ -32,7 +32,7 @@ Las marcadas (P) son propuestas del asistente, a informar al mostrarlo.
 
 ## Tareas
 
-- [ ] T1. Base: bucket privado `verificaciones`, tablas, funciones, borrado, cambio de nombre, suspensión y lectura pública. Migración `20270127100000_verificacion_identidad.sql` y prueba `66_verificacion_identidad.test.sql`.
+- [x] T1. Base: bucket privado `verificaciones`, tablas, funciones, borrado, cambio de nombre, suspensión y lectura pública. Migración `20270127100000_verificacion_identidad.sql` y prueba `66_verificacion_identidad.test.sql`.
 - [ ] T2. Web de la persona: tarjeta en el perfil, `/perfil/verificacion`, aviso al cambiar el nombre y limpieza del bucket nuevo.
 - [ ] T3. Web de Remata: `/admin/verificaciones` con pendientes, fotos, aprobar, rechazar y quitar.
 - [ ] T4. Insignia "Verificado" en tienda, subasta y lives, y texto de privacidad.
