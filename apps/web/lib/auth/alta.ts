@@ -6,7 +6,6 @@ import type { Database } from '@/lib/supabase/types';
 import { nombreUsuarioSchema } from '@/lib/validations/auth/nombre-usuario';
 import type { DatosCuentaInput } from '@/lib/validations/auth/profile';
 import { buildAuthPath } from './build-auth-path';
-import { marcarContrasenaActualizada } from './marcar-contrasena-actualizada';
 import { isAllowedAuthRedirect } from './resolve-auth-redirect';
 
 type AltaRechazada = { estado: 'sin-sesion' | 'invalida' | 'suspendida' | 'error' | 'completa' };
@@ -51,9 +50,14 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         zona: datos.zona,
         mostrar_telefono: datos.mostrarTelefono,
       } satisfies Database['public']['Tables']['usuarios']['Update'];
-      return (perfil.data
-        ? admin.from('usuarios').update(campos).eq('id', id).is('nombre_usuario', null)
-        : admin.from('usuarios').insert({ ...campos, id, telefono }))
+      const anterior = perfil.data;
+      if (!anterior) return admin.from('usuarios').insert({ ...campos, id, telefono }).select('id').maybeSingle();
+      // Si otra solicitud completó este campo, este formulario ya está desactualizado.
+      const pendiente = (['nombre', 'apellido', 'email'] as const).find(campo => !anterior[campo]);
+      if (!pendiente) return { data: null, error: null };
+      const valor = anterior[pendiente];
+      const escritura = admin.from('usuarios').update(campos).eq('id', id).is('nombre_usuario', null);
+      return (valor === null ? escritura.is(pendiente, null) : escritura.eq(pendiente, valor))
         .select('id').maybeSingle();
     },
     async finalizar(nombreUsuario: string, password: string) {
@@ -75,6 +79,7 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         console.error('No se pudo confirmar la liberación de la reserva de alta.', rastro);
         return { estado: 'conciliar' } as const;
       }
+      if (inicio === false) return { estado: 'conciliar' } as const;
       if (inicio !== true) return { estado: 'ocupada' } as const;
       // No liberar ante una escritura de resultado incierto: podría seguir en curso.
       let liberar = true;
@@ -84,22 +89,25 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
         if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
         if (titular.data) return { estado: 'usuario-tomado' } as const;
-        // Todo lo que puede fallar va antes: escribir la contraseña cierra la sesión del alta.
-        // Sin usuario no se entra con contraseña, y cada ingreso vuelve a evaluarla.
-        if (!(await marcarContrasenaActualizada(id)).ok) {
-          console.error('[crearAcceso] marcar_contrasena_actualizada falló', rastro);
-          return { estado: 'marca' } as const;
-        }
         liberar = false;
         const { error } = await admin.auth.admin.updateUserById(id, { password });
-        if (error) {
-          liberar = error.status === undefined ? !!error.code : error.status >= 400 && error.status < 500;
+        // same_password confirma que Auth ya tiene esa contraseña; el alta volvió a comprobar el OTP.
+        if (error && error.code !== 'same_password') {
+          liberar = error.status !== undefined && error.status >= 400 && error.status < 500
+            && error.status !== 408 && error.code !== 'request_timeout';
+          if (!liberar) return { estado: 'conciliar' } as const;
           return { estado: 'contrasena', codigo: error.code } as const;
         }
-        const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
-          .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
-        liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500) || usuario.error.code === '23505';
-        return { estado: 'usuario', usuario } as const;
+        const usuario = await admin.from('usuarios')
+          .update({ nombre_usuario: nombreUsuario, debe_cambiar_contrasena: false })
+          .eq('id', id).is('nombre_usuario', null).select('nombre_usuario, debe_cambiar_contrasena').maybeSingle();
+        liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500 && usuario.status !== 408);
+        if (!liberar) return { estado: 'conciliar' } as const;
+        const confirmado = usuario.data?.nombre_usuario === nombreUsuario && usuario.data.debe_cambiar_contrasena === false;
+        return { estado: 'usuario', usuario: confirmado ? usuario : { ...usuario, data: null } } as const;
+      } catch (error) {
+        if (liberar) throw error;
+        return { estado: 'conciliar' } as const;
       } finally {
         if (liberar) {
           if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.', rastro);
