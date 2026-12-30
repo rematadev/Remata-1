@@ -9,13 +9,14 @@ Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en 
 
 - [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
 - [ ] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`): terminadas y probadas, falta publicarlas
+- [ ] La insignia automática pasa de "Verificado" a "Buen vendedor": terminado, falta publicarlo
 
 ## Falta para salir
 
 ### Para construir
 
 - [ ] **Controles al crear una subasta desde fuera del formulario.** La base revisa estado, pujas, ganador y precio inicial, pero no la duración, la moneda ni `precio_reserva`; un producto nuevo puede entrar con cualquier estado.
-- [ ] **Publicar en un solo paso.** Son dos altas separadas; si falla la segunda, el producto puede quedar suelto, porque el vendedor no tiene permiso para borrarlo.
+- [ ] **Verificado por Remata.** La persona manda sus datos, Remata los revisa y recién ahí aparece "Verificado". Falta definir qué datos se piden.
 
 ### Depende de decisiones o cuentas
 

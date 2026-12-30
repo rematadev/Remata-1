@@ -1,3 +1,4 @@
+import { ThumbsUp } from 'lucide-react';
 import { Estrella } from '@/components/reputacion/estrella';
 import { INSIGNIA_CONFIG } from '@/lib/subastas/types';
 import type { InsigniaVendedor } from '@/lib/subastas/types';
@@ -23,16 +24,14 @@ export function ReputacionBadge({
   if (variante === 'compacta') {
     return (
       <div className="flex items-center gap-1.5">
-        {/* Verificado */}
+        {/* Automática. "Verificado" queda para cuando Remata revise los datos de la persona. */}
         {esVerificado && (
           <span
             className="flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700"
-            title="Vendedor verificado: 5+ ventas, rating ≥ 4.0, sin disputas"
+            title="5 ventas o más, buenas calificaciones y sin disputas"
           >
-            <svg viewBox="0 0 16 16" fill="currentColor" className="h-2.5 w-2.5">
-              <path fillRule="evenodd" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.78 5.22a.75.75 0 0 0-1.06 0L7 8.94 5.28 7.22a.75.75 0 1 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25a.75.75 0 0 0 0-1.06Z" />
-            </svg>
-            Verificado
+            <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+            Buen vendedor
           </span>
         )}
 
@@ -62,7 +61,7 @@ export function ReputacionBadge({
   // Variante completa — para tienda y perfil
   return (
     <div className="flex flex-col gap-3">
-      {/* Fila principal: insignia + verificación */}
+      {/* Fila principal: insignias */}
       <div className="flex flex-wrap items-center gap-2">
         {/* Insignia */}
         <span
@@ -78,13 +77,11 @@ export function ReputacionBadge({
           {config.icono} {config.label}
         </span>
 
-        {/* Verificado */}
+        {/* Automática. "Verificado" queda para cuando Remata revise los datos de la persona. */}
         {esVerificado && (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-            <svg viewBox="0 0 16 16" fill="currentColor" className="h-3 w-3">
-              <path fillRule="evenodd" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.78 5.22a.75.75 0 0 0-1.06 0L7 8.94 5.28 7.22a.75.75 0 1 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l4.25-4.25a.75.75 0 0 0 0-1.06Z" />
-            </svg>
-            Verificado
+            <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+            Buen vendedor
           </span>
         )}
       </div>

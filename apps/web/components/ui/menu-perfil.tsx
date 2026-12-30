@@ -78,7 +78,7 @@ export function MenuPerfil({ fotoPerfil, inicial }: { fotoPerfil?: string | null
         </Link>
         <form action={signOut} onSubmit={cerrarConFoco}>
           <button type="submit" className={`${estiloOpcion} cursor-pointer`}>
-            Cerra sesión
+            Cerrá sesión
           </button>
         </form>
       </div>

@@ -62,11 +62,11 @@ describe("Navbar", () => {
 		const superior = within(header);
 		const avatar = superior.getByRole("button", { name: "Mi perfil" });
 		const verPerfil = () => superior.getByRole("link", { name: "Ver Perfil" });
-		const cerrarSesion = () => superior.getByRole("button", { name: "Cerra sesión" });
+		const cerrarSesion = () => superior.getByRole("button", { name: "Cerrá sesión" });
 		const comprobarCerrado = () => {
 			expect(avatar).toHaveAttribute("aria-expanded", "false");
 			expect(superior.queryByRole("link", { name: "Ver Perfil" })).not.toBeInTheDocument();
-			expect(superior.queryByRole("button", { name: "Cerra sesión" })).not.toBeInTheDocument();
+			expect(superior.queryByRole("button", { name: "Cerrá sesión" })).not.toBeInTheDocument();
 		};
 
 		expect(avatar).toHaveTextContent("D");
