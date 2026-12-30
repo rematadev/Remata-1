@@ -9,7 +9,7 @@ import {
 	reservarIntentoLogin,
 } from "@/lib/auth/intentos-login";
 import { cookies } from "next/headers";
-import { finalizarIngreso, ficha, hashFicha, leerFicha, opciones, DESAFIO, EQUIPO } from "../login-sms";
+import { finalizarIngreso, ficha, hashFicha, leerFicha, opciones, DESAFIO, EQUIPO, SUFIJO_EQUIPO_DIFERIDO } from "../login-sms";
 import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createPendingSupabaseClient } from "@/lib/supabase/pending";
@@ -177,12 +177,13 @@ export async function iniciarSesion(
 	const equipo = leerFicha(jar.get(EQUIPO)?.value);
 	const desafio = ficha();
 	const mantener = texto(formData, "mantener") === "on";
+	const recordar = texto(formData, "recordar") === "on";
 	const debil = !cumpleReglasContrasena(parsed.data.password);
 	const { data: paso, error: fallo } = await admin.rpc("iniciar_desafio_login", {
 		p_usuario_id: user.id,
 		p_desafio: hashFicha(desafio),
 		p_equipo: equipo ? hashFicha(equipo) : "",
-		p_recordar: texto(formData, "recordar") === "on",
+		p_recordar: recordar,
 		p_mantener: mantener,
 		p_debil: debil,
 		p_destino: redirectPermitido ?? "",
@@ -197,7 +198,8 @@ export async function iniciarSesion(
 	// queda aislada y nunca se guarda ni se envía al navegador en este camino.
 	const envio = await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
 	if (envio.error) return error(FALLA_TEMPORAL);
-	jar.set(DESAFIO, desafio, opciones(300));
+	const valorDesafio = debil && recordar ? desafio + SUFIJO_EQUIPO_DIFERIDO : desafio;
+	jar.set(DESAFIO, valorDesafio, opciones(300));
 	return {
 		status: "success", usuario, message: "Te enviamos un código de verificación.",
 		nextStepHref: "/auth/login-sms",

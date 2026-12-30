@@ -8,6 +8,8 @@ import { marcarContrasenaActualizada } from "./marcar-contrasena-actualizada";
 import { isAllowedAuthRedirect, resolveAuthRedirect } from "./resolve-auth-redirect";
 
 export const DESAFIO = "remata-login-desafio";
+// Indicio solo para el aviso; no forma parte de la ficha registrada en la base.
+export const SUFIJO_EQUIPO_DIFERIDO = ".r";
 export const EQUIPO = "remata-login-equipo";
 export const ficha = () => randomBytes(32).toString("base64url");
 export const hashFicha = (valor: string) => createHash("sha256").update(valor).digest("hex");
