@@ -54,9 +54,17 @@ beforeEach(() => {
   m.getUser.mockResolvedValue({ data: { user: usuario }, error: null });
   m.titular.mockResolvedValue({ data: null, error: null });
   let titular: string | null = null;
-  m.moderar.mockImplementation(async (fn: string, args: { p_operacion: string; p_liberar: boolean }) => {
-    if (fn !== 'reservar_finalizacion_alta') return { data: true, error: null };
+  let previa = false;
+  m.moderar.mockImplementation(async (fn: string, args: { p_operacion: string; p_liberar?: boolean; p_iniciar?: boolean }) => {
+    if (fn === 'cuenta_habilitada_recuperacion') return { data: true, error: null };
+    if (fn === 'preparar_finalizacion_alta' && args.p_iniciar) {
+      if (!previa || titular !== args.p_operacion) return { data: false, error: null };
+      previa = false;
+      return { data: true, error: null };
+    }
+    if (!['reservar_finalizacion_alta', 'preparar_finalizacion_alta'].includes(fn)) throw new Error(fn);
     if (args.p_liberar ? titular !== args.p_operacion : titular !== null) return { data: false, error: null };
+    previa = fn === 'preparar_finalizacion_alta';
     titular = args.p_liberar ? null : args.p_operacion;
     return { data: true, error: null };
   });
@@ -159,6 +167,26 @@ describe('alta con OTP restringido', () => {
     expect(m.insertar).not.toHaveBeenCalled();
     expect(m.guardarContrasena).not.toHaveBeenCalled();
     expect(m.setCookie).not.toHaveBeenCalled();
+  });
+
+  it.each(['cancelled', 'lost reply'])('requires the owner transition before Auth: %s', async (modo) => {
+    const rpc = m.moderar.getMockImplementation()!;
+    m.moderar.mockImplementation(async (fn, args) => {
+      if (fn !== 'preparar_finalizacion_alta' || !args.p_iniciar) return rpc(fn, args);
+      if (modo === 'cancelled') {
+        await rpc('reservar_finalizacion_alta', { p_operacion: args.p_operacion, p_liberar: true });
+        return rpc(fn, args);
+      }
+      await rpc(fn, args);
+      throw new Error('sin respuesta');
+    });
+    expect(await credenciales()).toEqual(CONCILIAR);
+    const inicio = m.moderar.mock.calls[1][1];
+    expect(inicio).toMatchObject({ p_usuario_id: usuario.id, p_iniciar: false });
+    expect(m.moderar).toHaveBeenLastCalledWith('preparar_finalizacion_alta', { ...inicio, p_iniciar: true });
+    expect(m.guardarContrasena).not.toHaveBeenCalled();
+    expect(m.actualizar).not.toHaveBeenCalled();
+    expect(m.commit).not.toHaveBeenCalled();
   });
 
   it('requires support immediately if a rejected password leaves the reservation unreleased', async () => {
@@ -270,7 +298,9 @@ describe('alta con OTP restringido', () => {
     });
     expect(await credenciales()).toMatchObject({ status: 'error', nombreUsuarioFijado: null });
     const adquisicion = m.moderar.mock.calls[1][1];
-    expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', { ...adquisicion, p_liberar: true });
+    expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', {
+      p_usuario_id: usuario.id, p_operacion: adquisicion.p_operacion, p_liberar: true,
+    });
     expect(m.guardarContrasena).not.toHaveBeenCalled();
     expect(m.actualizar).not.toHaveBeenCalled();
     expect(m.setCookie).not.toHaveBeenCalled();

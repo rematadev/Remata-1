@@ -62,20 +62,25 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
     },
     async finalizar(nombreUsuario: string, password: string) {
       const operacion = crypto.randomUUID();
-      const reserva = async (liberar: boolean) => {
+      const clave = { p_usuario_id: id, p_operacion: operacion };
+      const alta = admin as typeof admin & {
+        rpc(fn: 'preparar_finalizacion_alta', args: typeof clave & { p_iniciar: boolean }):
+          PromiseLike<{ data: boolean | null; error: unknown }>;
+      };
+      const reserva = async (accion: 'reservar' | 'iniciar' | 'liberar') => {
         try {
-          const { data, error } = await admin.rpc('reservar_finalizacion_alta', {
-            p_usuario_id: id, p_operacion: operacion, p_liberar: liberar,
-          });
+          const { data, error } = accion === 'liberar'
+            ? await admin.rpc('reservar_finalizacion_alta', { ...clave, p_liberar: true })
+            : await alta.rpc('preparar_finalizacion_alta', { ...clave, p_iniciar: accion === 'iniciar' });
           return !error && typeof data === 'boolean' ? data : null;
         } catch {
           return null;
         }
       };
-      const inicio = await reserva(false);
+      const inicio = await reserva('reservar');
       // Si se perdió la respuesta, solo podemos borrar la reserva de esta operación.
       const rastro = { usuarioId: id, operacion };
-      if (inicio === null && await reserva(true) !== true) {
+      if (inicio === null && await reserva('liberar') !== true) {
         console.error('No se pudo confirmar la liberación de la reserva de alta.', rastro);
         return { estado: 'conciliar' } as const;
       }
@@ -89,7 +94,9 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
         if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
         if (titular.data) return { estado: 'usuario-tomado' } as const;
+        // Una cancelación de soporte invalida al escritor antes de que pueda tocar Auth.
         liberar = false;
+        if (await reserva('iniciar') !== true) return { estado: 'conciliar' } as const;
         const { error } = await admin.auth.admin.updateUserById(id, { password });
         // same_password confirma que Auth ya tiene esa contraseña; el alta volvió a comprobar el OTP.
         if (error && error.code !== 'same_password') {
@@ -111,7 +118,7 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         console.error('Alta pendiente por una escritura sin confirmar.', rastro);
         return resultado;
       }
-      if (await reserva(true) !== true) {
+      if (await reserva('liberar') !== true) {
         console.error('No se pudo liberar la reserva de alta.', rastro);
         // Un alta ya confirmada no necesita reintento. En cualquier otro caso no prometerlo.
         if (resultado.estado !== 'usuario' || resultado.usuario.error || !resultado.usuario.data) {

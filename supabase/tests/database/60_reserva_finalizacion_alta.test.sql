@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(30);
 insert into auth.users (id, phone) values (md5('alta')::uuid, '59171064209');
 insert into public.usuarios (id, telefono, nombre_completo, es_vendedor)
 values (md5('alta')::uuid, '71064209', 'Alta de prueba', false);
@@ -22,7 +22,27 @@ select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uui
 select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, true), 'a competing operation cannot release the aged reservation');
 select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('e')::uuid, false), 'aged reservation still blocks after an unauthorized release attempt');
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, true), 'only the operation that holds the aged reservation can release it');
+select ok(not has_function_privilege('anon','public.preparar_finalizacion_alta(uuid,uuid,boolean)','execute'), 'anonymous cannot start');
+select ok(not has_function_privilege('authenticated','public.preparar_finalizacion_alta(uuid,uuid,boolean)','execute'), 'clients cannot start');
+select ok(public.preparar_finalizacion_alta(md5('alta')::uuid, md5('x')::uuid, false), 'reserve before checking');
+select ok(not public.preparar_finalizacion_alta(md5('alta')::uuid, md5('y')::uuid, true), 'wrong operation cannot start');
+reset role;
+select ok(not private.cancelar_previa_alta(md5('alta')::uuid, md5('y')::uuid), 'wrong operation cannot cancel');
+select ok(private.cancelar_previa_alta(md5('alta')::uuid, md5('x')::uuid), 'support cancels interrupted pre-write');
+set local role service_role;
+select ok(public.preparar_finalizacion_alta(md5('alta')::uuid, md5('y')::uuid, false), 'retry reserves');
+select ok(not public.preparar_finalizacion_alta(md5('alta')::uuid, md5('x')::uuid, true), 'stale worker cannot start');
+select ok(public.preparar_finalizacion_alta(md5('alta')::uuid, md5('y')::uuid, true), 'owner starts once');
+select ok(not public.preparar_finalizacion_alta(md5('alta')::uuid, md5('y')::uuid, true), 'no replay');
+reset role;
+select ok(not private.cancelar_previa_alta(md5('alta')::uuid, md5('y')::uuid), 'support cannot cancel a possible write');
+set local role service_role;
+select ok(not public.preparar_finalizacion_alta(md5('alta')::uuid, md5('z')::uuid, false), 'write remains reserved');
+select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('y')::uuid, true), 'confirmed writer releases');
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, false), 'retry reserves after the authorized release');
+reset role;
+select ok(not private.cancelar_previa_alta(md5('alta')::uuid, md5('d')::uuid), 'legacy reservations are write-risk');
+set local role service_role;
 select ok(not public.reservar_finalizacion_alta(md5('alta')::uuid, md5('b')::uuid, true), 'the old operation cannot release the retry');
 update public.usuarios set nombre_usuario = 'alta_lista' where id = md5('alta')::uuid;
 select ok(public.reservar_finalizacion_alta(md5('alta')::uuid, md5('d')::uuid, true), 'release after completion');
