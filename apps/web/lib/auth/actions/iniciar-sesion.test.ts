@@ -1,13 +1,20 @@
+// @vitest-environment node
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock, createAdminMock } = vi.hoisted(() => ({
-	createServerMock: vi.fn(),
+const { createPendingMock, createAdminMock, aprobarMock, cookiesMock } = vi.hoisted(() => ({
+	createPendingMock: vi.fn(),
 	createAdminMock: vi.fn(),
+	aprobarMock: vi.fn(),
+	cookiesMock: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-	createServerSupabaseClient: createServerMock,
+	createServerSupabaseClient: async () => (await createPendingMock())?.client ?? null,
 }));
+vi.mock("@/lib/supabase/pending", () => ({ createPendingSupabaseClient: createPendingMock }));
+vi.mock("@/lib/auth/aprobar-sesion-login", () => ({ aprobarSesionLogin: aprobarMock }));
+vi.mock("next/headers", () => ({ cookies: cookiesMock }));
 
 vi.mock("@/lib/supabase/admin", () => ({
 	createAdminSupabaseClient: createAdminMock,
@@ -25,6 +32,7 @@ class AdminFalso {
 	llamadasRpc: unknown[][] = [];
 	llamadasUpdate: unknown[][] = [];
 	telefono: string | null = "59172222299";
+	decision = "confiable";
 	errorRpc: { message: string } | null = null;
 	errorUpdate: { message: string } | null = null;
 	bloqueadoHasta: string | null = null;
@@ -87,6 +95,8 @@ class AdminFalso {
 				if (!this.errorLiberar) this.reservas = this.reservas.filter((id) => id !== p_id);
 				return Promise.resolve({ data: null, error: this.errorLiberar });
 			}
+			case "iniciar_desafio_login":
+				return Promise.resolve({ data: this.decision, error: null });
 			case "marcar_contrasena_actualizada":
 				return Promise.resolve({ data: null, error: this.errorMarcar });
 			default:
@@ -99,6 +109,9 @@ const usuarioRpc = { p_nombre_usuario: "diego_scz" };
 const rpcReserva = ["reservar_intento_login", usuarioRpc];
 const rpcTelefono = ["telefono_de_usuario", usuarioRpc];
 const rpcLimpiar = ["limpiar_intentos_login", usuarioRpc];
+const rpcDesafio = ["iniciar_desafio_login", expect.objectContaining({
+	p_usuario_id: "user-1", p_desafio: expect.stringMatching(/^[0-9a-f]{64}$/),
+})];
 const rpcLiberar = (id: number) => ["liberar_intento_login", { p_id: id }];
 
 class ServidorFalso {
@@ -115,7 +128,10 @@ class ServidorFalso {
 	};
 	columnasPerfil: string[] = [];
 
+	errorOtp: ErrorAuth | null = null;
+
 	auth = {
+		signInWithOtp: vi.fn(async () => ({ data: {}, error: this.errorOtp })),
 		signInWithPassword: (args: { phone: string; password: string }) => {
 			this.llamadasSignIn.push(args);
 			const errorSignIn = this.errorPorPassword[args.password] ?? this.errorSignIn;
@@ -165,14 +181,16 @@ function preparar() {
 	const admin = new AdminFalso();
 	const servidor = new ServidorFalso();
 	createAdminMock.mockReturnValue(admin);
-	createServerMock.mockResolvedValue(servidor);
-	return { admin, servidor };
+	const commit = vi.fn();
+	const get = vi.fn();
+	const set = vi.fn();
+	createPendingMock.mockResolvedValue({ client: servidor, commit });
+	aprobarMock.mockResolvedValue(true);
+	cookiesMock.mockResolvedValue({ get, set });
+	return { admin, servidor, commit, get, set };
 }
 
-afterEach(() => {
-	createServerMock.mockReset();
-	createAdminMock.mockReset();
-});
+afterEach(() => vi.resetAllMocks());
 
 describe("iniciarSesion", () => {
 	it("reserves the attempt, resolves the phone with the admin RPC, signs in and clears the failures", async () => {
@@ -180,7 +198,7 @@ describe("iniciarSesion", () => {
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar, rpcDesafio]);
 		expect(servidor.llamadasSignIn).toEqual([
 			{ phone: "+59172222299", password: "Remata#2026" },
 		]);
@@ -465,6 +483,7 @@ describe("iniciarSesion", () => {
 			rpcReserva,
 			rpcTelefono,
 			rpcLimpiar,
+			rpcDesafio,
 			["marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
 		]);
 		expect(admin.llamadasUpdate).toEqual([]);
@@ -496,7 +515,7 @@ describe("iniciarSesion", () => {
 
 		await iniciarSesion(initialIniciarSesionActionState, formulario({ password: "clave-segura" }));
 
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar, rpcDesafio]);
 		expect(admin.llamadasUpdate).toEqual([
 			["usuarios", { debe_cambiar_contrasena: true }, "id", "user-1"],
 		]);
@@ -517,12 +536,90 @@ describe("iniciarSesion", () => {
 
 	it("reports a missing server client", async () => {
 		const { admin } = preparar();
-		createServerMock.mockResolvedValue(null);
+		createPendingMock.mockResolvedValue(null);
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
 		expect(admin.llamadasRpc).toEqual([]);
 		expect(estado.message).toBe("El inicio de sesión no está disponible en este entorno.");
+	});
+});
+
+describe("password and SMS login", () => {
+	const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+
+	it.each([false, true])("sends an opaque challenge without committing (checkboxes=%s)", async (checked) => {
+		const { admin, servidor, commit, set } = preparar();
+		admin.decision = "sms";
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario({
+			redirect: "/publicar", ...(checked ? { recordar: "on", mantener: "on" } : {}),
+		}));
+
+		expect(estado).toEqual({
+			status: "success", message: "Te enviamos un código de verificación.",
+			nextStepHref: "/auth/login-sms", usuario: "diego_scz",
+		});
+		expect(servidor.auth.signInWithOtp).toHaveBeenCalledExactlyOnceWith({
+			phone: "+59172222299", options: { shouldCreateUser: false },
+		});
+		expect(set).toHaveBeenCalledTimes(1);
+		const token = set.mock.calls[0][1];
+		expect(set).toHaveBeenCalledWith("remata-login-desafio", expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), {
+			httpOnly: true, secure: false, sameSite: "lax", path: "/", maxAge: 300,
+		});
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar, ["iniciar_desafio_login", {
+			p_usuario_id: "user-1", p_desafio: digest(token), p_equipo: "",
+			p_recordar: checked, p_mantener: checked, p_debil: false, p_destino: "/publicar",
+		}]]);
+		expect(admin.fallos).toBe(0);
+		expect(aprobarMock).not.toHaveBeenCalled();
+		expect(servidor.columnasPerfil).toEqual([]);
+		expect(commit).not.toHaveBeenCalled();
+	});
+
+	it("uses a trusted device without renewing it and commits only after approval", async () => {
+		const { admin, servidor, commit, get, set } = preparar();
+		const token = "a".repeat(42) + "Q";
+		get.mockImplementation((name) => name === "remata-login-equipo" ? { value: token } : undefined);
+		aprobarMock.mockImplementation(async () => {
+			expect(servidor.columnasPerfil).toEqual([]);
+			expect(commit).not.toHaveBeenCalled();
+			return true;
+		});
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario({ mantener: "on" }));
+
+		expect(estado.nextStepHref).toBe("/subastas");
+		expect(admin.llamadasRpc.at(-1)).toEqual(["iniciar_desafio_login", {
+			p_usuario_id: "user-1", p_desafio: expect.stringMatching(/^[0-9a-f]{64}$/),
+			p_equipo: digest(token), p_mantener: true, p_recordar: false, p_destino: "", p_debil: false,
+		}]);
+		expect(servidor.auth.signInWithOtp).not.toHaveBeenCalled();
+		expect(aprobarMock).toHaveBeenCalledExactlyOnceWith(servidor, "user-1");
+		expect(commit).toHaveBeenCalledExactlyOnceWith(true);
+		expect(set.mock.calls.some(([name]) => name === "remata-login-equipo")).toBe(false);
+	});
+
+	it.each(["password", "send", "decision", "approval"])("does not write browser auth on %s failure", async (tipo) => {
+		const { admin, servidor, commit, set } = preparar();
+		if (tipo === "password") servidor.errorSignIn = { message: "Invalid login credentials", code: "invalid_credentials" };
+		if (tipo === "send") {
+			admin.decision = "sms";
+			servidor.errorOtp = { message: "provider down" };
+		}
+		if (tipo === "decision") admin.decision = "rechazado";
+		if (tipo === "approval") aprobarMock.mockResolvedValue(false);
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario({ recordar: "on" }));
+		expect(estado).toEqual({
+			status: "error", nextStepHref: null, usuario: "diego_scz",
+			message: tipo === "password" ? INCORRECTOS
+				: "No pudimos iniciar tu sesión en este momento. Intentá de nuevo en un rato.",
+		});
+		expect(admin.fallos).toBe(tipo === "password" ? 1 : 0);
+		expect(servidor.auth.signInWithOtp).toHaveBeenCalledTimes(tipo === "send" ? 1 : 0);
+		expect(commit).not.toHaveBeenCalled();
+		expect(set.mock.calls.every(([, value]) => value === "")).toBe(true);
+		expect(servidor.columnasPerfil).toEqual([]);
 	});
 });
 
@@ -601,7 +698,7 @@ describe("iniciarSesion lockout (S3)", () => {
 
 		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
 
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar, rpcDesafio]);
 		expect(servidor.llamadasSignIn).toHaveLength(1);
 		expect(estado.status).toBe("success");
 		expect(estado.nextStepHref).toBe("/subastas");
@@ -758,7 +855,7 @@ describe("iniciarSesion lockout (S3)", () => {
 
 		await iniciarSesion(initialIniciarSesionActionState, formulario());
 
-		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar]);
+		expect(admin.llamadasRpc).toEqual([rpcReserva, rpcTelefono, rpcLimpiar, rpcDesafio]);
 		expect(admin.reservas).toEqual([]);
 	});
 

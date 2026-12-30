@@ -14,12 +14,13 @@ Goal: terminar lo empezado antes de sumar funciones. Ramas `fix/cierre-pendiente
 
 ## Tasks
 
-- [ ] C1 · Ingreso con SMS (`odd/tasks/login-sms-equipo.md`, en su rama)
+- [x] C1 · Ingreso con SMS (`odd/tasks/login-sms-equipo.md`, en su rama)
 - [x] C2 · Portada (S1)
 - [x] C3 · Horas de Bolivia y archivado (S2 a S5). Migración `20270124100000_archivar_inactivos.sql`, pruebas `62_archivar_inactivos.test.sql`
 - [x] C4 · Términos y privacidad (S6)
 - [x] C5 · Lista de pendientes (S7)
 - [x] C6 · Pruebas completas y recorrido en Chrome
+- [x] C7 · Calificar solo con una subasta ganada y fecha real de la tienda. Migración `20270124110000_calificaciones_reales.sql`, pruebas `63_calificaciones_reales.test.sql`
 
 ## Log
 

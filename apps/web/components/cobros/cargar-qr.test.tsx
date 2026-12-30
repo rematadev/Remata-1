@@ -98,7 +98,7 @@ describe('cargar mi QR', () => {
 		await elegir();
 		completar();
 		await pulsar('Guardar mi QR');
-		expect(screen.getByRole('link', { name: 'Verificar celular' })).toHaveAttribute('href', expect.stringContaining('/auth/celular'));
+		expect(screen.getByRole('link', { name: 'Verificar celular' })).toHaveAttribute('href', '/auth?redirect=%2Fperfil%2Fqr');
 	});
 
 	it('avisa antes de guardar que el QR tiene monto', async () => {

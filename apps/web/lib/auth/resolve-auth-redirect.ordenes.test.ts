@@ -4,7 +4,7 @@ import { DEFAULT_AUTH_REDIRECT, resolveAuthRedirect } from './resolve-auth-redir
 const ID = '3f2b8c1e-9a4d-4f6b-8e21-5c7d9a0b1e2f';
 
 describe('volver a una orden o al estudio después de ingresar', () => {
-  it.each([`/ordenes/${ID}`, `/ordenes/live/${ID}`, '/lives/estudio', `/lives/estudio/${ID}`])('acepta %s', (destino) => {
+  it.each([`/ordenes/${ID}`, `/ordenes/live/${ID}`, '/lives/ayudar', '/lives/estudio', `/lives/estudio/${ID}`])('acepta %s', (destino) => {
     expect(resolveAuthRedirect(destino)).toBe(destino);
   });
 
@@ -17,6 +17,7 @@ describe('volver a una orden o al estudio después de ingresar', () => {
     `//ordenes/${ID}`,
     '/lives/estudio/../../admin',
     '/lives/estudiox',
+    '/lives/ayudar/otra',
     `/lives/${ID}/estudio`,
   ])('rechaza %s', (destino) => {
     expect(resolveAuthRedirect(destino)).toBe(DEFAULT_AUTH_REDIRECT);

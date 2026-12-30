@@ -11,7 +11,9 @@ type MarcarContrasenaActualizadaRpc = (
 /**
  * Clears usuarios.debe_cambiar_contrasena for the signed-in user (the column
  * cannot be written by the client; only this SECURITY DEFINER function or
- * service_role change it). Call it only after a successful password update.
+ * service_role change it). Call it after a successful password update. The one
+ * exception is the sign-up of an account without username: it runs before the
+ * password write, which closes that session and leaves nothing to retry with.
  */
 export async function marcarContrasenaActualizada(userId: string) {
   const admin = createAdminSupabaseClient();
@@ -21,7 +23,10 @@ export async function marcarContrasenaActualizada(userId: string) {
   }
   // bind: rpc is a class method that reads this.rest (same pattern as the other RPC callers).
   const rpc = admin.rpc.bind(admin) as unknown as MarcarContrasenaActualizadaRpc;
-  const { error } = await rpc('marcar_contrasena_actualizada', { p_usuario_id: userId });
-
-  return { ok: !error };
+  try {
+    const { error } = await rpc('marcar_contrasena_actualizada', { p_usuario_id: userId });
+    return { ok: !error };
+  } catch {
+    return { ok: false };
+  }
 }

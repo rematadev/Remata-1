@@ -2,17 +2,17 @@
 
 import { z } from "zod";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
-import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
 import {
 	liberarIntentoLogin,
 	limpiarIntentosLogin,
 	reservarIntentoLogin,
 } from "@/lib/auth/intentos-login";
-import { marcarContrasenaActualizada } from "@/lib/auth/marcar-contrasena-actualizada";
-import { isAllowedAuthRedirect, resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
+import { cookies } from "next/headers";
+import { finalizarIngreso, ficha, hashFicha, leerFicha, opciones, DESAFIO, EQUIPO } from "../login-sms";
+import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createPendingSupabaseClient } from "@/lib/supabase/pending";
 import {
 	nombreUsuarioSchema,
 	normalizeNombreUsuario,
@@ -78,10 +78,10 @@ export async function iniciarSesion(
 		return error(INCORRECTOS);
 	}
 
-	const supabase = await createServerSupabaseClient();
+	const pendiente = await createPendingSupabaseClient();
 	const admin = createAdminSupabaseClient();
 
-	if (!supabase || !admin) {
+	if (!pendiente || !admin) {
 		return error(NO_DISPONIBLE);
 	}
 
@@ -111,6 +111,7 @@ export async function iniciarSesion(
 		return error(INCORRECTOS);
 	}
 
+	const supabase = pendiente.client;
 	const phone = `+${busqueda.telefono}`;
 	const { data, error: signInError } = await supabase.auth.signInWithPassword({
 		phone,
@@ -165,74 +166,40 @@ export async function iniciarSesion(
 
 	const user = data.user;
 
-	if (!user) {
+	if (!user || !data.session) {
 		await liberarReserva();
 		return error(FALLA_TEMPORAL);
 	}
 
 	await limpiarIntentosLogin(admin, claveIntentos);
 
-	// Same profile check as verifyPhoneOtp: no usuarios row → completar-perfil.
-	const { data: profile, error: profileError } = await supabase
-		.schema("public")
-		.from("usuarios")
-		.select("id, debe_cambiar_contrasena")
-		.eq("id", user.id)
-		.maybeSingle();
-
-	if (profileError) {
-		return error(
-			"Ingresaste bien, pero no pudimos revisar si tu perfil ya existe. Intentá otra vez en un rato.",
-		);
+	const jar = await cookies();
+	const equipo = leerFicha(jar.get(EQUIPO)?.value);
+	const desafio = ficha();
+	const mantener = texto(formData, "mantener") === "on";
+	const debil = !cumpleReglasContrasena(parsed.data.password);
+	const { data: paso, error: fallo } = await admin.rpc("iniciar_desafio_login", {
+		p_usuario_id: user.id,
+		p_desafio: hashFicha(desafio),
+		p_equipo: equipo ? hashFicha(equipo) : "",
+		p_recordar: texto(formData, "recordar") === "on",
+		p_mantener: mantener,
+		p_debil: debil,
+		p_destino: redirectPermitido ?? "",
+	});
+	if (fallo) return error(FALLA_TEMPORAL);
+	if (paso === "confiable") {
+		return finalizarIngreso(pendiente, admin, user.id, { usuario, mantener, debil, destino: redirectPermitido });
 	}
+	if (paso !== "sms") return error(FALLA_TEMPORAL);
 
-	// L3 forced change: the password matched but predates the current rule.
-	// Only the server knows the plaintext now, so the flag is set here.
-	if (!cumpleReglasContrasena(parsed.data.password)) {
-		if (profile) {
-			const { error: flagError } = await admin
-				.from("usuarios")
-				.update({ debe_cambiar_contrasena: true })
-				.eq("id", user.id);
-
-			// Not fatal: the user is still sent to change it right now.
-			if (flagError) {
-				console.error("[iniciarSesion] no se pudo marcar debe_cambiar_contrasena");
-			}
-		}
-
-		return {
-			status: "success",
-			message: "Listo, ingresaste. Por seguridad, actualizá tu contraseña.",
-			nextStepHref: buildAuthPath("/auth/actualizar-contrasena", redirectPermitido),
-			usuario,
-		};
-	}
-
-	// L4: the password meets the rule now (e.g. changed through recovery), so a
-	// leftover flag would only bounce the user to a change they do not need.
-	if (profile?.debe_cambiar_contrasena) {
-		const marcado = await marcarContrasenaActualizada(user.id);
-
-		// Not fatal: the middleware would send them to actualizar-contrasena.
-		if (!marcado.ok) {
-			console.error("[iniciarSesion] no se pudo limpiar debe_cambiar_contrasena");
-		}
-	}
-
-	if (!profile) {
-		return {
-			status: "success",
-			message: "Listo, ingresaste. Falta un paso breve para dejar tu cuenta lista.",
-			nextStepHref: buildAuthPath("/auth/completar-perfil", redirectPermitido),
-			usuario,
-		};
-	}
-
+	// Supabase usa el proveedor Twilio Verify del proyecto. La sesión de contraseña
+	// queda aislada y nunca se guarda ni se envía al navegador en este camino.
+	const envio = await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+	if (envio.error) return error(FALLA_TEMPORAL);
+	jar.set(DESAFIO, desafio, opciones(300));
 	return {
-		status: "success",
-		message: "Listo, ingresaste.",
-		nextStepHref: resolveAuthRedirect(redirect),
-		usuario,
+		status: "success", usuario, message: "Te enviamos un código de verificación.",
+		nextStepHref: "/auth/login-sms",
 	};
 }

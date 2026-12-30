@@ -24,12 +24,12 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-extrabold tracking-tight text-remata-ink">
-            {esRegistro ? 'Verificá tu celular' : 'Verificá tu código'}
+            {esRegistro ? 'Verificá tu celular' : 'Verificá tu celular para crear tu acceso'}
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Enviamos un SMS al{' '}
-            <span className="font-semibold text-remata-ink">+591 {phoneFormatted}</span>.
-            Ingresá el código de 6 dígitos.
+            {esRegistro ? 'Enviamos un SMS al ' : 'Si recibiste un SMS al '}
+            <span className="font-semibold text-remata-ink">+591 {phoneFormatted}</span>
+            {esRegistro ? '. Ingresá el código de 6 dígitos.' : ', ingresá el código de 6 dígitos.'}
           </p>
         </div>
 

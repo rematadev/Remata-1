@@ -1,14 +1,15 @@
+import { textoAviso } from '@/lib/auth/avisos';
 import { AceptacionLegal } from '@/components/legales/aceptacion';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { PhoneForm } from '../phone-form';
 
 type AuthCelularPageProps = {
-  searchParams: Promise<{ redirect?: string }>;
+  searchParams: Promise<{ redirect?: string; aviso?: string }>;
 };
 
-/** Legacy login by SMS code, for accounts created before usuario + contraseña. */
 export default async function AuthCelularPage({ searchParams }: AuthCelularPageProps) {
-  const { redirect } = await searchParams;
+  const { redirect, aviso } = await searchParams;
+  const mensaje = textoAviso(aviso);
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
@@ -18,15 +19,15 @@ export default async function AuthCelularPage({ searchParams }: AuthCelularPageP
             className="text-3xl font-black text-remata-ink"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Entrá con tu <span className="italic text-remata-orange">celular</span>
+            Crear acceso para una cuenta anterior
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Solo para cuentas creadas antes de los nombres de usuario: ingresá tu celular y te
-            mandamos un código SMS. Después elegís tu usuario y contraseña.
+            Si tu cuenta es anterior y todavía no tiene usuario, verificá tu celular y elegí un usuario y una contraseña antes de entrar. Solo tenés que hacerlo una vez.
           </p>
         </div>
 
         <div className="auth-surface p-6">
+          {mensaje && <p className="feedback-error mb-4" role="alert">{mensaje}</p>}
           <PhoneForm redirect={redirect} />
         </div>
 

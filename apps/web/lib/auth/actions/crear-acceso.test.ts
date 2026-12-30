@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
 	createServerMock: vi.fn(),
 	createAdminMock: vi.fn(),
@@ -39,10 +41,11 @@ type PerfilFalso = {
 	nombre: string | null;
 	apellido: string | null;
 	email: string | null;
+	debe_cambiar_contrasena?: boolean;
 };
 
 const DATOS = { nombre: "Diego", apellido: "Suárez", email: "diego@example.com" };
-const COLUMNAS = "nombre_usuario, nombre, apellido, email";
+const COLUMNAS = "nombre_usuario, nombre, apellido, email, debe_cambiar_contrasena";
 
 class ServidorFalso {
 	cuenta = { data: true, error: null as { message: string } | null };
@@ -150,7 +153,7 @@ afterEach(() => {
 });
 
 describe("crearAcceso", () => {
-	it("sets the username first, then the password, and goes to the allowed redirect", async () => {
+	it("saves the password before the username and goes to the allowed redirect", async () => {
 		const servidor = preparar();
 
 		const estado = await crearAcceso(
@@ -160,9 +163,9 @@ describe("crearAcceso", () => {
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -195,13 +198,13 @@ describe("crearAcceso", () => {
 			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 			"El usuario tiene que tener entre 3 y 20 caracteres: letras minúsculas, números o guion bajo.",
 		],
-	])("maps the RPC error %j to the username field and never sets the password", async (rpcError, campo) => {
+	])("maps the RPC error %j to the username field without fixing the username", async (rpcError, campo) => {
 		const servidor = preparar();
 		servidor.respuestaRpc = { data: { ok: false, error: rpcError }, error: null };
 
 		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 
-		expect(servidor.pasos.some((paso) => Array.isArray(paso) && paso[0] === "updateUser")).toBe(false);
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
 		expect(estado).toEqual({
 			status: "error",
 			message: REVISAR,
@@ -240,7 +243,7 @@ describe("crearAcceso", () => {
 		});
 	});
 
-	it("keeps the username when the password update fails and lets the user retry only the password", async () => {
+	it("does not fix the username when the password update fails and allows retry", async () => {
 		const servidor = preparar();
 		servidor.errorUpdate = { message: "weak", code: "weak_password", status: 422 };
 
@@ -251,20 +254,22 @@ describe("crearAcceso", () => {
 			message: REVISAR,
 			fieldErrors: { password: ["La contraseña no cumple los requisitos de seguridad."] },
 			nextStepHref: null,
-			nombreUsuarioFijado: "diego_scz",
+			nombreUsuarioFijado: null,
 		});
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
 
 		servidor.pasos = [];
 		servidor.errorUpdate = null;
 		const reintento = await crearAcceso(
 			fallido,
-			formulario({ password: "Remata#2027", confirmarPassword: "Remata#2027" }),
+			formulario({ ...VALIDO, password: "Remata#2027", confirmarPassword: "Remata#2027" }),
 		);
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
 			["updateUser", { password: "Remata#2027" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(reintento.status).toBe("success");
 		expect(reintento.nombreUsuarioFijado).toBe("diego_scz");
@@ -272,6 +277,7 @@ describe("crearAcceso", () => {
 
 	it("maps same_password and unexpected password errors after the username is set", async () => {
 		const misma = preparar();
+		misma.perfil = { ...DATOS, nombre_usuario: "diego_scz" };
 		misma.errorUpdate = { message: "same", code: "same_password", status: 422 };
 		const estadoMisma = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 		expect(estadoMisma).toEqual({
@@ -283,6 +289,7 @@ describe("crearAcceso", () => {
 		});
 
 		const roto = preparar();
+		roto.perfil = { ...DATOS, nombre_usuario: "diego_scz" };
 		roto.errorUpdate = { message: "boom", code: "unexpected_failure", status: 500 };
 		const estadoRoto = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 		expect(estadoRoto).toEqual({
@@ -373,9 +380,9 @@ describe("crearAcceso", () => {
 
 		expect(servidor.pasos).toEqual([
 			["select", "usuarios", COLUMNAS, "id", "user-1"],
-			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 			["updateUser", { password: "Remata#2026" }],
 			["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }],
+			["rpc", "establecer_nombre_usuario", { p_nombre_usuario: "diego_scz" }],
 		]);
 		expect(estado).toEqual({
 			status: "success",
@@ -386,16 +393,40 @@ describe("crearAcceso", () => {
 		});
 	});
 
-	it("still succeeds when clearing the forced-change flag fails (logged)", async () => {
+	it("does not report success nor fix the username when the password mark fails; a retry finishes", async () => {
 		const servidor = preparar();
 		servidor.errorMarcar = { message: "boom" };
 		const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
+		const fallido = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
+
+		expect(fallido).toEqual({
+			status: "error",
+			message: "Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.",
+			fieldErrors: {},
+			nextStepHref: null,
+			nombreUsuarioFijado: null,
+		});
+		expect(servidor.perfil?.nombre_usuario).toBeNull();
+		expect(consola).toHaveBeenCalled();
+
+		servidor.errorMarcar = null;
+		servidor.errorUpdate = { message: "same", code: "same_password", status: 422 };
+		const reintento = await crearAcceso(fallido, formulario(VALIDO));
+		expect(reintento.status).toBe("success");
+		expect(servidor.perfil?.nombre_usuario).toBe("diego_scz");
+		consola.mockRestore();
+	});
+
+	it("lets an account with a username retry the same password while the forced change is pending", async () => {
+		const servidor = preparar();
+		servidor.perfil = { ...DATOS, nombre_usuario: "diego_scz", debe_cambiar_contrasena: true };
+		servidor.errorUpdate = { message: "same", code: "same_password", status: 422 };
+
 		const estado = await crearAcceso(initialCrearAccesoActionState, formulario(VALIDO));
 
 		expect(estado.status).toBe("success");
-		expect(consola).toHaveBeenCalled();
-		consola.mockRestore();
+		expect(servidor.pasos).toContainEqual(["admin.rpc", "marcar_contrasena_actualizada", { p_usuario_id: "user-1" }]);
 	});
 
 	it("shows every failing password rule at once and never updates", async () => {

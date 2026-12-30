@@ -1,0 +1,124 @@
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { leerCookieAlta, validarTokenAlta } from '@/lib/supabase/alta';
+import { createPendingSupabaseClient } from '@/lib/supabase/pending';
+import type { SupabasePublicClient } from '@/lib/supabase/server';
+import type { Database } from '@/lib/supabase/types';
+import { nombreUsuarioSchema } from '@/lib/validations/auth/nombre-usuario';
+import type { DatosCuentaInput } from '@/lib/validations/auth/profile';
+import { buildAuthPath } from './build-auth-path';
+import { marcarContrasenaActualizada } from './marcar-contrasena-actualizada';
+import { isAllowedAuthRedirect } from './resolve-auth-redirect';
+
+type AltaRechazada = { estado: 'sin-sesion' | 'invalida' | 'suspendida' | 'error' | 'completa' };
+
+export async function revisarAlta(auth: SupabasePublicClient['auth'], token: string, telefonoSolicitado?: string) {
+  const identidad = await validarTokenAlta(auth, token);
+  if (!identidad || (telefonoSolicitado !== undefined && identidad.telefono !== telefonoSolicitado)) {
+    return { estado: 'invalida' } satisfies AltaRechazada;
+  }
+
+  const admin = createAdminSupabaseClient();
+  if (!admin) return { estado: 'error' } satisfies AltaRechazada;
+  const { user, telefono } = identidad;
+  const id = user.id;
+  const cuenta = await admin.rpc('cuenta_habilitada_recuperacion', { p_usuario_id: id });
+  if (cuenta.error || typeof cuenta.data !== 'boolean') return { estado: 'error' } satisfies AltaRechazada;
+  if (!cuenta.data) return { estado: 'suspendida' } satisfies AltaRechazada;
+
+  const perfil = await admin.from('usuarios')
+    .select('nombre_usuario, nombre, apellido, email, ciudad, zona, mostrar_telefono').eq('id', id).maybeSingle();
+  if (perfil.error) return { estado: 'error' } satisfies AltaRechazada;
+  if (perfil.data?.nombre_usuario != null) return { estado: 'completa' } satisfies AltaRechazada;
+
+  // user_metadata solo sugiere un nombre. No acredita que exista contraseña.
+  const sugerido = nombreUsuarioSchema.safeParse(user.user_metadata?.nombre_usuario);
+  return {
+    estado: 'ok' as const,
+    telefono,
+    datosPendientes: !perfil.data?.nombre || !perfil.data.apellido || !perfil.data.email,
+    datosIniciales: perfil.data ? {
+      nombre: perfil.data.nombre, apellido: perfil.data.apellido, email: perfil.data.email,
+      ciudad: perfil.data.ciudad, zona: perfil.data.zona, mostrarTelefono: perfil.data.mostrar_telefono ?? false,
+    } : undefined,
+    nombreSugerido: sugerido.success ? sugerido.data : undefined,
+    guardarPerfil(datos: DatosCuentaInput) {
+      const campos = {
+        nombre_completo: `${datos.nombre} ${datos.apellido}`.slice(0, 80).trim(),
+        nombre: datos.nombre,
+        apellido: datos.apellido,
+        email: datos.email,
+        ciudad: datos.ciudad,
+        zona: datos.zona,
+        mostrar_telefono: datos.mostrarTelefono,
+      } satisfies Database['public']['Tables']['usuarios']['Update'];
+      return (perfil.data
+        ? admin.from('usuarios').update(campos).eq('id', id).is('nombre_usuario', null)
+        : admin.from('usuarios').insert({ ...campos, id, telefono }))
+        .select('id').maybeSingle();
+    },
+    async finalizar(nombreUsuario: string, password: string) {
+      const operacion = crypto.randomUUID();
+      const reserva = async (liberar: boolean) => {
+        try {
+          const { data, error } = await admin.rpc('reservar_finalizacion_alta', {
+            p_usuario_id: id, p_operacion: operacion, p_liberar: liberar,
+          });
+          return !error && typeof data === 'boolean' ? data : null;
+        } catch {
+          return null;
+        }
+      };
+      const inicio = await reserva(false);
+      // Si se perdió la respuesta, solo podemos borrar la reserva de esta operación.
+      const rastro = { usuarioId: id, operacion };
+      if (inicio === null && await reserva(true) !== true) {
+        console.error('No se pudo confirmar la liberación de la reserva de alta.', rastro);
+        return { estado: 'conciliar' } as const;
+      }
+      if (inicio !== true) return { estado: 'ocupada' } as const;
+      // No liberar ante una escritura de resultado incierto: podría seguir en curso.
+      let liberar = true;
+      try {
+        const actual = await revisarAlta(auth, token, telefono);
+        if (actual.estado !== 'ok' || actual.datosPendientes) return { estado: 'ocupada' } as const;
+        const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
+        if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
+        if (titular.data) return { estado: 'usuario-tomado' } as const;
+        // Todo lo que puede fallar va antes: escribir la contraseña cierra la sesión del alta.
+        // Sin usuario no se entra con contraseña, y cada ingreso vuelve a evaluarla.
+        if (!(await marcarContrasenaActualizada(id)).ok) {
+          console.error('[crearAcceso] marcar_contrasena_actualizada falló', rastro);
+          return { estado: 'marca' } as const;
+        }
+        liberar = false;
+        const { error } = await admin.auth.admin.updateUserById(id, { password });
+        if (error) {
+          liberar = error.status === undefined ? !!error.code : error.status >= 400 && error.status < 500;
+          return { estado: 'contrasena', codigo: error.code } as const;
+        }
+        const usuario = await admin.from('usuarios').update({ nombre_usuario: nombreUsuario }).eq('id', id)
+          .is('nombre_usuario', null).select('nombre_usuario').maybeSingle();
+        liberar = !usuario.error || (usuario.status >= 400 && usuario.status < 500) || usuario.error.code === '23505';
+        return { estado: 'usuario', usuario } as const;
+      } finally {
+        if (liberar) {
+          if (await reserva(true) !== true) console.error('No se pudo liberar la reserva de alta.', rastro);
+        } else {
+          console.error('Alta pendiente por una escritura sin confirmar.', rastro);
+        }
+      }
+    },
+  };
+}
+
+export async function leerAlta() {
+  const token = await leerCookieAlta();
+  if (!token) return { estado: 'sin-sesion' } satisfies AltaRechazada;
+  const pendiente = await createPendingSupabaseClient();
+  if (!pendiente) return { estado: 'error' } satisfies AltaRechazada;
+  return revisarAlta(pendiente.client.auth, token);
+}
+
+export function rutaAlta(path: string, destino: unknown) {
+  return buildAuthPath(path, typeof destino === 'string' && isAllowedAuthRedirect(destino) ? destino : undefined);
+}

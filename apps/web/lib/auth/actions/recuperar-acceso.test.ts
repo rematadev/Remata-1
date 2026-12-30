@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createServerMock, createAdminMock, filtradaMock } = vi.hoisted(() => ({
+const { createServerMock, createAdminMock, filtradaMock, recuperar, publicar } = vi.hoisted(() => ({
 	createServerMock: vi.fn(),
 	createAdminMock: vi.fn(),
-	filtradaMock: vi.fn(),
+	filtradaMock: vi.fn(), recuperar: vi.fn(), publicar: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/recovery", () => ({
+	createRecoveryClient: recuperar, publicarRecuperacion: publicar,
 }));
 
 // Keep the real message; only the HIBP request is replaced.
@@ -48,11 +52,13 @@ function ahoraSegundos() {
 
 class AdminFalso {
 	llamadasRpc: unknown[][] = [];
+	habilitada = true;
 	telefono: string | null = TELEFONO;
 	errorRpc: { message: string } | null = null;
 
 	rpc(fn: string, args: object) {
 		this.llamadasRpc.push([fn, args]);
+		if (fn === "cuenta_habilitada_recuperacion") return Promise.resolve({ data: this.habilitada, error: null });
 		return Promise.resolve({
 			data: this.errorRpc ? null : this.telefono,
 			error: this.errorRpc,
@@ -123,6 +129,8 @@ function preparar() {
 	const servidor = new ServidorFalso();
 	createAdminMock.mockReturnValue(admin);
 	createServerMock.mockResolvedValue(servidor);
+	recuperar.mockResolvedValue(servidor);
+	publicar.mockResolvedValue(true);
 	return { admin, servidor };
 }
 
@@ -137,6 +145,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	createServerMock.mockReset();
+	recuperar.mockReset();
+	publicar.mockReset();
 	createAdminMock.mockReset();
 	filtradaMock.mockReset();
 });
@@ -289,8 +299,9 @@ describe("solicitarRecuperacion", () => {
 
 describe("verificarCodigoRecuperacion", () => {
   it('ends the OTP session if suspension occurs during recovery', async () => {
-    const {servidor} = preparar();
+    const {servidor, admin} = preparar();
     servidor.cuenta.data=false;
+    admin.habilitada=false;
     const estado = await verificarCodigoRecuperacion(initialVerificarCodigoRecuperacionActionState,formulario({usuario:'Diego_Scz',code:'123456'}));
     expect(estado).toEqual({status:'error',message:'Tu cuenta está suspendida.',fieldErrors:{},nextStepHref:null});
     expect(servidor.auth.signOut).toHaveBeenCalledWith({scope:'local'});
@@ -305,7 +316,10 @@ describe("verificarCodigoRecuperacion", () => {
 
 		expect(admin.llamadasRpc).toEqual([
 			["telefono_de_usuario", { p_nombre_usuario: "diego_scz" }],
+			["cuenta_habilitada_recuperacion", { p_usuario_id: "user-1" }],
 		]);
+		expect(createServerMock).not.toHaveBeenCalled();
+		expect(publicar).not.toHaveBeenCalled();
 		expect(servidor.llamadasVerify).toEqual([
 			{ phone: "+59173333333", token: "123456", type: "sms" },
 		]);
@@ -418,12 +432,35 @@ describe("establecerNuevaContrasena", () => {
 		);
 
 		expect(servidor.llamadasUpdate).toEqual([{ password: "Nueva#Clave1" }]);
+		expect(publicar).toHaveBeenCalledWith(servidor, "user-1");
 		expect(admin.llamadasRpc).toEqual([["marcar_contrasena_actualizada", { p_usuario_id: "user-1" }]]);
 		expect(estado).toEqual({
 			status: "success",
 			message: "Listo, actualizamos tu contraseña.",
 			fieldErrors: {},
 			nextStepHref: "/publicar",
+		});
+	});
+
+	it("keeps the password change and sends the user to login when session publication fails", async () => {
+		const { admin, servidor } = preparar();
+		publicar.mockImplementationOnce(async () => {
+			expect(servidor.llamadasUpdate).toEqual([{ password: "Nueva#Clave1" }]);
+			expect(admin.llamadasRpc).toEqual([["marcar_contrasena_actualizada", { p_usuario_id: "user-1" }]]);
+			return false;
+		});
+
+		const estado = await establecerNuevaContrasena(
+			initialNuevaContrasenaActionState,
+			formulario({ password: "Nueva#Clave1", confirmarPassword: "Nueva#Clave1", redirect: "/publicar" }),
+		);
+
+		expect(publicar).toHaveBeenCalledExactlyOnceWith(servidor, "user-1");
+		expect(estado).toEqual({
+			status: "success",
+			message: "Actualizamos tu contraseña. Volvé a ingresar.",
+			fieldErrors: {},
+			nextStepHref: "/auth",
 		});
 	});
 
@@ -582,6 +619,7 @@ describe("establecerNuevaContrasena", () => {
 
 		expect(filtradaMock).toHaveBeenCalledWith("Nueva#Clave1");
 		expect(createServerMock).not.toHaveBeenCalled();
+		expect(recuperar).not.toHaveBeenCalled();
 		expect(servidor.llamadasUpdate).toEqual([]);
 		expect(admin.llamadasRpc).toEqual([]);
 		expect(estado).toEqual({

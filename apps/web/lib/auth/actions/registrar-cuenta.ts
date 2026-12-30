@@ -1,11 +1,10 @@
 "use server";
 
 import type { RegistroActionState } from "@/lib/auth/actions/registrar-cuenta-state";
-import { buildAuthPath } from "@/lib/auth/build-auth-path";
 import { consultarNombreUsuarioDisponible } from "@/lib/auth/consultar-nombre-usuario";
 import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createPendingSupabaseClient } from "@/lib/supabase/pending";
 import {
 	normalizeBoliviaPhone,
 	toBoliviaE164,
@@ -71,7 +70,7 @@ export async function registrarCuenta(
 		};
 	}
 
-	const supabase = await createServerSupabaseClient();
+	const supabase = (await createPendingSupabaseClient())?.client;
 
 	if (!supabase) {
 		return {
@@ -148,16 +147,18 @@ export async function registrarCuenta(
 
 	const redirectPermitido = isAllowedAuthRedirect(redirect) ? redirect : undefined;
 
-	// With SMS confirmations off (misconfigured environment) signUp already
-	// opens the session; there is no code to verify.
+	// Si Auth confirmó automáticamente, no publicar esa sesión: pedir el SMS igualmente.
 	if (data.session) {
-		return {
-			status: "success",
-			message: "Tu cuenta quedó creada. Falta un paso breve.",
-			fieldErrors: {},
-			nextStepHref: buildAuthPath("/auth/completar-perfil", redirectPermitido),
-			values,
-		};
+		const envio = await supabase.auth.signInWithOtp({
+			phone: toBoliviaE164(phone), options: { shouldCreateUser: false },
+		});
+		if (envio.error) {
+			return {
+				status: "error",
+				message: "No pudimos enviar el código. Pedí uno nuevo desde Crear acceso para una cuenta anterior.",
+				fieldErrors: {}, nextStepHref: null, values,
+			};
+		}
 	}
 
 	const params = new URLSearchParams({ phone, modo: "registro" });

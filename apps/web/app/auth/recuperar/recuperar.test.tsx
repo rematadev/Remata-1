@@ -22,7 +22,7 @@ vi.mock("@/lib/auth/actions/establecer-nueva-contrasena", () => ({
 	establecerNuevaContrasena: vi.fn(),
 }));
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
-vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
+vi.mock("@/lib/supabase/recovery", () => ({ createRecoveryClient: createServerMock }));
 
 import RecuperarPage from "./page";
 import RecuperarCodigoPage from "./codigo/page";

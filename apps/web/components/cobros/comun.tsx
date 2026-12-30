@@ -23,7 +23,7 @@ export function AvisoVerificar() {
 	return (
 		<div className="flex flex-col gap-3">
 			<p className="text-sm text-remata-ink">Verificá tu celular para continuar.</p>
-			<Link href={buildAuthPath('/auth/celular', '/perfil/qr')} className={principal}>Verificar celular</Link>
+			<Link href={buildAuthPath('/auth', '/perfil/qr')} className={principal}>Verificar celular</Link>
 		</div>
 	);
 }
@@ -34,7 +34,7 @@ export function MensajeFallo({ fallo }: { fallo: Pick<Fallo, 'codigo' | 'error'>
 		<div className="flex flex-col gap-2">
 			<p role="alert" className="text-sm font-semibold text-red-700">{fallo.error}</p>
 			{fallo.codigo === 'NO_VERIFICADO' && (
-				<Link href={buildAuthPath('/auth/celular', '/perfil/qr')} className={secundario}>Verificar celular</Link>
+				<Link href={buildAuthPath('/auth', '/perfil/qr')} className={secundario}>Verificar celular</Link>
 			)}
 		</div>
 	);

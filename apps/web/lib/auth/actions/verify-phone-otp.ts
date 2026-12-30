@@ -1,13 +1,11 @@
 "use server";
 
-import { comprobarCuentaParaCredenciales } from '../comprobar-cuenta-para-credenciales';
-import { buildAuthPath } from "@/lib/auth/build-auth-path";
-import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { revisarAlta, rutaAlta } from "@/lib/auth/alta";
+import { guardarCookieAlta } from "@/lib/supabase/alta";
+import { createPendingSupabaseClient } from "@/lib/supabase/pending";
 import type { VerifyOtpActionState } from "@/lib/types/auth";
 import { verifyOtpSchema } from "@/lib/validations/auth/verification";
 import {
-	fromBoliviaE164,
 	normalizeBoliviaPhone,
 	toBoliviaE164,
 } from "@/lib/validations/auth/phone";
@@ -19,9 +17,6 @@ export async function verifyPhoneOtp(
 	const redirect = formData.get("redirect");
 	// registro: confirms a phone+password signup (same verifyOtp type 'sms').
 	const esRegistro = formData.get("modo") === "registro";
-	const safeRedirectTarget = resolveAuthRedirect(
-		typeof redirect === "string" ? redirect : null,
-	);
 	const parsedInput = verifyOtpSchema.safeParse({
 		phone:
 			typeof formData.get("phone") === "string"
@@ -43,9 +38,9 @@ export async function verifyPhoneOtp(
 		};
 	}
 
-	const supabase = await createServerSupabaseClient();
+	const pendiente = await createPendingSupabaseClient();
 
-	if (!supabase) {
+	if (!pendiente) {
 		return {
 			status: "error",
 			message:
@@ -56,13 +51,14 @@ export async function verifyPhoneOtp(
 		};
 	}
 
-	const { error: otpError } = await supabase.auth.verifyOtp({
+	const supabase = pendiente.client;
+	const { data, error: otpError } = await supabase.auth.verifyOtp({
 		phone: toBoliviaE164(parsedInput.data.phone),
 		token: parsedInput.data.code,
 		type: "sms",
 	});
 
-	if (otpError) {
+	if (otpError || !data.session) {
 		return {
 			status: "error",
 			message: esRegistro
@@ -74,86 +70,40 @@ export async function verifyPhoneOtp(
 		};
 	}
 
-  const bloqueo = await comprobarCuentaParaCredenciales(supabase);
-  if (bloqueo) {
-    const cierre = await supabase.auth.signOut({scope:'local'});
-    if (cierre.error) console.error('No se pudo cerrar la sesión SMS restringida.');
-    return {status:'error',message:bloqueo,fieldErrors:{},redirectTo:null,requiresProfileCompletion:false};
-  }
-
-	const {
-		data: { user },
-		error: userError,
-	} = await supabase.auth.getUser();
-
-	if (userError || !user) {
+	const token = data.session.access_token;
+	const alta = await revisarAlta(supabase.auth, token, parsedInput.data.phone);
+	if (alta.estado !== 'ok') {
+		const cierre = await supabase.auth.signOut({ scope: 'local' });
+		if (cierre.error) console.error('No se pudo cerrar la sesión SMS restringida.');
 		return {
 			status: "error",
-			message:
-				"Validamos el código, pero no pudimos abrir tu sesión. Inténtalo otra vez.",
+			message: alta.estado === 'suspendida' ? "Tu cuenta está suspendida."
+				: alta.estado === 'error' ? "Validamos el código, pero no pudimos revisar tu cuenta. Intentá otra vez en un rato."
+				: "Si ya tenés usuario, ingresá con tu usuario y contraseña. Si no, pedí un código nuevo.",
 			fieldErrors: {},
 			redirectTo: null,
 			requiresProfileCompletion: false,
 		};
 	}
 
-	const { data: profile, error: profileError } = await supabase
-		.schema("public")
-		.from("usuarios")
-		.select("id, nombre_usuario")
-		.eq("id", user.id)
-		.maybeSingle();
-
-	if (profileError) {
-		return {
-			status: "error",
-			message:
-				"Ingresaste bien, pero no pudimos revisar si tu perfil ya existe. Inténtalo otra vez en un rato.",
-			fieldErrors: {},
-			redirectTo: null,
-			requiresProfileCompletion: false,
-		};
-	}
-
-	if (!profile) {
+	await guardarCookieAlta(token);
+	if (alta.datosPendientes) {
 		return {
 			status: "success",
 			message: esRegistro
 				? "Celular verificado. Falta un paso breve para dejar tu cuenta lista."
 				: "Código confirmado. Falta un paso breve para dejar tu cuenta lista.",
 			fieldErrors: {},
-			redirectTo: buildAuthPath(
-				"/auth/completar-perfil",
-				typeof redirect === "string" ? redirect : undefined,
-			),
+			redirectTo: rutaAlta("/auth/completar-perfil", redirect),
 			requiresProfileCompletion: true,
 		};
 	}
 
-	// Account from before usernames (S4): it chooses usuario + contraseña now.
-	if (!esRegistro && !profile.nombre_usuario) {
-		return {
-			status: "success",
-			message: "Código confirmado. Ahora elegí tu usuario y contraseña.",
-			fieldErrors: {},
-			redirectTo: buildAuthPath(
-				"/auth/crear-acceso",
-				typeof redirect === "string" && redirect ? redirect : undefined,
-			),
-			requiresProfileCompletion: false,
-		};
-	}
-
-	const verifiedPhone = fromBoliviaE164(user.phone);
-	const successMessage = verifiedPhone
-		? `Listo, ingresaste con el ${verifiedPhone}.`
-		: "Listo, tu ingreso quedó confirmado.";
-
 	return {
 		status: "success",
-		message: successMessage,
+		message: "Código confirmado. Ahora elegí tu usuario y contraseña.",
 		fieldErrors: {},
-		redirectTo: safeRedirectTarget,
+		redirectTo: rutaAlta("/auth/crear-acceso", redirect),
 		requiresProfileCompletion: false,
 	};
 }

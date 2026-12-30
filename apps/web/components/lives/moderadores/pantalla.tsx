@@ -38,7 +38,7 @@ export function PantallaModerador({ liveId, acceso, userId, mock = false, inicia
     // El retorno de Auth pasa por una ruta del live admitida por su lista exacta.
     const destino = UUID.test(liveId) ? `/lives/${liveId}?moderador=1` : '/lives';
     const entrar = { sin_sesion: ['Iniciá sesión para ayudar.', '/auth', 'Iniciar sesión'],
-      sin_celular: ['Verificá tu celular para ayudar.', '/auth/celular', 'Verificar celular'],
+      sin_celular: ['Verificá tu celular para ayudar.', '/auth', 'Verificar celular'],
       sin_perfil: ['Completá tu perfil para ayudar.', '/auth/completar-perfil', 'Completar perfil'] } as const;
     const accion = acceso in entrar ? entrar[acceso as keyof typeof entrar] : null;
     return <Final titulo="Ayuda en el live" texto={accion?.[0] ?? (acceso === 'restringida' ? 'Tu cuenta está suspendida.' : 'No pudimos revisar tu acceso. Probá de nuevo.')}>

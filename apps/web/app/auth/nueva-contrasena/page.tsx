@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { sesionTieneCodigoReciente } from '@/lib/auth/codigo-reciente';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createRecoveryClient } from '@/lib/supabase/recovery';
 import { NuevaContrasenaForm } from './nueva-contrasena-form';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ type NuevaContrasenaPageProps = {
 // last 10 minutes may change the password. Mock mode (no Supabase) renders.
 export default async function NuevaContrasenaPage({ searchParams }: NuevaContrasenaPageProps) {
   const params = await searchParams;
-  const supabase = await createServerSupabaseClient();
+  const supabase = await createRecoveryClient();
 
   if (supabase) {
     const {

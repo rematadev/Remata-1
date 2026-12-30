@@ -1,5 +1,7 @@
 "use server";
 
+import { buildAuthPath } from "@/lib/auth/build-auth-path";
+import { leerAlta, rutaAlta } from "@/lib/auth/alta";
 import { resolveAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
 import {
 	createServerSupabaseClient,
@@ -113,12 +115,18 @@ export async function completeProfile(
 	const safeRedirectTarget = resolveAuthRedirect(
 		typeof redirect === "string" ? redirect : null,
 	);
+	const alta = await leerAlta();
+	if (alta.estado !== 'ok' && alta.estado !== 'sin-sesion') {
+		return {
+			status: 'error',
+			message: alta.estado === 'suspendida' ? 'Tu cuenta está suspendida.' : 'No pudimos verificar tu alta. Pedí un código nuevo para seguir.',
+			fieldErrors: {},
+			redirectTo: null,
+		};
+	}
 	const parsedInput = profileCompletionSchema.safeParse({
 		...datosCuentaDesdeFormData(formData),
-		phone:
-			typeof formData.get("phone") === "string"
-				? normalizeBoliviaPhone(String(formData.get("phone")))
-				: "",
+		phone: alta.estado === 'ok' ? alta.telefono : normalizeBoliviaPhone(String(formData.get('phone') ?? '')),
 	});
 
 	if (!parsedInput.success) {
@@ -127,6 +135,32 @@ export async function completeProfile(
 			message: "Hay datos que necesitan revisión antes de crear tu cuenta.",
 			fieldErrors: parsedInput.error.flatten().fieldErrors,
 			redirectTo: null,
+		};
+	}
+
+	if (alta.estado === 'ok') {
+		if (!alta.datosPendientes) {
+			return {
+				status: 'error',
+				message: 'El perfil ya se completó. No guardamos estos cambios. Recargá la página para seguir.',
+				fieldErrors: {},
+				redirectTo: null,
+			};
+		}
+		const { data, error } = await alta.guardarPerfil(parsedInput.data);
+		if (error || !data) {
+			return datosCuentaError(error?.message) ?? {
+				status: 'error',
+				message: 'No pudimos guardar tu perfil inicial. Recargá la página e intentá de nuevo.',
+				fieldErrors: {},
+				redirectTo: null,
+			};
+		}
+		return {
+			status: 'success',
+			message: 'Perfil guardado. Ahora confirmá tu usuario y contraseña.',
+			fieldErrors: {},
+			redirectTo: rutaAlta('/auth/crear-acceso', redirect),
 		};
 	}
 
@@ -240,6 +274,15 @@ export async function completeProfile(
 
 	if (profileState) {
 		return profileState;
+	}
+
+	if (!existingProfile?.nombre_usuario && !nombreUsuario) {
+		return {
+			status: "success",
+			message: "Perfil guardado. Ahora elegí tu usuario y contraseña.",
+			fieldErrors: {},
+			redirectTo: buildAuthPath("/auth/crear-acceso", safeRedirectTarget),
+		};
 	}
 
 	return {

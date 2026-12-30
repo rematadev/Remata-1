@@ -1,4 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
+
+const { leerAlta } = vi.hoisted(() => ({ leerAlta: vi.fn<() => Promise<{ estado: string; datosPendientes?: boolean; nombreSugerido?: string }>>(async () => ({ estado: 'sin-sesion' })) }));
+vi.mock('@/lib/auth/alta', () => ({
+	leerAlta,
+	rutaAlta: (path: string, destino?: string) => destino ? `${path}?redirect=${encodeURIComponent(destino)}` : path,
+}));
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { redirectMock, createServerMock } = vi.hoisted(() => ({
@@ -62,6 +68,13 @@ afterEach(() => {
 });
 
 describe("/auth/crear-acceso", () => {
+	it('renders the suggested username and password confirmation without a normal session', async () => {
+		leerAlta.mockResolvedValueOnce({ estado: 'ok', datosPendientes: false, nombreSugerido: 'diego_scz' });
+		render(await pagina('/publicar'));
+		expect(screen.getByLabelText<HTMLInputElement>('Nombre de usuario').value).toBe('diego_scz');
+		expect(screen.getByLabelText('Confirmar contraseña')).toBeTruthy();
+		expect(createServerMock).not.toHaveBeenCalled();
+	});
 	it("asks for username and password twice for an account without a username", async () => {
 		preparar();
 

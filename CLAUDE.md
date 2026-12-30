@@ -122,18 +122,19 @@ para que `finalizar_subastas_vencidas()` corra cada minuto.
 | `/lives`, `/lives/[id]` | Feed vertical de lives: video, chat, catálogo y compra | ✅ Construida (falta video y pago reales) |
 | `/lives/ayudar` | Invitaciones para ayudar en lives y acceso a los lives donde ya ayuda | ✅ Construida |
 | `/lives/[id]/moderador` | Moderador del live: chat, lista de productos y confirmar pagos, según sus permisos | ✅ Construida |
-| `/auth` | Login con nombre de usuario + contraseña | ✅ Construida |
+| `/auth` | Usuario y contraseña, recordar equipo y mantener sesión | ✅ Construida |
+| `/auth/login-sms` | Código por SMS después de la contraseña (ver `docs/login-sms.md`) | Implementada localmente, activación coordinada pendiente |
 | `/auth/registro` | Alta: usuario, celular, contraseña → código SMS | ✅ Construida |
 | `/auth/verificar` | Código SMS (registro o cuentas anteriores) | ✅ Construida |
 | `/auth/recuperar` | Recuperar contraseña: usuario → código SMS → `/auth/nueva-contrasena` | ✅ Construida |
-| `/auth/celular` | Entrada por código SMS solo para cuentas anteriores (no crea cuentas) | ✅ Construida |
+| `/auth/celular` | Alta de acceso para cuentas anteriores sin usuario; no es login por SMS | ✅ Construida |
 
 ### Privadas (requieren login)
 | Ruta | Descripción | Estado |
 |---|---|---|
 | `/auth/completar-perfil` | Nombre, Apellido, email (obligatorios), Ciudad, Zona, mostrar celular (sin rol: todos compran y venden) | ✅ Construida |
 | `/auth/completar-datos` | Cuentas existentes completan Nombre, Apellido y email (obligatorios) | ✅ Construida |
-| `/auth/crear-acceso` | Cuentas anteriores definen usuario + contraseña (exige código SMS reciente) | ✅ Construida |
+| `/auth/crear-acceso` | Confirmación de usuario y contraseña del alta nueva o anterior con SMS reciente; vuelve al ingreso normal | ✅ Construida |
 | `/auth/nueva-contrasena` | Nueva contraseña (exige código SMS de los últimos 10 min) | ✅ Construida |
 | `/publicar` | Formulario Zod + server action atómica producto + subasta | ✅ Construida |
 | `/lives/estudio` | Estudio del vendedor: preparar, transmitir, carga rápida y confirmar pagos | ✅ Construida (falta video real) |
@@ -279,7 +280,9 @@ stores/
 
 ## Features del MVP (construir ahora)
 
-- [x] Auth con nombre de usuario + contraseña; celular verificado por SMS; recuperación por SMS
+- [x] Auth con usuario + contraseña; recuperación por SMS
+- [ ] Código SMS tras la contraseña (implementación local; no activar sin el despliegue coordinado)
+  - Activación coordinada con `public.login_access_token_hook`: ver `docs/login-sms.md`. Recordar el equipo por 30 días no mantiene abierta la sesión.
   - El usuario es único, en minúsculas (3-20, letras/números/_) e inmutable una vez definido
   - Nunca exponer el celular: `telefono_de_usuario()` solo lo ejecuta service_role
   - Mismo mensaje para usuario inexistente y contraseña incorrecta: "Usuario o contraseña incorrectos."

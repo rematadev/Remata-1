@@ -838,6 +838,34 @@ export type Database = {
       };
     };
     Functions: {
+      reservar_finalizacion_alta: {
+        Args: { p_usuario_id: string; p_operacion: string; p_liberar: boolean };
+        Returns: boolean;
+      };
+      necesita_alta_sms: {
+        Args: { p_telefono: string };
+        Returns: boolean;
+      };
+      iniciar_desafio_login: {
+        Args: { p_usuario_id: string; p_desafio: string; p_equipo: string; p_recordar: boolean; p_mantener: boolean; p_debil: boolean; p_destino: string };
+        Returns: string;
+      };
+      consultar_desafio_login: {
+        Args: { p_desafio: string };
+        Returns: { usuario_id: string; telefono: string }[];
+      };
+      consumir_desafio_login: {
+        Args: { p_desafio: string; p_usuario_id: string; p_equipo: string };
+        Returns: { recordar: boolean; mantener: boolean; debil: boolean; destino: string }[];
+      };
+      aprobar_sesion_login: {
+        Args: { p_usuario_id: string; p_sesion_id: string };
+        Returns: boolean;
+      };
+      cuenta_habilitada_recuperacion: {
+        Args: { p_usuario_id: string };
+        Returns: boolean;
+      };
       crear_invitacion_live: {
         Args: { p_live_id: string; p_chat: boolean; p_productos: boolean; p_vendido?: boolean; p_nota?: string | null };
         Returns: Json;

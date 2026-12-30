@@ -12,6 +12,7 @@ Hoy el formulario de `/publicar` no pide fotos y guarda `fotos: []`: la subasta 
 - S4. Si el producto ya tiene fotos (por ejemplo, de un live), aparecen cargadas; se pueden quitar y sumar otras.
 - S5. Si algo falla, no se pierde lo escrito ni las fotos, y volver a tocar "Publicar" no crea dos productos ni vuelve a subir lo ya subido. Falta la foto: aviso claro junto a las fotos y el foco ahí.
 - S6. En la subasta el comprador ve todas las fotos: una grande que se desliza con el dedo, con miniaturas o puntos para cambiar; también con teclado. Con una sola foto se ve como hoy.
+- S6c. En el celular, las fotos van arriba de todo en la subasta, antes del título y del precio (pedido del usuario, 2026-12-29).
 - S6b. Al girar el celular se sigue viendo la misma foto.
 - S7. Las subastas ya publicadas sin foto siguen igual ("Sin foto"). La carga rápida de lives no cambia.
 - S8. Producto y subasta nuevos se crean juntos o no se crea nada.

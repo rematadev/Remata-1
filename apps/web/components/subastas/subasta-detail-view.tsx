@@ -152,8 +152,17 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
   const sinReloj = estado === 'pausada' || estado === 'cancelada';
   const esMiSubasta = userId === vendedor.id;
 
+  // En el celular las fotos van primero. Sin fotos, el aviso queda más abajo.
+  const hayFotos = producto.fotos.length > 0;
+  const galeria = (
+    <section className={styles.gallery} aria-label="Fotos del producto">
+      <Galeria fotos={producto.fotos} titulo={producto.titulo} />
+    </section>
+  );
+
   return (
     <div className={styles.detail}>
+      {hayFotos && galeria}
       <header className={styles.intro}>
         <h1>{producto.titulo}</h1>
         <p className={styles.condition}>{CONDICION_LABELS[producto.condicion]}</p>
@@ -232,9 +241,7 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
         )}
       </section>
 
-      <section className={styles.gallery} aria-label="Fotos del producto">
-        <Galeria fotos={producto.fotos} titulo={producto.titulo} />
-      </section>
+      {!hayFotos && galeria}
 
       <section className={styles.description} aria-label="Detalles del producto">
         <h2>Detalles del producto</h2>

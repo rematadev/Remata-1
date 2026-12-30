@@ -5,11 +5,11 @@
 
 ## En curso
 
-Plan: `odd/tasks/cierre-pendientes.md`. El ingreso está terminado y probado en la rama `feat/login-sms-cierre`; los códigos por SMS ya llegan en el sitio publicado (comprobado el 2026-12-28 con un celular). Falta publicarlo.
+Plan: `odd/tasks/cierre-pendientes.md`.
 
-- [ ] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`)
-- [ ] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`): terminadas y probadas, falta publicarlas
-- [ ] La insignia automática pasa de "Verificado" a "Buen vendedor": terminado, falta publicarlo
+- [x] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`): publicado y probado en el sitio el 2026-12-29. Falta probar ahí el alta de una cuenta nueva y la recuperación de contraseña
+- [ ] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`): terminadas, publicándose el 2026-12-29
+- [ ] La insignia automática pasa de "Verificado" a "Buen vendedor": terminado, publicándose el 2026-12-29
 
 ## Falta para salir
 

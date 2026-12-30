@@ -1,13 +1,15 @@
+import { textoAviso } from '@/lib/auth/avisos';
 import { AceptacionLegal } from '@/components/legales/aceptacion';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { LoginForm } from './login-form';
 
 type AuthPageProps = {
-  searchParams: Promise<{ redirect?: string }>;
+  searchParams: Promise<{ redirect?: string; aviso?: string }>;
 };
 
 export default async function AuthPage({ searchParams }: AuthPageProps) {
-  const { redirect } = await searchParams;
+  const { redirect, aviso } = await searchParams;
+  const mensaje = textoAviso(aviso);
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
@@ -42,6 +44,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
 
         {/* Formulario */}
         <div className="auth-surface p-6">
+          {mensaje && <p className="feedback-success mb-4" role="status">{mensaje}</p>}
           <LoginForm redirect={redirect} />
         </div>
 
@@ -54,7 +57,7 @@ export default async function AuthPage({ searchParams }: AuthPageProps) {
 
         <p className="mt-3 text-center text-sm text-remata-stone">
           <a href={buildAuthPath('/auth/celular', redirect)} className="underline hover:text-remata-ink">
-            Entrar con código por SMS (cuentas anteriores)
+            Crear acceso para una cuenta anterior
           </a>
         </p>
 

@@ -122,7 +122,7 @@ export function InvitacionPorEnlace({ acceso, mock }: { acceso: AccesoEstudio['t
       : <a className={pri} href={retornoInvitacion('/auth')} rel="noreferrer">Iniciar sesión</a>}{ahora}</>;
   } else if (pedirVerificar) {
     encabezado = 'Verificá tu celular'; detalle = `${vendedor} te invitó a ayudar. Verificá tu celular para poder aceptar.`; permisos = true;
-    acciones = <>{!mock && <a className={pri} href={retornoInvitacion(acceso === 'sin_perfil' ? '/auth/completar-perfil' : '/auth/celular')} rel="noreferrer">{acceso === 'sin_perfil' ? 'Completar perfil' : 'Verificar celular'}</a>}{ahora}</>;
+    acciones = <>{!mock && <a className={pri} href={retornoInvitacion(acceso === 'sin_perfil' ? '/auth/completar-perfil' : '/auth')} rel="noreferrer">{acceso === 'sin_perfil' ? 'Completar perfil' : 'Verificar celular'}</a>}{ahora}</>;
   } else if (codigo === 'MODERADOR_CON_RESERVA' || codigo === 'MODERADOR_YA_ACTIVO' || codigo === 'MODERADOR_ES_VENDEDOR' || codigo === 'INVITACION_ANTERIOR_A_BAJA') {
     encabezado = error;
     if (codigo === 'MODERADOR_CON_RESERVA') detalle = 'Resolvé la reserva antes de volver a intentar.';

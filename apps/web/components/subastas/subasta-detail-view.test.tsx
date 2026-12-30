@@ -20,8 +20,12 @@ afterEach(() => {
 });
 
 describe("SubastaDetailView presentation", () => {
-	it("exposes the auction region and readable live auction data before photos, details, seller and history", () => {
-		const subasta = detalle(null);
+	it.each([
+		["con fotos, van primero", ["https://picsum.photos/id/10/600/600"]],
+		["sin fotos, el aviso queda después de la subasta", []],
+	])("exposes readable live auction data and the page order: %s", (_caso, fotos) => {
+		const base = detalle(null);
+		const subasta = { ...base, producto: { ...base.producto, fotos } };
 		render(<SubastaDetailView subasta={subasta} pujasIniciales={[]} userId={null} />);
 		const title = screen.getByRole("heading", { level: 1, name: subasta.producto.titulo });
 		const auction = screen.getByRole("region", { name: "La subasta" });
@@ -29,7 +33,9 @@ describe("SubastaDetailView presentation", () => {
 		const details = screen.getByRole("region", { name: "Detalles del producto" });
 		const seller = screen.getByRole("region", { name: "Vendedor" });
 		const history = screen.getByRole("region", { name: "Actividad de pujas" });
-		const ordered = [title, auction, gallery, details, seller, history];
+		const ordered = fotos.length
+			? [gallery, title, auction, details, seller, history]
+			: [title, auction, gallery, details, seller, history];
 		for (let i = 1; i < ordered.length; i++) {
 			expect(ordered[i - 1]!.compareDocumentPosition(ordered[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		}

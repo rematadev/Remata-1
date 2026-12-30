@@ -1,6 +1,7 @@
 "use server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { PhoneOtpActionState } from "@/lib/types/auth";
 import {
 	boliviaPhoneSchema,
@@ -52,13 +53,13 @@ export async function requestPhoneOtp(
 		};
 	}
 
-	// Legacy entry only (S4): it never creates accounts. Every outcome gets the
-	// same answer so the form does not reveal whether a phone has an account
-	// (an unknown phone fails with otp_disabled).
-	await supabase.auth.signInWithOtp({
-		phone: toBoliviaE164(parsedPhone.data.phone),
-		options: { shouldCreateUser: false },
-	});
+	// Respuesta neutra, incluso si no necesita migrar o no se pudo verificar el alta.
+	const phone = toBoliviaE164(parsedPhone.data.phone);
+	const admin = createAdminSupabaseClient();
+	const alta = await admin?.rpc("necesita_alta_sms", { p_telefono: phone.slice(1) });
+	if (alta?.data === true && !alta.error) {
+		await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+	}
 
 	return {
 		status: "success",

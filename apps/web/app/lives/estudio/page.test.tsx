@@ -31,7 +31,7 @@ describe('/lives/estudio', () => {
   ])('explica el caso %s sin montar el estudio', async (tipo, mensaje, enlace) => {
     await abrir({ tipo });
     expect(screen.getByText(mensaje)).toBeInTheDocument();
-    const paso = { sin_celular: '/auth/celular', sin_perfil: '/auth/completar-perfil', sin_sesion: '/auth' }[tipo];
+    const paso = { sin_celular: '/auth', sin_perfil: '/auth/completar-perfil', sin_sesion: '/auth' }[tipo];
     const href = paso ? `${paso}?redirect=%2Flives%2Festudio` : '/lives';
     expect(screen.getByRole('link', { name: enlace })).toHaveAttribute('href', href);
     expect(screen.queryByText(/estudio de/)).toBeNull();
