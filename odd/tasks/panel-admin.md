@@ -65,3 +65,4 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 ## Log
 
 - L1 (2026-12-31). Usuario: "si a todo". No autoriza publicar: la base real y `main` piden permiso nuevo.
+- L2 (2026-12-31). Maquetas de la Etapa 1 en `design/panel-admin/`: 01-inicio, 02-cuentas, 03-publicaciones, 04-moderar, 05-equipo-e-historial. Esperan el visto bueno del usuario. Propuestas nuevas por confirmar: el Dueño puede deshacer un baneo por error; quienes pujaron ven que Remata canceló la subasta, sin el motivo; Pagos y soporte mira cuentas, pero no sanciona.

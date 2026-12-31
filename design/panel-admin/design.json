@@ -1,0 +1,42 @@
+{
+  "title": "Panel de administración",
+  "brief": "Pantallas de la Etapa 1 del panel de Remata: tres niveles (Dueño, Moderador de Remata, Pagos y soporte), pendientes, cuentas, publicaciones, moderación desde la subasta y el live, equipo e historial. Son un mismo recorrido, no alternativas.",
+  "feature": "odd/tasks/panel-admin.md",
+  "artboards": [
+    {
+      "file": "01-inicio.html",
+      "title": "Inicio y menú según el nivel",
+      "tradeoff": "Muestra solo lo que espera una decisión, sin estadísticas; en celular el menú se abre con un botón y no queda fijo.",
+      "width": 1440,
+      "height": 2800
+    },
+    {
+      "file": "02-cuentas.html",
+      "title": "Cuentas",
+      "tradeoff": "La ficha junta datos, acciones e historial; cada sanción pide un paso más para explicar qué va a pasar.",
+      "width": 1440,
+      "height": 3346
+    },
+    {
+      "file": "03-publicaciones.html",
+      "title": "Publicaciones",
+      "tradeoff": "Ocultar es la acción normal y cancelar queda marcada como grave; no hay borrar ni edición de textos.",
+      "width": 1440,
+      "height": 2934
+    },
+    {
+      "file": "04-moderar.html",
+      "title": "Botón Moderar en subasta y live",
+      "tradeoff": "Se actúa donde se ve el problema; para ocultar un mensaje o sacar un producto se elige de una lista, un toque más pero menos errores.",
+      "width": 1440,
+      "height": 3582
+    },
+    {
+      "file": "05-equipo-e-historial.html",
+      "title": "Equipo, historial y enlace desde el perfil",
+      "tradeoff": "Los niveles son casillas simples y el historial una tabla con pocos filtros.",
+      "width": 1440,
+      "height": 3413
+    }
+  ]
+}
