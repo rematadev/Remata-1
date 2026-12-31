@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { crearAcceso } from '@/lib/auth/actions/crear-acceso';
 
 const { leerAlta } = vi.hoisted(() => ({ leerAlta: vi.fn<() => Promise<{ estado: string; datosPendientes?: boolean; nombreSugerido?: string }>>(async () => ({ estado: 'sin-sesion' })) }));
 vi.mock('@/lib/auth/alta', () => ({
