@@ -36,4 +36,4 @@ Las marcadas (P) son propuestas del asistente, a informar al mostrarlo.
 - [x] T2. Web de la persona: tarjeta en el perfil, `/perfil/verificacion`, aviso al cambiar el nombre y limpieza del bucket nuevo.
 - [x] T3. Web de Remata: `/admin/verificaciones` con pendientes, fotos, aprobar, rechazar y quitar.
 - [x] T4. Insignia "Verificado" en tienda, subasta y lives, y texto de privacidad.
-- [ ] T5. Recorrido en Chrome a 320, 390 y 1280, pruebas completas y mostrárselo al usuario.
+- [x] T5. Recorrido en Chrome a 320, 390 y 1280, pruebas completas y mostrárselo al usuario.

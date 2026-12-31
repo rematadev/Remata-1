@@ -16,7 +16,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 ### Para construir
 
 - [ ] **Controles al crear una subasta desde fuera del formulario.** La base revisa estado, pujas, ganador y precio inicial, pero no la duración, la moneda ni `precio_reserva`; un producto nuevo puede entrar con cualquier estado.
-- [ ] **Verificado por Remata** (`odd/tasks/verificado.md`): carnet de los dos lados y selfie, solo los ve Remata. Terminado en la copia de prueba, sin publicar. Antes de publicarlo hay que configurar el borrado de fotos privadas.
+- [ ] **Verificado por Remata** (`odd/tasks/verificado.md`): carnet de los dos lados y selfie, solo los ve Remata. Terminado en la copia de prueba, sin publicar. El borrado de fotos privadas ya está configurado en el sitio real.
 
 ### Depende de decisiones o cuentas
 
