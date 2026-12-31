@@ -25,6 +25,10 @@ vi.mock("@/lib/auth/actions/check-nombre-usuario", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
 
+import { checkNombreUsuarioDisponible } from "@/lib/auth/actions/check-nombre-usuario";
+import { crearAcceso } from "@/lib/auth/actions/crear-acceso";
+import { enviarDosVeces, escribir } from "../probar-envio.test-util";
+import { CrearAccesoForm } from "./crear-acceso-form";
 import CrearAccesoPage from "./page";
 
 const ahora = () => Math.floor(Date.now() / 1000);
@@ -172,5 +176,27 @@ describe("/auth/crear-acceso", () => {
 		preparar({ perfil: null });
 
 		await expect(pagina()).rejects.toThrow("NEXT_REDIRECT /auth/completar-perfil");
+	});
+});
+
+describe("CrearAccesoForm: envío", () => {
+	it("sends the credentials once and shows the failure", async () => {
+		vi.mocked(checkNombreUsuarioDisponible).mockResolvedValue({ status: "idle", message: null, nombreUsuario: "" });
+		render(<CrearAccesoForm redirect="/perfil" nombreUsuarioActual={null} />);
+		escribir("Nombre de usuario", "diego_scz");
+		escribir("Contraseña", "Remata#2026");
+		escribir("Confirmar contraseña", "Remata#2026");
+
+		const mandado = await enviarDosVeces(vi.mocked(crearAcceso), "Guardar y entrar", "Guardando...", {
+			status: "error", message: "No pudimos guardar tu acceso.", fieldErrors: {}, nextStepHref: null, nombreUsuarioFijado: null,
+		});
+
+		expect(mandado).toEqual([
+			["redirect", "/perfil"],
+			["nombreUsuario", "diego_scz"],
+			["password", "Remata#2026"],
+			["confirmarPassword", "Remata#2026"],
+		]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos guardar tu acceso.");
 	});
 });

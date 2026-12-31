@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
+import { CierresFallidos } from '@/components/admin/cierres-fallidos';
 import { TagsLives } from '@/components/admin/tags-lives';
 import { consultasAdmin } from '@/lib/admin/consultas';
 import { limpiarCanalesFinalizados } from '@/lib/lives/canales';
@@ -20,7 +21,9 @@ export default async function AdminPage({ searchParams }: Props) {
   if (Array.isArray(q) && !texto) {
     return <main className="container-shell py-8"><p role="alert">Los filtros están vacíos.</p><Link href="/admin">Volver a Administración</Link></main>;
   }
-  const [cuentas, historial, tags] = await Promise.all([admin.cuentas(texto), admin.historial(), admin.tags()]);
+  const [cuentas, historial, tags, cierres] = await Promise.all([
+    admin.cuentas(texto), admin.historial(), admin.tags(), admin.cierres(),
+  ]);
   const fila = 'break-words border-b border-remata-stone/20 py-4';
 
   return (
@@ -31,6 +34,7 @@ export default async function AdminPage({ searchParams }: Props) {
         <Link className="mr-6 mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/admin/pagos">Pagos</Link>
         <Link className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/admin/verificaciones">Verificaciones</Link>
       </header>
+      <CierresFallidos cierres={cierres.error || !cierres.data?.ok ? null : cierres.data.cierres ?? []} />
       <section aria-labelledby="cuentas">
         <h2 id="cuentas" className="text-xl font-bold">Cuentas</h2>
         <form className="my-4 flex flex-wrap gap-2">

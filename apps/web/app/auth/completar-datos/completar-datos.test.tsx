@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { redirectMock, createServerMock } = vi.hoisted(() => ({
@@ -15,6 +15,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/actions/completar-datos", () => ({ completarDatos: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
 
+import { completarDatos } from "@/lib/auth/actions/completar-datos";
+import { enviarDosVeces, escribir } from "../probar-envio.test-util";
+import { CompletarDatosForm } from "./completar-datos-form";
 import CompletarDatosPage from "./page";
 
 type Perfil = {
@@ -155,5 +158,33 @@ describe("/auth/completar-datos", () => {
 			"No pudimos revisar tu cuenta en este momento. Recargá la página en un rato.",
 		);
 		expect(screen.queryByLabelText("Nombre")).toBeNull();
+	});
+});
+
+describe("CompletarDatosForm: envío", () => {
+	it("sends the data once, shows the failure and keeps what was typed", async () => {
+		render(<CompletarDatosForm redirect="/publicar" valoresIniciales={{}} />);
+		escribir("Nombre", "Carla");
+		escribir("Apellido", "Rojas");
+		escribir("Email", "carla@example.com");
+		escribir("Ciudad (opcional)", "Santa Cruz de la Sierra");
+		escribir("Zona (opcional)", "Equipetrol");
+		fireEvent.click(screen.getByLabelText("Mostrar mi celular en mi perfil y tienda"));
+
+		const mandado = await enviarDosVeces(vi.mocked(completarDatos), "Guardar y seguir", "Guardando...", {
+			status: "error", message: "No pudimos guardar.", fieldErrors: {}, redirectTo: null,
+		});
+
+		expect(mandado).toEqual([
+			["redirect", "/publicar"],
+			["nombre", "Carla"],
+			["apellido", "Rojas"],
+			["email", "carla@example.com"],
+			["ciudad", "Santa Cruz de la Sierra"],
+			["zona", "Equipetrol"],
+			["mostrarTelefono", "on"],
+		]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos guardar.");
+		expect(screen.getByLabelText("Nombre")).toHaveValue("Carla");
 	});
 });

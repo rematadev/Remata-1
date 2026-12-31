@@ -2,9 +2,10 @@ import { redirect } from 'next/navigation';
 import { VerifyOtpForm } from './verify-otp-form';
 import { formatBoliviaPhone } from '@/lib/validations/auth/phone';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
+import { SI_NO_LLEGA } from '@/lib/auth/codigos-sms';
 
 type VerificarPageProps = {
-  searchParams: Promise<{ phone?: string; redirect?: string; modo?: string }>;
+  searchParams: Promise<{ phone?: string; redirect?: string; modo?: string; envio?: string }>;
 };
 
 export default async function AuthVerificarPage({ searchParams }: VerificarPageProps) {
@@ -17,6 +18,7 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
 
   const phoneFormatted = formatBoliviaPhone(params.phone);
   const esRegistro = params.modo === 'registro';
+  const limitado = esRegistro && params.envio === 'limite';
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
@@ -27,9 +29,11 @@ export default async function AuthVerificarPage({ searchParams }: VerificarPageP
             {esRegistro ? 'Verificá tu celular' : 'Verificá tu celular para crear tu acceso'}
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            {esRegistro ? 'Enviamos un SMS al ' : 'Si recibiste un SMS al '}
+            {limitado ? 'Pediste muchos códigos seguidos y no te mandamos uno nuevo. Si ya te llegó un SMS al ' : esRegistro ? 'Enviamos un SMS al ' : 'Si recibiste un SMS al '}
             <span className="font-semibold text-remata-ink">+591 {phoneFormatted}</span>
-            {esRegistro ? '. Ingresá el código de 6 dígitos.' : ', ingresá el código de 6 dígitos.'}
+            {limitado
+              ? ', ingresá el código de 6 dígitos. Si no, esperá unos minutos y volvé a ingresar.'
+              : esRegistro ? '. Ingresá el código de 6 dígitos.' : `, ingresá el código de 6 dígitos. ${SI_NO_LLEGA}`}
           </p>
         </div>
 

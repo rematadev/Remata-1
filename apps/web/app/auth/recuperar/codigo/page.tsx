@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
+import { SI_NO_LLEGA } from '@/lib/auth/codigos-sms';
 import { CodigoRecuperacionForm, ReenviarCodigoForm } from './codigo-form';
 
 type RecuperarCodigoPageProps = {
@@ -25,7 +26,7 @@ export default async function RecuperarCodigoPage({ searchParams }: RecuperarCod
             Ingresá el código
           </h1>
           <p className="mt-2 text-sm text-remata-stone">
-            Si el usuario existe, te enviamos un código al celular registrado. Ingresá el código de 6 dígitos.
+            Si el usuario existe, te enviamos un código al celular registrado. Ingresá el código de 6 dígitos. {SI_NO_LLEGA}
           </p>
         </div>
 

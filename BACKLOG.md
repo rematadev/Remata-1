@@ -26,7 +26,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
 - [ ] **Abogado, pendiente y prioritario:** "Verificado por Remata" ya recibe carnets y selfies en el sitio publicado y la política de privacidad sigue oculta. Tiene que revisar: guardar carnets y selfies, términos y privacidad (con los datos del responsable), y retener plata de otros. El contador también ve lo último
 - [ ] Copias de seguridad de la base real
-- [ ] Configurar el borrado de fotos privadas (`docs/pagos-retencion.md`)
+- [x] Borrado de fotos privadas configurado y comprobado en el sitio real el 2026-12-30 (`docs/pagos-retencion.md`)
 - [ ] Decidir qué pasa con el pago contra entrega cuando se activen los pagos
 
 ### Última prueba
@@ -36,10 +36,13 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 ## Deuda técnica
 
 - [ ] El email no se verifica: alguien podría registrar el de otra persona (decidido: "Solo se guarda")
-- [ ] Faltan pruebas de envío en los formularios de datos y de ingreso
-- [ ] El reenvío de código dice "te enviamos un código" aunque se haya llegado al límite
-- [ ] Una subasta que falla al cerrarse se reintenta cada minuto, sin marca de error ni tope por vuelta
-- [ ] Un guardado de tags cortado por tiempo podría llegar después de uno más nuevo
+- [ ] Publicar los cinco arreglos de `odd/tasks/cierre-cinco.md` (hechos, esperan el visto bueno; primero la base, después la web):
+  - [x] La base controla duración, inicio, moneda y estado al crear una subasta por fuera del formulario
+  - [x] El ingreso no dice que mandó un código cuando se llegó al límite
+  - [x] Una subasta que falla al cerrarse queda anotada, se reintenta cada vez más espaciado y se ve en `/admin`
+  - [x] Un guardado de tags atrasado no pisa a uno más nuevo
+  - [x] Pruebas de envío en los formularios de datos y de ingreso
+- [ ] Tags, caso muy raro: con dos guardados colgados a la vez y la página recargada, podría quedar el más viejo
 
 ## Después de salir
 
@@ -49,7 +52,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Destacar publicaciones (bump) con pago por QR
 - [ ] Notificaciones en la app y centro de notificaciones
 - [ ] Avisar por SMS al vendedor apenas le pagan (sin decidir)
-- [ ] Verificación de vendedores: la insignia existe, falta el proceso
+- [x] Verificación de personas: ver "Verificado por Remata"
 - [ ] Compartir una subasta
 - [ ] Reportar a una persona o publicación
 - [ ] Modo oscuro y guía para vendedores nuevos

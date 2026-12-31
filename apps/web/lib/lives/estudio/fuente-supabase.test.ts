@@ -156,9 +156,11 @@ describe('tags en Supabase', () => {
   });
 
   it('guarda por función y devuelve la lista o el error del servidor', async () => {
-    const bien = clienteFalso({}, { ok: true, tags: ['bebé'] });
-    expect(await fuente(bien.cliente).guardarTags('l', ['bebé', 'bebe'])).toEqual({ ok: true, tags: ['bebé'] });
-    expect(bien.rpc).toHaveBeenCalledWith('guardar_tags_live', { p_live_id: 'l', p_tags: ['bebé', 'bebe'] });
+    const bien = clienteFalso({}, { ok: true, tags: ['bebé'], version: 4 });
+    expect(await fuente(bien.cliente).guardarTags('l', ['bebé', 'bebe'], 3)).toEqual({ ok: true, tags: ['bebé'], version: 4 });
+    expect(bien.rpc).toHaveBeenCalledWith('guardar_tags_live', { p_live_id: 'l', p_tags: ['bebé', 'bebe'], p_version: 3 });
+    const viejo = clienteFalso({}, { ok: false, codigo: 'TAGS_DESACTUALIZADOS', error: 'Cambiaron.', version: 7 });
+    expect(await fuente(viejo.cliente).guardarTags('l', ['x'], 3)).toEqual({ ok: false, codigo: 'TAGS_DESACTUALIZADOS', error: 'Cambiaron.', version: 7 });
     const mal = clienteFalso({}, { ok: false, codigo: 'TAG_RETIRADO', error: 'Remata quitó ese tag.' });
     expect(await fuente(mal.cliente).guardarTags('l', ['x'])).toEqual({ ok: false, codigo: 'TAG_RETIRADO', error: 'Remata quitó ese tag.' });
   });

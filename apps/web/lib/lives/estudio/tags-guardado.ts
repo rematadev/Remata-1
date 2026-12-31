@@ -16,6 +16,9 @@ export type EstadoTags = {
 
 const SIN_GUARDAR: ResultadoTags = { ok: false, codigo: null, error: 'No pudimos completar la acción. Intentá de nuevo.' };
 
+/** Choques de versión seguidos antes de dejar de insistir. */
+const MAXIMO_CHOQUES = 5;
+
 /** Guarda de a un pedido por vez y siempre termina con la última lista elegida. */
 export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarTags'>, alCambiar: (estado: EstadoTags) => void) {
   let liveId: string | null = null;
@@ -29,6 +32,9 @@ export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarT
   let conservar = false;
   let enviando = false;
   let generacion = 0;
+  let version = 0;
+  /** Algún pedido pudo haber dejado en la base algo distinto de lo confirmado. */
+  let incierto = false;
 
   function estado(): EstadoTags {
     const reintento = !error ? null : !listo ? 'Reintentar leer los tags' : tags !== guardados ? 'Reintentar guardar los tags' : null;
@@ -37,21 +43,35 @@ export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarT
   const avisar = () => alCambiar(estado());
 
   async function guardar() {
-    if (!tags.length && !guardados.length) guardados = tags;
-    if (enviando || !liveId || tags === guardados) return;
+    if (enviando) return;
+    if (!incierto && !tags.length && !guardados.length) guardados = tags;
+    if (!liveId || tags === guardados) return;
     enviando = true;
     const mia = generacion;
+    let choques = 0;
     while (tags !== guardados) {
       const enviados = tags;
       let salida: ResultadoTags;
       try {
-        salida = await conLimite(fuente.guardarTags(liveId, enviados));
+        salida = await conLimite(fuente.guardarTags(liveId, enviados, version));
       } catch (e) {
         console.error('estudio: no se pudieron guardar los tags', e);
         salida = SIN_GUARDAR;
       }
       if (mia !== generacion) return;
+      // El reenvío va acá y no en la fuente: un pedido abandonado no puede volver a mandar una lista vieja.
+      if (!salida.ok && salida.codigo === 'TAGS_DESACTUALIZADOS' && salida.version !== undefined) {
+        version = salida.version;
+        if (++choques < MAXIMO_CHOQUES) continue;
+        salida = SIN_GUARDAR;
+      }
+      choques = 0;
+      // Sin código no se sabe si llegó: se conserva lo elegido.
+      const sinRespuesta = !salida.ok && salida.codigo === null;
+      if (sinRespuesta) incierto = true;
       if (salida.ok) {
+        version = salida.version;
+        incierto = false;
         guardados = salida.tags;
         if (tags === enviados) {
           tags = guardados;
@@ -60,7 +80,8 @@ export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarT
         error = '';
       } else if (tags === enviados) {
         error = conservar ? `No pudimos guardar tus tags. ${salida.error}` : salida.error;
-        if (!conservar) tags = guardados;
+        // Copia si hay dudas: queda pendiente y se ofrece guardar la lista confirmada.
+        if (!conservar && !sinRespuesta) tags = incierto ? [...guardados] : guardados;
         break;
       }
       avisar();
@@ -114,7 +135,8 @@ export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarT
     tags = guardados = [];
     texto = invalido = error = '';
     listo = true;
-    conservar = enviando = false;
+    conservar = enviando = incierto = false;
+    version = 0;
     avisar();
   }
 

@@ -1087,7 +1087,7 @@ export type Database = {
         Returns: string[];
       };
       guardar_tags_live: {
-        Args: { p_live_id: string; p_tags: string[] };
+        Args: { p_live_id: string; p_tags: string[]; p_version?: number | null };
         Returns: Json;
       };
       /** Lives al aire ya ordenados; grupo 1 = tag, 2 = título, 3 = productos. */

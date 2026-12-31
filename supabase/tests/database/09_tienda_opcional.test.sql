@@ -44,7 +44,7 @@ select lives_ok(
 select is((select tienda_id from public.productos where id = '00000000-0000-0000-0000-000000000901'), null, 'the product has no store');
 select lives_ok(
   $$insert into public.subastas (id, producto_id, vendedor_id, estado, precio_actual, incremento_minimo, inicia_en, finaliza_en) values
-    ('00000000-0000-0000-0000-000000000911', '00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'activa', 100, 10, now() - interval '1 hour', now() + interval '1 hour')$$,
+    ('00000000-0000-0000-0000-000000000911', '00000000-0000-0000-0000-000000000901', '00000000-0000-0000-0000-0000000009a1', 'activa', 100, 10, now(), now() + interval '1 hour')$$,
   'a user without a store can create an auction for the product'
 );
 
@@ -97,7 +97,7 @@ select is(
 );
 reset role;
 
-update public.subastas set finaliza_en = now() - interval '1 second' where id = '00000000-0000-0000-0000-000000000911';
+update public.subastas set finaliza_en = now() - interval '1 second', inicia_en = now() - interval '1 hour' where id = '00000000-0000-0000-0000-000000000911';
 select is(public.finalizar_subastas_vencidas('00000000-0000-0000-0000-000000000911'), 1, 'the auction without store closes');
 select results_eq(
   $$select comprador_id, vendedor_id, monto from public.ordenes where subasta_id = '00000000-0000-0000-0000-000000000911'$$,

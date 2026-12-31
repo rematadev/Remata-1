@@ -26,6 +26,7 @@ import { initialIniciarSesionActionState } from "./iniciar-sesion-state";
 type ErrorAuth = { message: string; code?: string; status?: number };
 
 const INCORRECTOS = "Usuario o contraseña incorrectos.";
+const MUCHOS_CODIGOS = "Pediste muchos códigos seguidos. Esperá un momento e intentá de nuevo.";
 const BLOQUEADO = "Demasiados intentos. Esperá 15 minutos e intentá de nuevo.";
 
 class AdminFalso {
@@ -364,6 +365,35 @@ describe("iniciarSesion", () => {
 			"Tu celular todavía no está verificado y no pudimos enviarte el código. Intentá de nuevo en un rato.",
 		);
 		expect(estado.nextStepHref).toBeNull();
+	});
+
+	it("says too many codes were requested, without claiming one was sent, when the resend hits the limit", async () => {
+		const { admin, servidor } = preparar();
+		servidor.errorSignIn = { message: "Phone not confirmed", code: "phone_not_confirmed" };
+		servidor.errorResend = { message: "rate", code: "over_sms_send_rate_limit", status: 429 };
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado).toEqual({
+			status: "success",
+			message: `Tu celular todavía no está verificado. ${MUCHOS_CODIGOS}`,
+			nextStepHref: "/auth/verificar?phone=72222299&modo=registro&envio=limite",
+			usuario: "diego_scz",
+		});
+		expect(admin.fallos).toBe(0);
+	});
+
+	it("says too many codes were requested when the login SMS hits the limit", async () => {
+		const { admin, servidor, commit, set } = preparar();
+		admin.decision = "sms";
+		servidor.errorOtp = { message: "rate", code: "over_sms_send_rate_limit", status: 429 };
+
+		const estado = await iniciarSesion(initialIniciarSesionActionState, formulario());
+
+		expect(estado).toEqual({ status: "error", message: MUCHOS_CODIGOS, nextStepHref: null, usuario: "diego_scz" });
+		expect(admin.fallos).toBe(0);
+		expect(commit).not.toHaveBeenCalled();
+		expect(set).not.toHaveBeenCalled();
 	});
 
 	it("maps other sign-in errors to a temporary failure and releases only this reservation", async () => {

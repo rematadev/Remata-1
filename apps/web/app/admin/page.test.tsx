@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AdminPage from './page';
 
 const mocks = vi.hoisted(() => ({
@@ -14,9 +15,10 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
 const vacio = async () => ({ data: [], error: null });
 beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
 
 it('tras cargar para un admin, limpia los canales de lives finalizados', async () => {
-  mocks.admin.mockResolvedValue({ cuentas: vacio, historial: vacio, tags: async () => ({ data: { ok: true, lives: [] }, error: null }) });
+  mocks.admin.mockResolvedValue({ cuentas: vacio, historial: vacio, cierres: async () => ({ data: { ok: true, cierres: [] }, error: null }), tags: async () => ({ data: { ok: true, lives: [] }, error: null }) });
   await AdminPage({ searchParams: Promise.resolve({}) });
   expect(mocks.limpiar).not.toHaveBeenCalled();
   expect(mocks.despues).toHaveBeenCalledTimes(1);
@@ -28,4 +30,13 @@ it('no programa la limpieza para quien no es admin', async () => {
   mocks.admin.mockResolvedValue(null);
   await expect(AdminPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('redirect');
   expect(mocks.despues).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['la base falla', { data: null, error: { message: 'x' } }],
+  ['la base rechaza', { data: { ok: false }, error: null }],
+])('avisa si no se pueden leer los cierres: %s', async (_, respuesta) => {
+  mocks.admin.mockResolvedValue({ cuentas: vacio, historial: vacio, cierres: async () => respuesta, tags: async () => ({ data: { ok: true, lives: [] }, error: null }) });
+  render(await AdminPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('No pudimos cargar los cierres con falla.')).toBeTruthy();
 });

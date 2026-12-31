@@ -35,7 +35,7 @@ const CATALOGO: ProductoCatalogo[] = [
   pujaMasAlta: puja as number | null,
 }));
 
-type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[]; creados?: ProductoCatalogo[]; quitados?: Live['productos']; descripciones?: Record<string, string>; solicitudes?: Record<string, string>; tags?: Record<string, string[]> };
+type Estado = { live: Live | null; reservas: ReservaVendedor[]; vendidos: string[]; mensajes: Mensaje[]; serie: number; vencidas?: ReservaVencida[]; creados?: ProductoCatalogo[]; quitados?: Live['productos']; descripciones?: Record<string, string>; solicitudes?: Record<string, string>; tags?: Record<string, string[]>; versionTags?: Record<string, number> };
 
 const no = (codigo: string, error: string) => ({ ok: false as const, codigo, error });
 const copia = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
@@ -267,10 +267,14 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
     async tags(liveId) {
       return copia(estado.tags?.[liveId] ?? []);
     },
-    async guardarTags(liveId, tags) {
+    async guardarTags(liveId, tags, version) {
       const live = propio(liveId);
       if (!live) return sinLive();
       if (live.estado === 'finalizado') return no('ESTADO_LIVE', 'Este live ya finalizó.');
+      const actual = estado.versionTags?.[liveId] ?? 0;
+      if (version !== undefined && version !== actual) {
+        return { ...no('TAGS_DESACTUALIZADOS', 'Tus tags cambiaron mientras tanto. Volvé a guardarlos.'), version: actual };
+      }
       let lista: string[] = [];
       for (const tag of tags) {
         if (lista.some((t) => claveTag(t) === claveTag(tag))) continue;
@@ -279,8 +283,9 @@ export function crearFuenteEstudioMock({ almacen, demoraMs = 6000, moderacion, s
         lista = salida.tags;
       }
       (estado.tags ??= {})[liveId] = lista;
+      (estado.versionTags ??= {})[liveId] = actual + 1;
       guardar();
-      return { ok: true, tags: copia(lista) };
+      return { ok: true, tags: copia(lista), version: actual + 1 };
     },
     async agregarProducto(liveId, productoId, precio) {
       const live = propio(liveId);

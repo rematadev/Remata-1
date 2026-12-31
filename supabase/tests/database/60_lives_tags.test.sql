@@ -61,7 +61,7 @@ select ok(has_function_privilege(r, 'public.palabras_busqueda(text)', 'execute')
       and has_function_privilege(r, 'public.buscar_lives(text)', 'execute'), r || ' busca')
   from unnest(array['anon','authenticated']) as r;
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), 'solo con sesión: ' || f)
-  from unnest(array['public.guardar_tags_live(uuid,text[])', 'public.listar_tags_admin()', 'public.quitar_tag_live(uuid,text)']) as f;
+  from unnest(array['public.guardar_tags_live(uuid,text[],bigint)', 'public.listar_tags_admin()', 'public.quitar_tag_live(uuid,text)']) as f;
 select ok(has_table_privilege(r, 'public.live_tags', 'select')
       and not has_table_privilege(r, 'public.live_tags', 'insert,update,delete,truncate'), r || ' solo lee live_tags')
   from unnest(array['anon','authenticated']) as r;
@@ -75,7 +75,7 @@ select ok((select bool_and(relrowsecurity) from pg_class where oid in ('public.l
 set local role authenticated;
 select pg_temp.como(6001);
 select is(pg_temp.guardar(6101, array[' #Ropa   de bebé ', 'Juguetes', 'ropa bebés', 'TV']),
-  '{"ok":true,"tags":["Ropa de bebé","Juguetes","TV"]}'::jsonb, 'limpia, junta repetidos y conserva el orden');
+  '{"ok":true,"tags":["Ropa de bebé","Juguetes","TV"],"version":1}'::jsonb, 'limpia, junta repetidos y conserva el orden');
 select is(pg_temp.tags(6101), array['Ropa de bebé','Juguetes','TV'], 'quedan guardados en orden');
 select is((select clave from public.live_tags where live_id = pg_temp.uid(6101) and orden = 1), 'ropa beb', 'clave');
 select pg_temp.como(6007);
@@ -120,7 +120,7 @@ select pg_temp.como(6005);
 select is(pg_temp.guardar(6105, array['pistola de agua','armario','replica','perro','gato'])->>'ok', 'true', 'usos legítimos');
 select pg_temp.como(6001);
 select is(pg_temp.guardar(6101, array['computadora','sexologia'])->>'ok', 'true', 'una palabra que contiene otra pasa');
-select is(pg_temp.guardar(6101, '{}'), '{"ok":true,"tags":[]}'::jsonb, 'lista vacía válida');
+select is(pg_temp.guardar(6101, '{}'), '{"ok":true,"tags":[],"version":3}'::jsonb, 'lista vacía válida');
 select is(pg_temp.tags(6101), '{}'::text[], 'lista vacía quita todo');
 select is(pg_temp.guardar(6101, array['Cuna','Bebé'])->>'ok', 'true', 'vuelve a cargar');
 

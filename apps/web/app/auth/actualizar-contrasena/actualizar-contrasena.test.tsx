@@ -21,6 +21,9 @@ vi.mock("@/lib/auth/actions/actualizar-contrasena", () => ({ actualizarContrasen
 vi.mock("@/lib/auth/actions/iniciar-sesion", () => ({ iniciarSesion: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: createServerMock }));
 
+import { actualizarContrasena } from "@/lib/auth/actions/actualizar-contrasena";
+import { enviarDosVeces, escribir } from "../probar-envio.test-util";
+import { ActualizarContrasenaForm } from "./actualizar-contrasena-form";
 import AuthPage from "../page";
 import ActualizarContrasenaPage from "./page";
 
@@ -129,5 +132,24 @@ describe("/auth/actualizar-contrasena", () => {
 		expect(screen.getByLabelText("Contraseña")).toBeTruthy();
 		expect(pasos).toEqual([SIGN_OUT_LOCAL, "redirect /auth?redirect=%2Fperfil"]);
 		expect(redirectMock).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("ActualizarContrasenaForm: envío", () => {
+	it("sends the new password once and shows the failure", async () => {
+		render(<ActualizarContrasenaForm redirect="/perfil" />);
+		escribir("Contraseña nueva", "Remata#2026");
+		escribir("Confirmar contraseña", "Remata#2026");
+
+		const mandado = await enviarDosVeces(vi.mocked(actualizarContrasena), "Guardar contraseña", "Guardando...", {
+			status: "error", message: "No pudimos cambiarla.", fieldErrors: {}, nextStepHref: null,
+		});
+
+		expect(mandado).toEqual([
+			["redirect", "/perfil"],
+			["password", "Remata#2026"],
+			["confirmarPassword", "Remata#2026"],
+		]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cambiarla.");
 	});
 });

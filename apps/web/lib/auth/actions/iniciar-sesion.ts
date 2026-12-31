@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
+import { LIMITE_DE_CODIGOS, MUCHOS_CODIGOS } from "@/lib/auth/codigos-sms";
 import { consultarTelefonoDeUsuario } from "@/lib/auth/consultar-telefono-de-usuario";
 import {
 	liberarIntentoLogin,
@@ -127,7 +128,10 @@ export async function iniciarSesion(
 			await liberarReserva();
 			const { error: resendError } = await supabase.auth.resend({ type: "sms", phone });
 
-			if (resendError && resendError.code !== "over_sms_send_rate_limit") {
+			// At the limit nothing was sent, but an earlier code may still be valid:
+			// the next screen says so and lets the person type it.
+			const limitado = resendError?.code === LIMITE_DE_CODIGOS;
+			if (resendError && !limitado) {
 				return error(
 					"Tu celular todavía no está verificado y no pudimos enviarte el código. Intentá de nuevo en un rato.",
 				);
@@ -138,10 +142,15 @@ export async function iniciarSesion(
 			if (redirectPermitido) {
 				params.set("redirect", redirectPermitido);
 			}
+			if (limitado) {
+				params.set("envio", "limite");
+			}
 
 			return {
 				status: "success",
-				message: `Tu celular todavía no está verificado. Te enviamos un código al +591 ${local}.`,
+				message: limitado
+					? `Tu celular todavía no está verificado. ${MUCHOS_CODIGOS}`
+					: `Tu celular todavía no está verificado. Te enviamos un código al +591 ${local}.`,
 				nextStepHref: `/auth/verificar?${params.toString()}`,
 				usuario,
 			};
@@ -197,7 +206,9 @@ export async function iniciarSesion(
 	// Supabase usa el proveedor Twilio Verify del proyecto. La sesión de contraseña
 	// queda aislada y nunca se guarda ni se envía al navegador en este camino.
 	const envio = await supabase.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
-	if (envio.error) return error(FALLA_TEMPORAL);
+	if (envio.error) {
+		return error(envio.error.code === LIMITE_DE_CODIGOS ? MUCHOS_CODIGOS : FALLA_TEMPORAL);
+	}
 	const valorDesafio = debil && recordar ? desafio + SUFIJO_EQUIPO_DIFERIDO : desafio;
 	jar.set(DESAFIO, valorDesafio, opciones(300));
 	return {
