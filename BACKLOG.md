@@ -26,7 +26,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
 - [ ] **Abogado, pendiente y prioritario:** "Verificado por Remata" ya recibe carnets y selfies en el sitio publicado y la política de privacidad sigue oculta. Tiene que revisar: guardar carnets y selfies, términos y privacidad (con los datos del responsable), y retener plata de otros. El contador también ve lo último
 - [ ] Copias de seguridad de la base real
-- [ ] Configurar el borrado de fotos privadas (`docs/pagos-retencion.md`)
+- [x] Borrado de fotos privadas configurado y comprobado en el sitio real el 2026-12-30 (`docs/pagos-retencion.md`)
 - [ ] Decidir qué pasa con el pago contra entrega cuando se activen los pagos
 
 ### Última prueba
@@ -49,7 +49,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Destacar publicaciones (bump) con pago por QR
 - [ ] Notificaciones en la app y centro de notificaciones
 - [ ] Avisar por SMS al vendedor apenas le pagan (sin decidir)
-- [ ] Verificación de vendedores: la insignia existe, falta el proceso
+- [x] Verificación de personas: ver "Verificado por Remata"
 - [ ] Compartir una subasta
 - [ ] Reportar a una persona o publicación
 - [ ] Modo oscuro y guía para vendedores nuevos
