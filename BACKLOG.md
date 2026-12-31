@@ -36,7 +36,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 ## Deuda técnica
 
 - [ ] El email no se verifica: alguien podría registrar el de otra persona (decidido: "Solo se guarda")
-- [ ] Publicar los cinco arreglos de `odd/tasks/cierre-cinco.md` (hechos, esperan el visto bueno; primero la base, después la web):
+- [x] Cinco arreglos de `odd/tasks/cierre-cinco.md`, publicados el 2026-12-31:
   - [x] La base controla duración, inicio, moneda y estado al crear una subasta por fuera del formulario
   - [x] El ingreso no dice que mandó un código cuando se llegó al límite
   - [x] Una subasta que falla al cerrarse queda anotada, se reintenta cada vez más espaciado y se ve en `/admin`

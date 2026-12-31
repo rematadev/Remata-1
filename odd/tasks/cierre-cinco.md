@@ -36,7 +36,7 @@ Lo anotado en `BACKLOG.md`, textual, y la regla que lo cierra. Las reglas marcad
 - [x] T3. S3, cierres con falla. Commit propio. Hecho: b7b110f.
 - [x] T4. S4, tags. Después de T3: la base de prueba es una sola. Commit propio. Hecho: 1ab734c.
 - [x] T5. S5, pruebas de formularios. Commit propio. Hecho: 954e9a0.
-- [ ] T6. Controles completos, recorrido en el navegador, verificación independiente y mostrárselo al usuario.
+- [x] T6. Controles completos, recorrido en el navegador, verificación independiente y mostrárselo al usuario.
 
 ## Log
 
@@ -48,3 +48,4 @@ Lo anotado en `BACKLOG.md`, textual, y la regla que lo cierra. Las reglas marcad
 - L6 (2026-12-31). T4: base completa, 67 archivos y 2998 pruebas bien; lives, 618 bien. La migración va antes que la web: la web nueva con la base vieja no podría guardar tags.
 - L7 (2026-12-31). Revisión independiente (`gentle-ai-verify`): nada por encima de gravedad baja. Corregido en `68e1c48`: un tag rechazado después de recargar ya no ofrece un reintento de más, y prueba de doble toque en `/auth/login-sms`. Queda anotado sin arreglar: dos guardados de tags colgados a la vez, con la página recargada, podrían dejar el más viejo.
 - L8 (2026-12-31). Corrida completa: base 67 archivos y 2998 pruebas bien; web 203 archivos y 2002 pruebas bien; tipos, lint y build bien. Recorridos `cin`, `sm`, `cis` y `ver` bien; `fos` falló un paso porque la prueba armaba una subasta de una hora y un milisegundo (S1a la rechaza); corregido el dato de prueba, `fos` bien. Falta el permiso del usuario para publicar.
+- L9 (2026-12-31). El usuario aprobó («si, publicalo»). Migraciones `20270128100000`, `20270128110000` y `20270128120000` aplicadas en la base real; `main` en `adb1f1a`; Vercel bien; páginas públicas sin errores ni desborde; el cierre automático sigue corriendo cada minuto, sin fallas ni vencidas sin cerrar.
