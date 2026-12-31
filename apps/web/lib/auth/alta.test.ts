@@ -443,9 +443,24 @@ describe('alta con OTP restringido', () => {
     expect(m.guardarContrasena).toHaveBeenCalledOnce();
   });
 
+  it('does not infer an active writer from a recent reservation after the support marker fails', async () => {
+    const rpc = m.moderar.getMockImplementation()!;
+    m.moderar.mockImplementation((fn, args) => fn === 'marcar_alta_incierta'
+      ? Promise.resolve({ data: null, error: { message: 'sin marca' } }) : rpc(fn, args));
+    m.guardarContrasena.mockRejectedValueOnce(new Error('sin respuesta'));
+    expect(await credenciales()).toEqual(CONCILIAR);
+    expect(await credenciales()).toEqual(CONCILIAR);
+    expect(m.guardarContrasena).toHaveBeenCalledOnce();
+    expect(m.actualizar).not.toHaveBeenCalled();
+    expect(m.moderar.mock.calls.some(([, args]) => args.p_liberar)).toBe(false);
+  });
+
   it('drops external destinations on contention and never releases the other operation', async () => {
     const rpc = m.moderar.getMockImplementation()!;
     await rpc('preparar_finalizacion_alta', { p_operacion: 'otra', p_iniciar: false });
+    m.leerPerfil.mockResolvedValueOnce({ data: perfil, error: null })
+      .mockResolvedValueOnce({ data: perfil, error: null })
+      .mockResolvedValueOnce({ data: { ...perfil, nombre_usuario: 'ya_fijo' }, error: null });
     expect(await credenciales('https://fuera.example')).toMatchObject({ status: 'error', nextStepHref: '/auth' });
     expect(m.guardarContrasena).not.toHaveBeenCalled();
     expect(m.actualizar).not.toHaveBeenCalled();

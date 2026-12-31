@@ -8,6 +8,9 @@ import type { DatosCuentaInput } from '@/lib/validations/auth/profile';
 import { buildAuthPath } from './build-auth-path';
 import { isAllowedAuthRedirect } from './resolve-auth-redirect';
 
+// Señal de interfaz, nunca de autorización. En otra instancia solo confiamos en el perfil confirmado.
+const altasEnEjecucion = new Map<string, string>();
+
 type AltaRechazada = { estado: 'sin-sesion' | 'invalida' | 'suspendida' | 'error' | 'completa' };
 
 export async function revisarAlta(auth: SupabasePublicClient['auth'], token: string, telefonoSolicitado?: string) {
@@ -100,7 +103,16 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         // Solo orienta al usuario: nunca libera, aprueba ni retoma la otra operación.
         try {
           const { data, error } = await alta.rpc('alta_en_curso', { p_usuario_id: id });
-          if (!error && data === true) return { estado: 'otra-solicitud' } as const;
+          if (!error && data === true) {
+            if (altasEnEjecucion.has(id)) return { estado: 'otra-solicitud' } as const;
+            // La marca de soporte también puede fallar. Una reserva reciente por sí sola no basta.
+            for (const espera of [0, 350, 700]) {
+              if (espera) await new Promise(resolve => setTimeout(resolve, espera));
+              const perfilActual = await admin.from('usuarios').select('nombre_usuario').eq('id', id).maybeSingle();
+              if (perfilActual.error) break;
+              if (perfilActual.data?.nombre_usuario) return { estado: 'otra-solicitud' } as const;
+            }
+          }
         } catch {
           console.error('No se pudo comprobar la otra solicitud de alta.', rastro);
         }
@@ -137,7 +149,10 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         const confirmado = usuario.data?.nombre_usuario === nombreUsuario && usuario.data.debe_cambiar_contrasena === false;
         return { estado: 'usuario', usuario: confirmado ? usuario : { ...usuario, data: null } } as const;
       };
-      const resultado = await ejecutar().catch(() => ({ estado: 'conciliar' } as const));
+      altasEnEjecucion.set(id, operacion);
+      const resultado = await ejecutar().catch(() => ({ estado: 'conciliar' } as const)).finally(() => {
+        if (altasEnEjecucion.get(id) === operacion) altasEnEjecucion.delete(id);
+      });
       if (resultado.estado === 'transicion-denegada') return { estado: 'conciliar' } as const;
       if (!liberar) {
         console.error('Alta pendiente por una escritura sin confirmar.', rastro);
