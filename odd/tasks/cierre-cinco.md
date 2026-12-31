@@ -34,7 +34,7 @@ Lo anotado en `BACKLOG.md`, textual, y la regla que lo cierra. Las reglas marcad
 - [x] T1. S1, controles al crear. Commit propio. Hecho: b00955b.
 - [x] T2. S2, mensaje del límite. Commit propio. Hecho: 94f400d.
 - [x] T3. S3, cierres con falla. Commit propio. Hecho: b7b110f.
-- [ ] T4. S4, tags. Después de T3: la base de prueba es una sola. Commit propio.
+- [x] T4. S4, tags. Después de T3: la base de prueba es una sola. Commit propio. Hecho: 1ab734c.
 - [x] T5. S5, pruebas de formularios. Commit propio. Hecho: 954e9a0.
 - [ ] T6. Controles completos, recorrido en el navegador, verificación independiente y mostrárselo al usuario.
 
@@ -45,3 +45,4 @@ Lo anotado en `BACKLOG.md`, textual, y la regla que lo cierra. Las reglas marcad
 - L3 (2026-12-31). T1: la prueba 09 creaba una subasta de 2 horas empezada una hora antes, que el formulario nunca permitió. Se corrige solo ese dato, sin tocar lo que comprueba.
 - L4 (2026-12-31). T1 y T3: base completa, 66 archivos y 2976 pruebas bien; administración, 75 bien. Función de cierre leída contra la anterior: misma lógica de cierre.
 - L5 (2026-12-31). T4, diseño: versión por live en una tabla interna; la web empieza en 0, y si la base responde que quedó vieja, reenvía la última lista con la versión actual. El reenvío vive en `tags-guardado.ts`, nunca dentro de la llamada, porque un pedido abandonado por tiempo no puede reenviar una lista vieja.
+- L6 (2026-12-31). T4: base completa, 67 archivos y 2998 pruebas bien; lives, 618 bien. La migración va antes que la web: la web nueva con la base vieja no podría guardar tags.
