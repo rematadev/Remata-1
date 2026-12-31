@@ -15,9 +15,10 @@ type CrearAccesoFormProps = {
 	nombreUsuarioActual: string | null;
 	nombreUsuarioSugerido?: string;
 	altaRestringida?: boolean;
+	consultaHref?: string;
 };
 
-export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSugerido, altaRestringida }: CrearAccesoFormProps) {
+export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSugerido, altaRestringida, consultaHref }: CrearAccesoFormProps) {
 	const router = useRouter();
 	const [state, formAction, isPending] = useActionState(
 		crearAcceso,
@@ -34,7 +35,7 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSu
 	const nombreUsuarioFijado = state.nombreUsuarioFijado ?? nombreUsuarioActual;
 	const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
 
-	return (
+	const formulario = (
 		<form action={formAction} className="flex flex-col gap-4">
 			{redirect && <input type="hidden" name="redirect" value={redirect} />}
 
@@ -103,5 +104,16 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSu
 				{isPending ? "Guardando..." : altaRestringida ? "Guardar mi acceso" : "Guardar y entrar"}
 			</button>
 		</form>
+	);
+
+	if (!consultaHref || state.status !== 'error' || hasFieldErrors || state.nextStepHref) return formulario;
+	return (
+		<>
+			<div className="mb-4 text-sm text-remata-stone">
+				¿Enviaste el alta desde otra pestaña? No vuelvas a guardar la contraseña.{' '}
+				<a className="font-semibold underline" href={consultaHref}>Consultar estado del alta</a>
+			</div>
+			{formulario}
+		</>
 	);
 }

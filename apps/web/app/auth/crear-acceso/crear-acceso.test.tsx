@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { crearAcceso } from '@/lib/auth/actions/crear-acceso';
 
 const { leerAlta } = vi.hoisted(() => ({ leerAlta: vi.fn<() => Promise<{ estado: string; datosPendientes?: boolean; nombreSugerido?: string }>>(async () => ({ estado: 'sin-sesion' })) }));
 vi.mock('@/lib/auth/alta', () => ({
@@ -68,6 +69,47 @@ afterEach(() => {
 });
 
 describe("/auth/crear-acceso", () => {
+	const revisar = () => CrearAccesoPage({ searchParams: Promise.resolve({ estado: '1', redirect: '/publicar' }) });
+	const href = '/auth/crear-acceso?estado=1&redirect=%2Fpublicar';
+
+	it('lets a losing tab check again after the other server finishes, without resubmitting credentials', async () => {
+		leerAlta.mockResolvedValueOnce({ estado: 'ok' }).mockResolvedValueOnce({ estado: 'ok' })
+			.mockResolvedValueOnce({ estado: 'ok' }).mockResolvedValueOnce({ estado: 'completa' });
+		vi.mocked(crearAcceso).mockResolvedValueOnce({ status: 'error', fieldErrors: {}, nombreUsuarioFijado: null,
+			message: 'No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.', nextStepHref: null });
+		const primera = render(await pagina('/publicar'));
+		fireEvent.submit(screen.getByRole('button', { name: 'Guardar mi acceso' }).closest('form')!);
+		const consultar = await screen.findByRole('link', { name: 'Consultar estado del alta' });
+		expect(consultar.getAttribute('href')).toBe(href);
+		expect(consultar.closest('form')).toBeNull();
+		primera.unmount();
+		for (let i = 0; i < 2; i++) {
+			const vista = render(await revisar());
+			expect(screen.getByRole('link', { name: 'Volver a consultar' }).getAttribute('href')).toBe(href);
+			expect(vista.container.querySelector('form, input, a[href^="/auth?"]')).toBeNull();
+			vista.unmount();
+		}
+		render(await revisar());
+		expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/auth?redirect=%2Fpublicar');
+		expect(crearAcceso).toHaveBeenCalledOnce();
+		expect(createServerMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['suspendida', 'error'])('never offers login after a blocked status lookup: %s', async estado => {
+		leerAlta.mockResolvedValueOnce({ estado });
+		const vista = render(await revisar());
+		expect(vista.container.querySelector('form, input, a[href^="/auth?"]')).toBeNull();
+		expect(createServerMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['sin-sesion', 'invalida'])('offers normal login without claiming success when the signup proof is %s', async estado => {
+		leerAlta.mockResolvedValueOnce({ estado });
+		const vista = render(await revisar());
+		expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/auth?redirect=%2Fpublicar');
+		expect(vista.container.textContent).toContain('No podemos confirmar');
+		expect(vista.container.querySelector('form, input')).toBeNull();
+		expect(createServerMock).not.toHaveBeenCalled();
+	});
 	it('renders the suggested username and password confirmation without a normal session', async () => {
 		leerAlta.mockResolvedValueOnce({ estado: 'ok', datosPendientes: false, nombreSugerido: 'diego_scz' });
 		render(await pagina('/publicar'));
