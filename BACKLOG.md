@@ -36,10 +36,13 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 ## Deuda técnica
 
 - [ ] El email no se verifica: alguien podría registrar el de otra persona (decidido: "Solo se guarda")
-- [ ] Faltan pruebas de envío en los formularios de datos y de ingreso
-- [ ] El reenvío de código dice "te enviamos un código" aunque se haya llegado al límite
-- [ ] Una subasta que falla al cerrarse se reintenta cada minuto, sin marca de error ni tope por vuelta
-- [ ] Un guardado de tags cortado por tiempo podría llegar después de uno más nuevo
+- [ ] Publicar los cinco arreglos de `odd/tasks/cierre-cinco.md` (hechos, esperan el visto bueno; primero la base, después la web):
+  - [x] La base controla duración, inicio, moneda y estado al crear una subasta por fuera del formulario
+  - [x] El ingreso no dice que mandó un código cuando se llegó al límite
+  - [x] Una subasta que falla al cerrarse queda anotada, se reintenta cada vez más espaciado y se ve en `/admin`
+  - [x] Un guardado de tags atrasado no pisa a uno más nuevo
+  - [x] Pruebas de envío en los formularios de datos y de ingreso
+- [ ] Tags, caso muy raro: con dos guardados colgados a la vez y la página recargada, podría quedar el más viejo
 
 ## Después de salir
 
