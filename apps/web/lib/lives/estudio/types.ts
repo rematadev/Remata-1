@@ -53,7 +53,7 @@ export type SinRecompra = { id: string; titulo: string; compradorNombre: string;
 
 type Fallo = { ok: false; codigo: string | null; error: string };
 export type Resultado = { ok: true; id?: string } | Fallo;
-export type ResultadoTags = { ok: true; tags: string[] } | Fallo;
+export type ResultadoTags = { ok: true; tags: string[]; version: number } | (Fallo & { version?: number });
 export type ResultadoPase = { ok: true; id: string | null } | Fallo;
 
 export interface FuenteEstudio {
@@ -73,8 +73,8 @@ export interface FuenteEstudio {
   suscribirReservas(alCambiar: () => void): () => void;
   crearLive(titulo: string): Promise<Resultado>;
   tags(liveId: string): Promise<string[]>;
-  /** Reemplaza la lista completa. */
-  guardarTags(liveId: string, tags: string[]): Promise<ResultadoTags>;
+  /** Reemplaza la lista completa. Con una versión atrasada la rechaza y devuelve la actual. */
+  guardarTags(liveId: string, tags: string[], version?: number): Promise<ResultadoTags>;
   agregarProducto(liveId: string, productoId: string, precio: number): Promise<Resultado>;
   actualizarPrecio(liveProductoId: string, precio: number): Promise<Resultado>;
   pasarSiguiente(liveId: string, desde: string | null): Promise<ResultadoPase>;

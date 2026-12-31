@@ -152,7 +152,8 @@ describe('tags de muestra', () => {
     const fuente = crearFuenteEstudioMock({ demoraMs: 0 });
     const creado = await fuente.crearLive('Muebles');
     const id = creado.ok ? creado.id! : '';
-    expect(await fuente.guardarTags(id, ['#Bebé', 'bebes', 'cunas'])).toEqual({ ok: true, tags: ['Bebé', 'cunas'] });
+    expect(await fuente.guardarTags(id, ['#Bebé', 'bebes', 'cunas'])).toEqual({ ok: true, tags: ['Bebé', 'cunas'], version: 1 });
+    expect(await fuente.guardarTags(id, ['viejo'], 0)).toMatchObject({ ok: false, codigo: 'TAGS_DESACTUALIZADOS', version: 1 });
     expect(await fuente.guardarTags(id, ['x'])).toMatchObject({ ok: false, codigo: 'TAGS_INVALIDOS' });
     await fuente.finalizar(id);
     expect(await fuente.guardarTags(id, [])).toMatchObject({ ok: false, codigo: 'ESTADO_LIVE' });

@@ -121,15 +121,17 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       const filas = await leer<{ tag: string }>(cliente.from('live_tags').select('tag').eq('live_id', liveId).order('orden', { ascending: true }));
       return filas.map((f) => f.tag);
     },
-    async guardarTags(liveId, tags): Promise<ResultadoTags> {
-      const { data, error } = await cliente.rpc('guardar_tags_live', { p_live_id: liveId, p_tags: tags });
+    async guardarTags(liveId, tags, version): Promise<ResultadoTags> {
+      const { data, error } = await cliente.rpc('guardar_tags_live', { p_live_id: liveId, p_tags: tags, p_version: version });
       const salida = !error && data && typeof data === 'object' && !Array.isArray(data) ? data : null;
-      if (salida?.ok === true && Array.isArray(salida.tags)) return { ok: true, tags: salida.tags as string[] };
+      const actual = typeof salida?.version === 'number' ? salida.version : undefined;
+      if (salida?.ok === true && Array.isArray(salida.tags) && actual !== undefined) return { ok: true, tags: salida.tags as string[], version: actual };
       if (!salida || salida.ok === true) console.error('estudio: guardar_tags_live falló', error?.message);
       return {
         ok: false,
         codigo: typeof salida?.codigo === 'string' ? salida.codigo : null,
         error: typeof salida?.error === 'string' ? salida.error : SIN_RESPUESTA,
+        version: actual,
       };
     },
     async reservas() {
