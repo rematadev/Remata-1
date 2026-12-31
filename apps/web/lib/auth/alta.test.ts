@@ -54,9 +54,15 @@ beforeEach(() => {
   m.getUser.mockResolvedValue({ data: { user: usuario }, error: null });
   m.titular.mockResolvedValue({ data: null, error: null });
   let titular: string | null = null;
-  let previa = false;
+  let previa = false, incierta = false;
   m.moderar.mockImplementation(async (fn: string, args: { p_operacion: string; p_liberar?: boolean; p_iniciar?: boolean }) => {
     if (fn === 'cuenta_habilitada_recuperacion') return { data: true, error: null };
+    if (fn === 'alta_en_curso') return { data: titular !== null && !incierta, error: null };
+    if (fn === 'marcar_alta_incierta') {
+      if (titular !== args.p_operacion) return { data: false, error: null };
+      incierta = true;
+      return { data: true, error: null };
+    }
     if (fn === 'preparar_finalizacion_alta' && args.p_iniciar) {
       if (!previa || titular !== args.p_operacion) return { data: false, error: null };
       previa = false;
@@ -65,6 +71,7 @@ beforeEach(() => {
     if (!['reservar_finalizacion_alta', 'preparar_finalizacion_alta'].includes(fn)) throw new Error(fn);
     if (args.p_liberar ? titular !== args.p_operacion : titular !== null) return { data: false, error: null };
     previa = fn === 'preparar_finalizacion_alta';
+    incierta = !previa;
     titular = args.p_liberar ? null : args.p_operacion;
     return { data: true, error: null };
   });
@@ -192,9 +199,12 @@ describe('alta con OTP restringido', () => {
     if (modo === 'cancelled') {
       expect(m.moderar).toHaveBeenLastCalledWith('preparar_finalizacion_alta', { ...inicio, p_iniciar: true });
     } else {
-      expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', {
-        p_usuario_id: usuario.id, p_operacion: inicio.p_operacion, p_liberar: true,
-      });
+      const clave = { p_usuario_id: usuario.id, p_operacion: inicio.p_operacion };
+      expect(m.moderar.mock.calls.filter(([, args]) => args.p_liberar)).toEqual([
+        ['reservar_finalizacion_alta', { ...clave, p_liberar: true }],
+      ]);
+      if (modo === 'lost reply and failed release') expect(m.moderar).toHaveBeenLastCalledWith('marcar_alta_incierta', clave);
+      else expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', { ...clave, p_liberar: true });
     }
     expect(respuesta).toEqual(modo === 'lost reply'
       ? { ...CONCILIAR, message: 'No pudimos iniciar el alta. Intentá de nuevo.' } : CONCILIAR);
@@ -313,7 +323,7 @@ describe('alta con OTP restringido', () => {
       if (modo === 'thrown') throw new Error('sin respuesta');
       return { data: null, error: { message: 'sin respuesta' } };
     });
-    expect(await credenciales()).toMatchObject({ status: 'error', nombreUsuarioFijado: null });
+    expect(await credenciales()).toEqual({ ...CONCILIAR, message: 'No pudimos iniciar el alta. Intentá de nuevo.' });
     const adquisicion = m.moderar.mock.calls[1][1];
     expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', {
       p_usuario_id: usuario.id, p_operacion: adquisicion.p_operacion, p_liberar: true,
@@ -424,7 +434,8 @@ describe('alta con OTP restringido', () => {
       nombreUsuario: 'ocupado', password: otra, confirmarPassword: otra, redirect: '/publicar',
     }));
     continuar();
-    expect(segunda).toEqual(CONCILIAR);
+    expect(segunda).toEqual({ ...CONCILIAR, nextStepHref: '/auth?redirect=%2Fpublicar',
+      message: 'Hay otra solicitud de alta. Si ya creaste tu acceso, continuá para ingresar. Si no reconocés la solicitud o no termina, contactá a soporte.' });
     expect(await primera).toBe(LISTO);
     const ingresar = (usuario: string, password: string) => usuario === nombre && password === vigente;
     expect(ingresar('carla_v', clave)).toBe(true);
@@ -432,10 +443,20 @@ describe('alta con OTP restringido', () => {
     expect(m.guardarContrasena).toHaveBeenCalledOnce();
   });
 
+  it('drops external destinations on contention and never releases the other operation', async () => {
+    const rpc = m.moderar.getMockImplementation()!;
+    await rpc('preparar_finalizacion_alta', { p_operacion: 'otra', p_iniciar: false });
+    expect(await credenciales('https://fuera.example')).toMatchObject({ status: 'error', nextStepHref: '/auth' });
+    expect(m.guardarContrasena).not.toHaveBeenCalled();
+    expect(m.actualizar).not.toHaveBeenCalled();
+    expect(m.setCookie).not.toHaveBeenCalled();
+    expect(m.moderar.mock.calls.some(([, args]) => args.p_liberar)).toBe(false);
+  });
+
   it('rechecks the profile after acquiring the reservation before writing either credential', async () => {
     m.leerPerfil.mockResolvedValueOnce({ data: perfil, error: null })
       .mockResolvedValue({ data: { ...perfil, nombre_usuario: 'ya_fijo' }, error: null });
-    expect((await credenciales()).status).toBe('error');
+    expect(await credenciales()).toMatchObject({ status: 'error', nextStepHref: '/auth?redirect=%2Fpublicar' });
     expect(m.guardarContrasena).not.toHaveBeenCalled();
     expect(m.actualizar).not.toHaveBeenCalled();
   });

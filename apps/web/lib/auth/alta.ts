@@ -63,9 +63,11 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
     async finalizar(nombreUsuario: string, password: string) {
       const operacion = crypto.randomUUID();
       const clave = { p_usuario_id: id, p_operacion: operacion };
+      type Respuesta = PromiseLike<{ data: boolean | null; error: unknown }>;
       const alta = admin as typeof admin & {
-        rpc(fn: 'preparar_finalizacion_alta', args: typeof clave & { p_iniciar: boolean }):
-          PromiseLike<{ data: boolean | null; error: unknown }>;
+        rpc(fn: 'preparar_finalizacion_alta', args: typeof clave & { p_iniciar: boolean }): Respuesta;
+        rpc(fn: 'alta_en_curso', args: { p_usuario_id: string }): Respuesta;
+        rpc(fn: 'marcar_alta_incierta', args: typeof clave): Respuesta;
       };
       const reserva = async (accion: 'reservar' | 'iniciar' | 'liberar') => {
         try {
@@ -80,16 +82,35 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
       const inicio = await reserva('reservar');
       // Si se perdió la respuesta, solo podemos borrar la reserva de esta operación.
       const rastro = { usuarioId: id, operacion };
-      if (inicio === null && await reserva('liberar') !== true) {
+      const conciliar = async () => {
+        try {
+          const marca = await alta.rpc('marcar_alta_incierta', clave);
+          if (marca.error) console.error('No se pudo marcar el alta para soporte.', rastro);
+        } catch {
+          console.error('No se pudo marcar el alta para soporte.', rastro);
+        }
+        return { estado: 'conciliar' } as const;
+      };
+      if (inicio === null) {
+        if (await reserva('liberar') === true) return { estado: 'inicio-sin-confirmar' } as const;
         console.error('No se pudo confirmar la liberación de la reserva de alta.', rastro);
+        return conciliar();
+      }
+      if (!inicio) {
+        // Solo orienta al usuario: nunca libera, aprueba ni retoma la otra operación.
+        try {
+          const { data, error } = await alta.rpc('alta_en_curso', { p_usuario_id: id });
+          if (!error && data === true) return { estado: 'otra-solicitud' } as const;
+        } catch {
+          console.error('No se pudo comprobar la otra solicitud de alta.', rastro);
+        }
         return { estado: 'conciliar' } as const;
       }
-      if (inicio === false) return { estado: 'conciliar' } as const;
-      if (inicio !== true) return { estado: 'ocupada' } as const;
       // No liberar ante una escritura de resultado incierto: podría seguir en curso.
       let liberar = true;
       const ejecutar = async () => {
         const actual = await revisarAlta(auth, token, telefono);
+        if (actual.estado === 'completa') return { estado: 'otra-solicitud' } as const;
         if (actual.estado !== 'ok' || actual.datosPendientes) return { estado: 'ocupada' } as const;
         const titular = await admin.from('usuarios').select('id').eq('nombre_usuario', nombreUsuario).neq('id', id).maybeSingle();
         if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
@@ -99,7 +120,7 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         // Sin respuesta aún no llamamos a Auth: intentar liberar solo nuestra operación.
         if (escritura === null) return { estado: 'inicio-sin-confirmar' } as const;
         liberar = false;
-        if (!escritura) return { estado: 'conciliar' } as const;
+        if (!escritura) return { estado: 'transicion-denegada' } as const;
         const { error } = await admin.auth.admin.updateUserById(id, { password });
         // same_password confirma que Auth ya tiene esa contraseña; el alta volvió a comprobar el OTP.
         if (error && error.code !== 'same_password') {
@@ -117,15 +138,16 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         return { estado: 'usuario', usuario: confirmado ? usuario : { ...usuario, data: null } } as const;
       };
       const resultado = await ejecutar().catch(() => ({ estado: 'conciliar' } as const));
+      if (resultado.estado === 'transicion-denegada') return { estado: 'conciliar' } as const;
       if (!liberar) {
         console.error('Alta pendiente por una escritura sin confirmar.', rastro);
-        return resultado;
+        return conciliar();
       }
       if (await reserva('liberar') !== true) {
         console.error('No se pudo liberar la reserva de alta.', rastro);
         // Un alta ya confirmada no necesita reintento. En cualquier otro caso no prometerlo.
         if (resultado.estado !== 'usuario' || resultado.usuario.error || !resultado.usuario.data) {
-          return { estado: 'conciliar' } as const;
+          return conciliar();
         }
       }
       return resultado;
