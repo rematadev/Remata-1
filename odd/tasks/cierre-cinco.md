@@ -26,17 +26,22 @@ Lo anotado en `BACKLOG.md`, textual, y la regla que lo cierra. Las reglas marcad
   - S4a. Un guardado viejo que llega tarde se rechaza y no cambia nada. Queda siempre la última elección de quien vende.
   - S4b. La web ya publicada, que llama sin versión, sigue funcionando.
   - S4c. Con dos equipos a la vez queda el último que guardó. (P)
+  - S4d. Si no se sabe si un guardado llegó (se cortó por tiempo), la pantalla conserva la lista elegida y ofrece reintentar. Sacar el primer tag después de un corte también se guarda, aunque lo último confirmado fuera una lista vacía. (P)
 - S5. «Faltan pruebas de envío en los formularios de datos y de ingreso»: completar-perfil, completar-datos, crear-acceso, registro, verificar, celular, recuperar, los dos de código, nueva-contrasena, actualizar-contrasena e ingreso. Cada una comprueba qué se manda, qué se ve si la acción falla y que no se envía dos veces.
 
 ## Tasks
 
-- [ ] T1. S1, controles al crear. Commit propio.
-- [ ] T2. S2, mensaje del límite. Commit propio.
-- [ ] T3. S3, cierres con falla. Commit propio.
+- [x] T1. S1, controles al crear. Commit propio. Hecho: b00955b.
+- [x] T2. S2, mensaje del límite. Commit propio. Hecho: 94f400d.
+- [x] T3. S3, cierres con falla. Commit propio. Hecho: b7b110f.
 - [ ] T4. S4, tags. Después de T3: la base de prueba es una sola. Commit propio.
-- [ ] T5. S5, pruebas de formularios. Commit propio.
+- [x] T5. S5, pruebas de formularios. Commit propio. Hecho: 954e9a0.
 - [ ] T6. Controles completos, recorrido en el navegador, verificación independiente y mostrárselo al usuario.
 
 ## Log
 
 - L1 (2026-12-31). El usuario: «Que es mejor? hacer push y merge al main o arreglar los 5 puntos y hacer el push.» Se le recomendó arreglar, mostrar y publicar una sola vez. Respondió: «si».
+- L2 (2026-12-31). T2: al llegar al límite se sigue pasando a `/auth/verificar`, porque la persona puede tener un código anterior válido; esa pantalla lo dice con claridad (`envio=limite`). La frase fija de S2c va en las pantallas de código; en recuperar no se repite en el aviso de reenvío. 419 pruebas de ingreso bien.
+- L3 (2026-12-31). T1: la prueba 09 creaba una subasta de 2 horas empezada una hora antes, que el formulario nunca permitió. Se corrige solo ese dato, sin tocar lo que comprueba.
+- L4 (2026-12-31). T1 y T3: base completa, 66 archivos y 2976 pruebas bien; administración, 75 bien. Función de cierre leída contra la anterior: misma lógica de cierre.
+- L5 (2026-12-31). T4, diseño: versión por live en una tabla interna; la web empieza en 0, y si la base responde que quedó vieja, reenvía la última lista con la versión actual. El reenvío vive en `tags-guardado.ts`, nunca dentro de la llamada, porque un pedido abandonado por tiempo no puede reenviar una lista vieja.
