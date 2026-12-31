@@ -1,6 +1,6 @@
 # Panel de administración y niveles
 
-Estado: **propuesta, sin aprobar y sin código**. Lo marcado (P) es propuesta del asistente.
+Estado: **aprobado el 2026-12-31 ("si a todo"), sin código**. Lo marcado (P) lo propuso el asistente. Antes de programar se le muestran las pantallas al usuario.
 Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T3 y T4 quedaron pendientes).
 
 ## Pedidos del usuario
@@ -55,9 +55,13 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 - T11. Ajustes: comisión, plazos, pagos encendidos o apagados.
 - T12. Números del sitio.
 
-## Decisiones pendientes del usuario
+## Decisiones del usuario (2026-12-31, "si a todo")
 
-1. ¿Tres niveles como en R1?
-2. ¿Corregir textos ajenos (R6) o solo ocultar y pedirle al vendedor que lo arregle?
-3. ¿Solo el Dueño banea (R8)?
-4. ¿Se arranca por la Etapa 1?
+1. Tres niveles: Moderador de Remata, Pagos y soporte, Dueño (R1).
+2. Remata corrige textos ajenos solo si la subasta no tiene pujas (R6).
+3. Solo el Dueño banea para siempre (R8).
+4. Se arranca por la Etapa 1, con las pantallas a la vista antes de programar.
+
+## Log
+
+- L1 (2026-12-31). Usuario: "si a todo". No autoriza publicar: la base real y `main` piden permiso nuevo.
