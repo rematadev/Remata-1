@@ -10,6 +10,13 @@ vi.mock("@/lib/auth/actions/iniciar-sesion", () => ({ iniciarSesion: vi.fn() }))
 vi.mock("@/lib/auth/actions/request-phone-otp", () => ({ requestPhoneOtp: vi.fn() }));
 vi.mock("@/lib/auth/actions/verify-phone-otp", () => ({ verifyPhoneOtp: vi.fn() }));
 
+import { iniciarSesion } from "@/lib/auth/actions/iniciar-sesion";
+import { requestPhoneOtp } from "@/lib/auth/actions/request-phone-otp";
+import { verifyPhoneOtp } from "@/lib/auth/actions/verify-phone-otp";
+import { enviarDosVeces, escribir } from "./probar-envio.test-util";
+import { LoginForm } from "./login-form";
+import { PhoneForm } from "./phone-form";
+import { VerifyOtpForm } from "./verificar/verify-otp-form";
 import AuthPage from "./page";
 import AuthCelularPage from "./celular/page";
 import AuthVerificarPage from "./verificar/page";
@@ -93,6 +100,7 @@ describe("/auth/verificar", () => {
 
 		expect(screen.getByRole("heading", { name: "Verificá tu celular para crear tu acceso" })).toBeTruthy();
 		expect(screen.getByText(/si recibiste un sms/i)).toBeTruthy();
+		expect(screen.getByText(/Si no llega, esperá unos minutos antes de pedir otro\./)).toBeTruthy();
 		expect(enlace("Cambiarlo")).toBe("/auth/celular?redirect=%2Fpublicar");
 	});
 
@@ -103,5 +111,50 @@ describe("/auth/verificar", () => {
 		expect(screen.getByText(/enviamos un sms/i)).toBeTruthy();
 		expect(container.querySelector<HTMLInputElement>('input[name="modo"]')?.value).toBe("registro");
 		expect(enlace("Cambiarlo")).toBe("/auth/registro?redirect=%2Fpublicar");
+	});
+});
+
+describe("ingreso y celular: envío", () => {
+	it("LoginForm sends the credentials once and shows the failure", async () => {
+		render(<LoginForm redirect="/publicar" />);
+		escribir("Usuario", "diego_scz");
+		escribir("Contraseña", "Remata#2026");
+
+		const mandado = await enviarDosVeces(vi.mocked(iniciarSesion), "Ingresar", "Ingresando...", {
+			status: "error", message: "Usuario o contraseña incorrectos.", nextStepHref: null, usuario: "diego_scz",
+		});
+
+		expect(mandado).toEqual([["redirect", "/publicar"], ["usuario", "diego_scz"], ["password", "Remata#2026"]]);
+		expect(screen.getByRole("alert")).toHaveTextContent("Usuario o contraseña incorrectos.");
+	});
+
+	it("PhoneForm sends the phone once and shows the failure", async () => {
+		render(<PhoneForm redirect="/publicar" />);
+		escribir("Celular", "72222299");
+
+		const mandado = await enviarDosVeces(vi.mocked(requestPhoneOtp), "Enviar código SMS", "Enviando código...", {
+			status: "error", message: "Todavía no activamos el envío.", fieldErrors: {}, nextStepHref: null, phone: "72222299",
+		});
+
+		expect(mandado).toEqual([["redirect", "/publicar"], ["phone", "72222299"]]);
+		expect(screen.getByText("Todavía no activamos el envío.")).toBeTruthy();
+		expect(screen.getByLabelText("Celular")).toHaveValue("72222299");
+	});
+
+	it("VerifyOtpForm sends the code once and shows the failure", async () => {
+		render(<VerifyOtpForm phone="72222299" redirect="/publicar" modo="registro" />);
+		escribir("Código de verificación", "012345");
+
+		const mandado = await enviarDosVeces(vi.mocked(verifyPhoneOtp), "Verificar código", "Verificando...", {
+			status: "error", message: "El código venció.", fieldErrors: {}, redirectTo: null, requiresProfileCompletion: false,
+		});
+
+		expect(mandado).toEqual([
+			["phone", "72222299"],
+			["redirect", "/publicar"],
+			["modo", "registro"],
+			["code", "012345"],
+		]);
+		expect(screen.getByText("El código venció.")).toBeTruthy();
 	});
 });

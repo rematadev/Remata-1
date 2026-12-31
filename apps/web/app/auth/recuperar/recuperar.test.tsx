@@ -24,6 +24,13 @@ vi.mock("@/lib/auth/actions/establecer-nueva-contrasena", () => ({
 vi.mock("@/lib/auth/queries/get-current-user", () => ({ getCurrentUser: getCurrentUserMock }));
 vi.mock("@/lib/supabase/recovery", () => ({ createRecoveryClient: createServerMock }));
 
+import { establecerNuevaContrasena } from "@/lib/auth/actions/establecer-nueva-contrasena";
+import { solicitarRecuperacion } from "@/lib/auth/actions/solicitar-recuperacion";
+import { verificarCodigoRecuperacion } from "@/lib/auth/actions/verificar-codigo-recuperacion";
+import { enviarDosVeces, escribir } from "../probar-envio.test-util";
+import { CodigoRecuperacionForm, ReenviarCodigoForm } from "./codigo/codigo-form";
+import { RecuperarForm } from "./recuperar-form";
+import { NuevaContrasenaForm } from "../nueva-contrasena/nueva-contrasena-form";
 import RecuperarPage from "./page";
 import RecuperarCodigoPage from "./codigo/page";
 import NuevaContrasenaPage from "../nueva-contrasena/page";
@@ -105,6 +112,7 @@ describe("/auth/recuperar/codigo", () => {
 				exact: false,
 			}),
 		).toBeTruthy();
+		expect(screen.getByText(/Si no llega, esperá unos minutos antes de pedir otro\./)).toBeTruthy();
 		expect(container.textContent).not.toMatch(/\+591|\d{8}/);
 	});
 
@@ -155,5 +163,60 @@ describe("/auth/nueva-contrasena", () => {
 		expect(valorOculto(container, "redirect")).toBe("/publicar");
 		expect(screen.getByRole("button", { name: "Guardar contraseña" })).toBeTruthy();
 		expect(container.textContent).not.toContain("73333333");
+	});
+});
+
+describe("recuperación: envío", () => {
+	it("RecuperarForm sends the username once, shows the failure and keeps it", async () => {
+		render(<RecuperarForm redirect="/publicar" />);
+		escribir("Usuario", "diego_scz");
+
+		const mandado = await enviarDosVeces(vi.mocked(solicitarRecuperacion), "Enviar código", "Enviando...", {
+			status: "error", message: "No pudimos enviar el código.", nextStepHref: null, usuario: "diego_scz",
+		});
+
+		expect(mandado).toEqual([["redirect", "/publicar"], ["usuario", "diego_scz"]]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos enviar el código.");
+		expect(screen.getByLabelText("Usuario")).toHaveValue("diego_scz");
+	});
+
+	it("CodigoRecuperacionForm sends the code once and shows the failure", async () => {
+		render(<CodigoRecuperacionForm usuario="diego_scz" redirect="/publicar" />);
+		escribir("Código de verificación", "012345");
+
+		const mandado = await enviarDosVeces(vi.mocked(verificarCodigoRecuperacion), "Verificar código", "Verificando...", {
+			status: "error", message: "El código venció.", fieldErrors: {}, nextStepHref: null,
+		});
+
+		expect(mandado).toEqual([["usuario", "diego_scz"], ["redirect", "/publicar"], ["code", "012345"]]);
+		expect(screen.getByRole("alert")).toHaveTextContent("El código venció.");
+	});
+
+	it("ReenviarCodigoForm asks for another code once and shows the failure", async () => {
+		render(<ReenviarCodigoForm usuario="diego_scz" redirect="/publicar" />);
+
+		const mandado = await enviarDosVeces(vi.mocked(solicitarRecuperacion), "Reenviar código", "Reenviando...", {
+			status: "error", message: "No pudimos enviar el código.", nextStepHref: null, usuario: "diego_scz",
+		});
+
+		expect(mandado).toEqual([["usuario", "diego_scz"], ["redirect", "/publicar"]]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos enviar el código.");
+	});
+
+	it("NuevaContrasenaForm sends the new password once and shows the failure", async () => {
+		render(<NuevaContrasenaForm redirect="/publicar" />);
+		escribir("Contraseña nueva", "Remata#2026");
+		escribir("Confirmar contraseña", "Remata#2026");
+
+		const mandado = await enviarDosVeces(vi.mocked(establecerNuevaContrasena), "Guardar contraseña", "Guardando...", {
+			status: "error", message: "No pudimos cambiarla.", fieldErrors: {}, nextStepHref: null,
+		});
+
+		expect(mandado).toEqual([
+			["redirect", "/publicar"],
+			["password", "Remata#2026"],
+			["confirmarPassword", "Remata#2026"],
+		]);
+		expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cambiarla.");
 	});
 });

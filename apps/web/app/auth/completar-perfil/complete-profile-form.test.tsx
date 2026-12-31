@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -8,6 +8,8 @@ vi.mock("@/lib/auth/actions/check-nombre-usuario", () => ({
 	checkNombreUsuarioDisponible: vi.fn(),
 }));
 
+import { completeProfile } from "@/lib/auth/actions/complete-profile";
+import { enviarDosVeces, escribir } from "../probar-envio.test-util";
 import { CompleteProfileForm } from "./complete-profile-form";
 
 afterEach(() => {
@@ -50,5 +52,34 @@ describe("CompleteProfileForm", () => {
 		expect(
 			(screen.getByLabelText("Mostrar mi celular en mi perfil y tienda") as HTMLInputElement).checked,
 		).toBe(false);
+	});
+});
+
+describe("CompleteProfileForm: envío", () => {
+	it("sends the account once, shows the failure and keeps what was typed", async () => {
+		render(<CompleteProfileForm phone="71111111" redirect="/publicar" nombreUsuarioRegistro="carla_c" />);
+		escribir("Nombre", "Carla");
+		escribir("Apellido", "Rojas");
+		escribir("Email", "carla@example.com");
+		escribir("Ciudad (opcional)", "Santa Cruz de la Sierra");
+		escribir("Zona (opcional)", "Equipetrol");
+		fireEvent.click(screen.getByLabelText("Mostrar mi celular en mi perfil y tienda"));
+
+		const mandado = await enviarDosVeces(vi.mocked(completeProfile), "Crear mi cuenta", "Creando tu cuenta...", {
+			status: "error", message: "No pudimos guardar.", fieldErrors: {}, redirectTo: null,
+		});
+
+		expect(mandado).toEqual([
+			["phone", "71111111"],
+			["redirect", "/publicar"],
+			["nombre", "Carla"],
+			["apellido", "Rojas"],
+			["email", "carla@example.com"],
+			["ciudad", "Santa Cruz de la Sierra"],
+			["zona", "Equipetrol"],
+			["mostrarTelefono", "on"],
+		]);
+		expect(screen.getByText("No pudimos guardar.")).toBeTruthy();
+		expect(screen.getByLabelText("Nombre")).toHaveValue("Carla");
 	});
 });
