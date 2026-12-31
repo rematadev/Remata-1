@@ -44,7 +44,8 @@ function credenciales(redirect = '/publicar', nombreUsuario = 'carla_v') {
   }));
 }
 
-const CONCILIAR = { status: 'error', nombreUsuarioFijado: null, fieldErrors: {}, nextStepHref: null,
+const ERROR_ALTA = { status: 'error', nombreUsuarioFijado: null, fieldErrors: {}, nextStepHref: null };
+const CONCILIAR = { ...ERROR_ALTA, consultarEstado: true,
   message: 'No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.' };
 const LISTO = 'NEXT_REDIRECT /auth?redirect=%2Fpublicar&aviso=acceso-creado';
 
@@ -207,7 +208,7 @@ describe('alta con OTP restringido', () => {
       else expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', { ...clave, p_liberar: true });
     }
     expect(respuesta).toEqual(modo === 'lost reply'
-      ? { ...CONCILIAR, message: 'No pudimos iniciar el alta. Intentá de nuevo.' } : CONCILIAR);
+      ? { ...ERROR_ALTA, message: 'No pudimos iniciar el alta. Intentá de nuevo.' } : CONCILIAR);
     m.moderar.mockImplementation(rpc);
     if (modo === 'lost reply') await expect(credenciales()).rejects.toThrow(LISTO);
     if (modo === 'lost reply and failed release') {
@@ -323,7 +324,7 @@ describe('alta con OTP restringido', () => {
       if (modo === 'thrown') throw new Error('sin respuesta');
       return { data: null, error: { message: 'sin respuesta' } };
     });
-    expect(await credenciales()).toEqual({ ...CONCILIAR, message: 'No pudimos iniciar el alta. Intentá de nuevo.' });
+    expect(await credenciales()).toEqual({ ...ERROR_ALTA, message: 'No pudimos iniciar el alta. Intentá de nuevo.' });
     const adquisicion = m.moderar.mock.calls[1][1];
     expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', {
       p_usuario_id: usuario.id, p_operacion: adquisicion.p_operacion, p_liberar: true,
@@ -434,7 +435,7 @@ describe('alta con OTP restringido', () => {
       nombreUsuario: 'ocupado', password: otra, confirmarPassword: otra, redirect: '/publicar',
     }));
     continuar();
-    expect(segunda).toEqual({ ...CONCILIAR, nextStepHref: '/auth?redirect=%2Fpublicar',
+    expect(segunda).toEqual({ ...ERROR_ALTA, nextStepHref: '/auth?redirect=%2Fpublicar',
       message: 'Hay otra solicitud de alta. Si ya creaste tu acceso, continuá para ingresar. Si no reconocés la solicitud o no termina, contactá a soporte.' });
     expect(await primera).toBe(LISTO);
     const ingresar = (usuario: string, password: string) => usuario === nombre && password === vigente;

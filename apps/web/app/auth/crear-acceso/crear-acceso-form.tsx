@@ -20,7 +20,7 @@ type CrearAccesoFormProps = {
 
 export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSugerido, altaRestringida, consultaHref }: CrearAccesoFormProps) {
 	const router = useRouter();
-	const [state, formAction, isPending] = useActionState(
+	const [state, formAction, isPending] = useActionState<Awaited<ReturnType<typeof crearAcceso>>, FormData>(
 		crearAcceso,
 		initialCrearAccesoActionState,
 	);
@@ -106,7 +106,7 @@ export function CrearAccesoForm({ redirect, nombreUsuarioActual, nombreUsuarioSu
 		</form>
 	);
 
-	if (!consultaHref || state.status !== 'error' || hasFieldErrors || state.nextStepHref) return formulario;
+	if (!consultaHref || !state.consultarEstado) return formulario;
 	return (
 		<>
 			<div className="mb-4 text-sm text-remata-stone">

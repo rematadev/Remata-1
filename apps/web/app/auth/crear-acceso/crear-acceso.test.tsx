@@ -76,7 +76,7 @@ describe("/auth/crear-acceso", () => {
 		leerAlta.mockResolvedValueOnce({ estado: 'ok' }).mockResolvedValueOnce({ estado: 'ok' })
 			.mockResolvedValueOnce({ estado: 'ok' }).mockResolvedValueOnce({ estado: 'completa' });
 		vi.mocked(crearAcceso).mockResolvedValueOnce({ status: 'error', fieldErrors: {}, nombreUsuarioFijado: null,
-			message: 'No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.', nextStepHref: null });
+			message: 'No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.', nextStepHref: null, consultarEstado: true });
 		const primera = render(await pagina('/publicar'));
 		fireEvent.submit(screen.getByRole('button', { name: 'Guardar mi acceso' }).closest('form')!);
 		const consultar = await screen.findByRole('link', { name: 'Consultar estado del alta' });
@@ -94,6 +94,20 @@ describe("/auth/crear-acceso", () => {
 		expect(crearAcceso).toHaveBeenCalledOnce();
 		expect(createServerMock).not.toHaveBeenCalled();
 	});
+
+	it.each(['No pudimos guardar tu contraseña. Intentá de nuevo.', 'No pudimos iniciar el alta. Intentá de nuevo.'])(
+		'keeps safe retry available without the status banner: %s', async message => {
+			leerAlta.mockResolvedValueOnce({ estado: 'ok' });
+			vi.mocked(crearAcceso).mockResolvedValueOnce({ status: 'error', fieldErrors: {}, nombreUsuarioFijado: null,
+				message, nextStepHref: null });
+			render(await pagina('/publicar'));
+			fireEvent.submit(screen.getByRole('button', { name: 'Guardar mi acceso' }).closest('form')!);
+			expect((await screen.findByRole('alert')).textContent).toBe(message);
+			expect(screen.queryByText(/No vuelvas a guardar/)).toBeNull();
+			expect(screen.queryByRole('link', { name: 'Consultar estado del alta' })).toBeNull();
+			expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar mi acceso' }).disabled).toBe(false);
+		},
+	);
 
 	it.each(['suspendida', 'error'])('never offers login after a blocked status lookup: %s', async estado => {
 		leerAlta.mockResolvedValueOnce({ estado });

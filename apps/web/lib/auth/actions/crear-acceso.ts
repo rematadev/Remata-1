@@ -121,7 +121,7 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 			null, {}, rutaAlta('/auth', destino));
 	}
 	if (resultado.estado === 'conciliar' || resultado.estado === 'ocupada') {
-		return error(ALTA_SIN_CONFIRMAR, null);
+		return { ...error(ALTA_SIN_CONFIRMAR, null), consultarEstado: true as const };
 	}
 	if (resultado.estado === 'usuario-tomado') {
 		return error(REVISAR_DATOS, null, { nombreUsuario: [USUARIO_EN_USO] });
@@ -145,7 +145,7 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 export async function crearAcceso(
 	_previousState: CrearAccesoActionState,
 	formData: FormData,
-): Promise<CrearAccesoActionState> {
+): Promise<CrearAccesoActionState & { consultarEstado?: true }> {
 	const redirect = texto(formData, "redirect");
 	const alta = await leerAlta();
 	if (alta.estado === 'ok') return crearAccesoRestringido(alta, formData);
