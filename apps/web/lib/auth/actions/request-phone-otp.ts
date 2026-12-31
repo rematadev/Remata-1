@@ -1,5 +1,6 @@
 "use server";
 
+import { SI_NO_LLEGA } from "@/lib/auth/codigos-sms";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import type { PhoneOtpActionState } from "@/lib/types/auth";
@@ -63,7 +64,7 @@ export async function requestPhoneOtp(
 
 	return {
 		status: "success",
-		message: "Si el celular tiene una cuenta, te enviamos un código.",
+		message: `Si el celular tiene una cuenta, te enviamos un código. ${SI_NO_LLEGA}`,
 		fieldErrors: {},
 		nextStepHref,
 		phone: parsedPhone.data.phone,

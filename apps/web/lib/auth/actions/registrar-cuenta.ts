@@ -1,6 +1,7 @@
 "use server";
 
 import type { RegistroActionState } from "@/lib/auth/actions/registrar-cuenta-state";
+import { LIMITE_DE_CODIGOS, MUCHOS_CODIGOS } from "@/lib/auth/codigos-sms";
 import { consultarNombreUsuarioDisponible } from "@/lib/auth/consultar-nombre-usuario";
 import { CONTRASENA_FILTRADA, contrasenaFiltrada } from "@/lib/auth/contrasena-filtrada";
 import { isAllowedAuthRedirect } from "@/lib/auth/resolve-auth-redirect";
@@ -136,8 +137,8 @@ export async function registrarCuenta(
 		return {
 			status: "error",
 			message:
-				error.code === "over_sms_send_rate_limit"
-					? "Pediste muchos códigos seguidos. Esperá un momento e intentá de nuevo."
+				error.code === LIMITE_DE_CODIGOS
+					? MUCHOS_CODIGOS
 					: "No pudimos crear tu cuenta en este momento. Intentá de nuevo en un rato.",
 			fieldErrors: {},
 			nextStepHref: null,

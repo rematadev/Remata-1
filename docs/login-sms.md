@@ -9,6 +9,8 @@ Las dos opciones empiezan desmarcadas. Usalas solo en equipos personales.
 - **Recordar este equipo por 30 días** evita repetir el SMS, no la contraseña. Vale para esa cuenta y ese navegador. Cerrar sesión no borra el recuerdo; borrar las cookies, cambiar la contraseña o cambiar el teléfono lo invalida. Usarlo no extiende el plazo.
 - **Mantener sesión iniciada** conserva la sesión al cerrar el navegador, según los límites de Supabase. Sin marcarla, las cookies duran la sesión del navegador, incluso al renovarse. Algunos navegadores restauran sesiones al reiniciarse: en un equipo compartido, cerrá sesión explícitamente.
 
+Si pediste muchos códigos seguidos, el ingreso te lo dice: esperá un momento antes de intentar de nuevo. La recuperación y `/auth/celular` responden siempre igual, exista o no la cuenta y haya límite o no: si el código no llega, esperá unos minutos antes de pedir otro.
+
 `/auth/celular` es solo para crear el acceso de una cuenta anterior sin usuario. Al verificar el código, tanto el registro como el alta anterior usan una cookie `HttpOnly` de `/auth` durante diez minutos. Completá los datos pendientes, confirmá tu usuario y contraseña y volvé a ingresar por `/auth`. Podés repetir la contraseña que elegiste al registrarte. Si tu cuenta ya tiene usuario pero no tiene contraseña, usá `/auth/recuperar`.
 
 La recuperación usa una sesión separada de diez minutos: el código no inicia una sesión normal antes de cambiar la contraseña.

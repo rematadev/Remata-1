@@ -10,7 +10,8 @@ vi.mock("@/lib/supabase/server", () => ({
 import { requestPhoneOtp } from "./request-phone-otp";
 import { initialPhoneOtpActionState } from "./request-phone-otp-state";
 
-const GENERICO = "Si el celular tiene una cuenta, te enviamos un código.";
+const GENERICO =
+	"Si el celular tiene una cuenta, te enviamos un código. Si no llega, esperá unos minutos antes de pedir otro.";
 
 class ClienteFalso {
 	llamadasOtp: unknown[] = [];
