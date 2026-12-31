@@ -169,9 +169,10 @@ describe('alta con OTP restringido', () => {
     expect(m.setCookie).not.toHaveBeenCalled();
   });
 
-  it.each(['cancelled', 'lost reply'])('requires the owner transition before Auth: %s', async (modo) => {
+  it.each(['cancelled', 'lost reply', 'lost reply and failed release'])('requires the owner transition before Auth: %s', async (modo) => {
     const rpc = m.moderar.getMockImplementation()!;
     m.moderar.mockImplementation(async (fn, args) => {
+      if (modo === 'lost reply and failed release' && args.p_liberar) throw new Error('sin liberación');
       if (fn !== 'preparar_finalizacion_alta' || !args.p_iniciar) return rpc(fn, args);
       if (modo === 'cancelled') {
         await rpc('reservar_finalizacion_alta', { p_operacion: args.p_operacion, p_liberar: true });
@@ -180,13 +181,29 @@ describe('alta con OTP restringido', () => {
       await rpc(fn, args);
       throw new Error('sin respuesta');
     });
-    expect(await credenciales()).toEqual(CONCILIAR);
+    const respuesta = await credenciales();
     const inicio = m.moderar.mock.calls[1][1];
     expect(inicio).toMatchObject({ p_usuario_id: usuario.id, p_iniciar: false });
-    expect(m.moderar).toHaveBeenLastCalledWith('preparar_finalizacion_alta', { ...inicio, p_iniciar: true });
+    expect(m.moderar).toHaveBeenCalledWith('preparar_finalizacion_alta', { ...inicio, p_iniciar: true });
     expect(m.guardarContrasena).not.toHaveBeenCalled();
     expect(m.actualizar).not.toHaveBeenCalled();
     expect(m.commit).not.toHaveBeenCalled();
+    expect(m.setCookie).not.toHaveBeenCalled();
+    if (modo === 'cancelled') {
+      expect(m.moderar).toHaveBeenLastCalledWith('preparar_finalizacion_alta', { ...inicio, p_iniciar: true });
+    } else {
+      expect(m.moderar).toHaveBeenLastCalledWith('reservar_finalizacion_alta', {
+        p_usuario_id: usuario.id, p_operacion: inicio.p_operacion, p_liberar: true,
+      });
+    }
+    expect(respuesta).toEqual(modo === 'lost reply'
+      ? { ...CONCILIAR, message: 'No pudimos iniciar el alta. Intentá de nuevo.' } : CONCILIAR);
+    m.moderar.mockImplementation(rpc);
+    if (modo === 'lost reply') await expect(credenciales()).rejects.toThrow(LISTO);
+    if (modo === 'lost reply and failed release') {
+      expect(await credenciales()).toEqual(CONCILIAR);
+      expect(m.guardarContrasena).not.toHaveBeenCalled();
+    }
   });
 
   it('requires support immediately if a rejected password leaves the reservation unreleased', async () => {

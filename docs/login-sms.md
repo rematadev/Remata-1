@@ -55,6 +55,7 @@ El cambio revoca los equipos recordados y los códigos pendientes de esa cuenta;
 
 Si dos pestañas intentan completar un perfil al mismo tiempo, solo la primera guarda los datos. Para crear el acceso, una sola operación por cuenta puede escribir la contraseña y fijar el usuario. Remata comprueba primero que el usuario esté libre. Solo cuando Auth confirma que guardó la contraseña o que ya tiene esa misma contraseña, Remata guarda el usuario y limpia la marca de cambio obligatorio en una sola actualización, si aún no hay usuario.
 
+- **Se perdió la respuesta al iniciar la escritura:** si el servidor aún no llamó a Auth, intenta liberar únicamente la reserva de esa cuenta y operación. Solo si confirma la liberación muestra «No pudimos iniciar el alta. Intentá de nuevo.». Si no puede confirmarla, deriva a soporte. Nunca aplicar esta limpieza automática si Auth pudo recibir el cambio de contraseña.
 - **Fallo confirmado al guardar el usuario:** guardar la contraseña en Auth cierra la sesión del alta. Pedí un código nuevo en `/auth/celular` antes de repetir el alta; podés usar la contraseña ya guardada.
 - **Escritura sin confirmar, reserva ocupada o liberación sin confirmar con el alta incompleta:** incluso si Auth rechazó la contraseña, no indicar un reintento mientras no se confirme la liberación. Remata muestra «No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.» sin enlace ni indicación de ingresar. La reserva no vence ni se puede tomar por antigüedad.
 

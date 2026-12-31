@@ -95,8 +95,11 @@ export async function revisarAlta(auth: SupabasePublicClient['auth'], token: str
         if (titular.error) return { estado: 'usuario-sin-revisar' } as const;
         if (titular.data) return { estado: 'usuario-tomado' } as const;
         // Una cancelación de soporte invalida al escritor antes de que pueda tocar Auth.
+        const escritura = await reserva('iniciar');
+        // Sin respuesta aún no llamamos a Auth: intentar liberar solo nuestra operación.
+        if (escritura === null) return { estado: 'inicio-sin-confirmar' } as const;
         liberar = false;
-        if (await reserva('iniciar') !== true) return { estado: 'conciliar' } as const;
+        if (!escritura) return { estado: 'conciliar' } as const;
         const { error } = await admin.auth.admin.updateUserById(id, { password });
         // same_password confirma que Auth ya tiene esa contraseña; el alta volvió a comprobar el OTP.
         if (error && error.code !== 'same_password') {

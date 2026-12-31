@@ -115,6 +115,7 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 	}
 
 	const resultado = await alta.finalizar(datos.nombreUsuarioNuevo, datos.password);
+	if (resultado.estado === 'inicio-sin-confirmar') return error('No pudimos iniciar el alta. Intentá de nuevo.', null);
 	if (resultado.estado === 'conciliar' || resultado.estado === 'ocupada') {
 		return error(ALTA_SIN_CONFIRMAR, null);
 	}
