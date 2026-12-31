@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
 import { LoginForm } from "../login-form";
+import { enviarDosVeces } from "../probar-envio.test-util";
 
 const { push, iniciarSesion, verificarLoginSms } = vi.hoisted(() => ({
 	push: vi.fn(),
@@ -100,6 +101,15 @@ describe("/auth/login-sms: confirmación", () => {
 		await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/publicar"));
 		expect(verificarLoginSms).toHaveBeenCalledTimes(1);
 		expect([...verificarLoginSms.mock.calls[0][1].entries()]).toEqual([["code", "012345"]]);
+	});
+
+	it("un segundo toque mientras verifica no manda el código dos veces", async () => {
+		mostrarLoginSms();
+		fireEvent.change(screen.getByLabelText("Código de verificación"), { target: { value: "012345" } });
+		const enviado = await enviarDosVeces(verificarLoginSms, "Verificar código", "Verificando", {
+			status: "error", message: "Código incorrecto.", nextStepHref: null, usuario: "",
+		});
+		expect(enviado).toEqual([["code", "012345"]]);
 	});
 
 	it.each(["Código incorrecto.", "El código venció."])("anuncia %s, no navega y ofrece volver a ingresar con contraseña", async (message) => {

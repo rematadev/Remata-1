@@ -62,7 +62,6 @@ export function crearGuardadoTags(fuente: Pick<FuenteEstudio, 'tags' | 'guardarT
       // El reenvío va acá y no en la fuente: un pedido abandonado no puede volver a mandar una lista vieja.
       if (!salida.ok && salida.codigo === 'TAGS_DESACTUALIZADOS' && salida.version !== undefined) {
         version = salida.version;
-        incierto = true;
         if (++choques < MAXIMO_CHOQUES) continue;
         salida = SIN_GUARDAR;
       }

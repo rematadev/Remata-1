@@ -191,6 +191,18 @@ it('tras 5 choques seguidos deja de insistir y ofrece reintentar', async () => {
   expect(ver()).toMatchObject({ tags: ['uno'], reintento: REINTENTO });
 });
 
+it('tras recargar, un tag rechazado no ofrece guardar la lista que ya estaba', async () => {
+  const base = servidor();
+  const otro = await equipo(base);
+  otro.control.agregar('casa');
+  await base.pedidos[0].llegar();
+  const { control, ver } = await equipo(base);
+  control.agregar('feo');
+  await base.pedidos[1].llegar();
+  await base.pedidos[2].responder({ ok: false, codigo: 'TAG_BLOQUEADO', error: 'Ese tag no se puede usar.' });
+  expect(ver()).toMatchObject({ tags: ['casa'], error: 'Ese tag no se puede usar.', reintento: null });
+});
+
 it('cada live empieza en la versión 0', async () => {
   const base = servidor();
   const { control } = await equipo(base);
