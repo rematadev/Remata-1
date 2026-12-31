@@ -11,6 +11,7 @@ import type { SubastaDetalle, PujaItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
 import { EstadoBadge } from './estado-badge';
 import { EXPLICACION_PAUSA } from '@/lib/subastas/pausa';
+import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { PujaForm } from './puja-form';
 import { PujasHistorial } from './pujas-historial';
 import styles from './subasta-detail-view.module.css';
@@ -256,7 +257,8 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
               {vendedor.nombreCompleto.charAt(0).toUpperCase()}
             </span>
             <div className={styles.sellerIdentity}>
-              <p className={styles.sellerName}>{vendedor.nombreCompleto}</p>
+              <p className={`${styles.sellerName} truncate`}>{vendedor.nombreCompleto}</p>
+              {vendedor.verificado && <VerificadoBadge variante="completa" />}
               <p className={styles.secondary}>@{vendedor.tiendaSlug}</p>
             </div>
             <span className={styles.storeLink}>Ver tienda →</span>
@@ -267,7 +269,8 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
               {vendedor.nombreCompleto.charAt(0).toUpperCase()}
             </span>
             <div className={styles.sellerIdentity}>
-              <p className={styles.sellerName}>{vendedor.nombreCompleto}</p>
+              <p className={`${styles.sellerName} truncate`}>{vendedor.nombreCompleto}</p>
+              {vendedor.verificado && <VerificadoBadge variante="completa" />}
               <p className={styles.secondary}>Vendedor</p>
             </div>
           </div>

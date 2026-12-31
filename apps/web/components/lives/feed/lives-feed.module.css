@@ -33,7 +33,11 @@
 .top { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; gap: 0.5rem; padding: max(0.85rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.85rem max(0.75rem, env(safe-area-inset-left)); }
 .quien { flex: 1; min-width: 0; padding: 0.3rem 0.6rem; border-radius: 0.9rem; background: var(--velo); }
 .quien h2 { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quien p { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datos > p { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datos { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.datos p { min-width: 0; }
+/* Para que la explicación abierta quede por encima de los botones de abajo. */
+.top:has(details[open]) { z-index: 3; }
 .lado { position: absolute; z-index: 2; right: max(0.75rem, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 4.75rem); display: grid; gap: 0.5rem; }
 
 .salir { position: absolute; z-index: 2; left: max(0.75rem, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 4.75rem); display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 1rem 0 0.75rem; border-radius: 9999px; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 700; }

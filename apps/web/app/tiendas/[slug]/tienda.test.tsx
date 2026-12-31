@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReputacionResumen, TiendaPublica } from "@/lib/subastas/types";
 
-const { getTiendaPorSlugMock, getSubastasMock } = vi.hoisted(() => ({ getTiendaPorSlugMock: vi.fn(), getSubastasMock: vi.fn(async (): Promise<unknown[]> => []) }));
+const { getTiendaPorSlugMock, getSubastasMock, estaVerificadoMock } = vi.hoisted(() => ({ estaVerificadoMock: vi.fn(async () => false), getTiendaPorSlugMock: vi.fn(), getSubastasMock: vi.fn(async (): Promise<unknown[]> => []) }));
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ refresh: vi.fn() }),
@@ -14,6 +14,7 @@ vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabaseClient: () => nul
 vi.mock("@/lib/subastas/queries", () => ({
 	getTiendaPorSlug: getTiendaPorSlugMock,
 	getSubastasPorVendedor: getSubastasMock,
+	estaVerificado: estaVerificadoMock,
 	getReputacion: (usuarioId: string): Promise<ReputacionResumen> =>
 		Promise.resolve({
 			usuarioId,
@@ -107,5 +108,22 @@ describe("/tiendas/[slug] — subastas en pausa", () => {
 
 		expect(screen.getByText("En pausa")).toBeTruthy();
 		expect(screen.getByRole("link", { name: /En vivo/ }).textContent).toContain("1");
+	});
+});
+
+describe("/tiendas/[slug] — identidad comprobada", () => {
+	afterEach(cleanup);
+
+	it("muestra Verificado junto al nombre aunque no tenga subastas", async () => {
+		estaVerificadoMock.mockResolvedValueOnce(true);
+		await pagina(TIENDA);
+		expect(screen.getByText("Verificado")).toBeTruthy();
+		expect(screen.getByText("Remata comprobó su identidad")).toBeTruthy();
+		expect(estaVerificadoMock).toHaveBeenLastCalledWith("vend-1");
+	});
+
+	it("no muestra la insignia si la cuenta no está verificada", async () => {
+		await pagina(TIENDA);
+		expect(screen.queryByText("Verificado")).toBeNull();
 	});
 });

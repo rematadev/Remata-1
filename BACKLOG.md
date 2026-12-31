@@ -8,15 +8,15 @@
 Plan: `odd/tasks/cierre-pendientes.md`.
 
 - [x] Ingreso con contraseña y código por SMS, con "recordar este equipo" (`docs/login-sms.md`): publicado y probado en el sitio el 2026-12-29. Falta probar ahí el alta de una cuenta nueva y la recuperación de contraseña
-- [ ] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`): terminadas, publicándose el 2026-12-29
-- [ ] La insignia automática pasa de "Verificado" a "Buen vendedor": terminado, publicándose el 2026-12-29
+- [x] Fotos obligatorias al publicar una subasta (`odd/tasks/fotos-subasta.md`): publicadas el 2026-12-29, con la cámara probada en un celular real
+- [x] La insignia automática pasa de "Verificado" a "Buen vendedor": publicado el 2026-12-29
 
 ## Falta para salir
 
 ### Para construir
 
 - [ ] **Controles al crear una subasta desde fuera del formulario.** La base revisa estado, pujas, ganador y precio inicial, pero no la duración, la moneda ni `precio_reserva`; un producto nuevo puede entrar con cualquier estado.
-- [ ] **Verificado por Remata.** La persona manda sus datos, Remata los revisa y recién ahí aparece "Verificado". Falta definir qué datos se piden.
+- [x] **Verificado por Remata** (`odd/tasks/verificado.md`): carnet de los dos lados y selfie, solo los ve Remata. Publicado el 2026-12-30 por decisión del usuario, antes de la revisión del abogado.
 
 ### Depende de decisiones o cuentas
 
@@ -24,7 +24,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Twilio: probar los códigos con más números (ya llegó a uno el 2026-12-28) y conectar Messaging para los avisos de entrega
 - [ ] Amazon IVS y sus claves en Vercel, con prueba de video real (`docs/lives.md`)
 - [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
-- [ ] Abogado o contador: retener plata de otros, guardar carnets, y revisar términos y privacidad
+- [ ] **Abogado, pendiente y prioritario:** "Verificado por Remata" ya recibe carnets y selfies en el sitio publicado y la política de privacidad sigue oculta. Tiene que revisar: guardar carnets y selfies, términos y privacidad (con los datos del responsable), y retener plata de otros. El contador también ve lo último
 - [ ] Copias de seguridad de la base real
 - [ ] Configurar el borrado de fotos privadas (`docs/pagos-retencion.md`)
 - [ ] Decidir qué pasa con el pago contra entrega cuando se activen los pagos

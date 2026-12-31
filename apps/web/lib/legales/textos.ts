@@ -124,6 +124,16 @@ export const PRIVACIDAD: Documento = {
       ],
     },
     {
+      titulo: 'Verificación de identidad',
+      parrafos: [
+        'Pedir "Verificado" es opcional. Para revisarlo mandás tres fotos: el anverso y el reverso de tu carnet y una selfie. Sirven solo para comprobar tu identidad.',
+        'Las fotos son privadas: solo las ve el personal de Remata y queda registrado quién las abrió.',
+        'Se borran cuando Remata decide, se apruebe o no, y también si cancelás el pedido, si se suspende tu cuenta o si subiste fotos y no las enviaste en 24 horas. Queda guardado el resultado, quién lo decidió y la fecha.',
+        'El número de tu carnet no se guarda. Si se aprueba, guardamos una huella calculada a partir del número con una clave secreta: no muestra el número, pero permite reconocer si el mismo carnet se usa en otra cuenta, así que sigue siendo un dato ligado a vos. Se borra si dejás de estar verificado.',
+        'Lo único público es si tu cuenta está verificada o no. El estado del pedido, el motivo de un rechazo y las fechas no se muestran a otras personas.',
+      ],
+    },
+    {
       titulo: 'Cuántas personas ven un live o una subasta',
       parrafos: [
         'Contamos vistas sin armar perfiles. Si no iniciaste sesión, tu navegador guarda un número al azar para no contarte dos veces; si la iniciaste, se usa tu cuenta.',

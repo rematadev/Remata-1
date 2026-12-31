@@ -32,6 +32,7 @@ export type Live = {
   vendedorId: string;
   vendedorNombre: string;
   vendedorFoto?: string | null;
+  vendedorVerificado?: boolean;
   zona: string | null;
   titulo: string;
   estado: EstadoLive;

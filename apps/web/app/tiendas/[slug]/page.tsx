@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { fechaBolivia } from '@/lib/fechas';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion } from '@/lib/subastas/queries';
+import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion, estaVerificado } from '@/lib/subastas/queries';
 import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refresher';
 import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
 import { Estrella } from '@/components/reputacion/estrella';
 import { SubastaCard } from '@/components/subastas/subasta-card';
+import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 import { CalificacionesList } from '@/components/reputacion/calificaciones-list';
 import type { Route } from 'next';
@@ -47,9 +48,10 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
   const tienda = await getTiendaPorSlug(slug);
   if (!tienda) notFound();
 
-  const [todasSubastas, reputacion] = await Promise.all([
+  const [todasSubastas, reputacion, verificado] = await Promise.all([
     getSubastasPorVendedor(tienda.vendedor.id),
     getReputacion(tienda.vendedor.id),
+    estaVerificado(tienda.vendedor.id),
   ]);
 
   const tabActivo: TabKey = TABS.some((t) => t.key === tab) ? (tab as TabKey) : 'activas';
@@ -84,9 +86,10 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-2xl font-bold text-remata-ink sm:text-3xl">
+              <h1 className="min-w-0 max-w-full truncate text-2xl font-bold text-remata-ink sm:text-3xl">
                 {tienda.vendedor.nombreCompleto}
               </h1>
+              {verificado && <VerificadoBadge variante="completa" />}
             </div>
             <p className="mt-0.5 text-sm font-medium text-remata-orange">@{tienda.slug}</p>
             <p className="mt-1 text-xs text-remata-stone">
@@ -112,7 +115,7 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
               key={t.key}
               href={`/tiendas/${slug}?tab=${t.key}` as Route}
               className={`
-                flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition-all
+                flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 sm:gap-2 sm:px-4 text-xs font-medium transition-all
                 ${tabActivo === t.key
                   ? 'bg-white text-remata-ink shadow-sm'
                   : 'text-remata-stone hover:text-remata-ink'

@@ -1,3 +1,4 @@
+import { leerVerificadas } from '@/lib/identidad/verificadas';
 import { LARGO_BUSQUEDA, type MotivoLive, type ResultadoLive } from './types';
 
 type Resultado = { data: unknown; error: { message: string; code?: string } | null };
@@ -46,9 +47,13 @@ export async function buscarLives(cliente: ClienteBusqueda, texto: string): Prom
     filas<{ id: string; titulo: string; vendedor_id: string }>(cliente.from('lives').select('id, titulo, vendedor_id').in('id', ids)),
     leerTags(cliente, ids),
   ]);
-  const perfiles = await filas<{ id: string; nombre_completo: string }>(
-    cliente.from('perfiles_publicos').select('id, nombre_completo').in('id', [...new Set(lives.map((l) => l.vendedor_id))]),
-  );
+  const vendedorIds = [...new Set(lives.map((l) => l.vendedor_id))];
+  const [perfiles, verificadas] = await Promise.all([
+    filas<{ id: string; nombre_completo: string }>(
+      cliente.from('perfiles_publicos').select('id, nombre_completo').in('id', vendedorIds),
+    ),
+    leerVerificadas(cliente, vendedorIds),
+  ]);
   const porId = new Map(lives.map((l) => [l.id, l]));
   const nombres = new Map(perfiles.map((p) => [p.id, p.nombre_completo]));
   return orden.flatMap(({ live_id, grupo }) => {
@@ -58,6 +63,7 @@ export async function buscarLives(cliente: ClienteBusqueda, texto: string): Prom
       id: live.id,
       titulo: live.titulo,
       vendedorNombre: nombres.get(live.vendedor_id) ?? 'Vendedor',
+      ...(verificadas.has(live.vendedor_id) ? { vendedorVerificado: true } : {}),
       tags: tags?.get(live.id) ?? [],
       motivo: MOTIVOS[grupo] ?? 'producto',
     }];

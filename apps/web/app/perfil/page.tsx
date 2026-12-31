@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/queries/get-current-user";
 import { pagosActivos, tieneCobros } from "@/lib/cobros/servidor";
 import { SeccionQrPerfil } from "@/components/cobros/seccion-perfil";
+import { SeccionVerificacionPerfil } from "@/components/verificacion/seccion-perfil";
+import { miVerificacion } from "@/lib/verificacion/servidor";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
 import { CambiarFoto } from "./cambiar-foto";
@@ -29,6 +31,7 @@ export default async function PerfilPage() {
 	const conPagos = await pagosActivos();
 	// Con los pagos prendidos el enlace ya está en la sección del QR.
 	const soloCobros = !conPagos && (await tieneCobros(user.id));
+	const verificacion = await miVerificacion();
 
 	return (
 		<main className="container-shell py-8 sm:py-10">
@@ -69,6 +72,7 @@ export default async function PerfilPage() {
 				</div>
 
 				<DatosCuentaSection
+					verificacion={verificacion?.estado}
 					datos={{
 						nombre: profile.nombre,
 						apellido: profile.apellido,
@@ -78,6 +82,8 @@ export default async function PerfilPage() {
 						mostrarTelefono: profile.mostrarTelefono,
 					}}
 				/>
+
+				<SeccionVerificacionPerfil verificacion={verificacion} />
 
 				{conPagos && <SeccionQrPerfil usuarioId={user.id} />}
 				{soloCobros && (

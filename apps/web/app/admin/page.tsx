@@ -28,7 +28,8 @@ export default async function AdminPage({ searchParams }: Props) {
       <header>
         <Link className="underline" href="/perfil">Mi perfil</Link>
         <h1 className="mt-3 text-3xl font-extrabold">Administración</h1>
-        <Link className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/admin/pagos">Pagos</Link>
+        <Link className="mr-6 mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/admin/pagos">Pagos</Link>
+        <Link className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/admin/verificaciones">Verificaciones</Link>
       </header>
       <section aria-labelledby="cuentas">
         <h2 id="cuentas" className="text-xl font-bold">Cuentas</h2>

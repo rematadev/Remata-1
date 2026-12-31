@@ -36,6 +36,8 @@ export type SubastaFeedItem = {
     /** null when the seller has no store (a store is optional). */
     tiendaSlug: string | null;
     reputacion?: ReputacionCompacta;
+    /** Remata comprobó su identidad. Ausente si no, o si no se pudo leer. */
+    verificado?: boolean;
   };
 };
 
