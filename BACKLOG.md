@@ -16,7 +16,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 ### Para construir
 
 - [ ] **Controles al crear una subasta desde fuera del formulario.** La base revisa estado, pujas, ganador y precio inicial, pero no la duración, la moneda ni `precio_reserva`; un producto nuevo puede entrar con cualquier estado.
-- [ ] **Verificado por Remata** (`odd/tasks/verificado.md`): carnet de los dos lados y selfie, solo los ve Remata. Terminado en la copia de prueba, sin publicar. El borrado de fotos privadas ya está configurado en el sitio real.
+- [x] **Verificado por Remata** (`odd/tasks/verificado.md`): carnet de los dos lados y selfie, solo los ve Remata. Publicado el 2026-12-30 por decisión del usuario, antes de la revisión del abogado.
 
 ### Depende de decisiones o cuentas
 
@@ -24,7 +24,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [ ] Twilio: probar los códigos con más números (ya llegó a uno el 2026-12-28) y conectar Messaging para los avisos de entrega
 - [ ] Amazon IVS y sus claves en Vercel, con prueba de video real (`docs/lives.md`)
 - [ ] Dominio `remata.bo`: los enlaces de los SMS apuntan ahí
-- [ ] Abogado o contador: retener plata de otros, guardar carnets, y revisar términos y privacidad
+- [ ] **Abogado, pendiente y prioritario:** "Verificado por Remata" ya recibe carnets y selfies en el sitio publicado y la política de privacidad sigue oculta. Tiene que revisar: guardar carnets y selfies, términos y privacidad (con los datos del responsable), y retener plata de otros. El contador también ve lo último
 - [ ] Copias de seguridad de la base real
 - [ ] Configurar el borrado de fotos privadas (`docs/pagos-retencion.md`)
 - [ ] Decidir qué pasa con el pago contra entrega cuando se activen los pagos
