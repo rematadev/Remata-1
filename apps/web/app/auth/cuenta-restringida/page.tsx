@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
-import { ApelarDecision, CuentaRestringida, CuentaSinComprobar } from '@/components/avisos-remata/cuenta-restringida';
+import { ApelacionAceptada, ApelarDecision, CuentaRestringida, CuentaSinComprobar } from '@/components/avisos-remata/cuenta-restringida';
 import { leerMiApelacion } from '@/lib/apelaciones/leer';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { isAllowedAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
@@ -34,7 +34,11 @@ export default async function CuentaRestringidaPage({ searchParams }: { searchPa
     return sinComprobar;
   }
   if (!usuarioId) redirect(buildAuthPath('/auth', destino));
-  if (habilitada === true) redirect(destino as Route);
+  if (habilitada === true) {
+    const apelacion = (await leerMiApelacion(db))?.apelacion;
+    if (apelacion?.estado !== 'habilitada') redirect(destino as Route);
+    return <ApelacionAceptada apelacion={apelacion} continuar={destino} ahora={Date.now()} />;
+  }
   if (habilitada !== false) return sinComprobar;
 
   const [situacion, mia] = await Promise.all([leerSituacion(db), leerMiApelacion(db)]);

@@ -157,12 +157,14 @@ begin
   if char_length(v_correo) > 254 or v_correo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
     return moderacion.error_live('CORREO_INVALIDO', 'Revisá el correo: le falta algo.');
   end if;
+  -- Solo fotos de las últimas 12 horas: la limpieza pudo haber listado ya una de 24 y la borraría.
   -- "is distinct from true": un null adentro del arreglo tampoco pasa.
   if cardinality(v_fotos) > 3
      or (select count(distinct f) from unnest(v_fotos) f) <> cardinality(v_fotos)
      or exists (select 1 from unnest(v_fotos) f
                  where (f ~ ('^' || v_yo::text || '/[0-9a-f-]{36}\.jpg$')) is distinct from true
-                    or not exists (select 1 from storage.objects o where o.bucket_id = 'apelaciones' and o.name = f)
+                    or not exists (select 1 from storage.objects o where o.bucket_id = 'apelaciones' and o.name = f
+                                     and o.created_at > now() - interval '12 hours')
                     or exists (select 1 from moderacion.apelaciones a where a.fotos @> array[f])) then
     return moderacion.error_live('FOTOS_INVALIDAS', 'No pudimos usar las fotos. Volvé a elegirlas.');
   end if;

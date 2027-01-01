@@ -29,7 +29,8 @@ const BUCKETS = {
 
 const LOTE = 100;
 // Por bucket: pasado este tiempo no se empieza otra tanda, así siempre se llega a todos.
-const PLAZO_MS = 15_000;
+// Entre los cuatro tienen que entrar en el maxDuration de la ruta (60 s).
+const PLAZO_MS = 12_000;
 
 // Los errores de la base y de Storage pueden traer rutas: solo se registra el paso.
 function fallo(paso: string): false {

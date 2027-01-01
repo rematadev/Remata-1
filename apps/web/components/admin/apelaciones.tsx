@@ -74,8 +74,7 @@ export function DetalleApelacion({ apelacion: a, ahora }: { apelacion: Apelacion
   const [abierto, setAbierto] = useState<'habilitar' | 'mantener' | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
-  // Alguien respondió mientras se escribía: lo propio no se mandó.
-  const [tarde, setTarde] = useState(false);
+  const [enviada, setEnviada] = useState<string | null>(null);
   const enviando = useRef(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const nombre = a.nombre || (a.usuario ? `@${a.usuario}` : 'esta cuenta');
@@ -83,7 +82,8 @@ export function DetalleApelacion({ apelacion: a, ahora }: { apelacion: Apelacion
   const cerrada = a.decision.accion === 'baneada';
   const pendiente = a.estado === 'pendiente';
   const habilitar = abierto === 'habilitar';
-  const respondioOtra = tarde && !pendiente && !a.es_mi_respuesta;
+  // Quedó otra respuesta que la que se mandó, de otra persona o de otra pestaña.
+  const noSalio = enviada !== null && !pendiente && !(a.es_mi_respuesta && a.respuesta === enviada);
 
   // Al responderse desaparecen el diálogo y los botones: el foco va al título.
   const antes = useRef(pendiente);
@@ -99,11 +99,14 @@ export function DetalleApelacion({ apelacion: a, ahora }: { apelacion: Apelacion
     enviando.current = true;
     setOcupado(true);
     setError('');
+    setEnviada(texto);
     const r = await responderApelacion(a.id, habilitar, texto);
     if (r.ok) setAbierto(null);
-    else { setError(r.error); setTarde(r.codigo === 'YA_RESPONDIDA' || r.codigo === 'REEMPLAZADA'); }
-    // Con cualquier respuesta: lo que se ve pudo quedar viejo.
-    router.refresh();
+    // Sin internet, actualizar sacaría la página y se perdería lo escrito.
+    const sinInternet = !r.ok && r.codigo === null && !navigator.onLine;
+    if (!r.ok) setError(sinInternet ? 'No hay conexión. Lo que escribiste sigue acá: probá de nuevo cuando vuelva.' : r.error);
+    // Con cualquier otra respuesta: lo que se ve pudo quedar viejo.
+    if (!sinInternet) router.refresh();
     enviando.current = false;
     setOcupado(false);
   }
@@ -124,7 +127,7 @@ export function DetalleApelacion({ apelacion: a, ahora }: { apelacion: Apelacion
         </div>
         <EstadoCuenta estado={a.cuenta} nombre={a.cuenta === 'baneada' ? 'Cerrada' : undefined} />
       </header>
-      {respondioOtra && (
+      {noSalio && (
         <div role="alert">
           <Nota>
             <b>{a.estado === 'reemplazada' ? 'Hubo otra decisión sobre esta cuenta.' : `${a.respondida_por ?? 'Otra persona'} ya respondió esta apelación.`}</b>{' '}
@@ -159,7 +162,7 @@ export function DetalleApelacion({ apelacion: a, ahora }: { apelacion: Apelacion
           <p>{a.respuesta}</p>
         </div>
       )}
-      {a.estado === 'reemplazada' && !respondioOtra && <Nota>Hubo otra decisión sobre esta cuenta, así que esta apelación ya no se responde.</Nota>}
+      {a.estado === 'reemplazada' && !noSalio && <Nota>Hubo otra decisión sobre esta cuenta, así que esta apelación ya no se responde.</Nota>}
       <dl className="grid grid-cols-2 gap-3">
         {dato('Ventas terminadas', String(a.ventas))}
         {dato('Reclamos abiertos', String(a.reclamos))}

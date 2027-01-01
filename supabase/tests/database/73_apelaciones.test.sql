@@ -89,6 +89,10 @@ select is(pg_temp.apelar(7310, p_correo => c), 'CORREO_INVALIDO', 'correo: ' || 
 select is(pg_temp.apelar(7310, p_fotos => f), 'FOTOS_INVALIDAS', 'fotos: ' || f::text) from (values
   (array[pg_temp.foto(7310, 1), pg_temp.foto(7310, 2), pg_temp.foto(7310, 3), pg_temp.foto(7310, 4)]),
   (array[pg_temp.foto(7310, 1), pg_temp.foto(7310, 1)]), (array[pg_temp.foto(7310, 9)]), (array[pg_temp.foto(7311, 1)]), (array[null::text])) t(f);
+reset role;
+update storage.objects set created_at = now() - interval '13 hours' where name = pg_temp.foto(7310, 4);
+set local role authenticated;
+select is(pg_temp.apelar(7310, p_fotos => array[pg_temp.foto(7310, 4)]), 'FOTOS_INVALIDAS', 'vieja: la limpieza podría borrarla');
 select is(pg_temp.cod(pg_temp.con(7310, $$public.enviar_apelacion(0, repeat('a', 30), 'a@b.co')$$)), 'DECISION_CAMBIO', 'otra decisión que la leída');
 select is(pg_temp.cod(pg_temp.con(7310, $$public.enviar_apelacion(null, repeat('a', 30), 'a@b.co')$$)), 'DECISION_CAMBIO', 'o ninguna');
 

@@ -67,7 +67,7 @@ function Esperando({ apelacion, estado, ahora }: { apelacion: Apelada; estado: E
       <ol className="grid gap-4">
         <Paso icono={Check} hecho titulo="Enviada">{enviada.charAt(0).toUpperCase() + enviada.slice(1)}</Paso>
         <Paso icono={Clock} titulo="Remata la está revisando">{TEXTOS[estado].sigue} mientras tanto.</Paso>
-        <Paso titulo="Te respondemos">Acá mismo. Volvé a entrar para ver la respuesta.</Paso>
+        <Paso titulo="Te respondemos">Volvé a esta pantalla o a tu perfil para ver la respuesta.</Paso>
       </ol>
       <details className="rounded-2xl border border-remata-line px-4">
         <summary className="flex min-h-11 cursor-pointer items-center font-bold">Ver lo que mandaste</summary>
@@ -83,19 +83,38 @@ function Esperando({ apelacion, estado, ahora }: { apelacion: Apelada; estado: E
   );
 }
 
+function Respuesta({ apelacion, ahora }: { apelacion: Apelada; ahora: number }) {
+  if (!apelacion.respuesta) return null;
+  return (
+    <Motivo texto={apelacion.respuesta}
+      titulo={`Respuesta de Remata${apelacion.respondida_en ? ` · ${cuando(apelacion.respondida_en, ahora)}` : ''}`} />
+  );
+}
+
 function NoAceptada({ apelacion, estado, motivo, ahora }: { apelacion: Apelada; estado: EstadoRestringido; motivo: string | null; ahora: number }) {
   return (
     <Marco>
       <Icono de={TEXTOS[estado].icono} />
       <h1 className="text-2xl font-bold">{TEXTOS[estado].sigue}</h1>
       <p>Leímos tu apelación y mantenemos la decisión.</p>
-      {apelacion.respuesta && (
-        <Motivo texto={apelacion.respuesta}
-          titulo={`Respuesta de Remata${apelacion.respondida_en ? ` · ${cuando(apelacion.respondida_en, ahora)}` : ''}`} />
-      )}
+      <Respuesta apelacion={apelacion} ahora={ahora} />
       {motivo && <Motivo texto={motivo} titulo="Motivo de la decisión" />}
       <p className="text-sm text-remata-secondary">Ya usaste tu apelación por esta decisión.</p>
     </Marco>
+  );
+}
+
+/** La respuesta a quien vuelve a la pantalla donde esperaba. */
+export function ApelacionAceptada({ apelacion, continuar, ahora }: { apelacion: Apelada; continuar: string; ahora: number }) {
+  return (
+    <main className="mx-auto grid min-h-screen w-full max-w-sm content-start gap-4 px-5 py-9 text-remata-ink">
+      <p className="text-lg font-black">Remata</p>
+      <Icono de={Check} />
+      <h1 className="text-2xl font-bold">Aceptamos tu apelación</h1>
+      <p>Tu cuenta está habilitada otra vez.</p>
+      <Respuesta apelacion={apelacion} ahora={ahora} />
+      <Link href={continuar as Route} className="button-primary min-h-11 w-full">Continuar</Link>
+    </main>
   );
 }
 

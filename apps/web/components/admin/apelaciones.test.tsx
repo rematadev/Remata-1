@@ -81,6 +81,33 @@ it('si otra persona respondió antes lo dice y saca los botones', async () => {
   expect(screen.getByText('La factura es correcta.')).toBeTruthy();
 });
 
+it('sin internet no actualiza la pantalla, para no perder lo escrito', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  m.consultar.mockRejectedValue(new Error('red'));
+  ver();
+  fireEvent.click(boton('Mantener la decisión')!);
+  escribir('Es de otro equipo.');
+  fireEvent.click(boton('Sí, mantener')!);
+  expect((await screen.findByRole('alert')).textContent).toContain('No hay conexión');
+  expect(m.refresh).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['la suya llegó', 'Es de otro equipo.', 0],
+  ['ya había respondido otra cosa en otra pestaña', 'Fue un error.', 1],
+])('si se pierde la confirmación: %s', async (_, respuesta, avisos) => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  m.consultar.mockRejectedValue(new Error('red'));
+  const { rerender } = ver();
+  fireEvent.click(boton('Mantener la decisión')!);
+  escribir('Es de otro equipo.');
+  fireEvent.click(boton('Sí, mantener')!);
+  await screen.findByRole('alert');
+  rerender(<DetalleApelacion ahora={AHORA} apelacion={{ ...A, estado: 'mantenida', puede_responder: false, respuesta, respondida_por: 'Yo', es_mi_respuesta: true }} />);
+  await waitFor(() => expect(screen.queryAllByText(/Tu respuesta no se envió/)).toHaveLength(avisos));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('una cuenta cerrada vista por un Moderador no tiene botones', () => {
   ver({ cuenta: 'baneada', decision: { ...A.decision, accion: 'baneada' }, puede_responder: false, solo_dueno: true });
   expect(screen.getByText('Cerrada')).toBeTruthy();

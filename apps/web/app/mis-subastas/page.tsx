@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Pausas from './pausas';
 import { AvisoCerrable } from '@/components/avisos-remata/aviso-cerrable';
+import { avisoCuentaHabilitada } from '@/components/avisos-remata/cuenta-habilitada';
 import { TarjetaSubasta } from '@/components/avisos-remata/tarjeta-subasta';
-import { leerMiApelacion } from '@/lib/apelaciones/leer';
 import { leerAvisos, leerSituacion } from '@/lib/avisos-remata/leer';
 import { decisionesSobreSubastas, retirada } from '@/lib/avisos-remata/subastas';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
@@ -62,11 +62,6 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   // null: no se pudo leer. Sin base (modo muestra) no hay avisos.
   const [avisosRemata, situacion] = db ? await Promise.all([leerAvisos(db), leerSituacion(db)]) : [[], null];
   const decisiones = decisionesSobreSubastas(avisosRemata ?? []);
-  const reactivada = situacion?.cuenta.estado === 'habilitada' && situacion.cuenta.accion === 'reactivar'
-    ? situacion.cuenta
-    : null;
-  // Null: nadie apeló o no se pudo leer; el aviso sale igual con su motivo.
-  const aceptada = reactivada && db ? (await leerMiApelacion(db))?.apelacion?.estado === 'habilitada' : false;
   const propias = new Map(todasLasSubastas.map((s) => [s.id, s]));
   const datos = (id: string, titulo: string | null) => {
     const producto = propias.get(id)?.producto;
@@ -137,12 +132,7 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
           </div>
         </div>
 
-        {reactivada && (
-          <AvisoCerrable id={`cuenta:${reactivada.desde}`}>
-            <p className="font-bold">{aceptada && 'Aceptamos tu apelación. '}Tu cuenta está habilitada otra vez.</p>
-            {reactivada.motivo && <p className="text-sm [overflow-wrap:anywhere]">{aceptada ? 'Respuesta de Remata' : 'Motivo'}: “{reactivada.motivo}”</p>}
-          </AvisoCerrable>
-        )}
+        {db && (await avisoCuentaHabilitada(db, situacion?.cuenta))}
 
         {avisosRemata === null && (
           <p role="alert" className="feedback-error mt-4">No pudimos cargar los avisos de Remata. Volvé a cargar la página.</p>

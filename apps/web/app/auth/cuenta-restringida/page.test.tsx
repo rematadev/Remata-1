@@ -85,6 +85,15 @@ describe('cuenta restringida', () => {
     expect(screen.queryByRole('link', { name: 'Apelar' })).toBeNull();
   });
 
+  it('aceptada: muestra la respuesta y sigue a donde iba', async () => {
+    estado.habilitada = { data: true, error: null };
+    estado.mia = mia({ estado: 'habilitada', respuesta: 'Fue un error nuestro.' });
+    await abrir('/perfil');
+    expect(screen.getByRole('heading', { name: 'Aceptamos tu apelación' })).toBeTruthy();
+    expect(screen.getByText('Fue un error nuestro.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Continuar' }).getAttribute('href')).toBe('/perfil');
+  });
+
   it('si no se puede leer la apelación lo dice y no ofrece apelar', async () => {
     estado.mia = { data: null, error: { message: 'x' } };
     await abrir(undefined, '1');

@@ -70,6 +70,7 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 - L4 (2027-01-01). Etapa 1 programada en `feat/panel-admin`, unida con `main` (`fe6101f`), sin publicar. Migraciones `20270130100000_admin_niveles.sql` y `20270130110000_admin_acciones.sql`; pruebas 70, 71 y 72. Una revisión independiente de permisos no encontró escaladas de nivel; lo que marcó está corregido.
 - L5 (2027-01-01). Usuario: "Si avisar" a quienes pujaron cuando se oculta una subasta (ver D2); un producto sacado de un live se puede subastar igual ("Si déjalo así"); las apelaciones van "por Mail solamente", no por WhatsApp. Falta la dirección de correo: el lugar es `EscribirARemata` en `components/avisos-remata/cuenta-restringida.tsx`, que hoy no muestra nada.
 - L6 (2027-01-01). Usuario: "Si publícalo". Etapa 1 publicada: base real hasta `20270130110000` y web por `main`.
+- L7 (2027-01-01). Apelaciones (reemplaza lo dicho en L5 sobre `EscribirARemata`, que ya no existe). Diseño en `design/apelaciones`, aprobado con "Está bien": se apela dentro de Remata, una vez por decisión, 20 a 1.000 letras y hasta 3 fotos; en revisión responden Dueño o Moderador, cerrada solo el Dueño; Pagos y soporte no ve la sección, pero sí la respuesta en el Historial. El correo es opcional en la base y la página no lo pide hasta que haya dirección y servicio de envío. Base: `20270131100000_apelaciones.sql`. Sin publicar.
 
 ## Detalles aprobados con las pantallas
 

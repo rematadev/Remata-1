@@ -6,7 +6,7 @@ import { SeccionQrPerfil } from "@/components/cobros/seccion-perfil";
 import { SeccionVerificacionPerfil } from "@/components/verificacion/seccion-perfil";
 import { miVerificacion } from "@/lib/verificacion/servidor";
 import { EnlacePanel } from "@/components/perfil/enlace-panel";
-import { AvisoEquipo } from "@/components/perfil/aviso-equipo";
+import { AvisosCuenta } from "@/components/perfil/avisos-cuenta";
 import { leerNiveles } from "@/lib/admin/niveles";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
@@ -76,7 +76,7 @@ export default async function PerfilPage() {
 					</div>
 				</div>
 
-				{await AvisoEquipo()}
+				{await AvisosCuenta()}
 				{delEquipo && <EnlacePanel />}
 
 				<DatosCuentaSection
