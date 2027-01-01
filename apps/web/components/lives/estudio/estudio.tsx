@@ -1,9 +1,12 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestionModeradores, useGestionModeradores } from '@/components/lives/moderadores/gestion';
 import { AvisosReservas } from '@/components/lives/avisos-reservas';
+import { LiveCortado, ProductosSacados, useProductosSacados } from '@/components/avisos-remata/estudio';
+import type { AvisoRemata } from '@/lib/avisos-remata/leer';
 import type { AvisoVisible } from '@/lib/lives/avisos-reservas';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
 import { finalizarLive, prepararCanalLive } from '@/lib/lives/actions';
@@ -109,7 +112,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
   const finEnCurso = useRef(false);
   const emisora = useRef(false);
   const [enWebview, setEnWebview] = useState(false);
-  const [terminado, setTerminado] = useState<{ motivo: string } | null>(null);
+  const [terminado, setTerminado] = useState<{ motivo: string; corte?: AvisoRemata } | null>(null);
 
   const medidas = useRef({ ancho: 0, alto: 0 });
   const stream = useRef<MediaStream | null>(null);
@@ -153,6 +156,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
 
   const { live, habilitada, releer } = estudio;
   const tags = useTags(fuente, live?.id);
+  const sacados = useProductosSacados(fuente, live);
   const equipo = useGestionModeradores(habilitada && live?.estado !== 'finalizado' ? live?.id ?? null : null, userId, equipoHabilitado);
   const [abridorEquipo, setAbridorEquipo] = useState<HTMLButtonElement | null>(null);
   const cantidadEquipo = equipo.datos?.miembros.filter((m) => !m.quitado_en).length ?? 0;
@@ -220,8 +224,13 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       setLista(null);
       setAbridorEquipo(null);
       setTerminado({ motivo: 'El live se finalizó fuera de esta pantalla (desde otro dispositivo o por moderación). Apagamos la cámara.' });
+      // Si fue Remata se explica; sin esa respuesta queda el mensaje de siempre.
+      void fuente.avisosRemata?.().then((avisos) => {
+        const corte = avisos?.find((a) => a.accion === 'live_cortado' && a.live_id === live?.id);
+        if (corte) setTerminado((actual) => actual && { ...actual, corte });
+      }).catch((e: unknown) => console.error('estudio: no se pudo saber quién cortó el live', e));
     }
-  }, [habilitada, cerrado, terminado, soltar]);
+  }, [habilitada, cerrado, terminado, soltar, fuente, live?.id]);
 
   const transmitiendo = ['conectando', 'al_aire', 'reconectando'].includes(emision.fase);
   // Atrás no reemplaza la carga rápida: se perdería lo escrito.
@@ -540,6 +549,14 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     contenido = <Aviso>Cargando el estudio…</Aviso>;
   } else if (!habilitada) {
     contenido = <Aviso alerta>Tu cuenta está suspendida. El live se terminó y apagamos la cámara.</Aviso>;
+  } else if (terminado?.corte) {
+    contenido = (
+      <main className={styles.pagina}>
+        <LiveCortado corte={terminado.corte} ahora={ahora} />
+        {cobros}
+        <Link href={'/mis-subastas' as Route} className={`${styles.btn} ${styles.pri}`}>Ver mis ventas</Link>
+      </main>
+    );
   } else if (terminado) {
     contenido = (
       <main className={styles.pagina}>
@@ -590,6 +607,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         onOcultar={(id) => void avisar(() => fuente.ocultarMensaje(id))}
         onEscribir={(texto) => escribir(live.id, texto)}
       >
+        <ProductosSacados avisos={sacados} catalogo={estudio.catalogo} />
         {avisos}
         {alAire.estuvoOculta && (
           <div className={styles.urgente}>
@@ -611,6 +629,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
     contenido = (
       <main>
         <div className={styles.pagina}>
+          <ProductosSacados avisos={sacados} catalogo={estudio.catalogo} />
           {avisos}
           {emision.fase === 'fallo' && <p role="alert" className={styles.error}>{emision.error}</p>}
           {cobros}

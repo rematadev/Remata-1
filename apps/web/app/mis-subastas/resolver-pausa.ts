@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { leerAvisos } from '@/lib/avisos-remata/leer';
+import { decisionesSobreSubastas, retirada } from '@/lib/avisos-remata/subastas';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 type Resolver = (nombre: 'resolver_pausa', args: {
@@ -21,7 +23,10 @@ export async function resolverPausa(form: FormData) {
   const { data, error } = await resolver('resolver_pausa', {
     p_subasta_id: id, p_accion: accion, p_horas: horas,
   });
-  if (error || !data) redirect(fallo);
+  if (error || !data) {
+    const decision = decisionesSobreSubastas((await leerAvisos(db)) ?? []).get(id);
+    redirect(retirada(decision) ? '/mis-subastas?pausa=retirada' : fallo);
+  }
   revalidatePath('/mis-subastas');
   if (accion === 'archivar') redirect('/mis-subastas?pausa=archivada');
   revalidatePath('/subastas');

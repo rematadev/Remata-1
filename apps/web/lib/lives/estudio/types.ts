@@ -1,3 +1,4 @@
+import type { AvisoRemata } from '@/lib/avisos-remata/leer';
 import type { ServiciosCarga } from '@/lib/lives/carga-rapida/servicios';
 import type { CambioLive, EventosLive, Live, Mensaje } from '@/lib/lives/feed/types';
 import type { PrepararCanalResult } from '@/lib/lives/action-state';
@@ -89,6 +90,8 @@ export interface FuenteEstudio {
   enviarMensaje(liveId: string, texto: string): Promise<Resultado>;
   ocultarMensaje(mensajeId: string): Promise<Resultado>;
   vencer(): Promise<void>;
+  /** Lo que Remata hizo sobre lo propio. null: no se pudo leer. La muestra no lo tiene. */
+  avisosRemata?(): Promise<AvisoRemata[] | null>;
   /** Solo la fuente de muestra: la carga rápida guarda en ella y no en Supabase. */
   serviciosCarga?: ServiciosCarga;
 }

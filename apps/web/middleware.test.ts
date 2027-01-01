@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { createServerClientMock } = vi.hoisted(() => ({ createServerClientMock: vi.fn() }));
 
-vi.mock("@supabase/ssr", () => ({ createServerClient: createServerClientMock }));
+vi.mock("@supabase/ssr", async (original) => ({ ...(await original<object>()), createServerClient: createServerClientMock }));
 vi.mock("@/lib/supabase/shared", () => ({
 	SUPABASE_URL: "http://127.0.0.1:54321",
 	SUPABASE_ANON_KEY: "anon",
@@ -229,35 +229,88 @@ describe("middleware gate for accounts without a username", () => {
 
 
 describe("middleware account restriction", () => {
-	it("returns a private 403 before any profile lookup or account redirect for a suspended session", async () => {
+	const PANTALLA = "http://localhost:3000/auth/cuenta-restringida?redirect=%2Fmis-ordenes%2Fabc%3Ftab%3Dganadas";
+	const conMetodo = (ruta: string, method: string, headers?: Record<string, string>) =>
+		middleware(new NextRequest(new URL(ruta, "http://localhost:3000"), { method, headers }));
+
+	it.each(["GET", "HEAD"])("sends a suspended session to the restricted screen on %s, before any onboarding", async (method) => {
 		const cliente = preparar();
 		cliente.restriccion = { data: false, error: null };
 		cliente.perfil = { ...COMPLETO, debe_cambiar_contrasena: true, nombre_usuario: null };
 
-		const respuesta = await pedir("/mis-ordenes/abc?tab=ganadas");
+		const respuesta = await conMetodo("/mis-ordenes/abc?tab=ganadas", method);
 
-		expect(respuesta.status).toBe(403);
+		expect(respuesta.status).toBe(307);
+		expect(respuesta.headers.get("location")).toBe(PANTALLA);
 		expect(respuesta.headers.get("cache-control")).toBe("private, no-store");
-		expect(respuesta.headers.get("location")).toBeNull();
 		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
-		expect(await respuesta.text()).toBe("Tu cuenta está suspendida.");
 		expect(cliente.rpcs).toEqual(["mi_cuenta_remata_habilitada"]);
 		expect(cliente.consultas).toEqual([]);
 	});
 
-	it("fails closed without treating a service error as suspension or onboarding", async () => {
+	it("also blocks RSC and prefetch requests", async () => {
+		const cliente = preparar();
+		cliente.restriccion = { data: false, error: null };
+
+		const respuesta = await conMetodo("/publicar", "GET", { RSC: "1", "Next-Router-Prefetch": "1" });
+
+		expect(respuesta.status).toBe(307);
+		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
+	});
+
+	it.each([
+		[{ data: false, error: null }, 403, "Tu cuenta está suspendida."],
+		[{ data: null, error: new Error("unavailable") }, 503, "No pudimos verificar tu cuenta. Intentá de nuevo."],
+	])("keeps rejecting server actions of a blocked account", async (restriccion, status, texto) => {
+		const cliente = preparar();
+		cliente.restriccion = restriccion;
+
+		const respuesta = await conMetodo("/mis-subastas", "POST", { "next-action": "abc" });
+
+		expect(respuesta.status).toBe(status);
+		expect(respuesta.headers.get("cache-control")).toBe("private, no-store");
+		expect(respuesta.headers.get("location")).toBeNull();
+		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
+		expect(await respuesta.text()).toBe(texto);
+	});
+
+	it("fails closed when the account cannot be checked", async () => {
 		const cliente = preparar();
 		cliente.restriccion = { data: null, error: new Error("unavailable") };
 
 		const respuesta = await pedir("/publicar");
 
-		expect(respuesta.status).toBe(503);
-		expect(respuesta.headers.get("cache-control")).toBe("private, no-store");
-		expect(respuesta.headers.get("location")).toBeNull();
+		expect(respuesta.headers.get("location")).toBe("http://localhost:3000/auth/cuenta-restringida?redirect=%2Fpublicar");
 		expect(respuesta.headers.get("x-middleware-next")).toBeNull();
-		expect(await respuesta.text()).toBe("No pudimos verificar tu cuenta. Intentá de nuevo.");
-		expect(cliente.rpcs).toEqual(["mi_cuenta_remata_habilitada"]);
-		expect(cliente.consultas).toEqual([]);
+	});
+
+	it.each([
+		{ data: false, error: null },
+		{ data: null, error: new Error("unavailable") },
+	])("never gates the restricted screen itself (no loop)", async (restriccion) => {
+		const cliente = preparar();
+		cliente.restriccion = restriccion;
+
+		const primera = await pedir("/perfil");
+		const segunda = await pedir(primera.headers.get("location")!);
+
+		expect(segunda.status).toBe(200);
+		expect(segunda.headers.get("location")).toBeNull();
+		expect(segunda.headers.get("cache-control")).toBe("private, no-store");
+	});
+
+	it("keeps the refreshed session cookies on the redirect", async () => {
+		const cliente = preparar();
+		cliente.restriccion = { data: false, error: null };
+		createServerClientMock.mockImplementation((_url, _key, opciones) => {
+			opciones.cookies.setAll([{ name: "sb-127-auth-token", value: "v", options: {} }]);
+			return cliente;
+		});
+
+		const respuesta = await pedir("/perfil");
+
+		expect(respuesta.status).toBe(307);
+		expect(respuesta.cookies.get("sb-127-auth-token")?.value).toBe("v");
 	});
 
 	it("preserves anonymous routes without attempting a private account lookup", async () => {

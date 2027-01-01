@@ -1,6 +1,10 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Pausas from './pausas';
+import { AvisoCerrable } from '@/components/avisos-remata/aviso-cerrable';
+import { TarjetaSubasta } from '@/components/avisos-remata/tarjeta-subasta';
+import { leerAvisos, leerSituacion } from '@/lib/avisos-remata/leer';
+import { decisionesSobreSubastas, retirada } from '@/lib/avisos-remata/subastas';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
 import { Archivados } from '@/components/publicar/archivados';
 import { SinPublicar } from '@/components/publicar/sin-publicar';
@@ -54,6 +58,29 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   const consultar = db?.rpc.bind(db) as ((nombre: 'mis_resultados_retenidos') => PromiseLike<{ data: Aviso[] | null; error: object | null }>) | undefined;
   const avisos = await consultar?.('mis_resultados_retenidos');
 
+  // null: no se pudo leer. Sin base (modo muestra) no hay avisos.
+  const [avisosRemata, situacion] = db ? await Promise.all([leerAvisos(db), leerSituacion(db)]) : [[], null];
+  const decisiones = decisionesSobreSubastas(avisosRemata ?? []);
+  const reactivada = situacion?.cuenta.estado === 'habilitada' && situacion.cuenta.accion === 'reactivar'
+    ? situacion.cuenta
+    : null;
+  const propias = new Map(todasLasSubastas.map((s) => [s.id, s]));
+  const datos = (id: string, titulo: string | null) => {
+    const producto = propias.get(id)?.producto;
+    return { titulo: producto?.titulo ?? titulo ?? 'Tu subasta', foto: producto?.fotos[0] };
+  };
+  const retiradas = [...decisiones.values()].filter(retirada);
+  // Las frenadas las muestra Pausas, con sus botones; acá solo las que volvieron a correr o terminaron.
+  const vueltas = [...decisiones.values()].filter((a) => {
+    const estado = propias.get(a.objetivo_id)?.estado;
+    return a.accion === 'subasta_restaurada' && estado !== undefined && estado !== 'cancelada';
+  });
+  const restauradas = new Map([...decisiones.values()]
+    .filter((a) => a.accion === 'subasta_restaurada')
+    .map((a) => [a.objetivo_id, { ...datos(a.objetivo_id, a.titulo), motivo: a.motivo }]));
+  // Lo retirado tiene su recuadro arriba: no se repite como una cancelada cualquiera.
+  const enLista = todasLasSubastas.filter((s) => !retirada(decisiones.get(s.id)));
+
   // Tab activo
   const tabActivo: TabKey = TABS.some((t) => t.key === params.tab)
     ? (params.tab as TabKey)
@@ -63,10 +90,10 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
 
   // Filtrar por estado
   const subastasFiltradas = tabConfig.filtro === 'activa'
-    ? pausadasAlFinal(todasLasSubastas.filter((s) => estaEnJuego(s.estado)))
+    ? pausadasAlFinal(enLista.filter((s) => estaEnJuego(s.estado)))
     : tabConfig.filtro
-      ? todasLasSubastas.filter(terminada)
-      : todasLasSubastas;
+      ? enLista.filter(terminada)
+      : enLista;
 
   const ordenes = await getOrdenesDeSubastas(todasLasSubastas.filter((s) => s.estado === 'finalizada').map((s) => s.id));
 
@@ -78,9 +105,9 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
 
   // Contadores para badges
   const contadores: Record<TabKey, number> = {
-    activas: todasLasSubastas.filter((s) => estaEnJuego(s.estado)).length,
-    finalizadas: todasLasSubastas.filter(terminada).length,
-    todas: todasLasSubastas.length,
+    activas: enLista.filter((s) => estaEnJuego(s.estado)).length,
+    finalizadas: enLista.filter(terminada).length,
+    todas: enLista.length,
   };
 
   return (
@@ -107,6 +134,17 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
           </div>
         </div>
 
+        {reactivada && (
+          <AvisoCerrable id={`cuenta:${reactivada.desde}`}>
+            <p className="font-bold">Tu cuenta está habilitada otra vez.</p>
+            {reactivada.motivo && <p className="text-sm [overflow-wrap:anywhere]">Motivo: “{reactivada.motivo}”</p>}
+          </AvisoCerrable>
+        )}
+
+        {avisosRemata === null && (
+          <p role="alert" className="feedback-error mt-4">No pudimos cargar los avisos de Remata. Volvé a cargar la página.</p>
+        )}
+
         {await ReservasPendientes({ userId: currentUser.user.id, rol: 'vendedor' })}
 
         {avisos?.error ? (
@@ -126,7 +164,31 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
 
         {params.pausa === 'error' && <p role="alert">No pudimos completar la acción. Revisá si la subasta sigue pausada.</p>}
         {params.pausa === 'archivada' && <p role="status">Subasta archivada.</p>}
-        {await Pausas()}
+        {params.pausa === 'retirada' && (
+          <p role="alert">Remata ocultó o canceló esa subasta: no se puede reiniciar ni archivar.</p>
+        )}
+
+        {vueltas.map((a) => (
+          <AvisoCerrable key={a.id} id={`subasta:${a.id}`}>
+            <p className="font-bold">Remata restauró tu subasta “{datos(a.objetivo_id, a.titulo).titulo}”.</p>
+            <p className="text-sm [overflow-wrap:anywhere]">Motivo: “{a.motivo}”</p>
+          </AvisoCerrable>
+        ))}
+
+        {retiradas.length > 0 && (
+          <section aria-label="Subastas ocultas o canceladas por Remata" className="mt-4 grid gap-3 sm:grid-cols-2">
+            {retiradas.map((a) => {
+              const cancelada = a.accion === 'subasta_cancelada';
+              return (
+                <TarjetaSubasta key={a.id} estado={cancelada ? 'cancelada' : 'oculta'} motivo={a.motivo} {...datos(a.objetivo_id, a.titulo)}>
+                  {cancelada && <p className="text-sm text-remata-secondary">No se puede volver a activar.</p>}
+                </TarjetaSubasta>
+              );
+            })}
+          </section>
+        )}
+
+        {await Pausas({ restauradas })}
 
         {ventasLive === null && (
           <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">

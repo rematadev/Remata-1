@@ -1,3 +1,4 @@
+import { leerAvisos } from '@/lib/avisos-remata/leer';
 import { getSubcategoria } from '@/lib/categorias/catalogo';
 import { leerPagosActivos } from '../pagos-activos';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
@@ -67,6 +68,9 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
       }
       return typeof id === 'string' ? { ok: true, id } : { ok: true };
     }
+    if (data.codigo === 'PRODUCTO_RETIRADO') {
+      return { ok: false, codigo: data.codigo, error: 'Remata sacó este producto de este live y no se puede volver a poner.' };
+    }
     return {
       ok: false,
       codigo: typeof data.codigo === 'string' ? data.codigo : null,
@@ -81,6 +85,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
     mensajes: (liveId) => feed.mensajes(liveId),
     suscribirLive: (liveId, eventos) => feed.suscribirLive(liveId, eventos),
     vencer: () => feed.vencer(),
+    avisosRemata: () => leerAvisos(cliente),
     async liveAbierto() {
       const [fila] = await leer<{ id: string }>(
         cliente.from('lives').select('id').eq('vendedor_id', userId).in('estado', ['preparando', 'en_vivo']).limit(1),

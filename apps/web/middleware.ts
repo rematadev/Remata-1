@@ -31,6 +31,8 @@ function redirectWithAuthCookies(request: NextRequest, pathname: string, authRes
   return redirectResponse;
 }
 
+const PANTALLA_RESTRINGIDA = '/auth/cuenta-restringida';
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const response = NextResponse.next();
@@ -47,6 +49,7 @@ export async function middleware(request: NextRequest) {
 
   // /auth/* is never gated, so the gates below cannot loop.
   if (isPublicRoute(pathname) || pathname.startsWith('/auth')) {
+    if (pathname === PANTALLA_RESTRINGIDA) authResponse.headers.set('cache-control', 'private, no-store');
     return authResponse;
   }
 
@@ -55,6 +58,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isProtected && estadoCuenta) {
+    // Las páginas van a la pantalla que lo explica; las acciones (POST) siguen rechazadas.
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const redireccion = redirectWithAuthCookies(request, PANTALLA_RESTRINGIDA, authResponse);
+      redireccion.headers.set('cache-control', 'private, no-store');
+      return redireccion;
+    }
     const suspendida = estadoCuenta === 'suspendida';
     const blockedResponse = new NextResponse(
       suspendida ? 'Tu cuenta está suspendida.' : 'No pudimos verificar tu cuenta. Intentá de nuevo.',
