@@ -26,13 +26,13 @@ describe('/lives/estudio', () => {
     ['sin_sesion', /Iniciá sesión para transmitir/, 'Iniciar sesión'],
     ['sin_celular', /Verificá tu celular/, 'Completar verificación'],
     ['sin_perfil', /Completá tu perfil/, 'Completar perfil'],
-    ['restringida', /Tu cuenta está suspendida/, 'Volver a los lives'],
+    ['restringida', /Remata frenó tu cuenta/, 'Ver el motivo'],
     ['error', /No pudimos revisar tu cuenta/, 'Volver a los lives'],
   ])('explica el caso %s sin montar el estudio', async (tipo, mensaje, enlace) => {
     await abrir({ tipo });
     expect(screen.getByText(mensaje)).toBeInTheDocument();
     const paso = { sin_celular: '/auth', sin_perfil: '/auth/completar-perfil', sin_sesion: '/auth' }[tipo];
-    const href = paso ? `${paso}?redirect=%2Flives%2Festudio` : '/lives';
+    const href = paso ? `${paso}?redirect=%2Flives%2Festudio` : tipo === 'restringida' ? '/auth/cuenta-restringida' : '/lives';
     expect(screen.getByRole('link', { name: enlace })).toHaveAttribute('href', href);
     expect(screen.queryByText(/estudio de/)).toBeNull();
   });

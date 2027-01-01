@@ -28,9 +28,9 @@ const BLOQUEOS = {
     href: buildAuthPath('/auth/completar-perfil', '/lives/estudio'),
   },
   restringida: {
-    mensaje: 'Tu cuenta está suspendida y por ahora no podés transmitir.',
-    enlace: 'Volver a los lives',
-    href: '/lives' as Route,
+    mensaje: 'Remata frenó tu cuenta y por ahora no podés transmitir.',
+    enlace: 'Ver el motivo',
+    href: '/auth/cuenta-restringida' as Route,
   },
   error: {
     mensaje: 'No pudimos revisar tu cuenta. Probá de nuevo en un rato.',

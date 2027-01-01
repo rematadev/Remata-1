@@ -15,7 +15,7 @@ const BLOQUEOS = {
   sin_sesion: { mensaje: 'Iniciá sesión para ver tus invitaciones.', enlace: 'Iniciar sesión', href: buildAuthPath('/auth', RUTA_AYUDAR) },
   sin_celular: { mensaje: 'Verificá tu celular para ayudar en un live.', enlace: 'Completar verificación', href: buildAuthPath('/auth', RUTA_AYUDAR) },
   sin_perfil: { mensaje: 'Completá tu perfil para ayudar en un live.', enlace: 'Completar perfil', href: buildAuthPath('/auth/completar-perfil', RUTA_AYUDAR) },
-  restringida: { mensaje: 'Tu cuenta está suspendida y por ahora no podés ayudar en lives.', enlace: 'Volver a los lives', href: '/lives' as Route },
+  restringida: { mensaje: 'Remata frenó tu cuenta y por ahora no podés ayudar en lives.', enlace: 'Ver el motivo', href: '/auth/cuenta-restringida' as Route },
   error: { mensaje: 'No pudimos revisar tu cuenta. Probá de nuevo en un rato.', enlace: 'Volver a los lives', href: '/lives' as Route },
 };
 
