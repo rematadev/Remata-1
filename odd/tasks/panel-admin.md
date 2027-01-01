@@ -85,3 +85,17 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 - `public.es_admin_remata()` pasa a significar **solo Dueño**: si una función queda sin revisar, queda cerrada y no abierta. Cada función, política y trigger que la usa se pasa al nivel que corresponde.
 - Equipo, solo Dueño, jsonb `{ok}`/`{ok:false,codigo}`: `equipo_admin()`, `buscar_para_equipo(p_usuario text)`, `guardar_en_equipo(p_usuario_id uuid, p_niveles text[], p_motivo text)`, `quitar_del_equipo(p_usuario_id uuid, p_motivo text)`. Códigos: `NO_AUTORIZADO`, `NO_ENCONTRADA`, `NIVELES_INVALIDOS`, `MOTIVO_INVALIDO`, `ULTIMO_DUENO`, `CUENTA_RESTRINGIDA`. Con dos Dueños quitándose a la vez queda al menos uno. Todo deja evento.
 - Huecos: nadie actúa sobre lo propio (`ES_PROPIA`) en pagos, reclamos, QR ni tags; con pujas el vendedor no cambia por fuera título, descripción, condición ni categoría.
+
+## Contrato de T2 a T5 en la base
+
+Ajustes a T1 (regla R5 y R6, ya aprobadas):
+- El Dueño sí resuelve casos, devoluciones, QR, identidades y tags de alguien de su equipo, nunca los propios. Los demás niveles no. Las cuentas del equipo no se sancionan desde Cuentas: primero salen del equipo.
+- Con pujas, el vendedor tampoco cambia por fuera `precio_base`, `incremento` ni `moneda`.
+
+Funciones nuevas, jsonb `{ok}`/`{ok:false,codigo}`. Códigos comunes: `NO_AUTORIZADO`, `NO_ENCONTRADA`, `ES_PROPIA`, `ES_DEL_EQUIPO`, `MOTIVO_INVALIDO` (1 a 500). Toda acción deja evento y es segura ante doble toque.
+- Cuentas: `cuenta_admin(p_usuario_id uuid)` (los tres niveles): nombre, usuario, celular tapado por la base, verificada, ventas, publicaciones activas y totales, estado, motivo vigente, si es del equipo, e historial de esa cuenta. Acciones: `moderar_cuenta`.
+- Publicaciones (Moderador y Dueño): `publicaciones_admin(p_busqueda text, p_estado text, p_usuario_id uuid, p_antes_de timestamptz)`, `ocultar_subasta(p_subasta_id uuid, p_motivo text)`, `restaurar_subasta(...)`, `cancelar_subasta_admin(...)`. Códigos: `CON_VENTA`, `ESTADO_INVALIDO`. Sin pujas vuelve tal cual; con pujas queda frenada y el vendedor reinicia o archiva. Cancelar no se deshace y cierra sin ganador.
+- Lives (Moderador y Dueño): `cortar_live_admin(p_live_id uuid, p_motivo text)`, `ocultar_mensaje_live_admin(p_mensaje_id, p_motivo text)`, `sacar_producto_live_admin(...)`. Las ventas y reservas hechas siguen.
+- Inicio: `pendientes_admin()` devuelve solo los números del nivel de quien llama.
+- Historial: `historial_admin` suma filtros con valores por defecto (persona, acción, desde, hasta, antes de); la llamada sin argumentos sigue sirviendo. Sin datos de pagos, QR ni carnets para el Moderador.
+- Persona afectada: `mi_situacion_remata()` (su cuenta y su lugar en el equipo, con motivo; funciona aunque esté restringida) y `mis_avisos_remata()` (sus subastas ocultas, restauradas o canceladas, lives cortados, productos sacados y mensajes ocultos, con motivo). Quien pujó ve que Remata la canceló, sin motivo.
