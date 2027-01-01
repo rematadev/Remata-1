@@ -66,3 +66,22 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 
 - L1 (2026-12-31). Usuario: "si a todo". No autoriza publicar: la base real y `main` piden permiso nuevo.
 - L2 (2026-12-31). Maquetas de la Etapa 1 en `design/panel-admin/`: 01-inicio, 02-cuentas, 03-publicaciones, 04-moderar, 05-equipo-e-historial. Esperan el visto bueno del usuario. Propuestas nuevas por confirmar: el Dueño puede deshacer un baneo por error; quienes pujaron ven que Remata canceló la subasta, sin el motivo; Pagos y soporte mira cuentas, pero no sanciona.
+- L3 (2026-12-31). Usuario: "Si" a las pantallas y a los detalles de abajo. Autoriza programar la Etapa 1, no publicarla. Falta su respuesta: número de WhatsApp para "Escribir a Remata" (se suma después; no frena).
+
+## Detalles aprobados con las pantallas
+
+- D1. Una cuenta baneada solo la reactiva el Dueño, con motivo. El Moderador reactiva las que están en revisión.
+- D2. Al cancelar una subasta, quienes pujaron ven "Remata canceló esta subasta", sin el motivo; el vendedor ve el motivo.
+- D3. Pagos y soporte mira cuentas, pero no sanciona.
+- D4. El historial lo ven los tres niveles; nadie lo edita ni lo borra.
+- D5. Una subasta con orden creada no se oculta ni se cancela desde Publicaciones.
+- D6. Cierres con falla y tags de lives: Moderador y Dueño.
+- D7. Agregar, cambiar o quitar a alguien del equipo pide motivo; esa persona lo ve.
+
+## Contrato de T1 en la base
+
+- `moderacion.administradores` suma `niveles text[]`: subconjunto no vacío y sin repetidos de `moderador`, `pagos`, `dueno`; `dueno` va solo. Las filas actuales y las altas a mano quedan `{dueno}`.
+- `moderacion.tiene_nivel(p_nivel text)`: verdadero si quien llama tiene ese nivel o es Dueño, y su cuenta no está restringida. `public.mis_niveles_remata()` devuelve los propios, o vacío.
+- `public.es_admin_remata()` pasa a significar **solo Dueño**: si una función queda sin revisar, queda cerrada y no abierta. Cada función, política y trigger que la usa se pasa al nivel que corresponde.
+- Equipo, solo Dueño, jsonb `{ok}`/`{ok:false,codigo}`: `equipo_admin()`, `buscar_para_equipo(p_usuario text)`, `guardar_en_equipo(p_usuario_id uuid, p_niveles text[], p_motivo text)`, `quitar_del_equipo(p_usuario_id uuid, p_motivo text)`. Códigos: `NO_AUTORIZADO`, `NO_ENCONTRADA`, `NIVELES_INVALIDOS`, `MOTIVO_INVALIDO`, `ULTIMO_DUENO`, `CUENTA_RESTRINGIDA`. Con dos Dueños quitándose a la vez queda al menos uno. Todo deja evento.
+- Huecos: nadie actúa sobre lo propio (`ES_PROPIA`) en pagos, reclamos, QR ni tags; con pujas el vendedor no cambia por fuera título, descripción, condición ni categoría.
