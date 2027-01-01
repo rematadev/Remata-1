@@ -2,12 +2,13 @@ import 'server-only';
 
 import { createAdminSupabaseClient, type SupabaseAdminClient } from '@/lib/supabase/admin';
 
-export type Parte = 'qr' | 'verificaciones' | 'evidencia';
+export type Parte = 'qr' | 'verificaciones' | 'evidencia' | 'apelaciones';
 
 export type ResultadoLimpieza = {
   qr: { borradas: number; confirmadas: number };
   verificaciones: { borradas: number; confirmadas: number };
   evidencia: { borradas: number };
+  apelaciones: { borradas: number };
   fallas: Parte[];
 };
 
@@ -23,6 +24,7 @@ const BUCKETS = {
   'revision-qr': ['fotos_qr_para_borrar', 'confirmar_fotos_qr_borradas'],
   verificaciones: ['verificaciones_para_borrar', 'confirmar_verificaciones_borradas'],
   'evidencia-ordenes': ['evidencia_huerfana'],
+  apelaciones: ['apelaciones_huerfanas'],
 } as const;
 
 const LOTE = 100;
@@ -76,6 +78,7 @@ export async function limpiarFotosPrivadas(): Promise<ResultadoLimpieza> {
     qr: { borradas: 0, confirmadas: 0 },
     verificaciones: { borradas: 0, confirmadas: 0 },
     evidencia: { borradas: 0 },
+    apelaciones: { borradas: 0 },
     fallas: [],
   };
   const admin = createAdminSupabaseClient();
@@ -83,6 +86,7 @@ export async function limpiarFotosPrivadas(): Promise<ResultadoLimpieza> {
     ['qr', 'revision-qr'],
     ['verificaciones', 'verificaciones'],
     ['evidencia', 'evidencia-ordenes'],
+    ['apelaciones', 'apelaciones'],
   ] as const;
 
   for (const [parte, bucket] of partes) {

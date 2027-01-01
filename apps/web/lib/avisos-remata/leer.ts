@@ -34,7 +34,7 @@ export type AvisoRemata = z.infer<typeof aviso>;
 type Consulta = { rpc(nombre: string, args: object): PromiseLike<{ data: unknown; error: unknown }> };
 
 // Nunca lanza: un aviso que no se puede leer no rompe la página que lo muestra.
-async function leer<T>(cliente: object, nombre: string, forma: z.ZodType<T>): Promise<T | null> {
+export async function leer<T>(cliente: object, nombre: string, forma: z.ZodType<T>): Promise<T | null> {
   try {
     const { data, error } = await (cliente as Consulta).rpc(nombre, {});
     const salida = error ? null : forma.safeParse(data);

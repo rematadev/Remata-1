@@ -1,0 +1,21 @@
+{
+  "title": "Apelaciones",
+  "brief": "Apelar una cuenta en revisión o cerrada dentro de Remata, y responder desde el panel de administración. Es un mismo recorrido, no alternativas.",
+  "feature": "odd/tasks/panel-admin.md",
+  "artboards": [
+    {
+      "file": "01-persona.html",
+      "title": "Lo que ve la persona",
+      "tradeoff": "Una sola apelación por decisión: simple y difícil de abusar, pero no hay ida y vuelta.",
+      "width": 1440,
+      "height": 2920
+    },
+    {
+      "file": "02-remata.html",
+      "title": "Lo que ve Remata",
+      "tradeoff": "Sección propia en lugar de un filtro dentro de Cuentas: se ve antes lo que espera, a cambio de un enlace más en el menú.",
+      "width": 1440,
+      "height": 3740
+    }
+  ]
+}

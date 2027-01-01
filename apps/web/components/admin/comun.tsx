@@ -95,8 +95,8 @@ export function Dialogo({ titulo, ocupado = false, onCerrar, children }: {
 }
 
 /** Confirmación con texto obligatorio cuando lleva `etiqueta`. */
-export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, nota, onCerrar, onSi }: {
-	titulo: string; texto: string; etiqueta?: string; si: string; ocupado: boolean; error: string; nota?: string;
+export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, nota, ayuda, children, onCerrar, onSi }: {
+	titulo: string; texto?: string; ayuda?: string; children?: ReactNode; etiqueta?: string; si: string; ocupado: boolean; error: string; nota?: string;
 	onCerrar(): void; onSi(escrito: string): void;
 }) {
 	const [escrito, setEscrito] = useState('');
@@ -115,14 +115,16 @@ export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, nota, o
 				setVacio(false);
 				onSi(limpio);
 			}}>
-				<p>{texto}</p>
+				{texto && <p>{texto}</p>}
+				{children}
 				{etiqueta && (
 					<label htmlFor={id} className="flex flex-col gap-1.5 font-bold">
 						{etiqueta}
-						<textarea id={id} ref={campo} value={escrito} maxLength={500} onChange={(e) => { setEscrito(e.target.value); setVacio(false); }}
+						<textarea id={id} ref={campo} value={escrito} maxLength={500} aria-describedby={ayuda && `${id}-ayuda`} onChange={(e) => { setEscrito(e.target.value); setVacio(false); }}
 							className="min-h-24 w-full resize-y rounded-2xl border border-remata-control-outline p-3 font-normal" />
 					</label>
 				)}
+				{ayuda && <p id={`${id}-ayuda`} className="text-sm text-remata-secondary">{ayuda}</p>}
 				{(vacio || error) && (
 					<p role="alert" className="text-sm font-semibold text-remata-red-live">{vacio ? 'Escribí una explicación antes de seguir.' : error}</p>
 				)}

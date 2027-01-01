@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Check, Clock, IdCard, User } from 'lucide-react';
+import { Banknote, Check, Clock, IdCard, MessageSquare, User } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -14,7 +14,7 @@ type Tarjeta = { total: number; titulo: string; detalle: string; ir: string; hre
 function tarjetas(p: Pendientes, ahora: number): Tarjeta[] {
   const parte = (n: number, uno: string, varios: string) => (n ? `${n} ${n === 1 ? uno : varios}` : '');
   const filas: Tarjeta[] = [];
-  const { casos, qr, identidades, cuentas_en_revision: cuentas, cierres_fallidos: cierres } = p;
+  const { casos, qr, identidades, cuentas_en_revision: cuentas, apelaciones, cierres_fallidos: cierres } = p;
   if (casos) {
     filas.push({
       total: casos.total, titulo: 'Reclamos y pagos por resolver', ir: 'Ir a Pagos', href: '/admin/pagos', Icono: Banknote,
@@ -32,6 +32,13 @@ function tarjetas(p: Pendientes, ahora: number): Tarjeta[] {
     filas.push({
       total: identidades.total, titulo: 'Identidades por revisar', ir: 'Ir a Identidades', href: '/admin/verificaciones', Icono: IdCard,
       detalle: identidades.desde ? `La más vieja, de ${cuando(identidades.desde, ahora)}` : '',
+    });
+  }
+  if (apelaciones) {
+    filas.push({
+      total: apelaciones.total, titulo: apelaciones.total === 1 ? 'Apelación por responder' : 'Apelaciones por responder',
+      ir: 'Ir a Apelaciones', href: '/admin/apelaciones', Icono: MessageSquare,
+      detalle: apelaciones.desde ? `La más vieja, de ${cuando(apelaciones.desde, ahora)}` : '',
     });
   }
   if (cuentas !== undefined) {
@@ -72,7 +79,7 @@ export function InicioPanel({ pendientes, ahora }: { pendientes: Pendientes | nu
             <p className="font-bold">No hay nada pendiente</p>
             <p className="text-sm text-remata-secondary">
               {pendientes.casos ? 'Cuando entre un reclamo, un QR o una identidad para revisar, aparece acá.'
-                : 'Cuando haya una cuenta en revisión o una subasta sin cerrar, aparece acá.'}
+                : 'Cuando haya una cuenta en revisión, una apelación o una subasta sin cerrar, aparece acá.'}
             </p>
           </div>
           <Link href={'/admin/historial' as Route} className={secundario}>Ver el historial</Link>

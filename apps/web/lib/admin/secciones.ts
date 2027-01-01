@@ -6,7 +6,7 @@ export const NOMBRE_NIVEL: Record<Nivel, string> = {
 };
 
 export type SeccionId =
-  | 'inicio' | 'cuentas' | 'publicaciones' | 'tags' | 'cierres' | 'pagos' | 'identidades' | 'equipo' | 'historial';
+  | 'inicio' | 'cuentas' | 'apelaciones' | 'publicaciones' | 'tags' | 'cierres' | 'pagos' | 'identidades' | 'equipo' | 'historial';
 export type Seccion = {
   id: SeccionId; href: Route; titulo: string; detalle: string;
   /** Quién entra además del Dueño, que entra a todo. */
@@ -21,6 +21,7 @@ const seccion = (id: SeccionId, href: string, titulo: string, niveles: Nivel[], 
 export const SECCIONES: Seccion[] = [
   seccion('inicio', '/admin', 'Inicio', TODOS, ''),
   seccion('cuentas', '/admin/cuentas', 'Cuentas', TODOS, 'Buscar cuentas y ver su estado.'),
+  seccion('apelaciones', '/admin/apelaciones', 'Apelaciones', ['moderador'], 'Responder a quien pide revisar una decisión.'),
   seccion('publicaciones', '/admin/publicaciones', 'Publicaciones', ['moderador'], 'Buscar y moderar subastas.'),
   seccion('tags', '/admin/tags', 'Tags de lives', ['moderador'], 'Quitar tags de los lives al aire.'),
   seccion('cierres', '/admin/cierres', 'Cierres con falla', ['moderador'], 'Subastas que no se pudieron cerrar.'),

@@ -63,9 +63,9 @@ export function crearFuenteEvidencia(cliente: ClienteEvidencia) {
 			}
 		},
 		/** Con la sesión de quien mira: nunca una URL firmada, que cualquiera podría abrir. */
-		async bajar(ruta: string): Promise<Blob | null> {
+		async bajar(ruta: string, bucket = BUCKET_EVIDENCIA): Promise<Blob | null> {
 			try {
-				return (await cliente.storage.from(BUCKET_EVIDENCIA).download(ruta)).data;
+				return (await cliente.storage.from(bucket).download(ruta)).data;
 			} catch {
 				return null;
 			}

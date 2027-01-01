@@ -8,15 +8,16 @@ afterEach(cleanup);
 const AHORA = Date.parse('2026-12-31T16:00:00Z');
 const TODO: Pendientes = {
   casos: { total: 3, reclamos: 2, devoluciones: 1, otros: 0 }, qr: { total: 0, desde: null },
-  identidades: { total: 4, desde: '2026-12-30T16:00:00Z' }, cuentas_en_revision: 2, cierres_fallidos: 1,
+  identidades: { total: 4, desde: '2026-12-30T16:00:00Z' }, cuentas_en_revision: 2, apelaciones: { total: 1, desde: '2026-12-31T14:00:00Z' }, cierres_fallidos: 1,
 };
 
 it('muestra cada número con su enlace y no muestra ceros', () => {
   render(<InicioPanel pendientes={TODO} ahora={AHORA} />);
   expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')))
-    .toEqual(['/admin/pagos', '/admin/verificaciones', '/admin/cuentas', '/admin/cierres']);
+    .toEqual(['/admin/pagos', '/admin/verificaciones', '/admin/apelaciones', '/admin/cuentas', '/admin/cierres']);
   expect(screen.getByText('2 reclamos · 1 devolución')).toBeTruthy();
   expect(screen.queryByText('QR por comprobar')).toBeNull();
+  expect(screen.getByText('Apelación por responder')).toBeTruthy();
   expect(screen.getByText('Subasta que no se pudo cerrar')).toBeTruthy();
 });
 
@@ -32,6 +33,6 @@ it('si no se pudo leer no dice que no hay nada', () => {
 });
 
 it('los números del menú suman pagos y QR', () => {
-  expect(numerosDe({ ...TODO, qr: { total: 2, desde: null } })).toEqual({ pagos: 5, identidades: 4, cuentas: 2, cierres: 1 });
+  expect(numerosDe({ ...TODO, qr: { total: 2, desde: null } })).toEqual({ pagos: 5, identidades: 4, cuentas: 2, apelaciones: 1, cierres: 1 });
   expect(numerosDe(null)).toEqual({});
 });

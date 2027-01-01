@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Pausas from './pausas';
 import { AvisoCerrable } from '@/components/avisos-remata/aviso-cerrable';
 import { TarjetaSubasta } from '@/components/avisos-remata/tarjeta-subasta';
+import { leerMiApelacion } from '@/lib/apelaciones/leer';
 import { leerAvisos, leerSituacion } from '@/lib/avisos-remata/leer';
 import { decisionesSobreSubastas, retirada } from '@/lib/avisos-remata/subastas';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
@@ -64,6 +65,8 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
   const reactivada = situacion?.cuenta.estado === 'habilitada' && situacion.cuenta.accion === 'reactivar'
     ? situacion.cuenta
     : null;
+  // Null: nadie apeló o no se pudo leer; el aviso sale igual con su motivo.
+  const aceptada = reactivada && db ? (await leerMiApelacion(db))?.apelacion?.estado === 'habilitada' : false;
   const propias = new Map(todasLasSubastas.map((s) => [s.id, s]));
   const datos = (id: string, titulo: string | null) => {
     const producto = propias.get(id)?.producto;
@@ -136,8 +139,8 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
 
         {reactivada && (
           <AvisoCerrable id={`cuenta:${reactivada.desde}`}>
-            <p className="font-bold">Tu cuenta está habilitada otra vez.</p>
-            {reactivada.motivo && <p className="text-sm [overflow-wrap:anywhere]">Motivo: “{reactivada.motivo}”</p>}
+            <p className="font-bold">{aceptada && 'Aceptamos tu apelación. '}Tu cuenta está habilitada otra vez.</p>
+            {reactivada.motivo && <p className="text-sm [overflow-wrap:anywhere]">{aceptada ? 'Respuesta de Remata' : 'Motivo'}: “{reactivada.motivo}”</p>}
           </AvisoCerrable>
         )}
 

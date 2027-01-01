@@ -8,6 +8,7 @@ export type Pendientes = {
   qr?: Cola;
   identidades?: Cola;
   cuentas_en_revision?: number;
+  apelaciones?: Cola;
   cierres_fallidos?: number;
 };
 
@@ -32,6 +33,7 @@ export function numerosDe(p: Pendientes | null): Partial<Record<SeccionId, numbe
     pagos: p.casos || p.qr ? (p.casos?.total ?? 0) + (p.qr?.total ?? 0) : undefined,
     identidades: p.identidades?.total,
     cuentas: p.cuentas_en_revision,
+    apelaciones: p.apelaciones?.total,
     cierres: p.cierres_fallidos,
   };
   return Object.fromEntries(Object.entries(numeros).filter(([, n]) => n));

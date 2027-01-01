@@ -28,11 +28,11 @@ const ESTADOS: Record<string, { texto: string; Icono: typeof Check; clase: strin
   baneada: { texto: 'Baneada', Icono: Ban, clase: 'border-remata-red-live bg-remata-red-live text-white' },
 };
 
-export function EstadoCuenta({ estado }: { estado: string }) {
+export function EstadoCuenta({ estado, nombre }: { estado: string; nombre?: string }) {
   const { texto, Icono, clase } = ESTADOS[estado] ?? ESTADOS.habilitada;
   return (
     <span className={`inline-flex w-max items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${clase}`}>
-      <Icono size={14} aria-hidden="true" />{texto}
+      <Icono size={14} aria-hidden="true" />{nombre ?? texto}
     </span>
   );
 }

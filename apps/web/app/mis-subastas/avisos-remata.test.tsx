@@ -100,6 +100,17 @@ it('avisa la reactivación con su motivo', async () => {
   expect(screen.getByText(/Mostró las facturas/)).toBeTruthy();
 });
 
+it('si fue por su apelación lo dice, con la respuesta', async () => {
+  estado.rpcs.mi_situacion_remata = situacion('habilitada', 'reactivar');
+  estado.rpcs.mi_apelacion = { data: {
+    ok: true, decision_id: null, accion: null, motivo: null, puede_apelar: false,
+    apelacion: { estado: 'habilitada', texto: 'x', fotos: [], creado_en: '2026-12-31T18:00:00Z', respuesta: 'x', respondida_en: null },
+  }, error: null };
+  await abrir();
+  expect(screen.getByText('Aceptamos tu apelación. Tu cuenta está habilitada otra vez.')).toBeTruthy();
+  expect(screen.getByText(/Respuesta de Remata: “Mostró las facturas/)).toBeTruthy();
+});
+
 it('si no se pueden leer los avisos, la página sigue y lo dice', async () => {
   estado.rpcs.mis_avisos_remata = { data: null, error: { message: 'x' } };
   estado.rpcs.mi_situacion_remata = { data: null, error: { message: 'x' } };

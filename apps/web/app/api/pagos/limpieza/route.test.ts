@@ -40,6 +40,9 @@ const cliente = {
     if (fn === 'evidencia_huerfana') {
       return { data: [...objetos['evidencia-ordenes']].slice(0, args.p_limite), error: null };
     }
+    if (fn === 'apelaciones_huerfanas') {
+      return { data: [...objetos.apelaciones].slice(0, args.p_limite), error: null };
+    }
     const borradas = (args.p_paths ?? []).filter((p) => !objetos['revision-qr'].has(p) && sinConfirmar.delete(p));
     return { data: { ok: true, borradas: borradas.length }, error: null };
   },
@@ -54,11 +57,12 @@ const cliente = {
   },
 };
 
-const cargar = (carnets: number, evidencias: number, verificaciones = 0) => {
+const cargar = (carnets: number, evidencias: number, verificaciones = 0, apelaciones = 0) => {
   objetos = {
     'revision-qr': new Set(rutas('carnet', carnets)),
     verificaciones: new Set(rutas('identidad', verificaciones)),
     'evidencia-ordenes': new Set(rutas('entrega', evidencias)),
+    apelaciones: new Set(rutas('apelacion', apelaciones)),
   };
   sinConfirmar = new Set(objetos['revision-qr']);
   verifSinConfirmar = new Set(objetos.verificaciones);
@@ -66,9 +70,9 @@ const cargar = (carnets: number, evidencias: number, verificaciones = 0) => {
 const pedir = (authorization: string | undefined = `Bearer ${SECRETO}`) =>
   route.POST(new Request(URL_LIMPIEZA, { method: 'POST', headers: authorization ? { authorization } : {} }));
 const sinAutorizacion = () => route.POST(new Request(URL_LIMPIEZA, { method: 'POST' }));
-const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = [], verif = 0, verifConfirmadas = verif) => ({
+const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = [], verif = 0, verifConfirmadas = verif, apelaciones = 0) => ({
   qr: { borradas, confirmadas }, verificaciones: { borradas: verif, confirmadas: verifConfirmadas },
-  evidencia: { borradas: evidencia }, fallas,
+  evidencia: { borradas: evidencia }, apelaciones: { borradas: apelaciones }, fallas,
 });
 
 beforeEach(() => {
@@ -123,14 +127,14 @@ describe('POST /api/pagos/limpieza', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers.get('cache-control')).toBe('no-store');
     expect(await respuesta.json()).toEqual(resumen());
-    expect(pasos).toEqual(['fotos_qr_para_borrar', 'verificaciones_para_borrar', 'evidencia_huerfana']);
+    expect(pasos).toEqual(['fotos_qr_para_borrar', 'verificaciones_para_borrar', 'evidencia_huerfana', 'apelaciones_huerfanas']);
   });
 
   it('borra y confirma los carnets antes que las evidencias', async () => {
     expect(await (await pedir()).json()).toEqual(resumen(2, 2, 3));
     expect(pasos).toEqual([
       'fotos_qr_para_borrar', 'remove revision-qr', 'confirmar_fotos_qr_borradas',
-      'verificaciones_para_borrar', 'evidencia_huerfana', 'remove evidencia-ordenes',
+      'verificaciones_para_borrar', 'evidencia_huerfana', 'remove evidencia-ordenes', 'apelaciones_huerfanas',
     ]);
     expect(sinConfirmar.size).toBe(0);
   });
@@ -199,7 +203,7 @@ describe('POST /api/pagos/limpieza', () => {
     mocks.admin.mockReturnValue(null);
     const respuesta = await pedir();
     expect(respuesta.status).toBe(503);
-    expect(await respuesta.json()).toEqual(resumen(0, 0, 0, ['qr', 'verificaciones', 'evidencia']));
+    expect(await respuesta.json()).toEqual(resumen(0, 0, 0, ['qr', 'verificaciones', 'evidencia', 'apelaciones']));
   });
 
   it('borra y confirma las fotos de verificación', async () => {
@@ -207,7 +211,7 @@ describe('POST /api/pagos/limpieza', () => {
     expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, [], 3));
     expect(pasos).toEqual([
       'fotos_qr_para_borrar', 'verificaciones_para_borrar', 'remove verificaciones',
-      'confirmar_verificaciones_borradas', 'evidencia_huerfana',
+      'confirmar_verificaciones_borradas', 'evidencia_huerfana', 'apelaciones_huerfanas',
     ]);
     expect(verifSinConfirmar.size).toBe(0);
   });
@@ -230,6 +234,15 @@ describe('POST /api/pagos/limpieza', () => {
     await pedir();
     fallos.clear();
     expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, [], 0, 2));
+  });
+
+  it('borra las fotos de apelaciones sin usar, y si falla lo dice', async () => {
+    cargar(0, 0, 0, 2);
+    fallos.add('remove apelaciones');
+    expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, ['apelaciones']));
+    fallos.clear();
+    expect(await (await pedir()).json()).toEqual(resumen(0, 0, 0, [], 0, 0, 2));
+    expect(objetos.apelaciones.size).toBe(0);
   });
 
   it('ni la respuesta ni los registros llevan rutas o ids', async () => {

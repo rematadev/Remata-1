@@ -6,6 +6,10 @@ import type { Nivel } from './secciones';
 type Cuenta = { id: string; nombre: string; usuario: string | null; estado: string };
 type Evento = import('@/components/admin/historial').Evento;
 type EnRevision = { id: string; nombre: string | null; usuario: string | null; motivo: string | null; desde: string };
+export type FilaApelacion = {
+  id: string; nombre: string | null; usuario: string | null; decision: string; estado: string;
+  creado_en: string; respondida_en: string | null;
+};
 type Persona = { id: string; nombre: string | null; usuario: string | null };
 export type LiveConTags = { live_id: string; titulo: string; vendedor: string; tags: { clave: string; tag: string }[] };
 export type CierreFallido = {
@@ -27,6 +31,8 @@ type Consulta = {
   (nombre: 'historial_admin', args: Record<string, unknown>): Resultado<Evento[]>;
   (nombre: 'personas_historial_admin'): Resultado<Respuesta & { personas?: Persona[] }>;
   (nombre: 'cuentas_en_revision_admin'): Resultado<Respuesta & { cuentas?: EnRevision[] }>;
+  (nombre: 'apelaciones_admin', args: { p_respondidas: boolean }): Resultado<Respuesta & { apelaciones?: FilaApelacion[] }>;
+  (nombre: 'apelacion_admin', args: { p_id: string }): Resultado<Respuesta & { apelacion?: import('@/components/admin/apelaciones').Apelacion }>;
   (nombre: 'cuenta_admin', args: { p_usuario_id: string }): Resultado<Respuesta>;
   (nombre: 'publicaciones_admin', args: { p_busqueda: string | null; p_estado: string | null; p_usuario_id: string | null }): Resultado<Respuesta & { publicaciones?: unknown[] }>;
   (nombre: 'listar_cierres_fallidos_admin'): Resultado<Respuesta & { cierres?: CierreFallido[] }>;
@@ -46,6 +52,8 @@ export async function consultasAdmin() {
     personasHistorial: () => consultar('personas_historial_admin'),
     cuentasEnRevision: () => consultar('cuentas_en_revision_admin'),
     cuenta: (id: string) => consultar('cuenta_admin', { p_usuario_id: id }),
+    apelaciones: (respondidas: boolean) => consultar('apelaciones_admin', { p_respondidas: respondidas }),
+    apelacion: (id: string) => consultar('apelacion_admin', { p_id: id }),
     publicaciones: (busqueda: string | null, estado: string | null, usuario: string | null) =>
       consultar('publicaciones_admin', { p_busqueda: busqueda, p_estado: estado, p_usuario_id: usuario }),
     cierres: () => consultar('listar_cierres_fallidos_admin'),
