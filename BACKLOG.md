@@ -72,7 +72,7 @@ Plan: `odd/tasks/cierre-pendientes.md`.
 - [x] Subastas en tiempo real, pujas, extensión de tiempo y cierre automático
 - [x] Tiendas opcionales, subcategorías, "Mis publicaciones" y panel de vendedor
 - [x] Calificaciones, solo de quien ganó la subasta
-- [x] Administración: búsqueda de cuentas (suspender existe en la base, sin pantalla; moderar publicaciones no existe: `odd/tasks/panel-admin.md`), casos y tags
+- [x] Administración: panel con tres niveles (Moderador, Pagos y soporte, Dueño): cuentas, publicaciones, lives, equipo e historial. Denuncias, silenciar y corregir textos son la Etapa 2 (`odd/tasks/panel-admin.md`)
 - [x] Lives: feed, chat, compra con reserva de 15 minutos, estudio, lista de productos y moderadores. El video real espera la cuenta de Amazon
 - [x] Tags y buscador de lives
 - [x] Registro de vistas de lives y subastas
