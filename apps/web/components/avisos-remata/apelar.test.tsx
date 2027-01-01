@@ -44,7 +44,7 @@ it('manda el texto y la foto una sola vez, y muestra cómo quedó', async () => 
   mandar();
   await waitFor(() => expect(m.replace).toHaveBeenCalledWith('/volver'));
   expect(m.consultar).toHaveBeenCalledTimes(1);
-  expect(m.consultar).toHaveBeenCalledWith('enviar_apelacion', { p_decision_id: 7, p_texto: TEXTO, p_fotos: [expect.stringMatching(ruta)] });
+  expect(m.consultar).toHaveBeenCalledWith('enviar_apelacion', { p_decision_id: 7, p_texto: TEXTO, p_fotos: [expect.stringMatching(ruta)], p_correo: null });
 });
 
 it('sin conexión conserva lo escrito, y al reintentar no sube la foto otra vez', async () => {
@@ -58,6 +58,24 @@ it('sin conexión conserva lo escrito, y al reintentar no sube la foto otra vez'
   mandar();
   await waitFor(() => expect(m.replace).toHaveBeenCalled());
   expect(m.subir).toHaveBeenCalledTimes(1);
+});
+
+it('sin envío de correos no lo pide; si se puede, viene puesto el suyo y se manda', async () => {
+  expect(screen.queryByLabelText(/Correo para avisarte/)).toBeNull();
+  cleanup();
+  m.consultar.mockResolvedValue({ ok: true });
+  render(<FormularioApelar usuarioId="u1" decisionId={7} volver="/volver" correo="rodri@correo.example" />);
+  const correo = screen.getByLabelText<HTMLInputElement>(/Correo para avisarte/);
+  expect(correo.value).toBe('rodri@correo.example');
+  fireEvent.change(campo(), { target: { value: TEXTO } });
+  fireEvent.change(correo, { target: { value: 'rodri@correo' } });
+  mandar();
+  expect(screen.getByRole('alert').textContent).toContain('Revisá el correo');
+  expect(document.activeElement).toBe(correo);
+  expect(m.consultar).not.toHaveBeenCalled();
+  fireEvent.change(correo, { target: { value: ' otra@correo.example ' } });
+  mandar();
+  await waitFor(() => expect(m.consultar).toHaveBeenCalledWith('enviar_apelacion', expect.objectContaining({ p_correo: 'otra@correo.example' })));
 });
 
 it('si no sube la foto no manda la apelación', async () => {

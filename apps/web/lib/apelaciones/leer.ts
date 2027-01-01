@@ -7,8 +7,9 @@ const mia = z.object({
   accion: z.string().nullable(),
   motivo: z.string().nullable(),
   puede_apelar: z.boolean(),
+  correo: z.string().nullish(),
   apelacion: z.object({
-    estado: z.string(), texto: z.string(), fotos: z.array(z.string()), creado_en: z.string(),
+    estado: z.string(), texto: z.string(), correo: z.string().nullish(), fotos: z.array(z.string()), creado_en: z.string(),
     respuesta: z.string().nullable(), respondida_en: z.string().nullable(),
   }).nullable(),
 });

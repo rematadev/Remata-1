@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const estado = vi.hoisted(() => ({
   hayBase: true,
+  conCorreo: false,
   usuario: { id: 'u' } as object | null,
   habilitada: { data: false as boolean | null, error: null as object | null },
   situacion: { data: null as unknown, error: null as object | null },
@@ -11,6 +12,7 @@ const estado = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(url); }, useRouter: () => ({}) }));
 vi.mock('@/lib/evidencia/fuente', () => ({ evidenciaDelNavegador: () => null }));
+vi.mock('@/lib/correo/enviar', () => ({ correoActivo: () => estado.conCorreo }));
 vi.mock('@/lib/auth/actions/sign-out', () => ({ signOut: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: async () => estado.hayBase ? {
@@ -36,6 +38,7 @@ const situacion = (cuenta: string, accion = cuenta) => ({
 
 beforeEach(() => {
   estado.hayBase = true;
+  estado.conCorreo = false;
   estado.usuario = { id: 'u' };
   estado.habilitada = { data: false, error: null };
   estado.situacion = situacion('en_revision');
@@ -139,4 +142,23 @@ describe('cuenta restringida', () => {
     estado.hayBase = false;
     await expect(abrir('/perfil')).rejects.toThrow(/^\/perfil$/);
   });
+});
+
+it('solo habla del correo cuando Remata puede mandarlo', async () => {
+  estado.situacion = situacion('en_revision');
+  estado.mia = mia();
+  await abrir(undefined, '1');
+  expect(screen.queryByLabelText(/Correo para avisarte/)).toBeNull();
+  cleanup();
+  estado.conCorreo = true;
+  await abrir(undefined, '1');
+  expect(screen.getByLabelText<HTMLInputElement>(/Correo para avisarte/).value).toBe('');
+  cleanup();
+  estado.mia = mia({ estado: 'pendiente', correo: 'rodri@correo.example' });
+  await abrir();
+  expect(screen.getByText(/También te avisamos a rodri@correo.example/)).toBeTruthy();
+  cleanup();
+  estado.conCorreo = false;
+  await abrir();
+  expect(screen.queryByText(/rodri@correo.example/)).toBeNull();
 });

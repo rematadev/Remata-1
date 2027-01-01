@@ -202,3 +202,14 @@ La base anota qué avisar y llama cada minuto a la web, solo si hay algo pendien
 4. Probarlo con una venta propia: que los SMS lleguen a un Entel, un Tigo y un Viva, y que el enlace abra la orden.
 
 Límite actual: 20 SMS por minuto. Alcanza para empezar; con muchas entregas a la misma hora, los recordatorios salen repartidos en varios minutos.
+
+## Correos de las apelaciones
+
+Cuando Remata responde una apelación, la persona recibe un correo que solo avisa que hay respuesta; se lee dentro de Remata. Sale por el mismo camino que el borrado de fotos (`POST /api/pagos/limpieza`), así que no hace falta otro secreto en la base. Mientras falte la clave, la página no pide el correo y no sale ninguno.
+
+1. Entrar a la cuenta de Gmail de Remata y activar la verificación en dos pasos.
+2. En https://myaccount.google.com/apppasswords crear una contraseña de aplicación llamada "Remata". No es la contraseña de la cuenta, y se puede anular cuando se quiera.
+3. En Vercel, para Production: `CORREO_USUARIO` (la dirección) y `CORREO_CLAVE` (las 16 letras). Volver a publicar para que las tome.
+4. Probarlo con una apelación propia y ver que llegue, también mirando en spam.
+
+Cada aviso se intenta hasta 5 veces durante tres días. Si Gmail rechaza la clave, el registro de la web dice "correos de apelaciones: falló enviar", sin direcciones. Gmail limita cuántos correos se mandan por día: alcanza para estos avisos, no para correos masivos. Para cambiar de dirección alcanza con cambiar las dos variables.

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as route from './route';
 
 vi.mock('server-only', () => ({}));
-const mocks = vi.hoisted(() => ({ admin: vi.fn() }));
+const mocks = vi.hoisted(() => ({ admin: vi.fn(), correos: vi.fn() }));
+vi.mock('@/lib/correo/enviar', () => ({ avisarApelaciones: mocks.correos }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminSupabaseClient: mocks.admin }));
 
 const SECRETO = 'secreto-de-prueba-de-32-caracteres!!';
@@ -73,6 +74,7 @@ const sinAutorizacion = () => route.POST(new Request(URL_LIMPIEZA, { method: 'PO
 const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = [], verif = 0, verifConfirmadas = verif, apelaciones = 0) => ({
   qr: { borradas, confirmadas }, verificaciones: { borradas: verif, confirmadas: verifConfirmadas },
   evidencia: { borradas: evidencia }, apelaciones: { borradas: apelaciones }, fallas,
+  correos: { enviados: 0, falla: false },
 });
 
 beforeEach(() => {
@@ -81,6 +83,7 @@ beforeEach(() => {
   pasos = [];
   registros = [];
   mocks.admin.mockReset().mockReturnValue(cliente);
+  mocks.correos.mockReset().mockResolvedValue({ enviados: 0, falla: false });
   vi.stubEnv('PAGOS_LIMPIEZA_SECRET', SECRETO);
   for (const metodo of ['error', 'warn', 'info', 'log'] as const) {
     vi.spyOn(console, metodo).mockImplementation((...args: unknown[]) => void registros.push(args));
@@ -171,6 +174,14 @@ describe('POST /api/pagos/limpieza', () => {
     const respuesta = await pedir();
     expect(respuesta.status).toBe(503);
     expect(await respuesta.json()).toEqual(esperado);
+  });
+
+  it('manda los correos con el enlace a esta web; si fallan, borra igual y responde 503', async () => {
+    mocks.correos.mockRejectedValue(new Error('gmail'));
+    const respuesta = await pedir();
+    expect(respuesta.status).toBe(503);
+    expect(await respuesta.json()).toEqual({ ...resumen(2, 2, 3), correos: { enviados: 0, falla: true } });
+    expect(mocks.correos).toHaveBeenCalledWith('http://web.test');
   });
 
   it('si no borra no confirma', async () => {

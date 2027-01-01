@@ -39,8 +39,8 @@ async function pedir(funcion: string, args: Record<string, unknown>, sinRespuest
   return { ok: false, codigo: null, error: sinRespuesta };
 }
 
-export const enviarApelacion = (decisionId: number, texto: string, fotos: string[]) =>
-  pedir('enviar_apelacion', { p_decision_id: decisionId, p_texto: texto, p_fotos: fotos }, SIN_RESPUESTA);
+export const enviarApelacion = (decisionId: number, texto: string, fotos: string[], correo: string | null) =>
+  pedir('enviar_apelacion', { p_decision_id: decisionId, p_texto: texto, p_fotos: fotos, p_correo: correo }, SIN_RESPUESTA);
 
 export const responderApelacion = (id: string, habilitar: boolean, respuesta: string) =>
   pedir('responder_apelacion', { p_id: id, p_habilitar: habilitar, p_respuesta: respuesta },

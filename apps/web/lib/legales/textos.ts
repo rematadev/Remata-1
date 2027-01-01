@@ -143,7 +143,7 @@ export const PRIVACIDAD: Documento = {
     {
       titulo: 'Con qué servicios trabajamos',
       parrafos: [
-        'Los SMS se envían con Twilio. La aplicación está alojada en Vercel y la base de datos, las cuentas y las fotos en Supabase. El video de los lives lo transmite un servicio externo.',
+        'Los SMS se envían con Twilio y los correos con Gmail, de Google. La aplicación está alojada en Vercel y la base de datos, las cuentas y las fotos en Supabase. El video de los lives lo transmite un servicio externo.',
         'Transferencia de datos fuera de Bolivia: [a revisar por un abogado].',
       ],
     },

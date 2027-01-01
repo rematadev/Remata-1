@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { avisarApelaciones } from '@/lib/correo/enviar';
 import { limpiarFotosPrivadas } from '@/lib/limpieza-fotos/limpiar';
 
-// La llama la base (pg_net) para borrar los carnets y selfies ya revisados y las fotos de órdenes y apelaciones sin usar.
+// La llama la base (pg_net) para borrar los carnets y selfies ya revisados y las fotos de órdenes y apelaciones sin usar,
+// y para mandar los correos de apelaciones respondidas.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -22,6 +24,9 @@ export async function POST(request: Request) {
   if (!autorizado(request.headers.get('authorization'))) {
     return new Response(null, { status: 401, headers: SIN_CACHE });
   }
-  const resultado = await limpiarFotosPrivadas();
-  return Response.json(resultado, { status: resultado.fallas.length ? 503 : 200, headers: SIN_CACHE });
+  const [resultado, correos] = await Promise.all([
+    limpiarFotosPrivadas(),
+    avisarApelaciones(new URL(request.url).origin).catch(() => ({ enviados: 0, falla: true })),
+  ]);
+  return Response.json({ ...resultado, correos }, { status: resultado.fallas.length || correos.falla ? 503 : 200, headers: SIN_CACHE });
 }

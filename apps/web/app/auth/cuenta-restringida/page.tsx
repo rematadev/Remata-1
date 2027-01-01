@@ -4,6 +4,7 @@ import { ApelacionAceptada, ApelarDecision, CuentaRestringida, CuentaSinComproba
 import { leerMiApelacion } from '@/lib/apelaciones/leer';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import { isAllowedAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
+import { correoActivo } from '@/lib/correo/enviar';
 import { leerSituacion } from '@/lib/avisos-remata/leer';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -43,13 +44,14 @@ export default async function CuentaRestringidaPage({ searchParams }: { searchPa
 
   const [situacion, mia] = await Promise.all([leerSituacion(db), leerMiApelacion(db)]);
   if (apelar && mia?.puede_apelar && mia.decision_id !== null) {
-    return <ApelarDecision usuarioId={usuarioId} decisionId={mia.decision_id} motivo={mia.motivo} volver={volver} />;
+    return <ApelarDecision usuarioId={usuarioId} decisionId={mia.decision_id} motivo={mia.motivo} volver={volver}
+      correo={correoActivo() ? mia.correo ?? '' : undefined} />;
   }
   const cuenta = situacion?.cuenta;
   const estado = cuenta?.estado === 'en_revision' || cuenta?.estado === 'baneada' ? cuenta.estado : 'restringida';
   // El último evento solo explica el estado actual si es el mismo.
   return (
     <CuentaRestringida estado={estado} motivo={cuenta?.accion === estado ? cuenta.motivo : null} mia={mia}
-      apelar={`${volver}${volver.includes('?') ? '&' : '?'}apelar=1`} ahora={Date.now()} />
+      apelar={`${volver}${volver.includes('?') ? '&' : '?'}apelar=1`} conCorreo={correoActivo()} ahora={Date.now()} />
   );
 }

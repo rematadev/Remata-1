@@ -58,7 +58,7 @@ function Paso({ icono: De, hecho, titulo, children }: { icono?: typeof Ban; hech
   );
 }
 
-function Esperando({ apelacion, estado, ahora }: { apelacion: Apelada; estado: EstadoRestringido; ahora: number }) {
+function Esperando({ apelacion, estado, avisarA, ahora }: { apelacion: Apelada; estado: EstadoRestringido; avisarA: string | null; ahora: number }) {
   const enviada = cuando(apelacion.creado_en, ahora);
   return (
     <Marco>
@@ -67,7 +67,7 @@ function Esperando({ apelacion, estado, ahora }: { apelacion: Apelada; estado: E
       <ol className="grid gap-4">
         <Paso icono={Check} hecho titulo="Enviada">{enviada.charAt(0).toUpperCase() + enviada.slice(1)}</Paso>
         <Paso icono={Clock} titulo="Remata la está revisando">{TEXTOS[estado].sigue} mientras tanto.</Paso>
-        <Paso titulo="Te respondemos">Volvé a esta pantalla o a tu perfil para ver la respuesta.</Paso>
+        <Paso titulo="Te respondemos">Volvé a esta pantalla o a tu perfil para ver la respuesta.{avisarA && ` También te avisamos a ${avisarA}.`}</Paso>
       </ol>
       <details className="rounded-2xl border border-remata-line px-4">
         <summary className="flex min-h-11 cursor-pointer items-center font-bold">Ver lo que mandaste</summary>
@@ -119,22 +119,24 @@ export function ApelacionAceptada({ apelacion, continuar, ahora }: { apelacion: 
 }
 
 /** El formulario, con el motivo de la decisión que se apela. */
-export function ApelarDecision({ usuarioId, decisionId, motivo, volver }: {
-  usuarioId: string; decisionId: number; motivo: string | null; volver: string;
+export function ApelarDecision({ usuarioId, decisionId, motivo, volver, correo }: {
+  usuarioId: string; decisionId: number; motivo: string | null; volver: string; correo?: string;
 }) {
   return (
     <main className="mx-auto grid min-h-screen w-full max-w-sm content-start gap-4 px-5 py-5 text-remata-ink">
       <Link href={volver as Route} className="inline-flex min-h-11 w-max items-center gap-1 font-bold underline">
         <ChevronLeft aria-hidden="true" size={20} />Volver
       </Link>
-      <FormularioApelar usuarioId={usuarioId} decisionId={decisionId} volver={volver}>
+      <FormularioApelar usuarioId={usuarioId} decisionId={decisionId} volver={volver} correo={correo}>
         {motivo && <Motivo texto={motivo} />}
       </FormularioApelar>
     </main>
   );
 }
 
-export function CuentaRestringida({ estado, motivo, mia, apelar, ahora }: {
+export function CuentaRestringida({ estado, motivo, mia, apelar, conCorreo, ahora }: {
+  /** Si Remata puede mandar correos. */
+  conCorreo: boolean;
   estado: EstadoRestringido; motivo: string | null;
   /** Null: no se pudo leer. */
   mia: MiApelacion | null;
@@ -142,7 +144,7 @@ export function CuentaRestringida({ estado, motivo, mia, apelar, ahora }: {
 }) {
   const texto = TEXTOS[estado];
   const apelacion = mia?.apelacion;
-  if (apelacion?.estado === 'pendiente') return <Esperando apelacion={apelacion} estado={estado} ahora={ahora} />;
+  if (apelacion?.estado === 'pendiente') return <Esperando apelacion={apelacion} estado={estado} avisarA={conCorreo ? apelacion.correo ?? null : null} ahora={ahora} />;
   if (apelacion?.estado === 'mantenida') return <NoAceptada apelacion={apelacion} estado={estado} motivo={motivo} ahora={ahora} />;
   return (
     <Marco>

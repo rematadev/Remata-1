@@ -10,17 +10,23 @@ import { enviarApelacion, fotosApelacion } from '@/lib/apelaciones/enviar';
 
 const MINIMO = 20;
 const MAXIMO = 1000;
+// La misma regla que la base.
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function FormularioApelar({ usuarioId, decisionId, volver, children }: {
-  usuarioId: string; decisionId: number; volver: string; children?: ReactNode;
+export function FormularioApelar({ usuarioId, decisionId, volver, correo, children }: {
+  usuarioId: string; decisionId: number; volver: string;
+  /** El de su cuenta o vacío. Sin definir: Remata no puede mandar correos y no se pide. */
+  correo?: string; children?: ReactNode;
 }) {
   const router = useRouter();
   const [texto, setTexto] = useState('');
+  const [email, setEmail] = useState(correo ?? '');
   const [error, setError] = useState('');
   const [avance, setAvance] = useState('');
   const fotos = useFotos(3);
   const ocupado = useRef(false);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const campoCorreo = useRef<HTMLInputElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => titulo.current?.focus(), []);
 
@@ -31,12 +37,17 @@ export function FormularioApelar({ usuarioId, decisionId, volver, children }: {
       setError(`Contanos un poco más: escribí al menos ${MINIMO} letras.`);
       return campo.current?.focus();
     }
+    const mail = correo === undefined ? '' : email.trim();
+    if (mail && !CORREO.test(mail)) {
+      setError('Revisá el correo: le falta algo.');
+      return campoCorreo.current?.focus();
+    }
     ocupado.current = true;
     setError('');
     setAvance('Enviando…');
     const subidas = await fotos.subir(fotosApelacion, usuarioId, '', setAvance);
     if (subidas.ok) setAvance('Enviando…');
-    const r = subidas.ok ? await enviarApelacion(decisionId, limpio, subidas.rutas) : subidas;
+    const r = subidas.ok ? await enviarApelacion(decisionId, limpio, subidas.rutas, mail || null) : subidas;
     // Si una respuesta se perdió, el segundo intento encuentra la primera ya guardada.
     if (r.ok || r.codigo === 'YA_APELADA') {
       router.replace(volver as Route);
@@ -73,6 +84,15 @@ export function FormularioApelar({ usuarioId, decisionId, volver, children }: {
           Por ejemplo una factura o el producto funcionando. No mandes fotos de tu carnet. Solo las ve quien revisa la apelación.
         </p>
       </div>
+      {correo !== undefined && (
+        <div className="grid gap-1.5">
+          <label htmlFor="apelar-correo"><b>Correo para avisarte</b> <span className="text-sm text-remata-secondary">(opcional)</span></label>
+          <input id="apelar-correo" ref={campoCorreo} type="email" autoComplete="email" maxLength={254} value={email} disabled={enviando}
+            placeholder="nombre@correo.com" aria-describedby="apelar-correo-ayuda" onChange={(e) => { setEmail(e.target.value); setError(''); }}
+            className="min-h-11 w-full rounded-2xl border border-remata-control-outline bg-white px-3" />
+          <p id="apelar-correo-ayuda" className="text-sm text-remata-secondary">Te avisamos cuando haya respuesta. La leés acá, en Remata.</p>
+        </div>
+      )}
       <p className="flex gap-2 rounded-2xl bg-remata-surface-soft p-3 text-sm">
         <Info size={18} aria-hidden="true" className="shrink-0" />
         <span>Podés apelar <b>una sola vez</b> por esta decisión. Revisá bien antes de enviar.</span>
