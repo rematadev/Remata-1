@@ -67,11 +67,13 @@ Antecedente: `odd/tasks/moderacion-admin.md` (base de cuentas e historial; sus T
 - L1 (2026-12-31). Usuario: "si a todo". No autoriza publicar: la base real y `main` piden permiso nuevo.
 - L2 (2026-12-31). Maquetas de la Etapa 1 en `design/panel-admin/`: 01-inicio, 02-cuentas, 03-publicaciones, 04-moderar, 05-equipo-e-historial. Esperan el visto bueno del usuario. Propuestas nuevas por confirmar: el Dueño puede deshacer un baneo por error; quienes pujaron ven que Remata canceló la subasta, sin el motivo; Pagos y soporte mira cuentas, pero no sanciona.
 - L3 (2026-12-31). Usuario: "Si" a las pantallas y a los detalles de abajo. Autoriza programar la Etapa 1, no publicarla. Falta su respuesta: número de WhatsApp para "Escribir a Remata" (se suma después; no frena).
+- L4 (2027-01-01). Etapa 1 programada en `feat/panel-admin`, unida con `main` (`fe6101f`), sin publicar. Migraciones `20270130100000_admin_niveles.sql` y `20270130110000_admin_acciones.sql`; pruebas 70, 71 y 72. Una revisión independiente de permisos no encontró escaladas de nivel; lo que marcó está corregido.
+- L5 (2027-01-01). Usuario: "Si avisar" a quienes pujaron cuando se oculta una subasta (ver D2); un producto sacado de un live se puede subastar igual ("Si déjalo así"); las apelaciones van "por Mail solamente", no por WhatsApp. Falta la dirección de correo: el lugar es `EscribirARemata` en `components/avisos-remata/cuenta-restringida.tsx`, que hoy no muestra nada.
 
 ## Detalles aprobados con las pantallas
 
 - D1. Una cuenta baneada solo la reactiva el Dueño, con motivo. El Moderador reactiva las que están en revisión.
-- D2. Al cancelar una subasta, quienes pujaron ven "Remata canceló esta subasta", sin el motivo; el vendedor ve el motivo.
+- D2. Al cancelar una subasta, quienes pujaron ven "Remata canceló esta subasta", sin el motivo; el vendedor ve el motivo. Al ocultar una con pujas ven "Remata ocultó esta subasta. Tu puja ya no cuenta.", porque con pujas no vuelve igual. Hay un solo aviso por persona y subasta: si después se cancela, queda el último.
 - D3. Pagos y soporte mira cuentas, pero no sanciona.
 - D4. El historial lo ven los tres niveles; nadie lo edita ni lo borra.
 - D5. Una subasta con orden creada no se oculta ni se cancela desde Publicaciones.
@@ -98,4 +100,4 @@ Funciones nuevas, jsonb `{ok}`/`{ok:false,codigo}`. Códigos comunes: `NO_AUTORI
 - Lives (Moderador y Dueño): `cortar_live_admin(p_live_id uuid, p_motivo text)`, `ocultar_mensaje_live_admin(p_mensaje_id, p_motivo text)`, `sacar_producto_live_admin(...)`. Las ventas y reservas hechas siguen.
 - Inicio: `pendientes_admin()` devuelve solo los números del nivel de quien llama.
 - Historial: `historial_admin` suma filtros con valores por defecto (persona, acción, desde, hasta, antes de); la llamada sin argumentos sigue sirviendo. Sin datos de pagos, QR ni carnets para el Moderador.
-- Persona afectada: `mi_situacion_remata()` (su cuenta y su lugar en el equipo, con motivo; funciona aunque esté restringida) y `mis_avisos_remata()` (sus subastas ocultas, restauradas o canceladas, lives cortados, productos sacados y mensajes ocultos, con motivo). Quien pujó ve que Remata la canceló, sin motivo.
+- Persona afectada: `mi_situacion_remata()` (su cuenta y su lugar en el equipo, con motivo; funciona aunque esté restringida) y `mis_avisos_remata()` (sus subastas ocultas, restauradas o canceladas, lives cortados, productos sacados y mensajes ocultos, con motivo). Quien pujó ve que Remata la ocultó o la canceló, sin motivo.
