@@ -174,6 +174,15 @@ set local role authenticated;
 select pg_temp.como(7102);
 select is(pg_temp.cod(public.ocultar_subasta(pg_temp.uid(1202), 'Engaña')), 'ok', 'oculta con pujas');
 select is((pg_temp.pub(202))->>'estado', 'frenada', 'queda frenada');
+reset role;
+select is((select string_agg(distinct mensaje, '|') from public.avisos_postores where subasta_id = pg_temp.uid(1202) and leido_en is null),
+  'Remata ocultó la subasta de "Producto 202". Tu puja ya no cuenta.', 'quien pujó se entera de que se ocultó, sin motivo');
+select is((select array_agg(usuario_id order by usuario_id) from public.avisos_postores where subasta_id = pg_temp.uid(1202)),
+  (select array_agg(distinct comprador_id order by comprador_id) from public.pujas where subasta_id = pg_temp.uid(1202)), 'un aviso por persona');
+select is((select count(*)::int from public.avisos_postores where subasta_id = pg_temp.uid(1201)), 0, 'sin pujas no avisa a nadie');
+select ok(not has_function_privilege('authenticated', 'moderacion.avisar_postores(uuid, text)', 'execute'), 'nadie manda avisos por fuera');
+set local role authenticated;
+select pg_temp.como(7102);
 select isnt(pg_temp.pujar(202, 7111, 900), 'ok', 'no se puja');
 select pg_temp.como(7110);
 select is((select count(*)::int from public.mis_pausas() where id = pg_temp.uid(1202)), 0, 'mientras está oculta, sin botones');
@@ -378,6 +387,20 @@ select pg_temp.como(7101);
 select is(public.quitar_del_equipo(pg_temp.uid(7120), 'Sale'), '{"ok":true}'::jsonb, 'quita');
 select pg_temp.como(7120);
 select is((public.mi_situacion_remata()->'equipo') - 'desde', '{"niveles":[],"accion":"equipo_quitado","motivo":"Sale"}'::jsonb, 've por qué salió');
+
+-- Oculta y después cancelada: queda un solo aviso, el último, otra vez sin leer.
+reset role;
+set local role authenticated;
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.ocultar_subasta(pg_temp.uid(1201), 'Revisar')), 'ok', 'se oculta con puja');
+reset role;
+update public.avisos_postores set leido_en = now() where subasta_id = pg_temp.uid(1201);
+set local role authenticated;
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.cancelar_subasta_admin(pg_temp.uid(1201), 'Prohibido')), 'ok', 'y después se cancela');
+reset role;
+select is((select string_agg(mensaje || ' ' || (leido_en is null), '|') from public.avisos_postores where subasta_id = pg_temp.uid(1201)),
+  'Remata canceló la subasta de "Producto 201". true', 'un solo aviso, el último');
 
 select * from finish();
 rollback;

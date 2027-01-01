@@ -15,7 +15,8 @@ function textos(accion: AccionSubasta, { total_pujas: n, estado }: SubastaModera
       titulo: '¿Ocultar esta subasta?', intro: `Esta subasta ya tiene ${pujas}.`, si: 'Sí, ocultar', hecho: 'Ocultamos la subasta.',
       consecuencias: ['Deja de verse y queda frenada: nadie más puede pujar.',
         'Si la restaurás, no sigue sola: el vendedor decide si la reinicia o la archiva.',
-        'Si la reinicia, las pujas anteriores no cuentan.', 'Las pujas quedan guardadas.'],
+        'Si la reinicia, las pujas anteriores no cuentan.', 'Las pujas quedan guardadas.',
+        'Quienes pujaron ven “Remata ocultó esta subasta” en Mis pujas, sin el motivo.'],
     } : {
       titulo: '¿Ocultar esta subasta?', intro: 'Todavía no tiene pujas.', si: 'Sí, ocultar', hecho: 'Ocultamos la subasta.',
       consecuencias: ['Deja de verse y nadie puede pujar.', 'Se puede restaurar y vuelve como estaba.',

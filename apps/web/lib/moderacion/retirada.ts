@@ -1,8 +1,9 @@
 import 'server-only';
 import { leerAvisos } from '@/lib/avisos-remata/leer';
+import { textoRetirada } from '@/lib/subastas/avisos';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-export type Retirada = { titulo: string; cancelada: boolean; estado: string | null; vendedor?: { accion: string; motivo: string } };
+export type Retirada = { titulo: string; estado: string | null; postor?: string; vendedor?: { accion: string; motivo: string } };
 
 type Rpc = (funcion: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown }>;
 
@@ -17,22 +18,22 @@ export async function leerRetirada(subastaId: string, usuarioId: string): Promis
     const propio = (await leerAvisos(db))?.find((a) => a.objetivo_id === subastaId && a.accion.startsWith('subasta_') && a.vigente);
     if (propio) {
       return {
-        titulo: propio.titulo ?? 'Subasta', cancelada: propio.accion === 'subasta_cancelada', estado: null,
+        titulo: propio.titulo ?? 'Subasta', estado: null,
         vendedor: { accion: propio.accion, motivo: propio.motivo },
       };
     }
     const { data: aviso } = await db.from('avisos_postores').select('mensaje')
       .eq('usuario_id', usuarioId).eq('subasta_id', subastaId).maybeSingle();
     const mensaje = (aviso as { mensaje: string } | null)?.mensaje ?? '';
-    const cancelada = mensaje.startsWith('Remata canceló');
     const { data } = await (db.rpc.bind(db) as unknown as Rpc)('publicaciones_admin', { p_busqueda: subastaId });
     const fila = (data as { publicaciones?: { subasta_id: string; titulo: string; estado: string }[] } | null)
       ?.publicaciones?.find((p) => p.subasta_id === subastaId);
     const retirada = fila && ['oculta', 'frenada', 'cancelada'].includes(fila.estado);
-    if (!cancelada && !retirada) return null;
+    const postor = mensaje.startsWith('Remata ') ? textoRetirada(mensaje) : undefined;
+    if (!postor && !retirada) return null;
     return {
       titulo: fila?.titulo ?? /"(.*)"/.exec(mensaje)?.[1] ?? 'Subasta',
-      cancelada,
+      ...(postor && { postor }),
       estado: retirada ? fila.estado : null,
     };
   } catch {

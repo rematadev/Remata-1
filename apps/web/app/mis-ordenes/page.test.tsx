@@ -10,7 +10,7 @@ vi.mock('@/lib/subastas/queries-plazos', () => ({
   getOrdenesDeSubastas: async () => ganadas.ordenes, getPagosDeOrdenes: async () => ganadas.pagos,
 }));
 const falla = vi.hoisted(() => ({ ordenes: false, avisos: false }));
-const remata = vi.hoisted(() => ({ canceladas: [] as { subastaId: string; titulo: string }[] }));
+const remata = vi.hoisted(() => ({ retiradas: [] as { subastaId: string; titulo: string; texto: string }[] }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
   getOrdenesLive: async () => falla.ordenes ? null : [{
     id: 'ord-live', monto: 650, producto: { titulo: 'Sillón azul', foto: null },
@@ -22,9 +22,9 @@ vi.mock('@/lib/pagos/queries', () => ({ getDevoluciones: async () => devolucione
 vi.mock('@/lib/subastas/avisos', () => ({
   getAvisosSinLeer: async () => falla.avisos ? null : [
     { id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' },
-    ...remata.canceladas.map((c) => ({ id: `av-${c.subastaId}`, subastaId: c.subastaId, mensaje: `Remata canceló la subasta de "${c.titulo}".` })),
+    ...remata.retiradas.map((c) => ({ id: `av-${c.subastaId}`, subastaId: c.subastaId, mensaje: `Remata canceló la subasta de "${c.titulo}".` })),
   ],
-  getCanceladasPorRemata: async () => remata.canceladas,
+  getRetiradasPorRemata: async () => remata.retiradas,
 }));
 
 import MisOrdenesPage from './page';
@@ -36,7 +36,7 @@ afterEach(() => {
   cleanup();
   falla.ordenes = false;
   falla.avisos = false;
-  remata.canceladas = [];
+  remata.retiradas = [];
   devoluciones.lista = [];
   ganadas.lista = [];
   ganadas.ordenes = new Map();
@@ -95,7 +95,7 @@ describe('/mis-ordenes', () => {
   });
 
   it('una subasta que Remata canceló queda en la lista, sin motivo y sin repetirse como aviso', async () => {
-    remata.canceladas = [{ subastaId: 'sub-7', titulo: 'Reloj antiguo' }];
+    remata.retiradas = [{ subastaId: 'sub-7', titulo: 'Reloj antiguo', texto: 'Remata canceló esta subasta' }];
     await pagina({});
     expect(screen.getByRole('link', { name: /Reloj antiguo/ }).getAttribute('href')).toBe('/subastas/sub-7');
     expect(screen.getAllByText(/Remata canceló/).map((e) => e.textContent)).toEqual(['Remata canceló esta subasta']);

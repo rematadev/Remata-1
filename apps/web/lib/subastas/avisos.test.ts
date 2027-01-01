@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   redirect: (url: string) => { throw Error(url); },
 }));
 
-import { getAvisosSinLeer } from './avisos';
+import { getAvisosSinLeer, textoRetirada } from './avisos';
 import { marcarAvisoLeido } from './actions-avisos';
 import { crearSupabaseFalso } from './supabase-falso.test-helper';
 
@@ -29,6 +29,13 @@ afterEach(() => {
 });
 
 describe('avisos a postores', () => {
+  it.each([
+    ['Remata canceló la subasta de "Mesa".', 'Remata canceló esta subasta'],
+    ['Remata ocultó la subasta de "Mesa". Tu puja ya no cuenta.', 'Remata ocultó esta subasta. Tu puja ya no cuenta.'],
+  ])('dice qué pasó, sin el título: %s', (mensaje, texto) => {
+    expect(textoRetirada(mensaje)).toBe(texto);
+  });
+
   it('trae solo los avisos propios sin leer', async () => {
     createClientMock.mockResolvedValue(crearSupabaseFalso({
       avisos_postores: [fila, { ...fila, id: 'leido', leido_en: '2026-01-01' }, { ...fila, id: 'ajeno', usuario_id: 'x' }],

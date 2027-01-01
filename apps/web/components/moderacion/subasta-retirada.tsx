@@ -17,7 +17,7 @@ export function SubastaRetirada({ subastaId, retirada }: { subastaId: string; re
       <h1 className="text-2xl font-bold">{retirada.titulo}</h1>
       <p role="status" className="rounded-2xl bg-remata-surface-muted p-4 font-semibold">
         {retirada.vendedor ? DEL_VENDEDOR[retirada.vendedor.accion]
-          : retirada.cancelada ? 'Remata canceló esta subasta' : ESTADOS[retirada.estado!]}
+          : retirada.postor ?? ESTADOS[retirada.estado!]}
       </p>
       {retirada.vendedor && (
         <>

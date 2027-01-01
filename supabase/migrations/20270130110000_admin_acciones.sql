@@ -197,6 +197,19 @@ begin
 end;
 $$;
 
+-- Quien pujó se entera, sin el motivo. Un aviso por persona y subasta: el último reemplaza al anterior.
+create function moderacion.avisar_postores(p_subasta_id uuid, p_mensaje text) returns void
+language sql set search_path = '' as $$
+  insert into public.avisos_postores (usuario_id, subasta_id, producto_id, mensaje)
+  select distinct pj.comprador_id, s.id, s.producto_id, format(p_mensaje, pr.titulo)
+    from public.subastas s
+    join public.productos pr on pr.id = s.producto_id
+    join public.pujas pj on pj.subasta_id = s.id
+   where s.id = p_subasta_id
+  on conflict (usuario_id, subasta_id) do update
+    set mensaje = excluded.mensaje, leido_en = null, created_at = now();
+$$;
+
 create function public.ocultar_subasta(p_subasta_id uuid, p_motivo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -230,6 +243,10 @@ begin
   update public.subastas set estado = 'cancelada', finalizada_real_en = coalesce(finalizada_real_en, clock_timestamp())
    where id = v_subasta.id;
   update public.productos set estado = 'archivado', archivado_inactivo_en = null where id = v_producto.id;
+  -- Con pujas no vuelve igual: al restaurarla, quien vende la reinicia o la archiva.
+  if v_subasta.estado <> 'finalizada' then
+    perform moderacion.avisar_postores(v_subasta.id, 'Remata ocultó la subasta de "%s". Tu puja ya no cuenta.');
+  end if;
   perform moderacion.registrar_evento(v_subasta.id, 'subasta', 'subasta_ocultada', p_motivo);
   return jsonb_build_object('ok', true);
 end;
@@ -319,13 +336,7 @@ begin
   update moderacion.resultados_en_revision set resuelto_en = now()
    where subasta_id = v_subasta.id and resuelto_en is null;
 
-  -- Quien pujó se entera, sin el motivo.
-  insert into public.avisos_postores (usuario_id, subasta_id, producto_id, mensaje)
-  select distinct pj.comprador_id, v_subasta.id, v_producto.id,
-         format('Remata canceló la subasta de "%s".', v_producto.titulo)
-    from public.pujas pj where pj.subasta_id = v_subasta.id
-  on conflict (usuario_id, subasta_id) do update
-    set mensaje = excluded.mensaje, leido_en = null, created_at = now();
+  perform moderacion.avisar_postores(v_subasta.id, 'Remata canceló la subasta de "%s".');
   perform moderacion.registrar_evento(v_subasta.id, 'subasta', 'subasta_cancelada', p_motivo);
   return jsonb_build_object('ok', true);
 end;
@@ -377,7 +388,7 @@ begin
 end;
 $$;
 
-revoke all on function moderacion.bloqueo_sobre(uuid), moderacion.tomar_accion_contenido(text),
+revoke all on function moderacion.bloqueo_sobre(uuid), moderacion.avisar_postores(uuid, text), moderacion.tomar_accion_contenido(text),
   moderacion.registrar_evento(uuid, text, text, text), moderacion.situacion_subasta(uuid),
   moderacion.sacar_de_lives(uuid), moderacion.tomar_subasta_admin(uuid)
   from public, anon, authenticated, service_role;
