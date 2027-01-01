@@ -167,8 +167,8 @@ begin
   perform pg_temp.como(n);
   return (select string_agg(key, ' ' order by key) from jsonb_object_keys(public.pendientes_admin()) key);
 end $f$;
-select is(pg_temp.pend(7201), 'apelaciones casos cierres_fallidos cuentas_en_revision identidades ok qr', 'Dueño: todo');
-select is(pg_temp.pend(7202), 'apelaciones cierres_fallidos cuentas_en_revision ok', 'Moderador');
+select is(pg_temp.pend(7201), 'apelaciones casos cierres_fallidos cuentas_en_revision denuncias identidades ok qr', 'Dueño: todo');
+select is(pg_temp.pend(7202), 'apelaciones cierres_fallidos cuentas_en_revision denuncias ok', 'Moderador');
 select is(pg_temp.pend(7203), 'casos identidades ok qr', 'Pagos');
 select is(pg_temp.cod(public.pendientes_admin()), 'ok', 'responde');
 select pg_temp.como(7210);

@@ -104,3 +104,19 @@ Funciones nuevas, jsonb `{ok}`/`{ok:false,codigo}`. Códigos comunes: `NO_AUTORI
 - Inicio: `pendientes_admin()` devuelve solo los números del nivel de quien llama.
 - Historial: `historial_admin` suma filtros con valores por defecto (persona, acción, desde, hasta, antes de); la llamada sin argumentos sigue sirviendo. Sin datos de pagos, QR ni carnets para el Moderador.
 - Persona afectada: `mi_situacion_remata()` (su cuenta y su lugar en el equipo, con motivo; funciona aunque esté restringida) y `mis_avisos_remata()` (sus subastas ocultas, restauradas o canceladas, lives cortados, productos sacados y mensajes ocultos, con motivo). Quien pujó ve que Remata la ocultó o la canceló, sin motivo.
+
+## T6 Denuncias: reglas aprobadas y contrato de la base (2027-01-01)
+
+El usuario aprobó pantallas (`design/denuncias`) y reglas con «Si están bien». Sin permiso de publicación.
+
+- Nada se oculta por cantidad: siempre decide una persona. El denunciado no sabe quién lo denunció; a quien denuncia solo se le dice que se recibió.
+- Las ven Dueño y Moderador. Pagos y soporte no (ni en Inicio ni en Historial).
+- Una por persona y por cosa, 20 por día. Motivo obligatorio; texto hasta 500, obligatorio con «Otra cosa».
+- Nadie del equipo ve las denuncias en su contra. Las que son contra alguien del equipo solo las resuelve el Dueño, sobre el contenido; para tocar esa cuenta, primero hay que sacarla del equipo.
+- Tomar una medida desde cualquier parte del panel cierra las denuncias de esa misma cosa. Poner la cuenta en revisión no cierra las de sus otras publicaciones.
+
+Migración `20270202100000_denuncias.sql`, prueba `75_denuncias.test.sql`. Tipos: `subasta`, `live`, `mensaje`, `cuenta`.
+
+- Persona: `mi_denuncia(tipo, id)` → `denuncia: {creado_en, revisada} | null`; `denunciar(tipo, id, motivo, detalle)` → `NO_AUTORIZADO`, `MOTIVO_INVALIDO`, `DETALLE_INVALIDO`, `YA_DENUNCIADA`, `NO_ENCONTRADA`, `ES_PROPIA`, `LIMITE`. Repetir el mismo envío da `ok`.
+- Motivos: subasta y live `prohibido falso pago_fuera ofensivo otro`; mensaje `insultos pago_fuera datos_ajenos repetido otro`; cuenta `suplanta estafa ofensivo otro`.
+- Equipo: `denuncias_admin(resueltas)`; `denuncia_admin(tipo, id, resolucion_id)` (si ya no está pendiente, `NO_ENCONTRADA` con `resolucion_id`); `resolver_denuncias(tipo, id, medida, texto, hasta, live_producto_id)` con `descartar ocultar cancelar cortar sacar_producto revisar_cuenta cerrar_cuenta` → `YA_RESUELTA`, `ESTADO_INVALIDO`, `MOTIVO_INVALIDO`, `ES_DEL_EQUIPO` y los de cada medida. `hasta` evita descartar una denuncia que nadie leyó.
