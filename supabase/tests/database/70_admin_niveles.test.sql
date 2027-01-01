@@ -48,7 +48,7 @@ select is((select coalesce(string_agg(x, ', ' order by x), '') from (
   ) t), '', 'ninguna función, política ni vista usa es_admin_remata()');
 select is((select string_agg(n.nspname || '.' || p.proname, ', ' order by n.nspname, p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosrc ~ 'moderacion\.administradores'),
-  'moderacion.es_del_equipo, moderacion.tiene_nivel, public.buscar_para_equipo, public.equipo_admin, public.guardar_en_equipo, public.mis_niveles_remata, public.moderar_cuenta, public.quitar_del_equipo',
+  'moderacion.es_del_equipo, moderacion.tiene_nivel, public.buscar_para_equipo, public.cuenta_admin, public.equipo_admin, public.guardar_en_equipo, public.mi_situacion_remata, public.mis_niveles_remata, public.moderar_cuenta, public.quitar_del_equipo',
   'solo estas funciones leen la tabla del equipo');
 select is((select string_agg(tablename || '.' || policyname, ', ' order by tablename, policyname)
     from pg_policies where coalesce(qual, '') || coalesce(with_check, '') ~ 'tiene_nivel\(''pagos'''),
@@ -301,6 +301,17 @@ select is((select string_agg(estado::text, ' ' order by id) from public.pagos wh
 select is((select count(*)::int from public.live_tags where live_id in (pg_temp.uid(961), pg_temp.uid(962))), 2, 'ni los tags');
 select is((select count(*)::int from public.qr_vendedor where estado = 'en_revision' and id in (pg_temp.uid(901), pg_temp.uid(902))), 2, 'ni los QR');
 
+-- El Dueño (7005) sí resuelve lo de alguien de su equipo, nunca lo propio (7006 vende en 803).
+reset role;
+set local role authenticated;
+select pg_temp.como(7005);
+select is(public.marcar_pago_devuelto(pg_temp.uid(904))->>'estado', 'devuelto', 'el Dueño marca el pago de alguien del equipo');
+select is(public.quitar_tag_live(pg_temp.uid(962), 'ropa'), '{"ok":true}'::jsonb, 'y saca tags de su live');
+select is(public.abrir_foto_verificacion(pg_temp.uid(952), 'selfie')->>'codigo' is distinct from 'NO_AUTORIZADO', true, 'y revisa su identidad');
+select pg_temp.como(7006);
+select is(public.marcar_pago_devuelto(pg_temp.uid(903))->>'codigo', 'ES_PROPIA', 'lo propio ni el Dueño');
+reset role;
+
 -- Equipo.
 create temporary table antes on commit drop as
   select (select jsonb_agg(to_jsonb(a) order by usuario_id) from moderacion.administradores a) as equipo,
@@ -379,6 +390,7 @@ create temporary table cambios(campo text, sentencia text) on commit drop;
 insert into cambios values
   ('título', $$update public.productos set titulo = 'Otro título' where id = %L$$),
   ('descripción', $$update public.productos set descripcion = 'Otra descripción' where id = %L$$),
+  ('precio base', $$update public.productos set precio_base = 11 where id = %L$$),
   ('condición', $$update public.productos set condicion = 'como_nuevo' where id = %L$$),
   ('categoría', $$update public.productos set categoria_id = 'hogar', subcategoria_id = (select id from public.subcategorias where categoria_id = 'hogar' order by id limit 1) where id = %L$$),
   ('subcategoría', $$update public.productos set subcategoria_id = (select s.id from public.subcategorias s where s.categoria_id = productos.categoria_id and s.id <> productos.subcategoria_id order by s.id limit 1) where id = %L$$);
@@ -394,6 +406,7 @@ create temporary table foto on commit drop as select to_jsonb(p) - 'updated_at' 
 set local role authenticated;
 select pg_temp.como(7009);
 select throws_ok(format(sentencia, pg_temp.uid(971)), '42501', 'Con pujas ya no se puede cambiar lo publicado.', 'con pujas no cambia ' || campo) from cambios;
+select throws_ok(format($$update public.productos set moneda = 'USD' where id = %L$$, pg_temp.uid(971)), '42501', 'La moneda tiene que ser BOB.', 'la moneda ya está fija en BOB');
 select lives_ok(format($$update public.productos set titulo = titulo, tienda_id = null where id = %L$$, pg_temp.uid(971)),
   'reenviar lo mismo o tocar la tienda sigue andando');
 reset role;

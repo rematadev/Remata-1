@@ -408,11 +408,11 @@ select is(pg_temp.lista('en_revision')->'verificaciones'->0->>'es_propia', 'true
 select is(pg_temp.abrir(6606, 'anverso'), 'ES_PROPIA', 'no abre la propia');
 select is(pg_temp.aprobar(6606, '3333333'), 'ES_PROPIA', 'no aprueba la propia');
 select is(pg_temp.rechazar(6606, 'x'), 'ES_PROPIA', 'no rechaza la propia');
-select is(pg_temp.abrir(6606, 'anverso', 6607), 'NO_AUTORIZADO', 'otra administración tampoco: es del equipo');
-delete from moderacion.administradores where usuario_id = pg_temp.uid(6606);
+update moderacion.administradores set niveles = '{pagos}' where usuario_id = pg_temp.uid(6607);
+select is(pg_temp.abrir(6606, 'anverso', 6607), 'NO_AUTORIZADO', 'Pagos y soporte no revisa a alguien del equipo');
+update moderacion.administradores set niveles = '{dueno}' where usuario_id = pg_temp.uid(6607);
 select pg_temp.abrir_todas(6606, 6607);
-select is(pg_temp.aprobar(6606, '3333333', 6607), 'verificada', 'fuera del equipo sí');
-insert into moderacion.administradores(usuario_id) values (pg_temp.uid(6606));
+select is(pg_temp.aprobar(6606, '3333333', 6607), 'verificada', 'el Dueño sí');
 select is(pg_temp.quitar(6606, 'x'), 'ES_PROPIA', 'no quita la propia');
 
 -- Borrado.

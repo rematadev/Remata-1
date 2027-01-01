@@ -157,7 +157,7 @@ begin
   if v_vendedor = (select auth.uid()) then
     return moderacion.error_live('ES_PROPIA', 'No podés sacar tags de tu propio live.');
   end if;
-  if moderacion.es_del_equipo(v_vendedor) then
+  if not moderacion.tiene_nivel('dueno') and moderacion.es_del_equipo(v_vendedor) then
     return moderacion.error_live('NO_AUTORIZADO', 'No podés actuar sobre alguien del equipo.');
   end if;
   if coalesce(btrim(p_clave), '') = '' or char_length(p_clave) > 200 then
@@ -249,10 +249,11 @@ declare
   v_resolucion public.resoluciones%rowtype;
 begin
   if v_error is not null then return v_error; end if;
-  -- Ni lo propio ni lo de alguien del equipo (quien llama también es del equipo).
+  -- Nunca lo propio. Lo de alguien del equipo, solo el Dueño.
   if not moderacion.tiene_nivel('pagos') or exists (
     select 1 from public.ordenes where id = p_orden_id
-       and (moderacion.es_del_equipo(comprador_id) or moderacion.es_del_equipo(vendedor_id))
+       and ((select auth.uid()) in (comprador_id, vendedor_id) or (not moderacion.tiene_nivel('dueno')
+         and (moderacion.es_del_equipo(comprador_id) or moderacion.es_del_equipo(vendedor_id))))
   ) then
     return moderacion.error_live('NO_AUTORIZADO', 'No podés resolver este caso.');
   end if;
@@ -313,7 +314,8 @@ begin
   if (select auth.uid()) in (v_pago.comprador_id, v_pago.vendedor_id) then
     return moderacion.error_live('ES_PROPIA', 'No podés marcar la devolución de un pago tuyo.');
   end if;
-  if moderacion.es_del_equipo(v_pago.comprador_id) or moderacion.es_del_equipo(v_pago.vendedor_id) then
+  if not moderacion.tiene_nivel('dueno')
+     and (moderacion.es_del_equipo(v_pago.comprador_id) or moderacion.es_del_equipo(v_pago.vendedor_id)) then
     return moderacion.error_live('NO_AUTORIZADO', 'No podés actuar sobre alguien del equipo.');
   end if;
   if v_pago.estado = 'devuelto' then return jsonb_build_object('ok', true, 'estado', 'devuelto'); end if;
@@ -380,7 +382,7 @@ create or replace function moderacion.qr_es_parte(p_qr public.qr_vendedor) retur
 language sql stable set search_path = ''
 as $$
   select p_qr.vendedor_id = (select auth.uid())
-    or moderacion.es_del_equipo(p_qr.vendedor_id)
+    or (not moderacion.tiene_nivel('dueno') and moderacion.es_del_equipo(p_qr.vendedor_id))
     or exists (select 1 from public.usuarios u
                 where u.id = (select auth.uid())
                   and lower(regexp_replace(btrim(u.nombre_completo), '\s+', ' ', 'g'))
@@ -440,7 +442,7 @@ begin
   if p_usuario_id = (select auth.uid()) then
     return moderacion.error_live('ES_PROPIA', 'No podés revisar tu propia verificación.');
   end if;
-  if moderacion.es_del_equipo(p_usuario_id) then
+  if not moderacion.tiene_nivel('dueno') and moderacion.es_del_equipo(p_usuario_id) then
     return moderacion.error_live('NO_AUTORIZADO', 'No podés actuar sobre alguien del equipo.');
   end if;
   return null;
@@ -454,7 +456,8 @@ language sql security definer set search_path = '' as $$
       join moderacion.verificacion_fotos f on f.path = a.path
       join moderacion.verificaciones v on v.id = f.verificacion_id
      where a.path = p_path and a.admin_id = (select auth.uid()) and a.vence_en > clock_timestamp()
-       and f.descartada_en is null and not moderacion.es_del_equipo(v.usuario_id));
+       and f.descartada_en is null and v.usuario_id <> (select auth.uid())
+       and (moderacion.tiene_nivel('dueno') or not moderacion.es_del_equipo(v.usuario_id)));
 $$;
 
 alter policy cobros_select on public.cobros
@@ -606,7 +609,7 @@ revoke all on function public.equipo_admin(), public.buscar_para_equipo(text),
 grant execute on function public.equipo_admin(), public.buscar_para_equipo(text),
   public.guardar_en_equipo(uuid, text[], text), public.quitar_del_equipo(uuid, text) to authenticated;
 
--- Con pujas, el vendedor no cambia por fuera lo publicado. Las funciones SECURITY DEFINER y
+-- Con pujas, el vendedor no cambia por fuera lo publicado (el incremento vive en subastas, que no admite cambios directos). Las funciones SECURITY DEFINER y
 -- service_role quedan igual: el WHEN mira el rol que hace el UPDATE.
 create function moderacion.proteger_producto_con_pujas() returns trigger
 language plpgsql security definer set search_path = ''
@@ -629,6 +632,6 @@ create trigger zz_proteger_producto_con_pujas
 before update on public.productos
 for each row
 when (current_user in ('authenticated', 'anon')
-  and (old.titulo, old.descripcion, old.condicion, old.categoria_id, old.subcategoria_id)
-      is distinct from (new.titulo, new.descripcion, new.condicion, new.categoria_id, new.subcategoria_id))
+  and (old.titulo, old.descripcion, old.condicion, old.categoria_id, old.subcategoria_id, old.precio_base, old.moneda)
+      is distinct from (new.titulo, new.descripcion, new.condicion, new.categoria_id, new.subcategoria_id, new.precio_base, new.moneda))
 execute function moderacion.proteger_producto_con_pujas();
