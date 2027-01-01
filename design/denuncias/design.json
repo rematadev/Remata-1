@@ -1,0 +1,21 @@
+{
+  "title": "Denuncias",
+  "brief": "Denunciar una publicación, un live, un mensaje del chat o una cuenta, y resolver las denuncias desde el panel de administración. Es un mismo recorrido, no alternativas.",
+  "feature": "odd/tasks/panel-admin.md",
+  "artboards": [
+    {
+      "file": "01-persona.html",
+      "title": "Lo que ve la persona",
+      "tradeoff": "Botón directo en cada lugar: se encuentra rápido, a cambio de un botón más en el live.",
+      "width": 1440,
+      "height": 5611
+    },
+    {
+      "file": "02-remata.html",
+      "title": "Lo que ve Remata",
+      "tradeoff": "Nada se oculta solo por cantidad de denuncias: evita ataques entre vendedores, pero depende de que alguien mire la lista.",
+      "width": 1440,
+      "height": 3616
+    }
+  ]
+}
