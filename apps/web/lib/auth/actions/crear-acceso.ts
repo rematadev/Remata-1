@@ -22,7 +22,7 @@ const REVISAR_DATOS = "Revisá los datos marcados.";
 const MISMA_CONTRASENA = "La contraseña nueva tiene que ser distinta a la anterior.";
 const SESION_VENCIDA = "Tu sesión venció. Entrá de nuevo con tu código.";
 const MARCA_PENDIENTE = "Guardamos tu contraseña, pero no pudimos terminar. Intentá de nuevo.";
-const ALTA_SIN_CONFIRMAR = "No pudimos confirmar el alta. Si ya creaste tu acceso, entrá con tu usuario y contraseña. Si no, probá de nuevo en una hora.";
+const ALTA_SIN_CONFIRMAR = "No pudimos confirmar el alta. Contactá a soporte antes de volver a intentar.";
 const USUARIO_EN_USO = "Ese usuario ya está en uso. Elegí otro.";
 
 // Spanish errors returned by public.establecer_nombre_usuario.
@@ -115,8 +115,13 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 	}
 
 	const resultado = await alta.finalizar(datos.nombreUsuarioNuevo, datos.password);
+	if (resultado.estado === 'inicio-sin-confirmar') return error('No pudimos iniciar el alta. Intentá de nuevo.', null);
+	if (resultado.estado === 'otra-solicitud') {
+		return error('Hay otra solicitud de alta. Si ya creaste tu acceso, continuá para ingresar. Si no reconocés la solicitud o no termina, contactá a soporte.',
+			null, {}, rutaAlta('/auth', destino));
+	}
 	if (resultado.estado === 'conciliar' || resultado.estado === 'ocupada') {
-		return error(ALTA_SIN_CONFIRMAR, null, {}, rutaAlta('/auth', destino));
+		return { ...error(ALTA_SIN_CONFIRMAR, null), consultarEstado: true as const };
 	}
 	if (resultado.estado === 'usuario-tomado') {
 		return error(REVISAR_DATOS, null, { nombreUsuario: [USUARIO_EN_USO] });
@@ -127,9 +132,8 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 			? error(REVISAR_DATOS, null, { password: [CONTRASENA_NO_CUMPLE_REQUISITOS] })
 			: error('No pudimos guardar tu contraseña. Intentá de nuevo.', null);
 	}
-	if (resultado.estado === 'marca') return error('No pudimos terminar de crear tu acceso. Intentá de nuevo.', null);
 	const { usuario } = resultado;
-	// La contraseña ya se guardó y la sesión del alta no sirve más.
+	// Incluso si Auth ya tenía esa contraseña, un reintento necesita un código nuevo.
 	await borrarCookieAlta();
 	if (usuario.error || !usuario.data?.nombre_usuario) {
 		const tomado = usuario.error?.code === '23505' && usuario.error.message.includes('usuarios_nombre_usuario_key');
@@ -141,7 +145,7 @@ async function crearAccesoRestringido(alta: Extract<Awaited<ReturnType<typeof le
 export async function crearAcceso(
 	_previousState: CrearAccesoActionState,
 	formData: FormData,
-): Promise<CrearAccesoActionState> {
+): Promise<CrearAccesoActionState & { consultarEstado?: true }> {
 	const redirect = texto(formData, "redirect");
 	const alta = await leerAlta();
 	if (alta.estado === 'ok') return crearAccesoRestringido(alta, formData);

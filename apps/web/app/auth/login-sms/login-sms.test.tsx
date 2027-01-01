@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
+import type { verificarLoginSms as verificarLoginSmsAction } from "@/lib/auth/actions/verificar-login-sms";
 import { LoginForm } from "../login-form";
 import { enviarDosVeces } from "../probar-envio.test-util";
 
 const { push, iniciarSesion, verificarLoginSms } = vi.hoisted(() => ({
 	push: vi.fn(),
 	iniciarSesion: vi.fn<(previous: IniciarSesionActionState, data: FormData) => Promise<IniciarSesionActionState>>(),
-	verificarLoginSms: vi.fn<(previous: IniciarSesionActionState, data: FormData) => Promise<IniciarSesionActionState>>(),
+	verificarLoginSms: vi.fn<typeof verificarLoginSmsAction>(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -101,6 +102,24 @@ describe("/auth/login-sms: confirmación", () => {
 		await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/publicar"));
 		expect(verificarLoginSms).toHaveBeenCalledTimes(1);
 		expect([...verificarLoginSms.mock.calls[0][1].entries()]).toEqual([["code", "012345"]]);
+	});
+
+	it("waits for the user to continue to the exact password-change destination after the deferral notice", async () => {
+		const nextStepHref = "/auth/actualizar-contrasena?redirect=%2Fmis-ordenes%3Ftab%3Dganadas%26pagina%3D2";
+		const message = "Este equipo todavía no quedó recordado. Después de actualizar tu contraseña, en tu próximo inicio de sesión volvé a marcar «Recordar este equipo por 30 días» y verificá el código SMS otra vez.";
+		verificarLoginSms.mockResolvedValue({ status: "success", nextStepHref, message, usuario: "", equipoDiferido: true });
+		mostrarLoginSms();
+		enviarCodigo();
+
+		const titulo = await screen.findByRole("heading", { name: "Actualizá tu contraseña" });
+		expect(titulo).toBeVisible();
+		expect(titulo).toHaveFocus();
+		expect(titulo).toHaveAccessibleDescription(message);
+		expect(screen.getByText(message)).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Verificar código" })).not.toBeInTheDocument();
+		expect(push).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Continuar para cambiar la contraseña" }));
+		expect(push).toHaveBeenCalledExactlyOnceWith(nextStepHref);
 	});
 
 	it("un segundo toque mientras verifica no manda el código dos veces", async () => {

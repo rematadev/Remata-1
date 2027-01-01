@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { iniciarSesion } from "./iniciar-sesion";
 import { initialIniciarSesionActionState } from "./iniciar-sesion-state";
 import { verificarLoginSms } from "./verificar-login-sms";
 
@@ -20,6 +21,10 @@ function preparar({ recordar = false, mantener = false, debil = false, destino =
 	const consumir = vi.fn().mockResolvedValue({ data: [{ recordar, mantener, debil, destino }] });
 	const rpc = vi.fn((nombre, args) => {
 		switch (nombre) {
+			case "reservar_intento_login": return Promise.resolve({ data: { bloqueado: false, id: 1 } });
+			case "limpiar_intentos_login": return Promise.resolve({ error: null });
+			case "telefono_de_usuario": return Promise.resolve({ data: "59172222299" });
+			case "iniciar_desafio_login": return Promise.resolve({ data: "sms" });
 			case "consultar_desafio_login": return consultar(args);
 			case "consumir_desafio_login": return consumir(args);
 			case "marcar_contrasena_actualizada": return Promise.resolve({ error: null });
@@ -32,7 +37,11 @@ function preparar({ recordar = false, mantener = false, debil = false, destino =
 	const update = vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: null }) }));
 	const maybeSingle = vi.fn().mockResolvedValue({ data: { id: "user-1", debe_cambiar_contrasena: false } });
 	const client = {
-		auth: { verifyOtp: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" }, session: { access_token: "secreto" } } }) },
+		auth: {
+			signInWithPassword: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" }, session: {} } }),
+			signInWithOtp: vi.fn().mockResolvedValue({ error: null }),
+			verifyOtp: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" }, session: { access_token: "secreto" } } }),
+		},
 		schema: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }) }),
 	};
 	pendienteMock.mockResolvedValue({ client, commit });
@@ -103,6 +112,59 @@ describe("verificarLoginSms", () => {
 		});
 		expect(update).toHaveBeenCalledExactlyOnceWith({ debe_cambiar_contrasena: true });
 		expect(commit).toHaveBeenCalledExactlyOnceWith(false);
+	});
+
+	it.each([true, false])("only announces deferral for a legacy login that requested remembering (%s)", async (recordar) => {
+		const destino = "/mis-ordenes?tab=ganadas&pagina=2";
+		const { commit, get, set, rpc, update } = preparar({ recordar: false, mantener: true, debil: true, destino });
+		const datos = new FormData();
+		for (const [campo, valor] of Object.entries({ usuario: "usuario_demo", password: "12345678", mantener: "on", redirect: destino })) {
+			datos.set(campo, valor);
+		}
+		if (recordar) datos.set("recordar", "on");
+		expect(await iniciarSesion(initialIniciarSesionActionState, datos)).toEqual({
+			status: "success", usuario: "usuario_demo", message: "Te enviamos un código de verificación.",
+			nextStepHref: "/auth/login-sms",
+		});
+		const cookie: string = set.mock.calls[0][1];
+		const p_desafio = digest(cookie.split(".")[0]);
+		expect(rpc).toHaveBeenCalledWith("iniciar_desafio_login", expect.objectContaining({
+			p_desafio, p_recordar: recordar, p_debil: true, p_mantener: true, p_destino: destino,
+		}));
+		expect(commit).not.toHaveBeenCalled();
+		get.mockReturnValue({ value: cookie });
+
+		expect(await verificar()).toEqual({
+			status: "success", usuario: "",
+			nextStepHref: "/auth/actualizar-contrasena?redirect=%2Fmis-ordenes%3Ftab%3Dganadas%26pagina%3D2",
+			...(recordar ? {
+				equipoDiferido: true,
+				message: "Este equipo todavía no quedó recordado. Después de actualizar tu contraseña, en tu próximo inicio de sesión volvé a marcar «Recordar este equipo por 30 días» y verificá el código SMS otra vez.",
+			} : { message: "Listo, ingresaste. Por seguridad, actualizá tu contraseña." }),
+		});
+		expect(cookie).toMatch(recordar ? /^[A-Za-z0-9_-]{43}\.r$/ : /^[A-Za-z0-9_-]{43}$/);
+		expect(rpc).toHaveBeenCalledWith("consultar_desafio_login", { p_desafio });
+		expect(rpc).toHaveBeenCalledWith("consumir_desafio_login", expect.objectContaining({ p_desafio }));
+		expect(update).toHaveBeenCalledExactlyOnceWith({ debe_cambiar_contrasena: true });
+		expect(commit).toHaveBeenCalledExactlyOnceWith(true);
+		expect(set.mock.calls.map(([nombre]) => nombre)).toEqual(["remata-login-desafio", "remata-login-desafio"]);
+	});
+
+	it("does not show the notice or commit a session when a marked challenge fails OTP validation", async () => {
+		const { client, commit, get, set, consumir, update } = preparar({ debil: true });
+		get.mockReturnValue({ value: desafio + ".r" });
+		client.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: "bad token" } });
+
+		expect(await verificar()).toEqual({
+			status: "error", nextStepHref: null, usuario: "",
+			message: "El código no es válido o venció. Volvé a iniciar sesión.",
+		});
+		expect(client.auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({ phone: "+59172222299", token: "123456", type: "sms" });
+		expect(consumir).not.toHaveBeenCalled();
+		expect(aprobarMock).not.toHaveBeenCalled();
+		expect(commit).not.toHaveBeenCalled();
+		expect(update).not.toHaveBeenCalled();
+		expect(set).not.toHaveBeenCalled();
 	});
 
 	it("clears a stale password change flag when the password already meets the rule", async () => {

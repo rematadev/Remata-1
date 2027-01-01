@@ -2,19 +2,40 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import type { Route } from "next";
 import { initialIniciarSesionActionState } from "@/lib/auth/actions/iniciar-sesion-state";
-import { verificarLoginSms } from "@/lib/auth/actions/verificar-login-sms";
+import { verificarLoginSms, type VerificarLoginSmsActionState } from "@/lib/auth/actions/verificar-login-sms";
 
 export default function LoginSmsPage() {
 	const router = useRouter();
-	const [estado, verificar, enviando] = useActionState(verificarLoginSms, initialIniciarSesionActionState);
+	const [estado, verificar, enviando] = useActionState<VerificarLoginSmsActionState, FormData>(
+		verificarLoginSms, initialIniciarSesionActionState,
+	);
+	const tituloAviso = useRef<HTMLHeadingElement>(null);
 	useEffect(() => {
 		if (estado.status === "success" && estado.nextStepHref) {
-			router.push(estado.nextStepHref as Route);
+			if (estado.equipoDiferido) tituloAviso.current?.focus();
+			else router.push(estado.nextStepHref as Route);
 		}
 	}, [estado, router]);
+
+	if (estado.status === "success" && estado.equipoDiferido && estado.nextStepHref) {
+		const destino = estado.nextStepHref as Route;
+		return (
+			<main className="flex min-h-screen items-center justify-center px-4 py-10">
+				<div className="auth-surface flex w-full max-w-sm flex-col gap-4 p-6">
+					<h1 ref={tituloAviso} tabIndex={-1} aria-describedby="aviso-equipo" className="text-2xl font-bold text-remata-ink">
+						Actualizá tu contraseña
+					</h1>
+					<p id="aviso-equipo" className="text-sm text-remata-stone">{estado.message}</p>
+					<button type="button" className="button-primary w-full" onClick={() => router.push(destino)}>
+						Continuar para cambiar la contraseña
+					</button>
+				</div>
+			</main>
+		);
+	}
 
 	return (
 		<main className="flex min-h-screen items-center justify-center px-4 py-10">
