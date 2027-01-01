@@ -6,9 +6,11 @@ const mocks = vi.hoisted(() => ({
   niveles: vi.fn(),
   limpiar: vi.fn(),
   despues: vi.fn(),
+  pendientes: vi.fn(),
   redirect: vi.fn((ruta: string) => { throw new Error(`redirect ${ruta}`); }),
 }));
 vi.mock('@/lib/admin/niveles', () => ({ leerNiveles: mocks.niveles }));
+vi.mock('@/lib/admin/pendientes', () => ({ leerPendientes: mocks.pendientes }));
 vi.mock('@/lib/lives/canales', () => ({ limpiarCanalesFinalizados: mocks.limpiar }));
 vi.mock('next/server', () => ({ after: mocks.despues }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, useRouter: () => ({ refresh: vi.fn() }) }));
@@ -39,9 +41,9 @@ it('si no se pueden leer los niveles muestra el error con reintento', async () =
   expect(mocks.despues).not.toHaveBeenCalled();
 });
 
-it('enlaza solo las secciones permitidas', async () => {
+it('muestra los pendientes que devuelve la base', async () => {
   mocks.niveles.mockResolvedValue(['pagos']);
+  mocks.pendientes.mockResolvedValue({ identidades: { total: 4, desde: null } });
   render(await AdminPage());
-  expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')))
-    .toEqual(['/admin/cuentas', '/admin/pagos', '/admin/verificaciones', '/admin/historial']);
+  expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/verificaciones']);
 });

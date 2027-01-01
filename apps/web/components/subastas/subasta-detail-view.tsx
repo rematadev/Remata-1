@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { puntoTexto, SIN_PUNTOS } from '@/lib/envios/config';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -20,6 +20,8 @@ type SubastaDetailViewProps = {
   subasta: SubastaDetalle;
   pujasIniciales: PujaItem[];
   userId: string | null;
+  /** Lo que solo ve el equipo de Remata. */
+  equipo?: ReactNode;
 };
 
 function Galeria({ fotos, titulo }: { fotos: string[]; titulo: string }) {
@@ -100,7 +102,7 @@ function Galeria({ fotos, titulo }: { fotos: string[]; titulo: string }) {
   );
 }
 
-export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: SubastaDetailViewProps) {
+export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, equipo }: SubastaDetailViewProps) {
   const [precioActual, setPrecioActual] = useState(initial.precioActual);
   const [totalPujas, setTotalPujas] = useState(initial.totalPujas);
   const [finalizaEn, setFinalizaEn] = useState(initial.finalizaEn);
@@ -240,6 +242,8 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId }: 
         {!esActiva && !sinReloj && (
           <p className={styles.notice}>Esta subasta terminó</p>
         )}
+
+        {equipo}
       </section>
 
       {!hayFotos && galeria}

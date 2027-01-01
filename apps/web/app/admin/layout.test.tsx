@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((ruta: string) => { throw new Error(`redirect ${ruta}`); }),
 }));
 vi.mock('@/lib/admin/niveles', () => ({ leerNiveles: mocks.niveles }));
+vi.mock('@/lib/admin/pendientes', async (original) => ({
+  ...await original<typeof import('@/lib/admin/pendientes')>(), leerPendientes: async () => null,
+}));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({
   getCurrentUser: async () => ({ status: 'authenticated', user: { id: 'u1', profile: { fullName: 'Ana Paz' } } }),
 }));

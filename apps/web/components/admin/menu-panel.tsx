@@ -13,7 +13,9 @@ const ICONOS: Record<SeccionId, typeof Home> = {
 };
 const enlace = 'flex min-h-11 items-center gap-2.5 rounded-xl border-l-4 px-2.5 py-1.5 text-sm';
 
-export function MenuPanel({ niveles, nombre }: { niveles: Nivel[]; nombre: string }) {
+export function MenuPanel({ niveles, nombre, numeros = {} }: {
+  niveles: Nivel[]; nombre: string; numeros?: Partial<Record<SeccionId, number>>;
+}) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const secciones = seccionesDe(niveles);
@@ -32,6 +34,11 @@ export function MenuPanel({ niveles, nombre }: { niveles: Nivel[]; nombre: strin
                 <Link href={href} aria-current={esActual(href) ? 'page' : undefined} onClick={() => setAbierto(false)}
                   className={`${enlace} ${esActual(href) ? 'border-remata-accent bg-white font-extrabold' : 'border-transparent font-semibold hover:bg-white'}`}>
                   <Icono size={20} aria-hidden="true" className="shrink-0" />{titulo}
+                  {!!numeros[id] && (
+                    <span className="ml-auto rounded-full bg-remata-ink px-2 text-xs font-bold tabular-nums text-white">
+                      {numeros[id]}<span className="sr-only"> pendientes</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             );

@@ -5,6 +5,7 @@ import { lineaEntrega } from '@/lib/envios/config';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
 import { ArrowLeft, ChevronDown, ChevronUp, Eye, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { ModerarLive } from '@/components/moderacion/moderar-live';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
@@ -47,6 +48,7 @@ export type SlideProps = {
   sesionPerdida: boolean;
   onCatalogo(): void;
   onEnviar(texto: string): Promise<boolean>;
+  onModerado(): void;
   onBuscar(texto: string, abridor: HTMLButtonElement): void;
 };
 
@@ -169,7 +171,11 @@ export function LiveSlide(props: SlideProps) {
             ))}
           </ul>
         )}
-        <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} />
+        {activo && !terminado && userId && userId !== live.vendedorId && (
+          <ModerarLive live={live} onCambio={props.onModerado} className={styles.moderar}
+            mensajes={props.mensajes.filter((m) => !live.mensajesOcultos.includes(m.id) && !props.propios.includes(m.id))} />
+        )}
+        <ListaChat live={live} mensajes={props.mensajes} propios={props.propios} activo={activo} userId={userId} />
         {activo && props.sesionPerdida && <SesionCerrada destino={`/lives/${live.id}`} />}
         {activo && props.aviso && <p className={styles.toast} role="status">{props.aviso}</p>}
         {props.modera && <section className={styles.toast} aria-label="Ayudás en este live">

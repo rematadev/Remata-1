@@ -9,6 +9,9 @@ import styles from '@/components/subastas/subasta-detail-view.module.css';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import { VistaAbierta } from '@/components/vistas/vista-abierta';
+import { ModerarSubasta } from '@/components/moderacion/moderar-subasta';
+import { SubastaRetirada } from '@/components/moderacion/subasta-retirada';
+import { leerRetirada } from '@/lib/moderacion/retirada';
 
 type SubastaDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -60,11 +63,13 @@ export default async function SubastaDetailPage({ params }: SubastaDetailPagePro
     getCurrentUser()
   ]);
 
+  const userId = userLookup.status === 'authenticated' ? userLookup.user.id : null;
+
   if (!subasta) {
+    const retirada = userId ? await leerRetirada(id, userId) : null;
+    if (retirada) return <SubastaRetirada subastaId={id} retirada={retirada} />;
     notFound();
   }
-
-  const userId = userLookup.status === 'authenticated' ? userLookup.user.id : null;
 
   return (
     <main className={styles.page}>
@@ -72,6 +77,7 @@ export default async function SubastaDetailPage({ params }: SubastaDetailPagePro
         subasta={subasta}
         pujasIniciales={pujas}
         userId={userId}
+        equipo={userId && userId !== subasta.vendedor.id ? <ModerarSubasta subastaId={subasta.id} /> : null}
       />
       {subasta.estado === 'activa' && <VistaAbierta tipo="subasta" id={subasta.id} />}
     </main>

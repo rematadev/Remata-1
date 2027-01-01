@@ -21,8 +21,7 @@ const seccion = (id: SeccionId, href: string, titulo: string, niveles: Nivel[], 
 export const SECCIONES: Seccion[] = [
   seccion('inicio', '/admin', 'Inicio', TODOS, ''),
   seccion('cuentas', '/admin/cuentas', 'Cuentas', TODOS, 'Buscar cuentas y ver su estado.'),
-  // Poner `true` cuando exista la página /admin/publicaciones.
-  seccion('publicaciones', '/admin/publicaciones', 'Publicaciones', ['moderador'], 'Buscar y moderar subastas.', false),
+  seccion('publicaciones', '/admin/publicaciones', 'Publicaciones', ['moderador'], 'Buscar y moderar subastas.'),
   seccion('tags', '/admin/tags', 'Tags de lives', ['moderador'], 'Quitar tags de los lives al aire.'),
   seccion('cierres', '/admin/cierres', 'Cierres con falla', ['moderador'], 'Subastas que no se pudieron cerrar.'),
   seccion('pagos', '/admin/pagos', 'Pagos', ['pagos'], 'Reclamos, devoluciones y QR.'),

@@ -25,5 +25,5 @@ it('each query asks only for its own data', async () => {
   const admin = await consultasAdmin();
   await admin?.cuentas('prueba');
   await admin?.historial();
-  expect(mocks.rpc.mock.calls).toEqual([['buscar_cuentas_admin', { p_busqueda: 'prueba' }], ['historial_admin']]);
+  expect(mocks.rpc.mock.calls).toEqual([['buscar_cuentas_admin', { p_busqueda: 'prueba' }], ['historial_admin', {}]]);
 });

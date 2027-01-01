@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { FallaAcceso } from '@/components/admin/falla-acceso';
 import { InicioPanel } from '@/components/admin/inicio-panel';
 import { exigirSeccion } from '@/lib/admin/acceso';
+import { leerPendientes } from '@/lib/admin/pendientes';
 import { limpiarCanalesFinalizados } from '@/lib/lives/canales';
 
 export const dynamic = 'force-dynamic';
@@ -12,5 +13,5 @@ export default async function AdminPage() {
   if (!niveles) return <FallaAcceso />;
   // Las restricciones se aplican fuera de la web: aquí se cortan los streams que dejaron.
   after(() => limpiarCanalesFinalizados());
-  return <InicioPanel niveles={niveles} />;
+  return <InicioPanel pendientes={await leerPendientes()} ahora={Date.now()} />;
 }

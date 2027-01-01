@@ -4,7 +4,9 @@ import { leerNiveles } from './niveles';
 import type { Nivel } from './secciones';
 
 type Cuenta = { id: string; nombre: string; usuario: string | null; estado: string };
-type Evento = { actor_id: string; objetivo_id: string; objetivo_tipo: string; accion: string; motivo: string; creado_en: string };
+type Evento = import('@/components/admin/historial').Evento;
+type EnRevision = { id: string; nombre: string | null; usuario: string | null; motivo: string | null; desde: string };
+type Persona = { id: string; nombre: string | null; usuario: string | null };
 export type LiveConTags = { live_id: string; titulo: string; vendedor: string; tags: { clave: string; tag: string }[] };
 export type CierreFallido = {
   subasta_id: string; titulo: string; codigo: string; restriccion: string | null;
@@ -22,7 +24,11 @@ type Consulta = {
   (nombre: 'guardar_en_equipo', args: { p_usuario_id: string; p_niveles: Nivel[]; p_motivo: string }): Resultado<Respuesta>;
   (nombre: 'quitar_del_equipo', args: { p_usuario_id: string; p_motivo: string }): Resultado<Respuesta>;
   (nombre: 'buscar_cuentas_admin', args: { p_busqueda: string }): Resultado<Cuenta[]>;
-  (nombre: 'historial_admin'): Resultado<Evento[]>;
+  (nombre: 'historial_admin', args: Record<string, unknown>): Resultado<Evento[]>;
+  (nombre: 'personas_historial_admin'): Resultado<Respuesta & { personas?: Persona[] }>;
+  (nombre: 'cuentas_en_revision_admin'): Resultado<Respuesta & { cuentas?: EnRevision[] }>;
+  (nombre: 'cuenta_admin', args: { p_usuario_id: string }): Resultado<Respuesta>;
+  (nombre: 'publicaciones_admin', args: { p_busqueda: string | null; p_estado: string | null; p_usuario_id: string | null }): Resultado<Respuesta & { publicaciones?: unknown[] }>;
   (nombre: 'listar_cierres_fallidos_admin'): Resultado<Respuesta & { cierres?: CierreFallido[] }>;
   (nombre: 'listar_tags_admin'): Resultado<Respuesta & { lives?: LiveConTags[] }>;
   (nombre: 'quitar_tag_live', args: { p_live_id: string; p_clave: string }): Resultado<Respuesta>;
@@ -36,7 +42,12 @@ export async function consultasAdmin() {
   if (!(await leerNiveles()).length) return null;
   return {
     cuentas: (texto: string) => consultar('buscar_cuentas_admin', { p_busqueda: texto }),
-    historial: () => consultar('historial_admin'),
+    historial: (filtros: Record<string, unknown> = {}) => consultar('historial_admin', filtros),
+    personasHistorial: () => consultar('personas_historial_admin'),
+    cuentasEnRevision: () => consultar('cuentas_en_revision_admin'),
+    cuenta: (id: string) => consultar('cuenta_admin', { p_usuario_id: id }),
+    publicaciones: (busqueda: string | null, estado: string | null, usuario: string | null) =>
+      consultar('publicaciones_admin', { p_busqueda: busqueda, p_estado: estado, p_usuario_id: usuario }),
     cierres: () => consultar('listar_cierres_fallidos_admin'),
     tags: () => consultar('listar_tags_admin'),
     quitarTag: (liveId: string, clave: string) => consultar('quitar_tag_live', { p_live_id: liveId, p_clave: clave }),

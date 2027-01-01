@@ -54,6 +54,10 @@
 .tag { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--color-remata-white); cursor: pointer; }
 .tag span { padding: 0.2rem 0.65rem; border-radius: 9999px; background: var(--velo); font-size: 0.875rem; font-weight: 650; white-space: nowrap; }
 .app .tags :focus-visible { outline-offset: -3px; }
+/* Solo para el equipo de Remata. */
+.moderar { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; border: 2px dashed var(--color-remata-ink); border-radius: 9999px; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 700; outline: 2px solid var(--color-remata-white); outline-offset: 0; cursor: pointer; }
+.retirado { display: grid; gap: 0.25rem; padding: 0.6rem 0.75rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); text-shadow: none; overflow-wrap: anywhere; }
+.retirado b { display: flex; align-items: center; gap: 0.4rem; }
 .toast { padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 600; }
 .irAviso { display: block; width: 100%; min-height: 1.75rem; text-align: start; cursor: pointer; }
 .irAviso span { display: block; color: var(--color-remata-accent); font-weight: 750; text-decoration: underline; }

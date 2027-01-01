@@ -2,16 +2,28 @@
 
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { SendHorizontal } from 'lucide-react';
+import { EyeOff, SendHorizontal } from 'lucide-react';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import type { Live, Mensaje } from '@/lib/lives/feed/types';
+import { useMensajesRetirados } from '@/lib/moderacion/mensajes-retirados';
 import { MensajeChat } from '../mensaje-chat';
 import mensaje from '../mensaje-chat.module.css';
 import styles from './lives-feed.module.css';
 
-export function ListaChat({ live, mensajes, propios, activo }: { live: Live; mensajes: Mensaje[]; propios: string[]; activo: boolean }) {
+export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
+  live: Live; mensajes: Mensaje[]; propios: string[]; activo: boolean; userId?: string | null;
+}) {
   const lista = useRef<HTMLUListElement>(null);
   const visibles = mensajes.filter((m) => !live.mensajesOcultos.includes(m.id));
+  const retirados = useMensajesRetirados(live.id, live.mensajesOcultos, userId, activo);
+  // Al recargar ya no se puede leer el mensaje: su aviso queda al final.
+  const sinMensaje = Object.keys(retirados).filter((id) => !mensajes.some((m) => m.id === id));
+  const aviso = (id: string) => (
+    <li key={id} className={styles.retirado}>
+      <b><EyeOff size={18} aria-hidden="true" />Remata ocultó tu mensaje</b>
+      <span>Motivo: “{retirados[id]}”</span>
+    </li>
+  );
 
   const siguiendo = useRef(true);
   const seguido = useRef<string>(undefined);
@@ -30,7 +42,7 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
       siguiendo.current = true;
     }
     bajar();
-  }, [ultimo, propio]);
+  }, [ultimo, propio, sinMensaje.length]);
 
   // El pie puede achicar el chat sin que llegue nada.
   useLayoutEffect(() => {
@@ -45,17 +57,21 @@ export function ListaChat({ live, mensajes, propios, activo }: { live: Live; men
       ref={lista}
       className={`${styles.chat} ${mensaje.sobreVideo}`}
       aria-label="Chat"
-      tabIndex={activo && visibles.length > 0 ? 0 : -1}
+      tabIndex={activo && (visibles.length > 0 || sinMensaje.length > 0) ? 0 : -1}
       onScroll={(e) => {
         const caja = e.currentTarget;
         siguiendo.current = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 24;
       }}
     >
-      {visibles.map((m) => (
-        <li key={m.id}>
-          <MensajeChat mensaje={m} propio={propios.includes(m.id)} />
-        </li>
-      ))}
+      {mensajes.map((m) => {
+        if (retirados[m.id] !== undefined) return aviso(m.id);
+        return live.mensajesOcultos.includes(m.id) ? null : (
+          <li key={m.id}>
+            <MensajeChat mensaje={m} propio={propios.includes(m.id)} />
+          </li>
+        );
+      })}
+      {sinMensaje.map(aviso)}
     </ul>
   );
 }

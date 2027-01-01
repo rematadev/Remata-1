@@ -488,7 +488,7 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
 
   return {
     usuario, sesionPerdida, pagos: conQr ? pagos : undefined, recargarReservas: cargarReservas,
-    lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
+    refrescar, lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar, abrir,
     reintentar: () => setIntento((i) => i + 1),
   };
