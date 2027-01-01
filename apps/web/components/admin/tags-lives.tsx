@@ -1,40 +1,23 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { ConfirmarAccion } from '@/components/moderacion/confirmar-accion';
 import type { LiveConTags } from '@/lib/admin/consultas';
 import { TITULO_PAGINA } from '@/lib/admin/secciones';
-import { quitarTagLive } from '@/lib/admin/tags';
-import { Confirmar } from './comun';
 
 type Elegido = { liveId: string; titulo: string; clave: string; tag: string };
 
 /** Null: no se pudieron cargar. */
 export function TagsLives({ lives }: { lives: LiveConTags[] | null }) {
   const [elegido, setElegido] = useState<Elegido | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState('');
-  const [nota, setNota] = useState('');
   const [hecho, setHecho] = useState('');
   const encabezado = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
 
-  function cerrar() {
-    setElegido(null);
-    setError('');
-    setNota('');
-  }
-
-  async function quitar({ liveId, clave, tag }: Elegido) {
-    setEnviando(true);
-    setError('');
-    setNota('');
-    const r = await quitarTagLive(liveId, clave).catch(() => ({ ok: false as const, nota: undefined, error: 'No pudimos quitar el tag. Intentá de nuevo.' }));
-    setEnviando(false);
-    if (!r.ok) {
-      setNota(r.nota ?? '');
-      return setError(r.error);
-    }
+  function quitado(tag: string) {
     setHecho(`Quitamos el tag “${tag}”.`);
-    cerrar();
+    setElegido(null);
     // El botón que abrió el diálogo desaparece: el foco va al título de la sección.
     setTimeout(() => encabezado.current?.focus());
   }
@@ -63,9 +46,11 @@ export function TagsLives({ lives }: { lives: LiveConTags[] | null }) {
         ))
       )}
       {elegido && (
-        <Confirmar titulo={`¿Quitar el tag “${elegido.tag}”?`}
-          texto={`Se quita del live “${elegido.titulo}” y no se puede volver a poner en ese live.`}
-          si="Sí, quitar" ocupado={enviando} error={error} nota={nota} onCerrar={cerrar} onSi={() => void quitar(elegido)} />
+        <ConfirmarAccion titulo={`¿Quitar el tag “${elegido.tag}”?`}
+          intro={`Se quita del live “${elegido.titulo}” y no se puede volver a poner en ese live.`}
+          quien="El vendedor" si="Sí, quitar"
+          pedir={() => ({ tipo: 'tag', id: elegido.liveId, clave: elegido.clave })}
+          onCerrar={() => setElegido(null)} onHecho={() => quitado(elegido.tag)} onRefrescar={() => router.refresh()} />
       )}
     </section>
   );

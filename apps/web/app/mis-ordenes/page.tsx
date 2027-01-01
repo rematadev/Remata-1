@@ -8,7 +8,7 @@ import { avisoPagar, plazoVencido, porPagar } from '@/lib/entrega/plazo';
 import { SubastaCard } from '@/components/subastas/subasta-card';
 import { formatPrecio } from '@/lib/subastas/format';
 import { getOrdenesLive } from '@/lib/subastas/queries-ordenes-live';
-import { getAvisosSinLeer } from '@/lib/subastas/avisos';
+import { getAvisosSinLeer, getCanceladasPorRemata } from '@/lib/subastas/avisos';
 import { getDevoluciones } from '@/lib/pagos/queries';
 import { Devoluciones } from '@/components/pagos/devoluciones';
 import { ReservasPendientes } from '@/components/lives/reservas-pendientes';
@@ -40,12 +40,13 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
 
   const userId = currentUser.user.id;
 
-  const [pujando, ganadas, ordenesLive, avisos, devoluciones] = await Promise.all([
+  const [pujando, ganadas, ordenesLive, avisos, devoluciones, canceladas] = await Promise.all([
     getSubastasDondePuje(userId),
     getSubastasGanadas(userId),
     getOrdenesLive(userId, 'comprador'),
     getAvisosSinLeer(userId),
     getDevoluciones(userId),
+    getCanceladasPorRemata(userId),
   ]);
 
   const ordenes = await getOrdenesDeSubastas(ganadas.map((s) => s.id));
@@ -72,7 +73,7 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
   const subastasMostradas = tabActivo === 'pujando' ? pujando : ganadas;
 
   const contadores = {
-    pujando: pujando.length,
+    pujando: pujando.length + canceladas.length,
     ganadas: ganadas.length + (ordenesLive?.length ?? 0),
   };
   // Sin las compras en lives no sabemos cuántas ganadas hay.
@@ -100,7 +101,8 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
         )}
         <Devoluciones lista={devoluciones} />
         {await ReservasPendientes({ userId, rol: 'comprador' })}
-        <AvisosPostor avisos={avisos} tab={tabActivo} />
+        {/* Las que canceló Remata ya salen en la lista: no se repiten como aviso. */}
+        <AvisosPostor avisos={avisos?.filter((a) => !canceladas.some((c) => c.subastaId === a.subastaId)) ?? null} tab={tabActivo} />
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1 rounded-xl border border-black/[0.06] bg-remata-sand/30 p-1">
@@ -139,6 +141,22 @@ export default async function MisOrdenesPage({ searchParams }: MisOrdenesPagePro
               <SubastaCard key={subasta.id} subasta={subasta} />
             ))}
           </div>
+        )}
+
+        {tabActivo === 'pujando' && canceladas.length > 0 && (
+          <ul className="mt-6 flex flex-col gap-3">
+            {canceladas.map((c) => (
+              <li key={c.subastaId}>
+                <Link
+                  href={`/subastas/${c.subastaId}` as Route}
+                  className="flex min-h-11 flex-col gap-1 rounded-2xl border border-black/[0.06] bg-white p-4"
+                >
+                  <span className="text-sm font-semibold text-remata-ink [overflow-wrap:anywhere]">{c.titulo}</span>
+                  <span className="text-sm text-remata-accent">Remata canceló esta subasta</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
 
         {tabActivo === 'ganadas' && !vacio && (

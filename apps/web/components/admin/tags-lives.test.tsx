@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TagsLives } from './tags-lives';
 
-const mocks = vi.hoisted(() => ({ quitar: vi.fn() }));
-vi.mock('@/lib/admin/tags', () => ({ quitarTagLive: mocks.quitar }));
+const mocks = vi.hoisted(() => ({ ejecutar: vi.fn(), refrescar: vi.fn() }));
+vi.mock('@/lib/moderacion/acciones', () => ({ ejecutar: mocks.ejecutar }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refrescar }) }));
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -16,26 +17,34 @@ const LIVES = [{ live_id: 'l1', titulo: 'Ropa', vendedor: 'Ana', tags: [{ clave:
 const boton = () => screen.getByRole('button', { name: 'Quitar el tag iPhone del live Ropa' });
 
 describe('tags de lives en administración', () => {
-  it('pide confirmación antes de quitar', async () => {
-    mocks.quitar.mockResolvedValue({ ok: true });
+  const escribir = () => fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Engaña ' } });
+  const confirmar = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' })));
+
+  it('pide confirmación y motivo antes de quitar', async () => {
+    mocks.ejecutar.mockResolvedValue({ ok: true, data: {} });
     render(<TagsLives lives={LIVES} />);
     fireEvent.click(boton());
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
-    expect(mocks.quitar).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'No, volver' }));
     fireEvent.click(boton());
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' })));
-    expect(mocks.quitar).toHaveBeenCalledWith('l1', 'iphon');
+    await confirmar();
+    expect(screen.getByRole('alert').textContent).toBe('Escribí el motivo antes de seguir.');
+    expect(mocks.ejecutar).not.toHaveBeenCalled();
+    escribir();
+    await confirmar();
+    expect(mocks.ejecutar).toHaveBeenCalledWith({ tipo: 'tag', id: 'l1', clave: 'iphon' }, 'Engaña');
+    expect(mocks.refrescar).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('Quitamos el tag “iPhone”.');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tags de lives' })));
   });
 
   it('muestra el error y deja el diálogo para reintentar', async () => {
-    mocks.quitar.mockResolvedValue({ ok: false, error: 'No estás autorizado.' });
+    mocks.ejecutar.mockResolvedValue({ ok: false, error: 'No podés hacer esto.' });
     render(<TagsLives lives={LIVES} />);
     fireEvent.click(boton());
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' })));
-    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('No estás autorizado.');
+    escribir();
+    await confirmar();
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('No podés hacer esto.');
   });
 
   it('avisa cuando no hay tags o no se pudieron cargar', () => {

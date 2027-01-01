@@ -86,6 +86,13 @@ it('una restaurada que volvió a correr se puede cerrar', async () => {
   expect(screen.getByText(`card-${ID}`)).toBeTruthy();
 });
 
+it('avisa el tag que Remata quitó de un live, con su motivo', async () => {
+  estado.rpcs.mis_avisos_remata = { data: { ok: true, avisos: [{ ...aviso('tag_quitado'), objetivo_tipo: 'live', titulo: 'Muebles', detalle: 'Bebé' }] }, error: null };
+  await abrir();
+  expect(screen.getByText('Remata quitó el tag “Bebé” de tu live “Muebles”.')).toBeTruthy();
+  expect(screen.getByText(/El motivo de Remata/)).toBeTruthy();
+});
+
 it('avisa la reactivación con su motivo', async () => {
   estado.rpcs.mi_situacion_remata = situacion('habilitada', 'reactivar');
   await abrir();
@@ -106,8 +113,8 @@ it.each(['subasta_ocultada', 'subasta_cancelada'])('traduce el rechazo de la bas
   estado.rpcs.resolver_pausa = { data: null, error: null };
   const form = new FormData();
   form.set('id', ID);
-  form.set('accion', 'archivar');
-  await expect(resolverPausa(form)).rejects.toThrow('/mis-subastas?pausa=retirada');
+  form.set('horas', '24');
+  await expect(resolverPausa('archivar', form)).rejects.toThrow('/mis-subastas?pausa=retirada');
   cleanup();
   render(await MisSubastasPage({ searchParams: Promise.resolve({ pausa: 'retirada' }) }));
   expect(screen.getByRole('alert').textContent).toContain('no se puede reiniciar ni archivar');

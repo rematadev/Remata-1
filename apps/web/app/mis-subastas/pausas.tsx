@@ -8,6 +8,9 @@ type Consulta = (nombre: 'mis_pausas') => PromiseLike<{ data: Pausa[] | null; er
 /** Frenadas que Remata ocultó y restauró: mismas decisiones, con su motivo. */
 type Restaurada = { titulo: string; foto?: string; motivo: string };
 
+const reiniciar = resolverPausa.bind(null, 'reiniciar');
+const archivar = resolverPausa.bind(null, 'archivar');
+
 function Duracion() {
   return (
     <label>Duración <select name="horas" required className="min-h-11 rounded-lg bg-white p-2">
@@ -36,14 +39,14 @@ export default async function Pausas({ restauradas = new Map<string, Restaurada>
         {deRemata.map(({ id, ...tarjeta }) => (
           <TarjetaSubasta key={id} estado="frenada" {...tarjeta}>
             <p className="text-sm text-remata-secondary">Elegí qué hacer. Si la reiniciás, empieza de cero y las pujas anteriores no cuentan.</p>
-            <form action={resolverPausa} className="grid gap-2">
+            <form action={reiniciar} className="grid gap-2">
               <input type="hidden" name="id" value={id} />
               <Duracion />
-              <button className="button-primary min-h-11 px-4" name="accion" value="reiniciar">Reiniciar subasta</button>
+              <button className="button-primary min-h-11 px-4" type="submit">Reiniciar subasta</button>
               <details className="text-sm">
                 <summary className="button-secondary min-h-11 w-full cursor-pointer px-4">Archivar</summary>
                 <p className="mt-2">Esta decisión es definitiva. No podrás reiniciar esta subasta.</p>
-                <button formNoValidate className="min-h-11 font-semibold underline" name="accion" value="archivar">Confirmar archivo</button>
+                <button formNoValidate className="min-h-11 font-semibold underline" formAction={archivar}>Confirmar archivo</button>
               </details>
             </form>
           </TarjetaSubasta>
@@ -55,17 +58,17 @@ export default async function Pausas({ restauradas = new Map<string, Restaurada>
       <h2 className="font-bold">Subastas pausadas</h2>
       <p className="text-sm">La original queda archivada con su historial. La nueva empieza sin pujas.</p>
       {otras.map(p => (
-        <form key={p.id} action={resolverPausa} className="mt-4 border-t pt-4">
+        <form key={p.id} action={reiniciar} className="mt-4 border-t pt-4">
           <input type="hidden" name="id" value={p.id} />
           <h3 className="font-semibold">{p.titulo} · Base: {p.moneda} {p.precio_base}</h3>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Duracion />
-            <button className="button-primary px-4" name="accion" value="reiniciar">Empezar una subasta nueva</button>
+            <button className="button-primary px-4" type="submit">Empezar una subasta nueva</button>
           </div>
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer">Archivar sin volver a publicar</summary>
             <p>Esta decisión es definitiva. No podrás reiniciar esta subasta.</p>
-            <button formNoValidate className="py-3 font-semibold underline" name="accion" value="archivar">Confirmar archivo</button>
+            <button formNoValidate className="py-3 font-semibold underline" formAction={archivar}>Confirmar archivo</button>
           </details>
         </form>
       ))}

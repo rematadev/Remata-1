@@ -2,6 +2,7 @@ export const ACCIONES: Record<string, string> = {
   en_revision: 'Puso en revisión', reactivar: 'Reactivó una cuenta', baneada: 'Baneó una cuenta',
   subasta_ocultada: 'Ocultó una subasta', subasta_restaurada: 'Restauró una subasta', subasta_cancelada: 'Canceló una subasta',
   live_cortado: 'Cortó un live', producto_sacado: 'Sacó un producto de un live', mensaje_ocultado: 'Ocultó un mensaje',
+  tag_quitado: 'Quitó un tag de un live',
   equipo_sumado: 'Sumó al equipo', equipo_cambiado: 'Cambió el nivel', equipo_quitado: 'Quitó del equipo',
   devuelto: 'Devolvió un pago', cancelacion: 'Canceló un pago',
   resuelto_vendedor: 'Resolvió a favor de quien vende', resuelto_comprador: 'Resolvió a favor de quien compra',

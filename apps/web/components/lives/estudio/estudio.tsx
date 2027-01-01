@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestionModeradores, useGestionModeradores } from '@/components/lives/moderadores/gestion';
 import { AvisosReservas } from '@/components/lives/avisos-reservas';
-import { LiveCortado, ProductosSacados, useProductosSacados } from '@/components/avisos-remata/estudio';
+import { LiveCortado, ProductosSacados, TagsQuitados, useSacados } from '@/components/avisos-remata/estudio';
 import type { AvisoRemata } from '@/lib/avisos-remata/leer';
 import type { AvisoVisible } from '@/lib/lives/avisos-reservas';
 import { CargaRapida } from '@/components/lives/carga-rapida/carga-rapida';
@@ -156,7 +156,9 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
 
   const { live, habilitada, releer } = estudio;
   const tags = useTags(fuente, live?.id);
-  const sacados = useProductosSacados(fuente, live);
+  const retirados = useSacados(fuente, live);
+  const sacados = retirados.filter((a) => a.accion === 'producto_sacado');
+  const tagsQuitados = retirados.filter((a) => a.accion === 'tag_quitado');
   const equipo = useGestionModeradores(habilitada && live?.estado !== 'finalizado' ? live?.id ?? null : null, userId, equipoHabilitado);
   const [abridorEquipo, setAbridorEquipo] = useState<HTMLButtonElement | null>(null);
   const cantidadEquipo = equipo.datos?.miembros.filter((m) => !m.quitado_en).length ?? 0;
@@ -608,6 +610,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
         onEscribir={(texto) => escribir(live.id, texto)}
       >
         <ProductosSacados avisos={sacados} catalogo={estudio.catalogo} />
+        <TagsQuitados avisos={tagsQuitados} />
         {avisos}
         {alAire.estuvoOculta && (
           <div className={styles.urgente}>
@@ -630,6 +633,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       <main>
         <div className={styles.pagina}>
           <ProductosSacados avisos={sacados} catalogo={estudio.catalogo} />
+          <TagsQuitados avisos={tagsQuitados} />
           {avisos}
           {emision.fase === 'fallo' && <p role="alert" className={styles.error}>{emision.error}</p>}
           {cobros}
@@ -684,7 +688,7 @@ function Sala({ fuente, userId, ahoraServidor, crearEmisor = emisorReal, reloj: 
       )}
       {dialogo?.tipo === 'agregar' && (
         <AgregarProducto
-          disponibles={estudio.catalogo.filter((p) => !enLive.has(p.id))}
+          disponibles={estudio.catalogo.filter((p) => !enLive.has(p.id) && !sacados.some((a) => a.producto_id === p.id))}
           agregar={(id, precio) => accion(async () => {
             const abierto = await obtenerLiveId(dialogo.tituloLive);
             if (!abierto.ok) return abierto;

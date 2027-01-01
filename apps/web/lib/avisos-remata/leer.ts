@@ -21,6 +21,7 @@ const aviso = z.object({
   titulo: z.string().nullable(),
   detalle: z.string().nullable(),
   live_id: z.string().nullable(),
+  producto_id: z.string().nullish(),
   motivo: z.string(),
   creado_en: z.string(),
   vigente: z.boolean(),

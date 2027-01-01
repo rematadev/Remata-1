@@ -52,7 +52,9 @@ insert into public.live_mensajes(id, live_id, usuario_id, autor_nombre, texto) v
   (pg_temp.uid(500), pg_temp.uid(900), pg_temp.uid(7211), 'Nico', 'Vendo por fuera'),
   (pg_temp.uid(501), pg_temp.uid(900), pg_temp.uid(7204), 'Equipo', 'Hola'),
   (pg_temp.uid(502), pg_temp.uid(900), pg_temp.uid(7202), 'Moderador', 'Hola'),
-  (pg_temp.uid(503), pg_temp.uid(900), pg_temp.uid(7211), 'Nico', 'Otro');
+  (pg_temp.uid(503), pg_temp.uid(900), pg_temp.uid(7211), 'Nico', 'Otro'),
+  (pg_temp.uid(504), pg_temp.uid(901), pg_temp.uid(7211), 'Nico', 'En el del equipo'),
+  (pg_temp.uid(505), pg_temp.uid(902), pg_temp.uid(7211), 'Nico', 'En el propio');
 
 set local role anon;
 select throws_ok(q, '42501', null, 'anon: ' || q) from unnest(array[
@@ -83,6 +85,8 @@ select is(pg_temp.cod(public.cortar_live_admin(pg_temp.uid(902), 'x')), 'ES_PROP
 select is(pg_temp.cod(public.cortar_live_admin(pg_temp.uid(901), 'x')), 'ES_DEL_EQUIPO', 'ni el del equipo');
 select is(pg_temp.cod(public.ocultar_mensaje_live_admin(pg_temp.uid(501), 'x')), 'ES_DEL_EQUIPO', 'ni un mensaje del equipo');
 select is(pg_temp.cod(public.ocultar_mensaje_live_admin(pg_temp.uid(502), 'x')), 'ES_PROPIA', 'ni el propio');
+select is(pg_temp.cod(public.ocultar_mensaje_live_admin(pg_temp.uid(504), 'x')), 'ES_DEL_EQUIPO', 'ni en el live de alguien del equipo');
+select is(pg_temp.cod(public.ocultar_mensaje_live_admin(pg_temp.uid(505), 'x')), 'ES_PROPIA', 'ni en el propio live');
 select is(pg_temp.cod(public.cortar_live_admin(pg_temp.uid(904), 'x')), 'ESTADO_INVALIDO', 'ya había terminado');
 
 -- Mensaje.
@@ -96,7 +100,7 @@ set local role authenticated;
 select pg_temp.como(7211);
 select is((public.mis_avisos_remata()->'avisos'->0) - 'id' - 'creado_en', jsonb_build_object('accion', 'mensaje_ocultado', 'objetivo_tipo', 'mensaje',
   'objetivo_id', pg_temp.uid(500), 'titulo', 'Live Uno', 'detalle', 'Vendo por fuera', 'live_id', pg_temp.uid(900),
-  'motivo', 'Venta por fuera', 'vigente', true), 'el autor ve el motivo');
+  'motivo', 'Venta por fuera', 'vigente', true, 'producto_id', null), 'el autor ve el motivo');
 select pg_temp.como(7210);
 select is(public.mis_avisos_remata()->'avisos', '[]'::jsonb, 'quien vende no ve el motivo del mensaje');
 
@@ -134,6 +138,8 @@ select is(pg_temp.cod(public.iniciar_live(pg_temp.uid(900))), 'ESTADO_LIVE', 'no
 select is(public.mis_avisos_remata()->'avisos'->0->>'motivo', 'Producto prohibido', 'quien vende ve el motivo');
 select is((select string_agg(x->>'accion', ' ' order by x->>'accion') from jsonb_array_elements(public.mis_avisos_remata()->'avisos') x),
   'live_cortado producto_sacado', 'sus avisos');
+select is((select x->>'producto_id' from jsonb_array_elements(public.mis_avisos_remata()->'avisos') x where x->>'accion' = 'producto_sacado'),
+  pg_temp.uid(301)::text, 'el aviso dice qué producto salió');
 select is((public.confirmar_pago_reserva((select id from public.live_reservas where live_id = pg_temp.uid(900))))->'ok', 'true', 'la venta se completa');
 select pg_temp.como(7212);
 select is(public.mis_avisos_remata()->'avisos', '[]'::jsonb, 'un tercero no ve motivos');

@@ -2,8 +2,10 @@ import { conLimite } from '@/lib/lives/feed/con-limite';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export type Accion = {
-  tipo: 'ocultar' | 'restaurar' | 'cancelar' | 'cortar' | 'mensaje' | 'sacar' | 'revisar' | 'banear' | 'reactivar';
+  tipo: 'ocultar' | 'restaurar' | 'cancelar' | 'cortar' | 'mensaje' | 'sacar' | 'revisar' | 'banear' | 'reactivar' | 'tag';
   id: string;
+  /** El tag a quitar del live `id`. */
+  clave?: string;
 };
 export type Resultado = { ok: true; data: Record<string, unknown> } | { ok: false; error: string };
 
@@ -16,9 +18,10 @@ const ERRORES: Record<string, string> = {
   ESTADO_INVALIDO: 'Cambió mientras tanto y ya no se puede. Revisá cómo quedó.',
   ES_PROPIA: 'No podés actuar sobre lo tuyo: lo tiene que hacer otra persona del equipo.',
   ES_DEL_EQUIPO: 'Es de alguien del equipo: solo el Dueño puede actuar.',
+  LIVE_NO_ENCONTRADO: 'Ya no lo encontramos. Revisá la lista.',
 };
 
-const LLAMADAS: Record<Accion['tipo'], [string, (id: string) => Record<string, string>]> = {
+const LLAMADAS: Record<Accion['tipo'], [string, (id: string, clave?: string) => Record<string, string | undefined>]> = {
   ocultar: ['ocultar_subasta', (id) => ({ p_subasta_id: id })],
   restaurar: ['restaurar_subasta', (id) => ({ p_subasta_id: id })],
   cancelar: ['cancelar_subasta_admin', (id) => ({ p_subasta_id: id })],
@@ -28,6 +31,7 @@ const LLAMADAS: Record<Accion['tipo'], [string, (id: string) => Record<string, s
   revisar: ['moderar_cuenta', (id) => ({ p_usuario: id, p_accion: 'en_revision' })],
   banear: ['moderar_cuenta', (id) => ({ p_usuario: id, p_accion: 'baneada' })],
   reactivar: ['moderar_cuenta', (id) => ({ p_usuario: id, p_accion: 'reactivar' })],
+  tag: ['quitar_tag_live', (id, clave) => ({ p_live_id: id, p_clave: clave })],
 };
 
 type Rpc = (funcion: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -41,10 +45,10 @@ export async function consultar(funcion: string, args: Record<string, unknown>):
   return data;
 }
 
-export async function ejecutar({ tipo, id }: Accion, motivo: string): Promise<Resultado> {
+export async function ejecutar({ tipo, id, clave }: Accion, motivo: string): Promise<Resultado> {
   const [funcion, args] = LLAMADAS[tipo];
   try {
-    const data = await consultar(funcion, { ...args(id), p_motivo: motivo });
+    const data = await consultar(funcion, { ...args(id, clave), p_motivo: motivo });
     // moderar_cuenta solo contesta sí o no.
     if (funcion === 'moderar_cuenta') {
       if (data === true) return { ok: true, data: {} };

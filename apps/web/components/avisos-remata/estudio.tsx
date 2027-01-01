@@ -10,9 +10,10 @@ import { AvisoCerrable } from './aviso-cerrable';
 import { Motivo } from './motivo';
 
 const REINTENTO_MS = 8000;
+const REVISAR_TAGS_MS = 30_000;
 
-/** Vuelve a consultar solo cuando cambian los productos del live: recién ahí Remata pudo sacar uno. */
-export function useProductosSacados(fuente: FuenteEstudio, live: Live | null): AvisoRemata[] {
+/** Lo que Remata sacó de este live: productos y tags. */
+export function useSacados(fuente: FuenteEstudio, live: Live | null): AvisoRemata[] {
   const [avisos, setAvisos] = useState<AvisoRemata[]>([]);
   const liveId = live && live.estado !== 'finalizado' ? live.id : null;
   const productos = live?.productos.map((p) => p.id).sort().join();
@@ -24,12 +25,15 @@ export function useProductosSacados(fuente: FuenteEstudio, live: Live | null): A
     const leer = async () => {
       const todos = await fuente.avisosRemata!().catch(() => null);
       if (!vigente) return;
-      if (todos) setAvisos(todos.filter((a) => a.accion === 'producto_sacado' && a.live_id === liveId));
+      if (todos) setAvisos(todos.filter((a) => (a.accion === 'producto_sacado' || a.accion === 'tag_quitado') && a.live_id === liveId));
       else reintento = setTimeout(() => void leer(), REINTENTO_MS);
     };
     void leer();
+    // Quitar un tag no cambia nada que el estudio esté mirando.
+    const revisar = setInterval(() => void leer(), REVISAR_TAGS_MS);
     return () => {
       vigente = false;
+      clearInterval(revisar);
       clearTimeout(reintento);
     };
   }, [fuente, liveId, productos]);
@@ -51,6 +55,19 @@ export function ProductosSacados({ avisos, catalogo }: { avisos: AvisoRemata[]; 
           <span className="text-sm">Ya no se ofrece en este live.</span>
         </p>
       </div>
+      <Motivo titulo="Motivo" texto={a.motivo} />
+    </AvisoCerrable>
+  ));
+}
+
+export function TagsQuitados({ avisos }: { avisos: AvisoRemata[] }) {
+  return avisos.map((a) => (
+    <AvisoCerrable key={a.id} id={`tag:${a.id}`}>
+      <p className="flex items-center gap-2 font-bold">
+        <TriangleAlert aria-hidden="true" size={20} />
+        Remata quitó un tag
+      </p>
+      <p className="[overflow-wrap:anywhere]"><b>#{a.detalle}</b> ya no se puede usar en este live.</p>
       <Motivo titulo="Motivo" texto={a.motivo} />
     </AvisoCerrable>
   ));

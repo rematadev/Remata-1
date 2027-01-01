@@ -50,7 +50,6 @@ export async function consultasAdmin() {
       consultar('publicaciones_admin', { p_busqueda: busqueda, p_estado: estado, p_usuario_id: usuario }),
     cierres: () => consultar('listar_cierres_fallidos_admin'),
     tags: () => consultar('listar_tags_admin'),
-    quitarTag: (liveId: string, clave: string) => consultar('quitar_tag_live', { p_live_id: liveId, p_clave: clave }),
     equipo: () => consultar('equipo_admin'),
     buscarParaEquipo: (usuario: string) => consultar('buscar_para_equipo', { p_usuario: usuario }),
     guardarEnEquipo: (id: string, niveles: Nivel[], motivo: string) =>

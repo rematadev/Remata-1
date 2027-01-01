@@ -61,7 +61,7 @@ select ok(has_function_privilege(r, 'public.palabras_busqueda(text)', 'execute')
       and has_function_privilege(r, 'public.buscar_lives(text)', 'execute'), r || ' busca')
   from unnest(array['anon','authenticated']) as r;
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), 'solo con sesión: ' || f)
-  from unnest(array['public.guardar_tags_live(uuid,text[],bigint)', 'public.listar_tags_admin()', 'public.quitar_tag_live(uuid,text)']) as f;
+  from unnest(array['public.guardar_tags_live(uuid,text[],bigint)', 'public.listar_tags_admin()', 'public.quitar_tag_live(uuid,text,text)']) as f;
 select ok(has_table_privilege(r, 'public.live_tags', 'select')
       and not has_table_privilege(r, 'public.live_tags', 'insert,update,delete,truncate'), r || ' solo lee live_tags')
   from unnest(array['anon','authenticated']) as r;
@@ -175,6 +175,22 @@ select is(pg_temp.tags(6101), array['Cuna'], 'el retirado no cambia nada');
 select is(pg_temp.guardar(6101, array['ropa bebé'])->>'ok', 'true', 'otro tag distinto sí');
 select pg_temp.como(6002);
 select is(pg_temp.guardar(6102, array['Bebé'])->>'ok', 'true', 'el retiro es solo de ese live');
+
+-- El retiro pide motivo, queda en el historial y quien vende lo ve.
+select pg_temp.como(6008);
+select is(public.quitar_tag_live(pg_temp.uid(6102), 'beb', m)->>'codigo', 'MOTIVO_INVALIDO', 'motivo inválido: ' || length(m))
+  from unnest(array['', '   ', repeat('a', 501)]) m;
+select is(public.quitar_tag_live(pg_temp.uid(6102), 'beb', 'No es ropa de bebé'), '{"ok":true}'::jsonb, 'quita con motivo');
+select is(public.quitar_tag_live(pg_temp.uid(6102), 'beb', 'Otra'), '{"ok":true}'::jsonb, 'doble toque');
+reset role;
+select results_eq($$select objetivo_id, motivo from moderacion.eventos where accion = 'tag_quitado' order by id$$,
+  $$values (pg_temp.uid(6101), 'Tag no permitido en Remata.'), (pg_temp.uid(6102), 'No es ropa de bebé')$$,
+  'un evento por retiro; sin motivo, el de siempre');
+set local role authenticated;
+select pg_temp.como(6002);
+select is((select jsonb_agg(jsonb_build_array(a->>'accion', a->>'detalle', a->>'motivo', a->>'live_id'))
+    from jsonb_array_elements(public.mis_avisos_remata()->'avisos') a),
+  jsonb_build_array(jsonb_build_array('tag_quitado', 'Bebé', 'No es ropa de bebé', pg_temp.uid(6102))), 'quien vende ve qué tag y por qué');
 
 -- Más de 20 lives (S8) y tope de 50.
 reset role;

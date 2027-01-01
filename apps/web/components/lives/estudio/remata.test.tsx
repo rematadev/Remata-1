@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AvisoRemata } from '@/lib/avisos-remata/leer';
 import { crearFuenteEstudioMock } from '@/lib/lives/estudio/fuente-mock';
 import { crearFuenteEstudioSupabase } from '@/lib/lives/estudio/fuente-supabase';
-import type { FuenteEstudio } from '@/lib/lives/estudio/types';
+import type { FuenteEstudio, ProductoCatalogo } from '@/lib/lives/estudio/types';
 import { Estudio } from './estudio';
 
 vi.mock('@/lib/lives/actions', () => ({ prepararCanalLive: vi.fn(), finalizarLive: vi.fn() }));
@@ -33,21 +33,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function enVivo(avisos: (liveId: string) => AvisoRemata[] | null) {
+async function enVivo(avisos: (liveId: string, catalogo: ProductoCatalogo[]) => AvisoRemata[] | null) {
   const datos = new Map<string, string>();
   const fuente: FuenteEstudio = crearFuenteEstudioMock({
     demoraMs: 0, almacen: { getItem: (k) => datos.get(k) ?? null, setItem: (k, v) => void datos.set(k, v) },
   });
   const creado = await fuente.crearLive('Muebles');
   const liveId = creado.ok ? creado.id! : '';
-  const [primero] = await fuente.catalogo();
+  const catalogo = await fuente.catalogo();
+  const [primero] = catalogo;
   await fuente.agregarProducto(liveId, primero.id, 650);
   await fuente.iniciar(liveId);
-  const pedir = vi.fn(async () => avisos(liveId));
+  const pedir = vi.fn(async () => avisos(liveId, catalogo));
   fuente.avisosRemata = pedir;
   render(<Estudio userId={null} ahoraServidor={Date.now()} fuente={fuente} />);
   await screen.findByRole('button', { name: 'Terminar' });
-  return { fuente, liveId, pedir };
+  return { fuente, liveId, pedir, catalogo };
 }
 
 const aviso = (liveId: string, accion: string): AvisoRemata => ({
@@ -86,6 +87,23 @@ it('avisa el producto que Remata sacó sin cortar la transmisión', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
   expect(screen.queryByText('Remata sacó un producto')).toBeNull();
   expect(parar).not.toHaveBeenCalled();
+});
+
+it('el catálogo no vuelve a ofrecer el producto que Remata sacó del live', async () => {
+  const { catalogo } = await enVivo((id, c) => [{ ...aviso(id, 'producto_sacado'), producto_id: c[1].id }]);
+  await screen.findByText('Remata sacó un producto');
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+  const dialogo = await screen.findByRole('dialog');
+  expect(dialogo.textContent).not.toContain(catalogo[1].titulo);
+  expect(dialogo.textContent).toContain(catalogo[2].titulo);
+});
+
+it('avisa el tag que Remata quitó, con su motivo', async () => {
+  await enVivo((id) => [{ ...aviso(id, 'tag_quitado'), detalle: 'Bebé' }]);
+  expect(await screen.findByText('Remata quitó un tag')).toBeTruthy();
+  expect(screen.getByText('#Bebé')).toBeTruthy();
+  expect(screen.getByText('Producto prohibido.')).toBeTruthy();
+  expect(screen.queryByText('Remata sacó un producto')).toBeNull();
 });
 
 it('traduce que Remata sacó el producto al armar la lista', async () => {

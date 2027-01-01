@@ -1100,7 +1100,7 @@ export type Database = {
         Returns: Json;
       };
       quitar_tag_live: {
-        Args: { p_live_id: string; p_clave: string };
+        Args: { p_live_id: string; p_clave: string; p_motivo?: string };
         Returns: Json;
       };
       recuperar_producto: {

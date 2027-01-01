@@ -168,6 +168,13 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
           <p role="alert">Remata ocultó o canceló esa subasta: no se puede reiniciar ni archivar.</p>
         )}
 
+        {avisosRemata?.filter((a) => a.accion === 'tag_quitado').map((a) => (
+          <AvisoCerrable key={a.id} id={`tag:${a.id}`}>
+            <p className="font-bold [overflow-wrap:anywhere]">Remata quitó el tag “{a.detalle}” de tu live “{a.titulo}”.</p>
+            <p className="text-sm [overflow-wrap:anywhere]">Motivo: “{a.motivo}”</p>
+          </AvisoCerrable>
+        ))}
+
         {vueltas.map((a) => (
           <AvisoCerrable key={a.id} id={`subasta:${a.id}`}>
             <p className="font-bold">Remata restauró tu subasta “{datos(a.objetivo_id, a.titulo).titulo}”.</p>

@@ -10,9 +10,9 @@ type Resolver = (nombre: 'resolver_pausa', args: {
   p_subasta_id: string; p_accion: 'reiniciar' | 'archivar'; p_horas: number | null;
 }) => PromiseLike<{ data: string | null; error: object | null }>;
 
-export async function resolverPausa(form: FormData) {
+// La decisión llega atada al botón: el name/value del que envía no llega a la acción.
+export async function resolverPausa(accion: 'reiniciar' | 'archivar', form: FormData) {
   const id = form.get('id');
-  const accion = form.get('accion');
   const horas = accion === 'reiniciar' ? Number(form.get('horas')) : null;
   const fallo = '/mis-subastas?pausa=error';
   if (typeof id !== 'string' || (accion !== 'archivar' && accion !== 'reiniciar') ||

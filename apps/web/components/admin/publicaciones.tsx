@@ -105,9 +105,9 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
                 {p.foto ? <img src={p.foto} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
                   : <span aria-hidden="true" className="size-14 shrink-0 rounded-xl bg-remata-surface-soft" />}
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Link href={`/subastas/${p.subasta_id}` as Route} className="font-bold hover:underline">{p.titulo}</Link>
+                  <Link href={`/subastas/${p.subasta_id}` as Route} className="flex min-h-11 items-center font-bold hover:underline">{p.titulo}</Link>
                   <p className="text-sm text-remata-secondary">
-                    <Link href={`/admin/publicaciones?usuario=${p.vendedor_id}` as Route} aria-label={`Ver publicaciones de ${quien}`} className="underline">{quien}</Link>
+                    <Link href={`/admin/publicaciones?usuario=${p.vendedor_id}` as Route} aria-label={`Ver publicaciones de ${quien}`} className="inline-flex min-h-11 min-w-11 items-center underline">{quien}</Link>
                     {' · '}<b className="text-remata-accent">{formatPrecio(p.precio, p.moneda)}</b>
                     {' · '}{p.total_pujas ? `${p.total_pujas} ${p.total_pujas === 1 ? 'puja' : 'pujas'}` : 'Sin pujas'}
                   </p>

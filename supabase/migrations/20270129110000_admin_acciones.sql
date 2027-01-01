@@ -148,7 +148,13 @@ language sql stable set search_path = '' as $$
     select s.estado, s.total_pujas, r.estado as retiro, r.estado_previo,
            (exists (select 1 from public.ordenes o where o.subasta_id = s.id or o.producto_id = s.producto_id)
              or exists (select 1 from public.live_reservas v where v.producto_id = s.producto_id and v.estado = 'abierta')
-             or p.estado in ('reservado', 'vendido', 'vendido_externamente')) as vendida,
+             or p.estado in ('reservado', 'vendido', 'vendido_externamente')
+             -- Venció con ganador y falta la orden (el mismo criterio del cierre). Lo retenido se puede cancelar.
+             or (s.estado = 'activa' and s.finaliza_en <= clock_timestamp()
+                 and s.ganador_id is not null and s.total_pujas > 0
+                 and (s.precio_reserva is null or s.precio_actual >= s.precio_reserva)
+                 and not exists (select 1 from moderacion.resultados_en_revision v
+                                  where v.subasta_id = s.id and v.resuelto_en is null))) as vendida,
            exists (select 1 from moderacion.resultados_en_revision v
                     where v.subasta_id = s.id and v.resuelto_en is null) as retenida,
            exists (select 1 from moderacion.pausas a where a.subasta_id = s.id and a.resuelta_en is null) as pausada
@@ -205,6 +211,10 @@ begin
   v_sit := moderacion.situacion_subasta(p_subasta_id);
   if v_sit.vendida then return moderacion.error_live('CON_VENTA', 'Ya tiene una venta: no se cambia.'); end if;
   if v_sit.retiro = 'oculta' then return jsonb_build_object('ok', true); end if;
+  -- La adjudicación retenida ya tiene ganador: solo se puede cancelar.
+  if v_sit.retenida and v_sit.retiro is null then
+    return moderacion.error_live('CON_VENTA', 'Tiene una adjudicación en revisión: solo se puede cancelar.');
+  end if;
   if not v_sit.puede_ocultar then
     return moderacion.error_live('ESTADO_INVALIDO', 'Esta subasta no se puede ocultar.');
   end if;
@@ -377,6 +387,69 @@ revoke all on function public.ocultar_subasta(uuid, text), public.restaurar_suba
 grant execute on function public.ocultar_subasta(uuid, text), public.restaurar_subasta(uuid, text),
   public.cancelar_subasta_admin(uuid, text), public.publicaciones_admin(text, text, uuid, timestamptz) to authenticated;
 
+-- Lo retirado no cambia por fuera: restaurar no publica algo que nadie revisó.
+create function moderacion.proteger_producto_retirado() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from moderacion.retiros where producto_id = old.id) then
+    raise exception using errcode = '42501', message = 'Remata retiró esta publicación: no se puede cambiar.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function moderacion.proteger_producto_retirado() from public, anon, authenticated, service_role;
+
+create trigger zz_proteger_producto_retirado
+before update on public.productos
+for each row
+when (current_user in ('authenticated', 'anon')
+  and (old.titulo, old.descripcion, old.condicion, old.categoria_id, old.subcategoria_id, old.precio_base, old.moneda, old.fotos)
+      is distinct from (new.titulo, new.descripcion, new.condicion, new.categoria_id, new.subcategoria_id, new.precio_base, new.moneda, new.fotos))
+execute function moderacion.proteger_producto_retirado();
+
+-- Tags: con motivo e historial. Sin motivo sigue andando la web anterior.
+drop function public.quitar_tag_live(uuid, text);
+create function public.quitar_tag_live(p_live_id uuid, p_clave text, p_motivo text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_vendedor uuid;
+  v_motivo text := coalesce(p_motivo, 'Tag no permitido en Remata.');
+begin
+  perform moderacion.puede_actuar();
+  if not moderacion.tiene_nivel('moderador') then
+    return moderacion.error_live('NO_AUTORIZADO', 'No autorizado.');
+  end if;
+  if char_length(moderacion.limpiar_texto(v_motivo)) not between 1 and 500 then
+    return moderacion.error_live('MOTIVO_INVALIDO', 'Escribí un motivo de hasta 500 caracteres.');
+  end if;
+  select vendedor_id into v_vendedor from public.lives where id = p_live_id for update;
+  if not found then return moderacion.error_live('LIVE_NO_ENCONTRADO', 'Live no encontrado.'); end if;
+  if v_vendedor = (select auth.uid()) then
+    return moderacion.error_live('ES_PROPIA', 'No podés sacar tags de tu propio live.');
+  end if;
+  if not moderacion.tiene_nivel('dueno') and moderacion.es_del_equipo(v_vendedor) then
+    return moderacion.error_live('NO_AUTORIZADO', 'No podés actuar sobre alguien del equipo.');
+  end if;
+  if coalesce(btrim(p_clave), '') = '' or char_length(p_clave) > 200 then
+    return moderacion.error_live('TAGS_INVALIDOS', 'Tag no válido.');
+  end if;
+  -- Se registra aunque el vendedor lo haya sacado recién: igual no puede volver a ponerlo.
+  insert into moderacion.live_tags_retirados (live_id, clave, tag, admin_id)
+  values (p_live_id, p_clave,
+          coalesce((select t.tag from public.live_tags t where t.live_id = p_live_id and t.clave = p_clave), p_clave),
+          auth.uid())
+  on conflict do nothing;
+  if found then
+    perform moderacion.registrar_evento(p_live_id, 'live', 'tag_quitado', v_motivo);
+  end if;
+  delete from public.live_tags where live_id = p_live_id and clave = p_clave;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+revoke all on function public.quitar_tag_live(uuid, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.quitar_tag_live(uuid, text, text) to authenticated;
+
 -- Lives.
 
 create or replace function moderacion.agregar_producto_live(p_live_id uuid, p_producto_id uuid, p_precio numeric, p_accion text)
@@ -492,7 +565,8 @@ begin
     where id = (select live_id from public.live_mensajes where id = p_mensaje_id) for no key update;
   select * into v_mensaje from public.live_mensajes where id = p_mensaje_id for update;
   if not found then return moderacion.error_live('NO_ENCONTRADA', 'Mensaje no encontrado.'); end if;
-  v_error := moderacion.bloqueo_sobre(v_mensaje.usuario_id);
+  v_error := coalesce(moderacion.bloqueo_sobre(v_mensaje.usuario_id),
+    moderacion.bloqueo_sobre((select vendedor_id from public.lives where id = v_mensaje.live_id)));
   if v_error is not null then return v_error; end if;
   if exists (select 1 from moderacion.eventos where objetivo_id = p_mensaje_id and accion = 'mensaje_ocultado') then
     return jsonb_build_object('ok', true);
@@ -751,24 +825,29 @@ begin
   if v_yo is null then return moderacion.error_live('NO_AUTORIZADO', 'Necesitás iniciar sesión.'); end if;
   return jsonb_build_object('ok', true, 'avisos', coalesce((
     with mios as (
-      select s.id as objetivo_id, p.titulo, null::text as detalle, null::uuid as live_id
+      select s.id as objetivo_id, p.titulo, null::text as detalle, null::uuid as live_id, null::uuid as producto_id
         from public.subastas s join public.productos p on p.id = s.producto_id
        where s.vendedor_id = v_yo
       union all
-      select l.id, l.titulo, null, l.id from public.lives l where l.vendedor_id = v_yo
+      select l.id, l.titulo, null, l.id, null from public.lives l where l.vendedor_id = v_yo
       union all
-      select lp.id, l.titulo, p.titulo, l.id from public.live_productos lp
+      select lp.id, l.titulo, p.titulo, l.id, lp.producto_id from public.live_productos lp
         join public.lives l on l.id = lp.live_id join public.productos p on p.id = lp.producto_id
        where l.vendedor_id = v_yo
       union all
-      select m.id, l.titulo, m.texto, l.id from public.live_mensajes m join public.lives l on l.id = m.live_id
+      select m.id, l.titulo, m.texto, l.id, null from public.live_mensajes m join public.lives l on l.id = m.live_id
        where m.usuario_id = v_yo
     ), avisos as (
-      select e.id, e.accion, e.objetivo_tipo, e.objetivo_id, m.titulo, m.detalle, m.live_id, e.motivo, e.creado_en,
+      select e.id, e.accion, e.objetivo_tipo, e.objetivo_id, m.titulo,
+             -- El retiro del tag y su evento salen de la misma transacción.
+             case when e.accion = 'tag_quitado' then (select string_agg(r.tag, ', ') from moderacion.live_tags_retirados r
+                    where r.live_id = e.objetivo_id and r.retirado_en = e.creado_en)
+               else m.detalle end as detalle,
+             m.live_id, m.producto_id, e.motivo, e.creado_en,
              e.id = max(e.id) over (partition by e.objetivo_id) as vigente
         from mios m join moderacion.eventos e on e.objetivo_id = m.objetivo_id
        where e.accion in ('subasta_ocultada', 'subasta_restaurada', 'subasta_cancelada',
-                          'live_cortado', 'producto_sacado', 'mensaje_ocultado')
+                          'live_cortado', 'producto_sacado', 'mensaje_ocultado', 'tag_quitado')
     )
     select jsonb_agg(to_jsonb(t) order by t.id desc)
       from (select * from avisos order by id desc limit 50) t

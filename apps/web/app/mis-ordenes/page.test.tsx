@@ -10,6 +10,7 @@ vi.mock('@/lib/subastas/queries-plazos', () => ({
   getOrdenesDeSubastas: async () => ganadas.ordenes, getPagosDeOrdenes: async () => ganadas.pagos,
 }));
 const falla = vi.hoisted(() => ({ ordenes: false, avisos: false }));
+const remata = vi.hoisted(() => ({ canceladas: [] as { subastaId: string; titulo: string }[] }));
 vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
   getOrdenesLive: async () => falla.ordenes ? null : [{
     id: 'ord-live', monto: 650, producto: { titulo: 'Sillón azul', foto: null },
@@ -19,7 +20,11 @@ vi.mock('@/lib/subastas/queries-ordenes-live', () => ({
 const devoluciones = vi.hoisted(() => ({ lista: [] as object[] }));
 vi.mock('@/lib/pagos/queries', () => ({ getDevoluciones: async () => devoluciones.lista }));
 vi.mock('@/lib/subastas/avisos', () => ({
-  getAvisosSinLeer: async () => falla.avisos ? null : [{ id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' }],
+  getAvisosSinLeer: async () => falla.avisos ? null : [
+    { id: 'av-1', subastaId: 'sub-9', mensaje: 'La subasta de "Mesa" se canceló porque el producto se vendió en un live.' },
+    ...remata.canceladas.map((c) => ({ id: `av-${c.subastaId}`, subastaId: c.subastaId, mensaje: `Remata canceló la subasta de "${c.titulo}".` })),
+  ],
+  getCanceladasPorRemata: async () => remata.canceladas,
 }));
 
 import MisOrdenesPage from './page';
@@ -31,6 +36,7 @@ afterEach(() => {
   cleanup();
   falla.ordenes = false;
   falla.avisos = false;
+  remata.canceladas = [];
   devoluciones.lista = [];
   ganadas.lista = [];
   ganadas.ordenes = new Map();
@@ -86,6 +92,16 @@ describe('/mis-ordenes', () => {
     expect(region.textContent).toContain('Te devolvemos los Bs 120 de Bolso.');
     expect(region.textContent).not.toContain('Tu pago de Bolso llegó tarde');
     expect(region.textContent).toContain('Ya te devolvimos los Bs 80 de Silla.');
+  });
+
+  it('una subasta que Remata canceló queda en la lista, sin motivo y sin repetirse como aviso', async () => {
+    remata.canceladas = [{ subastaId: 'sub-7', titulo: 'Reloj antiguo' }];
+    await pagina({});
+    expect(screen.getByRole('link', { name: /Reloj antiguo/ }).getAttribute('href')).toBe('/subastas/sub-7');
+    expect(screen.getAllByText(/Remata canceló/).map((e) => e.textContent)).toEqual(['Remata canceló esta subasta']);
+    expect(screen.getByRole('link', { name: /Pujando/ }).textContent).toContain('1');
+    expect(screen.queryByText('No estás pujando en ninguna subasta')).toBeNull();
+    expect(screen.getByText(/se vendió en un live/)).toBeTruthy();
   });
 
   it('sin devoluciones no agrega nada', async () => {

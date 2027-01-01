@@ -228,7 +228,7 @@ select is(public.recuperar_producto(pg_temp.uid(203))->>'codigo', 'PRODUCTO_NO_A
 select is(public.resolver_pausa(pg_temp.uid(1203), 'reiniciar', 24), null, 'no reinicia lo cancelado');
 select is((public.mis_avisos_remata()->'avisos'->0) - 'id' - 'creado_en',
   jsonb_build_object('accion', 'subasta_cancelada', 'objetivo_tipo', 'subasta', 'objetivo_id', pg_temp.uid(1203), 'titulo', 'Producto 203',
-    'detalle', null, 'live_id', null, 'motivo', 'Artículo prohibido', 'vigente', true), 'quien vende ve el motivo');
+    'detalle', null, 'live_id', null, 'motivo', 'Artículo prohibido', 'vigente', true, 'producto_id', null), 'quien vende ve el motivo');
 select is((select count(*)::int from jsonb_array_elements(public.mis_avisos_remata()->'avisos') x where (x->>'vigente')::boolean and x->>'objetivo_id' = pg_temp.uid(1201)::text), 1,
   'solo la última de cada publicación está vigente');
 -- Una subasta insertada a mano sobre un producto retirado no se puede: hay una sola por producto.
@@ -280,12 +280,54 @@ insert into moderacion.cuentas(usuario_id, estado) values (pg_temp.uid(7116), 'e
 select public.finalizar_subastas_vencidas(pg_temp.uid(1214));
 set local role authenticated;
 select pg_temp.como(7102);
-select is(pg_temp.cod(public.cancelar_subasta_admin(pg_temp.uid(1214), 'x')), 'ok', 'cancela la retenida');
+select is(pg_temp.cod(public.ocultar_subasta(pg_temp.uid(1214), 'x')), 'CON_VENTA', 'la retenida no se oculta');
+select is(pg_temp.cod(public.cancelar_subasta_admin(pg_temp.uid(1214), 'Motivo reservado')), 'ok', 'cancela la retenida');
+select is(public.moderar_cuenta(pg_temp.uid(7116), 'reactivar', 'Aclarado'), true, 'se reactiva la cuenta');
 reset role;
-delete from moderacion.cuentas where usuario_id = pg_temp.uid(7116);
 select public.finalizar_subastas_vencidas(pg_temp.uid(1214));
-select is(pg_temp.foto(214), 'cancelada archivado 1 f 0', 'sin orden');
+select is(pg_temp.foto(214), 'cancelada archivado 1 f 0', 'sin orden, ni al reactivar la cuenta');
+select public.finalizar_subastas_vencidas();
+select is((select count(*)::int from public.ordenes where producto_id = pg_temp.uid(214)), 0, 'ni en la pasada general');
+select is((select string_agg(mensaje, ' | ') from public.avisos_postores where usuario_id = pg_temp.uid(7111) and subasta_id = pg_temp.uid(1214)),
+  'Remata canceló la subasta de "Producto 214".', 'quien iba ganando recibe el aviso, sin el motivo');
 select is((select count(*)::int from moderacion.resultados_en_revision where subasta_id = pg_temp.uid(1214) and resuelto_en is null), 0, 'sin retención abierta');
+
+-- Venció con ganador y falta la orden (el cierre está fallando): ya es una venta.
+reset role;
+select pg_temp.subasta(215, 7119), pg_temp.pujar(215, 7111);
+update public.subastas set inicia_en = now() - interval '2 hours', finaliza_en = now() - interval '1 second' where id = pg_temp.uid(1215);
+set local role authenticated;
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.ocultar_subasta(pg_temp.uid(1215), 'x')), 'CON_VENTA', 'vencida con ganador: no se oculta');
+select is(pg_temp.cod(public.cancelar_subasta_admin(pg_temp.uid(1215), 'x')), 'CON_VENTA', 'ni se cancela');
+select is(concat_ws(' ', (pg_temp.pub(215))->>'estado', (pg_temp.pub(215))->>'puede_ocultar', (pg_temp.pub(215))->>'puede_cancelar'),
+  'vendida false false', 'la lista la marca vendida y sin botones');
+reset role;
+select public.finalizar_subastas_vencidas(pg_temp.uid(1215));
+select is(pg_temp.foto(215), 'finalizada reservado 1 t 1', 'el cierre crea la orden: la venta no se pierde');
+
+-- Lo retirado no cambia por fuera, ni con un update sin filtro (que no pasa por la visibilidad).
+select pg_temp.subasta(216, 7120);
+-- Sin la validación de fotos propias, que rechaza antes: así se prueba el freno del retiro.
+alter table public.productos disable trigger zz_proteger_fotos_subasta;
+create temporary table cambios(c text) on commit drop;
+insert into cambios values ($$titulo = 'Cambiado a escondidas'$$), ($$descripcion = 'Otra descripción larga'$$),
+  ($$condicion = 'como_nuevo'$$), ($$precio_base = 99$$), ($$fotos = '["otra.jpg"]'::jsonb$$);
+grant select on cambios to authenticated;
+set local role authenticated;
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.ocultar_subasta(pg_temp.uid(1216), 'Foto')), 'ok', 'oculta sin pujas');
+select pg_temp.como(7120);
+select throws_ok('update public.productos set ' || c, '42501', 'Remata retiró esta publicación: no se puede cambiar.', 'oculta: ' || c) from cambios;
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.restaurar_subasta(pg_temp.uid(1216), 'Listo')), 'ok', 'restaura la 216');
+select pg_temp.como(7120);
+select lives_ok($$update public.productos set titulo = 'Producto corregido'$$, 'restaurada, vuelve a poder cambiarlo');
+select pg_temp.como(7102);
+select is(pg_temp.cod(public.cancelar_subasta_admin(pg_temp.uid(1216), 'Prohibido')), 'ok', 'cancela la 216');
+select pg_temp.como(7120);
+select throws_ok('update public.productos set ' || c, '42501', 'Remata retiró esta publicación: no se puede cambiar.', 'cancelada: ' || c) from cambios;
+reset role;
 
 -- Lista: filtros.
 set local role authenticated;

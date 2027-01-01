@@ -29,3 +29,25 @@ export async function getAvisosSinLeer(usuarioId: string): Promise<AvisoPostor[]
 
   return ((data ?? []) as AvisoRow[]).map((a) => ({ id: a.id, subastaId: a.subasta_id, mensaje: a.mensaje }));
 }
+
+const PREFIJO_REMATA = 'Remata canceló';
+
+/** Subastas que Remata canceló y en las que pujó, leídas o no: la subasta ya no se puede consultar. */
+export async function getCanceladasPorRemata(usuarioId: string): Promise<{ subastaId: string; titulo: string }[]> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from('avisos_postores')
+    .select('*')
+    .eq('usuario_id', usuarioId)
+    .like('mensaje', `${PREFIJO_REMATA}%`)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('No se pudieron leer las subastas canceladas por Remata', { usuarioId, error });
+    return [];
+  }
+
+  return ((data ?? []) as AvisoRow[]).map((a) => ({ subastaId: a.subasta_id, titulo: /"(.*)"/.exec(a.mensaje)?.[1] ?? 'Subasta' }));
+}
