@@ -5,6 +5,7 @@ import { principal, secundario } from '@/components/cobros/comun';
 import { bs, centavos } from '@/lib/cobros/mis-cobros';
 import { fechaHora } from '@/lib/cobros/fechas';
 import { adminDelNavegador, type Accion } from '@/lib/admin/pagos';
+import { explicarRechazo } from '@/lib/admin/rechazos';
 
 export const dinero = (monto: number) => bs(centavos(monto));
 export const nombreCorto = (nombre: string) => nombre.trim().split(/\s+/)[0];
@@ -38,6 +39,7 @@ export function useAccion({ releer, onEnviando, onFallo }: Envio) {
 	const ocupado = useRef(false);
 	const [enviando, setEnviando] = useState(false);
 	const [error, setError] = useState('');
+	const [nota, setNota] = useState('');
 
 	async function enviar(funcion: Accion, args: Record<string, unknown>, listo: (data: Record<string, unknown>) => void) {
 		const fuente = adminDelNavegador();
@@ -46,10 +48,12 @@ export function useAccion({ releer, onEnviando, onFallo }: Envio) {
 		setEnviando(true);
 		onEnviando(true);
 		setError('');
+		setNota('');
 		const r = await fuente.accion(funcion, args);
 		if (r.ok) listo(r.data);
 		else {
 			setError(r.error);
+			setNota(explicarRechazo(r.codigo));
 			onFallo(r.error);
 		}
 		// Se relee antes de soltar: así el caso no desaparece a mitad del envío.
@@ -58,7 +62,7 @@ export function useAccion({ releer, onEnviando, onFallo }: Envio) {
 		ocupado.current = false;
 		setEnviando(false);
 	}
-	return { enviando, error, setError, enviar };
+	return { enviando, error, nota: error ? nota : '', setError, enviar };
 }
 export type Envio = { releer(): Promise<void>; onEnviando(v: boolean): void; onFallo(error: string): void };
 
@@ -91,8 +95,8 @@ export function Dialogo({ titulo, ocupado = false, onCerrar, children }: {
 }
 
 /** Confirmación con texto obligatorio cuando lleva `etiqueta`. */
-export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, onCerrar, onSi }: {
-	titulo: string; texto: string; etiqueta?: string; si: string; ocupado: boolean; error: string;
+export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, nota, onCerrar, onSi }: {
+	titulo: string; texto: string; etiqueta?: string; si: string; ocupado: boolean; error: string; nota?: string;
 	onCerrar(): void; onSi(escrito: string): void;
 }) {
 	const [escrito, setEscrito] = useState('');
@@ -122,6 +126,7 @@ export function Confirmar({ titulo, texto, etiqueta, si, ocupado, error, onCerra
 				{(vacio || error) && (
 					<p role="alert" className="text-sm font-semibold text-remata-red-live">{vacio ? 'Escribí una explicación antes de seguir.' : error}</p>
 				)}
+				{!vacio && error && nota && <p className="text-sm">{nota}</p>}
 				<button type="submit" className={principal} disabled={ocupado}>{ocupado ? 'Enviando…' : si}</button>
 				<button type="button" className={secundario} disabled={ocupado} onClick={onCerrar}>Cancelar</button>
 			</form>

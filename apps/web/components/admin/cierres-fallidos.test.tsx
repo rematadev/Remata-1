@@ -22,8 +22,9 @@ describe('cierres con falla en administración', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('sin fallas no muestra nada', () => {
-    expect(render(<CierresFallidos cierres={[]} />).container.innerHTML).toBe('');
+  it('sin fallas lo dice', () => {
+    render(<CierresFallidos cierres={[]} />);
+    expect(screen.getByText('No hay subastas con problemas para cerrar.')).toBeTruthy();
   });
 
   it('avisa si no se pudieron cargar', () => {

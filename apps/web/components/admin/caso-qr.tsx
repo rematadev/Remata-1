@@ -52,7 +52,7 @@ export function CasoDeQr({ caso: c, ahora, abiertas, onAbierta, onResuelto, ...e
 	const vendedor = nombreCorto(c.vendedor_nombre);
 	const titular = c.titular_nombre ?? '';
 	const { url, lectura, reintentar } = useImagenQr(c.imagen_path, c.contenido);
-	const { enviando, error, setError, enviar } = useAccion(envio);
+	const { enviando, error, nota, setError, enviar } = useAccion(envio);
 	const [marcados, setMarcados] = useState<boolean[]>([]);
 	const [carnet, setCarnet] = useState('');
 	const [intentado, setIntentado] = useState(false);
@@ -159,7 +159,7 @@ export function CasoDeQr({ caso: c, ahora, abiertas, onAbierta, onResuelto, ...e
 				{lectura === 'sin_imagen' && <button type="button" className={secundario} onClick={reintentar}>Volver a cargar la imagen</button>}
 			</div>
 
-			{!c.puede_revisar ? <p className="font-semibold">No podés revisar este QR: sos parte. Lo tiene que revisar otra persona.</p> : (
+			{!c.puede_revisar ? <p className="font-semibold">No podés revisar este QR: es tuyo, tiene relación con vos o es de alguien del equipo. Lo tiene que revisar otra persona; si es de alguien del equipo, el Dueño.</p> : (
 				<>
 					{c.de_otra_persona && (
 						<>
@@ -202,6 +202,7 @@ export function CasoDeQr({ caso: c, ahora, abiertas, onAbierta, onResuelto, ...e
 						</label>
 					)}
 					{(falta || (!rechazando && error)) && <p role="alert" className="text-sm font-semibold text-remata-red-live">{falta || error}</p>}
+					{!falta && !rechazando && nota && <p className="text-sm">{nota}</p>}
 					<div className="flex flex-wrap gap-2.5">
 						<button type="button" className={`${principal} flex-1 basis-52`} disabled={enviando || lectura !== 'coincide'} onClick={aprobar}>
 							Aprobar el QR
@@ -218,7 +219,7 @@ export function CasoDeQr({ caso: c, ahora, abiertas, onAbierta, onResuelto, ...e
 			{rechazando && (
 				<Confirmar titulo="¿Rechazar este QR?"
 					texto={`${vendedor} puede corregirlo o cargar otro.${c.retenido > 0 ? ` Sus ${dinero(c.retenido)} siguen retenidos.` : ''}`}
-					etiqueta={`Motivo para ${vendedor}`} si="Sí, rechazar" ocupado={enviando} error={error}
+					etiqueta={`Motivo para ${vendedor}`} si="Sí, rechazar" ocupado={enviando} error={error} nota={nota}
 					onCerrar={() => { setRechazando(false); setError(''); }}
 					onSi={(motivo) => void enviar('rechazar_qr_cobro', { p_qr_id: c.qr_id, p_motivo: motivo }, (data) => {
 						setCarnet('');

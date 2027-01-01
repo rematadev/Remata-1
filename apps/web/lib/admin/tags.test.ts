@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { explicarRechazo } from './rechazos';
 import { quitarTagLive } from './tags';
 
 const mocks = vi.hoisted(() => ({ admin: vi.fn(), quitar: vi.fn(), revalidar: vi.fn() }));
@@ -16,7 +17,7 @@ describe('quitarTagLive', () => {
   it('quita el tag y actualiza la página', async () => {
     expect(await quitarTagLive(ID, 'iphon')).toEqual({ ok: true });
     expect(mocks.quitar).toHaveBeenCalledWith(ID, 'iphon');
-    expect(mocks.revalidar).toHaveBeenCalledWith('/admin');
+    expect(mocks.revalidar).toHaveBeenCalledWith('/admin/tags');
   });
 
   it('rechaza a quien no es administrador y datos inválidos', async () => {
@@ -24,6 +25,12 @@ describe('quitarTagLive', () => {
     expect((await quitarTagLive(ID, 'x')).ok).toBe(false);
     expect((await quitarTagLive('nada', 'x')).ok).toBe(false);
     expect(mocks.quitar).not.toHaveBeenCalled();
+  });
+
+  it.each(['ES_PROPIA', 'NO_AUTORIZADO'])('explica el rechazo %s', async (codigo) => {
+    mocks.quitar.mockResolvedValue({ data: { ok: false, codigo, error: 'No.' }, error: null });
+    expect(await quitarTagLive(ID, 'x')).toEqual({ ok: false, error: 'No.', nota: explicarRechazo(codigo) });
+    expect(explicarRechazo(codigo)).toContain('equipo');
   });
 
   it('devuelve el mensaje de la base o uno genérico', async () => {

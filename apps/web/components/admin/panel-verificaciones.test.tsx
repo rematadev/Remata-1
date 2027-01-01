@@ -257,6 +257,7 @@ it.each([
 	respuestas.set('aprobar_verificacion', { ok: false, codigo, error });
 	fireEvent.click(boton('Aprobar'));
 	expect((await screen.findByRole('alert')).textContent).toBe(error);
+	expect(!!screen.queryByText(/alguien del equipo|otra persona del equipo/)).toBe(['ES_PROPIA', 'NO_AUTORIZADO'].includes(codigo));
 	expect(carnet()).toBe('E-123456');
 	expect(screen.getAllByRole('checkbox').every((c) => (c as HTMLInputElement).checked)).toBe(true);
 });

@@ -6,6 +6,7 @@ import { principal, secundario } from '@/components/cobros/comun';
 import {
 	verificacionesDelNavegador, type AccionVerificacion, type FotoTipo, type Verificacion,
 } from '@/lib/admin/verificaciones';
+import { explicarRechazo } from '@/lib/admin/rechazos';
 import { Confirmar, Dialogo } from './comun';
 
 const CONTROLES = ['El carnet se lee', 'El nombre coincide con el de la cuenta', 'La selfie es de la misma persona'];
@@ -20,6 +21,7 @@ export function useDecision({ releer, onVencida }: { releer(): Promise<void>; on
 	const ocupado = useRef(false);
 	const [enviando, setEnviando] = useState(false);
 	const [error, setError] = useState('');
+	const [nota, setNota] = useState('');
 
 	async function enviar(funcion: AccionVerificacion, args: Record<string, unknown>, listo: () => void, fallo?: (codigo: string | null) => void) {
 		const fuente = verificacionesDelNavegador();
@@ -27,6 +29,7 @@ export function useDecision({ releer, onVencida }: { releer(): Promise<void>; on
 		ocupado.current = true;
 		setEnviando(true);
 		setError('');
+		setNota('');
 		const r = await fuente.accion(funcion, args);
 		ocupado.current = false;
 		setEnviando(false);
@@ -34,12 +37,13 @@ export function useDecision({ releer, onVencida }: { releer(): Promise<void>; on
 		else if (r.codigo && VENCIDA.includes(r.codigo)) onVencida(r.error);
 		else {
 			setError(r.error);
+			setNota(explicarRechazo(r.codigo));
 			fallo?.(r.codigo);
 			return;
 		}
 		await releer();
 	}
-	return { enviando, error, setError, enviar };
+	return { enviando, error, nota: error ? nota : '', setError, enviar };
 }
 
 /** URL local que se suelta al ocultar, al reemplazar, al vencer el permiso y al desmontar. */
@@ -160,7 +164,7 @@ export function RevisionVerificacion({ pedido, fecha, releer, onResuelto, onVolv
 	const [marcados, setMarcados] = useState<boolean[]>([]);
 	const [carnet, setCarnet] = useState('');
 	const [rechazando, setRechazando] = useState(false);
-	const { enviando, error, setError, enviar } = useDecision({ releer, onVencida: onResuelto });
+	const { enviando, error, nota, setError, enviar } = useDecision({ releer, onVencida: onResuelto });
 	const titulo = useRef<HTMLHeadingElement>(null);
 	const campo = useRef<HTMLInputElement>(null);
 	const id = useId();
@@ -231,6 +235,7 @@ export function RevisionVerificacion({ pedido, fecha, releer, onResuelto, onVolv
 						</p>
 					</div>
 					{error && !rechazando && <p role="alert" className="text-sm font-semibold text-remata-red-live">{error}</p>}
+					{!rechazando && nota && <p className="text-sm">{nota}</p>}
 					<p id={`${id}-falta`} aria-live="polite" className="text-sm text-remata-secondary">{falta && `Para aprobar falta: ${falta}.`}</p>
 					<div className="flex flex-wrap gap-2.5">
 						<button type="submit" className={`${principal} flex-1 basis-52`} disabled={enviando || !!falta} aria-describedby={`${id}-falta`}>
@@ -247,7 +252,7 @@ export function RevisionVerificacion({ pedido, fecha, releer, onResuelto, onVolv
 			{rechazando && (
 				<Confirmar titulo="¿Rechazar este pedido?"
 					texto={`${persona} va a leer el motivo en su perfil y puede mandar las fotos de nuevo.`}
-					etiqueta="Motivo (lo va a leer la persona)" si="Sí, rechazar" ocupado={enviando} error={error}
+					etiqueta="Motivo (lo va a leer la persona)" si="Sí, rechazar" ocupado={enviando} error={error} nota={nota}
 					onCerrar={() => { setRechazando(false); setError(''); }}
 					onSi={(motivo) => void enviar('rechazar_verificacion', { p_id: pedido.id, p_motivo: motivo }, () => {
 						setCarnet('');

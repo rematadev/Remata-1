@@ -11,6 +11,7 @@ const { getCurrentUserMock, redirectMock, pagosMock, cobrosMock } = vi.hoisted((
 	}),
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 	redirect: redirectMock,

@@ -1,11 +1,11 @@
 'use client';
 
 import { ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { secundario } from '@/components/cobros/comun';
 import { RELECTURA_MS } from '@/components/cobros/usar-mi-qr';
 import { adminDelNavegador, desdeCuando, venceEn, type Caso, type Numeros } from '@/lib/admin/pagos';
+import { TITULO_PAGINA } from '@/lib/admin/secciones';
 import { CasoDeDevolucion, CasoDeOrden, CasoDeSinPago, tituloOrden, tituloSinPago } from './caso-orden';
 import { CasoDeQr } from './caso-qr';
 import { dinero, duracion, nombreCorto } from './comun';
@@ -151,10 +151,7 @@ export function PanelPagos() {
 	return (
 		<main className="container-shell flex flex-col gap-4 py-6 text-remata-ink [overflow-wrap:anywhere]">
 			<header className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="text-2xl font-bold">Pagos</h1>
-				<Link href="/admin" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold">
-					<ChevronLeft size={20} aria-hidden="true" />Administración
-				</Link>
+				<h1 className={TITULO_PAGINA}>Pagos</h1>
 			</header>
 
 			{fallo && (

@@ -1,10 +1,9 @@
 'use client';
 
-import { ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { secundario } from '@/components/cobros/comun';
 import { TOPE_LISTA, verificacionesDelNavegador, type Verificacion } from '@/lib/admin/verificaciones';
+import { TITULO_PAGINA } from '@/lib/admin/secciones';
 import { fechaBolivia } from '@/lib/fechas';
 import { Confirmar } from './comun';
 import { nombreDe, RevisionVerificacion, useDecision } from './revision-verificacion';
@@ -36,11 +35,11 @@ function useListas() {
 function Quitar({ persona, releer, onCerrar, onListo }: {
 	persona: Verificacion; releer(): Promise<void>; onCerrar(): void; onListo(aviso: string): void;
 }) {
-	const { enviando, error, enviar } = useDecision({ releer, onVencida: onListo });
+	const { enviando, error, nota, enviar } = useDecision({ releer, onVencida: onListo });
 	return (
 		<Confirmar titulo={`¿Quitar el Verificado a ${nombreDe(persona)}?`}
 			texto="Su cuenta deja de mostrar «Verificado». La persona va a leer el motivo."
-			etiqueta="Motivo (lo va a leer la persona)" si="Sí, quitar" ocupado={enviando} error={error} onCerrar={onCerrar}
+			etiqueta="Motivo (lo va a leer la persona)" si="Sí, quitar" ocupado={enviando} error={error} nota={nota} onCerrar={onCerrar}
 			onSi={(motivo) => void enviar('quitar_verificacion', { p_usuario_id: persona.usuario_id, p_motivo: motivo },
 				() => onListo(`Quitaste el Verificado a ${nombreDe(persona)}.`))} />
 	);
@@ -104,10 +103,7 @@ export function PanelVerificaciones() {
 	return (
 		<main className={`container-shell ${elegida ? 'max-w-6xl' : 'max-w-3xl'} flex flex-col gap-4 py-6 text-remata-ink [overflow-wrap:anywhere]`}>
 			<header className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="text-2xl font-bold">Verificaciones</h1>
-				<Link href="/admin" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold">
-					<ChevronLeft size={20} aria-hidden="true" />Administración
-				</Link>
+				<h1 className={TITULO_PAGINA}>Identidades</h1>
 			</header>
 
 			<p ref={avisoRef} role="status" tabIndex={-1} className={aviso ? 'rounded-2xl bg-remata-surface-muted px-4 py-3 font-semibold' : 'sr-only'}>

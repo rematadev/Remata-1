@@ -5,6 +5,8 @@ import { pagosActivos, tieneCobros } from "@/lib/cobros/servidor";
 import { SeccionQrPerfil } from "@/components/cobros/seccion-perfil";
 import { SeccionVerificacionPerfil } from "@/components/verificacion/seccion-perfil";
 import { miVerificacion } from "@/lib/verificacion/servidor";
+import { EnlacePanel } from "@/components/perfil/enlace-panel";
+import { leerNiveles } from "@/lib/admin/niveles";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
 import { CambiarFoto } from "./cambiar-foto";
@@ -32,6 +34,8 @@ export default async function PerfilPage() {
 	// Con los pagos prendidos el enlace ya está en la sección del QR.
 	const soloCobros = !conPagos && (await tieneCobros(user.id));
 	const verificacion = await miVerificacion();
+	// Si no se puede saber, el enlace no aparece y el perfil sigue.
+	const delEquipo = await leerNiveles().then((niveles) => niveles.length > 0, () => false);
 
 	return (
 		<main className="container-shell py-8 sm:py-10">
@@ -70,6 +74,8 @@ export default async function PerfilPage() {
 						<CambiarFoto usuarioId={user.id} actual={profile.fotoPerfil ?? null} />
 					</div>
 				</div>
+
+				{delEquipo && <EnlacePanel />}
 
 				<DatosCuentaSection
 					verificacion={verificacion?.estado}

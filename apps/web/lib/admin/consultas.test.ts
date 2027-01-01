@@ -1,27 +1,29 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { consultasAdmin } from './consultas';
 
-const rpc = vi.hoisted(() => vi.fn());
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), niveles: vi.fn() }));
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => ({ rpc }) }));
-beforeEach(() => { rpc.mockReset(); });
+vi.mock('./niveles', () => ({ leerNiveles: mocks.niveles }));
+vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => ({ rpc: mocks.rpc }) }));
+beforeEach(() => { mocks.rpc.mockReset(); mocks.niveles.mockReset(); });
 
 it('denies ordinary accounts without reading private records', async () => {
-  rpc.mockResolvedValue({ data: false, error: null });
+  mocks.niveles.mockResolvedValue([]);
   expect(await consultasAdmin()).toBeNull();
-  expect(rpc.mock.calls).toEqual([['es_admin_remata']]);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });
 
 it('does not grant access when the permission check fails', async () => {
-  rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+  mocks.niveles.mockRejectedValue(new Error('No pudimos comprobar el permiso de administración.'));
   await expect(consultasAdmin()).rejects.toThrow('No pudimos comprobar el permiso de administración.');
-  expect(rpc.mock.calls).toEqual([['es_admin_remata']]);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });
 
-it('queries accounts and history only after verifying the caller', async () => {
-  rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValue({ data: [], error: null });
+it('each query asks only for its own data', async () => {
+  mocks.niveles.mockResolvedValue(['moderador']);
+  mocks.rpc.mockResolvedValue({ data: [], error: null });
   const admin = await consultasAdmin();
   await admin?.cuentas('prueba');
   await admin?.historial();
-  expect(rpc.mock.calls).toEqual([['es_admin_remata'], ['buscar_cuentas_admin', { p_busqueda: 'prueba' }], ['historial_admin']]);
+  expect(mocks.rpc.mock.calls).toEqual([['buscar_cuentas_admin', { p_busqueda: 'prueba' }], ['historial_admin']]);
 });

@@ -43,7 +43,7 @@ function Fotos({ rutas, alt }: { rutas: string[]; alt: string }) {
 
 export function CasoDeOrden({ caso: c, ahora, onResuelto, ...envio }: Comun & { caso: CasoOrden }) {
 	const [decision, setDecision] = useState<'devolver_comprador' | 'pagar_vendedor' | null>(null);
-	const { enviando, error, setError, enviar } = useAccion(envio);
+	const { enviando, error, nota, setError, enviar } = useAccion(envio);
 	const comprador = nombreCorto(c.comprador_nombre);
 	const vendedor = nombreCorto(c.vendedor_nombre);
 	const devolver = decision === 'devolver_comprador';
@@ -143,7 +143,7 @@ export function CasoDeOrden({ caso: c, ahora, onResuelto, ...envio }: Comun & { 
 					titulo={devolver ? `¿Devolver ${dinero(c.monto)} a ${comprador}?` : `¿Pagar ${dinero(c.neto)} a ${vendedor}?`}
 					texto={devolver ? `${vendedor} no cobra esta venta. No se puede deshacer.` : `${comprador} no recupera la plata. No se puede deshacer.`}
 					etiqueta="Explicación para las dos personas" si={devolver ? 'Sí, devolver' : 'Sí, pagar'}
-					ocupado={enviando} error={error} onCerrar={() => setDecision(null)} onSi={(t) => void decidir(t)} />
+					ocupado={enviando} error={error} nota={nota} onCerrar={() => setDecision(null)} onSi={(t) => void decidir(t)} />
 			)}
 		</>
 	);
@@ -151,7 +151,7 @@ export function CasoDeOrden({ caso: c, ahora, onResuelto, ...envio }: Comun & { 
 
 export function CasoDeDevolucion({ caso: c, ahora, onResuelto, ...envio }: Comun & { caso: CasoDevolucion }) {
 	const [abierto, setAbierto] = useState(false);
-	const { enviando, error, setError, enviar } = useAccion(envio);
+	const { enviando, error, nota, setError, enviar } = useAccion(envio);
 	const comprador = nombreCorto(c.comprador_nombre);
 	const tardio = c.origen === 'pago_tardio';
 	return (
@@ -169,7 +169,7 @@ export function CasoDeDevolucion({ caso: c, ahora, onResuelto, ...envio }: Comun
 			{abierto && (
 				<Confirmar titulo={`¿Devolver ${dinero(c.monto)} a ${comprador}?`}
 					texto="Por ahora los pagos son de prueba: no se mueve plata real. No se puede deshacer."
-					si="Sí, devolver" ocupado={enviando} error={error} onCerrar={() => setAbierto(false)}
+					si="Sí, devolver" ocupado={enviando} error={error} nota={nota} onCerrar={() => setAbierto(false)}
 					onSi={() => void enviar('marcar_pago_devuelto', { p_pago_id: c.pago_id },
 						() => onResuelto(`Devolución registrada como hecha. Era un pago de prueba: no se movió plata. ${comprador} ya puede ver el estado.`))} />
 			)}

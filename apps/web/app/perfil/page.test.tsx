@@ -6,6 +6,7 @@ const { usuario, leer, redirigir } = vi.hoisted(() => ({
 	leer: vi.fn(),
 	redirigir: vi.fn((destino: string) => { throw new Error(`NEXT_REDIRECT ${destino}`); }),
 }));
+vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), redirect: redirigir }));
 vi.mock('@/lib/auth/queries/get-current-user', () => ({ getCurrentUser: usuario }));
 vi.mock('@/lib/auth/actions/actualizar-datos-cuenta', () => ({ actualizarDatosCuenta: vi.fn() }));

@@ -186,6 +186,7 @@ it('muestra el error de la base', async () => {
 	escribir('Explicación para las dos personas', 'x');
 	await act(async () => tocar('Sí, pagar'));
 	expect(screen.getByRole('alert').textContent).toBe('No podés resolver este caso.');
+	expect(screen.getByRole('dialog').textContent).toContain('alguien del equipo');
 });
 
 it('una relectura no desmonta el formulario; si otro lo resolvió, lo explica', async () => {
