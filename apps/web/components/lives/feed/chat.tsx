@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { EyeOff, SendHorizontal } from 'lucide-react';
+import { VentanaDenuncia } from '@/components/denuncias/denunciar';
 import { buildAuthPath } from '@/lib/auth/build-auth-path';
 import type { Live, Mensaje } from '@/lib/lives/feed/types';
 import { useMensajesRetirados } from '@/lib/moderacion/mensajes-retirados';
@@ -14,6 +15,8 @@ export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
   live: Live; mensajes: Mensaje[]; propios: string[]; activo: boolean; userId?: string | null;
 }) {
   const lista = useRef<HTMLUListElement>(null);
+  // Fuera de la lista: el mensaje puede salir del chat mientras se escribe la denuncia.
+  const [denunciado, setDenunciado] = useState<Mensaje | null>(null);
   const visibles = mensajes.filter((m) => !live.mensajesOcultos.includes(m.id));
   const retirados = useMensajesRetirados(live.id, live.mensajesOcultos, userId, activo);
   // Al recargar ya no se puede leer el mensaje: su aviso queda al final.
@@ -31,6 +34,17 @@ export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
   const ultimo = visibles.at(-1)?.id;
   const enviado = propios.at(-1);
   const propio = visibles.some((m) => m.id === enviado) ? enviado : undefined;
+
+  // Tab llega al mensaje más nuevo que se puede denunciar; las flechas recorren los demás.
+  const denunciable = visibles.filter((m) => !propios.includes(m.id) && retirados[m.id] === undefined).at(-1)?.id;
+  const moverse = (e: KeyboardEvent<HTMLUListElement>) => {
+    const paso = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    const botones = [...e.currentTarget.querySelectorAll('button')];
+    const donde = botones.indexOf(e.target as HTMLButtonElement);
+    if (!paso || donde < 0) return;
+    e.preventDefault();
+    botones[donde + paso]?.focus();
+  };
 
   const bajar = () => {
     if (siguiendo.current && lista.current) lista.current.scrollTop = lista.current.scrollHeight;
@@ -53,11 +67,13 @@ export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
   }, []);
 
   return (
+    <>
     <ul
       ref={lista}
       className={`${styles.chat} ${mensaje.sobreVideo}`}
       aria-label="Chat"
       tabIndex={activo && (visibles.length > 0 || sinMensaje.length > 0) ? 0 : -1}
+      onKeyDown={moverse}
       onScroll={(e) => {
         const caja = e.currentTarget;
         siguiendo.current = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 24;
@@ -68,11 +84,20 @@ export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
         return live.mensajesOcultos.includes(m.id) ? null : (
           <li key={m.id}>
             <MensajeChat mensaje={m} propio={propios.includes(m.id)} />
+            {!propios.includes(m.id) && (
+              <button type="button" className={styles.denunciar} aria-label={`Denunciar el mensaje de ${m.autorNombre}`}
+                tabIndex={activo && m.id === denunciable ? 0 : -1} onClick={() => setDenunciado(m)} />
+            )}
           </li>
         );
       })}
       {sinMensaje.map(aviso)}
     </ul>
+    {denunciado && (
+      <VentanaDenuncia tipo="mensaje" id={denunciado.id} titulo={denunciado.autorNombre} detalle={`“${denunciado.texto}”`}
+        volver={`/lives/${live.id}`} onCerrar={() => setDenunciado(null)} />
+    )}
+    </>
   );
 }
 

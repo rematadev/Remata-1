@@ -3,7 +3,7 @@ import { FallaAcceso } from '@/components/admin/falla-acceso';
 import { Historial } from '@/components/admin/historial';
 import { exigirSeccion } from '@/lib/admin/acceso';
 import { consultasAdmin } from '@/lib/admin/consultas';
-import { TITULO_PAGINA } from '@/lib/admin/secciones';
+import { puede, TITULO_PAGINA } from '@/lib/admin/secciones';
 import { ACCIONES, rangoLaPaz } from '@/lib/admin/textos';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,8 @@ const campo = 'min-h-11 w-full min-w-0 rounded-xl border border-remata-control-o
 const rotulo = 'flex min-w-0 flex-col gap-1 text-sm font-bold';
 
 export default async function HistorialPage({ searchParams }: Props) {
-  if (!(await exigirSeccion('historial'))) return <FallaAcceso />;
+  const niveles = await exigirSeccion('historial');
+  if (!niveles) return <FallaAcceso />;
   const admin = await consultasAdmin();
   if (!admin) redirect('/perfil');
   const params = await searchParams;
@@ -40,7 +41,8 @@ export default async function HistorialPage({ searchParams }: Props) {
         <label className={rotulo}>Acción
           <select name="accion" defaultValue={accion} className={campo}>
             <option value="">Todas</option>
-            {Object.entries(ACCIONES).filter(([clave]) => !['pagar_vendedor', 'devolver_comprador'].includes(clave))
+            {Object.entries(ACCIONES).filter(([clave]) => !['pagar_vendedor', 'devolver_comprador'].includes(clave)
+              && (clave !== 'denuncias_descartadas' || puede(niveles, 'denuncias')))
               .map(([clave, texto]) => <option key={clave} value={clave}>{texto}</option>)}
           </select>
         </label>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Check, Clock, IdCard, MessageSquare, User } from 'lucide-react';
+import { Banknote, Check, Clock, Flag, IdCard, MessageSquare, User } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -14,7 +14,14 @@ type Tarjeta = { total: number; titulo: string; detalle: string; ir: string; hre
 function tarjetas(p: Pendientes, ahora: number): Tarjeta[] {
   const parte = (n: number, uno: string, varios: string) => (n ? `${n} ${n === 1 ? uno : varios}` : '');
   const filas: Tarjeta[] = [];
-  const { casos, qr, identidades, cuentas_en_revision: cuentas, apelaciones, cierres_fallidos: cierres } = p;
+  const { casos, qr, identidades, cuentas_en_revision: cuentas, apelaciones, denuncias, cierres_fallidos: cierres } = p;
+  if (denuncias) {
+    filas.push({
+      total: denuncias.total, titulo: denuncias.total === 1 ? 'Denuncia por revisar' : 'Denuncias por revisar',
+      ir: 'Ir a Denuncias', href: '/admin/denuncias', Icono: Flag,
+      detalle: denuncias.desde ? `La más vieja, de ${cuando(denuncias.desde, ahora)}` : '',
+    });
+  }
   if (casos) {
     filas.push({
       total: casos.total, titulo: 'Reclamos y pagos por resolver', ir: 'Ir a Pagos', href: '/admin/pagos', Icono: Banknote,
@@ -79,7 +86,7 @@ export function InicioPanel({ pendientes, ahora }: { pendientes: Pendientes | nu
             <p className="font-bold">No hay nada pendiente</p>
             <p className="text-sm text-remata-secondary">
               {pendientes.casos ? 'Cuando entre un reclamo, un QR o una identidad para revisar, aparece acá.'
-                : 'Cuando haya una cuenta en revisión, una apelación o una subasta sin cerrar, aparece acá.'}
+                : 'Cuando haya una denuncia, una cuenta en revisión, una apelación o una subasta sin cerrar, aparece acá.'}
             </p>
           </div>
           <Link href={'/admin/historial' as Route} className={secundario}>Ver el historial</Link>

@@ -77,6 +77,9 @@ declare
   v_denunciado uuid;
   v_copia text;
 begin
+  if exists (select 1 from moderacion.cuentas where usuario_id = v_yo and estado <> 'habilitada') then
+    return moderacion.error_live('CUENTA_RESTRINGIDA', 'Tu cuenta no puede denunciar mientras no esté habilitada.');
+  end if;
   if v_yo is null or not public.mi_cuenta_remata_habilitada()
      or not exists (select 1 from public.usuarios where id = v_yo) then
     return moderacion.error_live('NO_AUTORIZADO', 'Necesitás iniciar sesión.');
@@ -356,6 +359,12 @@ begin
   if not moderacion.tiene_nivel('moderador') then
     return moderacion.error_live('NO_AUTORIZADO', 'No podés hacer esto.');
   end if;
+  -- Una medida tomada en otra parte del panel no usa el candado de la cosa: se la espera acá, antes de contar.
+  -- Solo al descartar: las medidas toman después otros candados y podrían trabarse entre sí.
+  if p_medida = 'descartar' then
+    perform 1 from moderacion.denuncias where tipo = p_tipo and objetivo_id = p_objetivo_id and resolucion_id is null
+     order by id for update;
+  end if;
   select (array_agg(denunciado_id))[1], count(*) into v_denunciado, v_personas from moderacion.denuncias
    where tipo = p_tipo and objetivo_id = p_objetivo_id and resolucion_id is null and denunciado_id <> v_yo
      and (p_medida <> 'descartar' or p_hasta is null or id <= p_hasta);
@@ -400,6 +409,11 @@ begin
   if not (v_error ->> 'ok')::boolean then return v_error; end if;
   -- Lo que no cerró el evento: la medida fue sobre la cuenta o sobre un producto.
   perform moderacion.cerrar_denuncias(p_tipo, p_objetivo_id, v_accion, v_texto, v_yo);
+  -- Ocultar lo ya oculto responde bien: si otra persona ganó, esta decisión no quedó guardada.
+  if p_medida in ('ocultar', 'cancelar', 'cortar') and not exists (select 1 from moderacion.eventos
+       where objetivo_id = p_objetivo_id and accion = v_accion and actor_id = v_yo and creado_en = now()) then
+    return moderacion.error_live('YA_RESUELTA', 'Estas denuncias ya se resolvieron.');
+  end if;
   return jsonb_build_object('ok', true);
 end;
 $$;

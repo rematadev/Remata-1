@@ -9,6 +9,7 @@ export type Pendientes = {
   identidades?: Cola;
   cuentas_en_revision?: number;
   apelaciones?: Cola;
+  denuncias?: Cola;
   cierres_fallidos?: number;
 };
 
@@ -32,6 +33,7 @@ export function numerosDe(p: Pendientes | null): Partial<Record<SeccionId, numbe
   const numeros: Partial<Record<SeccionId, number | undefined>> = {
     pagos: p.casos || p.qr ? (p.casos?.total ?? 0) + (p.qr?.total ?? 0) : undefined,
     identidades: p.identidades?.total,
+    denuncias: p.denuncias?.total,
     cuentas: p.cuentas_en_revision,
     apelaciones: p.apelaciones?.total,
     cierres: p.cierres_fallidos,

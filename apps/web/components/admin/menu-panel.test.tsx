@@ -15,10 +15,10 @@ afterEach(() => { cleanup(); ruta.actual = '/admin'; });
 const enlaces = (dentro: HTMLElement) => within(dentro).getAllByRole('link').map((a) => a.textContent);
 
 it.each<[Nivel[], string, string[]]>([
-  [['dueno'], 'Dueño', ['Inicio', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Pagos', 'Identidades', 'Equipo', 'Historial']],
-  [['moderador'], 'Moderador de Remata', ['Inicio', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Historial']],
+  [['dueno'], 'Dueño', ['Inicio', 'Denuncias', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Pagos', 'Identidades', 'Equipo', 'Historial']],
+  [['moderador'], 'Moderador de Remata', ['Inicio', 'Denuncias', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Historial']],
   [['pagos'], 'Pagos y soporte', ['Inicio', 'Cuentas', 'Pagos', 'Identidades', 'Historial']],
-  [['moderador', 'pagos'], 'Moderador de Remata y Pagos y soporte', ['Inicio', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Pagos', 'Identidades', 'Historial']],
+  [['moderador', 'pagos'], 'Moderador de Remata y Pagos y soporte', ['Inicio', 'Denuncias', 'Cuentas', 'Apelaciones', 'Publicaciones', 'Tags de lives', 'Cierres con falla', 'Pagos', 'Identidades', 'Historial']],
 ])('el menú de %j', (niveles, nombres, esperados) => {
   render(<MenuPanel niveles={niveles} nombre="Ana Paz" />);
   const menu = screen.getByRole('navigation', { name: 'Menú del panel' });

@@ -163,7 +163,7 @@ select is(pg_temp.res(7502, 'subasta', 1303, 'revisar_cuenta', 'Varias copias'),
 select is(pg_temp.eventos(7510), 'cuenta/en_revision:Varias copias', 'una sola decisión sobre la cuenta');
 select is(pg_temp.lista(7502), 'subasta:Producto 304:1', 'queda la otra subasta');
 select is(pg_temp.ver(7502, 'subasta', 1304)->'denuncia'->'medidas' ? 'revisar_cuenta', false, 'ya está en revisión');
-select is(pg_temp.den(7510, 'cuenta', 7515), 'NO_AUTORIZADO', 'en revisión no denuncia');
+select is(pg_temp.den(7510, 'cuenta', 7515), 'CUENTA_RESTRINGIDA', 'en revisión no denuncia');
 select is(pg_temp.lista(7502, true) like '%subasta:Producto 301:3:descartada%', true, 'resueltas, una fila por decisión');
 select is(pg_temp.lista(7502, true) like '%cuenta:Persona 7510:1:en_revision%', true, 'con lo que se decidió');
 

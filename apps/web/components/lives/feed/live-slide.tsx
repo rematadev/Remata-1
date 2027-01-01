@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { lineaEntrega } from '@/lib/envios/config';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
-import { ArrowLeft, ChevronDown, ChevronUp, Eye, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Eye, Flag, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { BotonDenunciar } from '@/components/denuncias/denunciar';
 import { ModerarLive } from '@/components/moderacion/moderar-live';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
@@ -141,6 +142,12 @@ export function LiveSlide(props: SlideProps) {
         <button type="button" className={styles.ico} aria-label="Compartir" onClick={props.onCompartir}>
           <Share2 aria-hidden="true" size={21} />
         </button>
+        {userId !== live.vendedorId && (
+          <BotonDenunciar tipo="live" id={live.id} titulo={live.vendedorNombre} detalle={terminado ? 'Terminado' : 'En vivo ahora'}
+            volver={`/lives/${live.id}`} className={styles.ico} etiqueta="Denunciar este live">
+            <Flag aria-hidden="true" size={21} />
+          </BotonDenunciar>
+        )}
         <button type="button" className={styles.ico} aria-label="Live anterior" disabled={props.primero} onClick={() => props.onIr(-1)}>
           <ChevronUp aria-hidden="true" size={23} />
         </button>

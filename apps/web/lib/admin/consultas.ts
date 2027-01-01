@@ -33,6 +33,9 @@ type Consulta = {
   (nombre: 'cuentas_en_revision_admin'): Resultado<Respuesta & { cuentas?: EnRevision[] }>;
   (nombre: 'apelaciones_admin', args: { p_respondidas: boolean }): Resultado<Respuesta & { apelaciones?: FilaApelacion[] }>;
   (nombre: 'apelacion_admin', args: { p_id: string }): Resultado<Respuesta & { apelacion?: import('@/components/admin/apelaciones').Apelacion }>;
+  (nombre: 'denuncias_admin', args: { p_resueltas: boolean }): Resultado<Respuesta & { denuncias?: import('@/components/admin/denuncias').FilaDenuncia[] }>;
+  (nombre: 'denuncia_admin', args: { p_tipo: string; p_objetivo_id: string; p_resolucion_id: string | null }):
+    Resultado<Respuesta & { denuncia?: import('@/components/admin/denuncias').Denuncia; resolucion_id?: string | null }>;
   (nombre: 'cuenta_admin', args: { p_usuario_id: string }): Resultado<Respuesta>;
   (nombre: 'publicaciones_admin', args: { p_busqueda: string | null; p_estado: string | null; p_usuario_id: string | null }): Resultado<Respuesta & { publicaciones?: unknown[] }>;
   (nombre: 'listar_cierres_fallidos_admin'): Resultado<Respuesta & { cierres?: CierreFallido[] }>;
@@ -54,6 +57,9 @@ export async function consultasAdmin() {
     cuenta: (id: string) => consultar('cuenta_admin', { p_usuario_id: id }),
     apelaciones: (respondidas: boolean) => consultar('apelaciones_admin', { p_respondidas: respondidas }),
     apelacion: (id: string) => consultar('apelacion_admin', { p_id: id }),
+    denuncias: (resueltas: boolean) => consultar('denuncias_admin', { p_resueltas: resueltas }),
+    denuncia: (tipo: string, id: string, resolucion: string | null) =>
+      consultar('denuncia_admin', { p_tipo: tipo, p_objetivo_id: id, p_resolucion_id: resolucion }),
     publicaciones: (busqueda: string | null, estado: string | null, usuario: string | null) =>
       consultar('publicaciones_admin', { p_busqueda: busqueda, p_estado: estado, p_usuario_id: usuario }),
     cierres: () => consultar('listar_cierres_fallidos_admin'),

@@ -11,6 +11,7 @@ import type { SubastaDetalle, PujaItem } from '@/lib/subastas/types';
 import { CountdownTimer } from './countdown-timer';
 import { EstadoBadge } from './estado-badge';
 import { EXPLICACION_PAUSA } from '@/lib/subastas/pausa';
+import { BotonDenunciar } from '@/components/denuncias/denunciar';
 import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { PujaForm } from './puja-form';
 import { PujasHistorial } from './pujas-historial';
@@ -277,6 +278,11 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, eq
               {vendedor.verificado && <VerificadoBadge variante="completa" />}
               <p className={styles.secondary}>Vendedor</p>
             </div>
+          </div>
+        )}
+        {!esMiSubasta && (
+          <div className="mt-4">
+            <BotonDenunciar tipo="subasta" id={initial.id} titulo={producto.titulo} detalle={`Publicado por ${vendedor.nombreCompleto}`} />
           </div>
         )}
       </section>

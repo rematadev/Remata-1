@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Box, Clock, Home, IdCard, List, Menu, MessageSquare, Tag, User, Users, X } from 'lucide-react';
+import { Banknote, Box, Clock, Flag, Home, IdCard, List, Menu, MessageSquare, Tag, User, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -8,7 +8,7 @@ import { nombresDeNiveles, seccionesDe, type Nivel, type SeccionId } from '@/lib
 import { Dialogo } from './comun';
 
 const ICONOS: Record<SeccionId, typeof Home> = {
-  inicio: Home, cuentas: User, apelaciones: MessageSquare, publicaciones: Box, tags: Tag, cierres: Clock,
+  inicio: Home, denuncias: Flag, cuentas: User, apelaciones: MessageSquare, publicaciones: Box, tags: Tag, cierres: Clock,
   pagos: Banknote, identidades: IdCard, equipo: Users, historial: List,
 };
 const enlace = 'flex min-h-11 items-center gap-2.5 rounded-xl border-l-4 px-2.5 py-1.5 text-sm';

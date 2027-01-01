@@ -7,6 +7,7 @@ import { FeedRealtimeRefresher } from '@/components/subastas/feed-realtime-refre
 import { estaEnJuego, pausadasAlFinal } from '@/lib/subastas/pausa';
 import { Estrella } from '@/components/reputacion/estrella';
 import { SubastaCard } from '@/components/subastas/subasta-card';
+import { BotonDenunciar } from '@/components/denuncias/denunciar';
 import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { ReputacionBadge } from '@/components/reputacion/reputacion-badge';
 import { CalificacionesList } from '@/components/reputacion/calificaciones-list';
@@ -160,6 +161,10 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
           </div>
         )}
 
+        <div className="mt-8 border-t border-remata-line pt-4">
+          <BotonDenunciar tipo="cuenta" id={tienda.vendedor.id} duenoId={tienda.vendedor.id}
+            titulo={tienda.vendedor.nombreCompleto} detalle={`@${tienda.slug}`} />
+        </div>
       </div>
     </main>
   );
