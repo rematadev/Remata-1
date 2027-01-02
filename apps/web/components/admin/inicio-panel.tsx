@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, Check, Clock, Flag, IdCard, MessageSquare, User } from 'lucide-react';
+import { Banknote, Check, Clock, Flag, IdCard, MessageSquare, Store, User } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -14,7 +14,7 @@ type Tarjeta = { total: number; titulo: string; detalle: string; ir: string; hre
 function tarjetas(p: Pendientes, ahora: number): Tarjeta[] {
   const parte = (n: number, uno: string, varios: string) => (n ? `${n} ${n === 1 ? uno : varios}` : '');
   const filas: Tarjeta[] = [];
-  const { casos, qr, identidades, cuentas_en_revision: cuentas, apelaciones, denuncias, cierres_fallidos: cierres } = p;
+  const { casos, qr, identidades, cuentas_en_revision: cuentas, apelaciones, denuncias, cierres_fallidos: cierres, tiendas } = p;
   if (denuncias) {
     filas.push({
       total: denuncias.total, titulo: denuncias.total === 1 ? 'Denuncia por revisar' : 'Denuncias por revisar',
@@ -52,6 +52,13 @@ function tarjetas(p: Pendientes, ahora: number): Tarjeta[] {
     filas.push({
       total: cuentas, titulo: cuentas === 1 ? 'Cuenta en revisión' : 'Cuentas en revisión', ir: 'Ir a Cuentas', href: '/admin/cuentas',
       Icono: User, detalle: 'Esperan que las reactiven o se decida',
+    });
+  }
+  if (tiendas) {
+    filas.push({
+      total: tiendas.total, titulo: tiendas.total === 1 ? 'Tienda por revisar' : 'Tiendas por revisar',
+      ir: 'Ir a Cuentas', href: '/admin/cuentas', Icono: Store,
+      detalle: tiendas.desde ? `La más vieja, de ${cuando(tiendas.desde, ahora)}` : '',
     });
   }
   if (cierres !== undefined) {

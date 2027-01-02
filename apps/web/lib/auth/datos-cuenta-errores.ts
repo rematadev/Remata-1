@@ -5,6 +5,7 @@ import {
 	NOMBRE_FORMATO_MENSAJE,
 	ZONA_LARGA_MENSAJE,
 } from "@/lib/validations/auth/profile";
+import { fechaBolivia } from "@/lib/fechas";
 
 export const EMAIL_OCUPADO_MENSAJE = "Ese email ya está en uso.";
 export const REVISAR_DATOS_MENSAJE = "Revisá los datos marcados.";
@@ -35,6 +36,23 @@ const REGLAS: Regla[] = [
 	{ mensajeRpc: CIUDAD_INVALIDA_MENSAJE, restriccion: "usuarios_ciudad_chk", campo: "ciudad", mensajeCampo: CIUDAD_INVALIDA_MENSAJE },
 	{ mensajeRpc: ZONA_LARGA_MENSAJE, restriccion: "usuarios_zona_chk", campo: "zona", mensajeCampo: ZONA_LARGA_MENSAJE },
 ];
+
+const BLOQUEOS: Record<string, string> = {
+	FOTO_BLOQUEADA: "Remata quitó tu foto: podés subir otra",
+	NOMBRE_BLOQUEADO: "Remata corrigió tu nombre: podés cambiarlo",
+};
+
+export function textoBloqueo(hint: keyof typeof BLOQUEOS, hasta: string | null | undefined): string {
+	const fecha = hasta && !Number.isNaN(Date.parse(hasta))
+		? `desde el ${fechaBolivia(hasta, { day: "numeric", month: "long" })}`
+		: "más adelante";
+	return `${BLOQUEOS[hint]} ${fecha}.`;
+}
+
+/** El error del trigger que traba la foto o el nombre, ya traducido. */
+export function mensajeBloqueo(error: { hint?: string | null; details?: string | null }): string | null {
+	return error.hint && error.hint in BLOQUEOS ? textoBloqueo(error.hint, error.details) : null;
+}
 
 /**
  * Field error for a database error about the account data, or null when the

@@ -1,6 +1,7 @@
 // Server-only by intent: called from the completar-datos and actualizar-datos-cuenta actions.
 import {
 	mapearErrorDatosCuenta,
+	mensajeBloqueo,
 	type DatosCuentaFieldErrors,
 } from "@/lib/auth/datos-cuenta-errores";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -60,6 +61,10 @@ export async function guardarDatosCuenta(formData: FormData): Promise<GuardarDat
 		.select("id");
 
 	if (error) {
+		const bloqueo = mensajeBloqueo(error);
+		if (bloqueo) {
+			return { tipo: "error-db", fieldErrors: { nombre: [bloqueo] } };
+		}
 		return { tipo: "error-db", fieldErrors: mapearErrorDatosCuenta(error.message) };
 	}
 

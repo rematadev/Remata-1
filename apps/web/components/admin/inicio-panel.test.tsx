@@ -21,6 +21,14 @@ it('muestra cada número con su enlace y no muestra ceros', () => {
   expect(screen.getByText('Subasta que no se pudo cerrar')).toBeTruthy();
 });
 
+it('las tiendas por revisar tienen tarjeta y suman en Cuentas', () => {
+  const tiendas = { total: 2, desde: '2026-12-30T16:00:00Z' };
+  render(<InicioPanel pendientes={{ tiendas }} ahora={AHORA} />);
+  expect(screen.getByText('Tiendas por revisar')).toBeTruthy();
+  expect(screen.getByRole('link').getAttribute('href')).toBe('/admin/cuentas');
+  expect(numerosDe({ ...TODO, tiendas })).toMatchObject({ cuentas: 4 });
+});
+
 it('sin pendientes lo dice', () => {
   render(<InicioPanel pendientes={{ cuentas_en_revision: 0, cierres_fallidos: 0 }} ahora={AHORA} />);
   expect(screen.getByText('No hay nada pendiente')).toBeTruthy();

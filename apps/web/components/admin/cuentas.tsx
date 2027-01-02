@@ -10,6 +10,7 @@ import { ConfirmarAccion } from '@/components/moderacion/confirmar-accion';
 import { NOMBRE_NIVEL, type Nivel } from '@/lib/admin/secciones';
 import { fechaCorta, nombreAccion } from '@/lib/admin/textos';
 import { cuando, nombreCorto } from './comun';
+import { PerfilPublico, type Recibidas } from './perfil-publico';
 
 export type Ficha = {
   cuenta: {
@@ -23,6 +24,14 @@ export type Ficha = {
       id: string; alcance: 'live' | 'todos'; live_titulo: string | null; desde: string; hasta: string | null; motivo: string; por: string | null;
     } | null;
     silencios_30d?: number;
+    /** Estas faltan para quien no puede moderar el contenido. */
+    foto?: string | null;
+    foto_bloqueada_hasta?: string | null;
+    nombre_bloqueado_hasta?: string | null;
+    tienda?: {
+      slug: string; oculta_en: string | null; motivo: string | null; por: string | null; por_revisar: boolean; slug_anterior: string | null;
+    } | null;
+    fotos_retiradas?: { ruta: string; ruta_copia: string; en: string; motivo: string; por: string | null; copiada: boolean }[];
   };
   historial: { id: number; accion: string; motivo: string; actor_nombre: string | null; creado_en: string }[];
 };
@@ -71,7 +80,12 @@ function textos(tipo: Tipo, nombre: string) {
 
 const banear = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-remata-red-live px-5 font-bold text-remata-red-live';
 
-export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones }: { ficha: Ficha; verPublicaciones: boolean }) {
+export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones, calificaciones, esDueno = false, yo }: {
+  ficha: Ficha; verPublicaciones: boolean;
+  /** Null: no se pudieron leer. Sin la propiedad no se muestran. */
+  calificaciones?: Recibidas | null;
+  esDueno?: boolean; yo?: string;
+}) {
   const router = useRouter();
   const [abierto, setAbierto] = useState<Tipo | null>(null);
   const [hecho, setHecho] = useState('');
@@ -166,6 +180,14 @@ export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones 
             <Ban size={18} aria-hidden="true" />Banear para siempre
           </button>
         </div>
+      )}
+      {c.foto !== undefined && !c.es_propia && (
+        <PerfilPublico cuenta={c} nombre={nombre} calificaciones={calificaciones} puede={!c.es_del_equipo || esDueno} yo={yo}
+          onHecho={(texto) => {
+            setHecho(texto);
+            setTimeout(() => titulo.current?.focus());
+          }}
+          onAbrir={() => setHecho('')} />
       )}
       <div>
         <h3 id="historial-cuenta" className="font-bold">Historial de esta cuenta</h3>

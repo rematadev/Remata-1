@@ -40,11 +40,8 @@ export async function checkStoreSlugAvailability(input: { slug: string }): Promi
 
   const db = supabase.schema('public');
 
-  const { data: store, error: storeError } = await db
-    .from('tiendas')
-    .select('usuario_id, slug')
-    .eq('slug', parsedSlug.data)
-    .maybeSingle();
+  // Una tienda oculta no se puede leer pero sigue tomada.
+  const { data: disponible, error: storeError } = await db.rpc('tienda_disponible' as never, { p_slug: parsedSlug.data } as never);
 
   if (storeError) {
     return {
@@ -54,7 +51,7 @@ export async function checkStoreSlugAvailability(input: { slug: string }): Promi
     };
   }
 
-  if (!store || store.usuario_id === user.id) {
+  if (disponible) {
     return {
       status: 'available',
       message: 'Ese nombre está libre para tu tienda.',

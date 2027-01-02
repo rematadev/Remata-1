@@ -3,7 +3,8 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export type Accion = {
   tipo: 'ocultar' | 'restaurar' | 'cancelar' | 'cortar' | 'mensaje' | 'sacar' | 'revisar' | 'banear' | 'reactivar' | 'tag'
-    | 'silenciar' | 'levantar';
+    | 'silenciar' | 'levantar'
+    | 'quitarFoto' | 'corregirNombre' | 'ocultarTienda' | 'mostrarTienda' | 'ocultarCalificacion' | 'mostrarCalificacion';
   id: string;
   /** Lo demás que pide la función. */
   datos?: Record<string, unknown>;
@@ -26,6 +27,11 @@ const ERRORES: Record<string, string> = {
   ES_VENDEDORA: 'Es su propio live: para eso cortá el live.',
   NO_ESCRIBIO: 'Esa persona no escribió en este live.',
   YA_SILENCIADA: 'Ya está silenciada. Volvé a la lista para ver hasta cuándo.',
+  SIN_FOTO: 'Ya no tiene foto.',
+  NOMBRE_INVALIDO: 'Nombre y apellido: de 2 a 40 letras.',
+  SIN_CAMBIOS: 'Es el mismo nombre.',
+  YA_OCULTA: 'Ya está oculta.',
+  SIN_COMENTARIO: 'Esta calificación no tiene comentario.',
 };
 
 const LLAMADAS: Record<Accion['tipo'], [string, (id: string, clave?: string) => Record<string, string | undefined>]> = {
@@ -41,6 +47,12 @@ const LLAMADAS: Record<Accion['tipo'], [string, (id: string, clave?: string) => 
   tag: ['quitar_tag_live', (id, clave) => ({ p_live_id: id, p_clave: clave })],
   silenciar: ['silenciar_chat_admin', (id) => ({ p_live_id: id })],
   levantar: ['levantar_silencio_admin', (id) => ({ p_silencio_id: id })],
+  quitarFoto: ['quitar_foto_perfil_admin', (id) => ({ p_usuario_id: id })],
+  corregirNombre: ['corregir_nombre_admin', (id) => ({ p_usuario_id: id })],
+  ocultarTienda: ['ocultar_tienda_admin', (id) => ({ p_usuario_id: id })],
+  mostrarTienda: ['mostrar_tienda_admin', (id) => ({ p_usuario_id: id })],
+  ocultarCalificacion: ['ocultar_calificacion_admin', (id) => ({ p_calificacion_id: id })],
+  mostrarCalificacion: ['mostrar_calificacion_admin', (id) => ({ p_calificacion_id: id })],
 };
 
 type Rpc = (funcion: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;

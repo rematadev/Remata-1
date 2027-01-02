@@ -26,6 +26,8 @@ let registros: unknown[][];
 // es lo que hace falta para completar una corrida cortada.
 const cliente = {
   async rpc(fn: string, args: { p_limite?: number; p_paths?: string[] }) {
+    // Las retiradas corren en paralelo y tienen su propia prueba: acá no hay ninguna.
+    if (fn === 'tomar_fotos_retiradas' || fn === 'fotos_retiradas_vencidas') return { data: [], error: null };
     pasos.push(fn);
     if (fallos.has(fn)) return { data: null, error: FALLA };
     if (fn === 'fotos_qr_para_borrar') {
@@ -74,6 +76,7 @@ const sinAutorizacion = () => route.POST(new Request(URL_LIMPIEZA, { method: 'PO
 const resumen = (borradas = 0, confirmadas = 0, evidencia = 0, fallas: string[] = [], verif = 0, verifConfirmadas = verif, apelaciones = 0) => ({
   qr: { borradas, confirmadas }, verificaciones: { borradas: verif, confirmadas: verifConfirmadas },
   evidencia: { borradas: evidencia }, apelaciones: { borradas: apelaciones }, fallas,
+  retiradas: { copiadas: 0, sinArchivo: 0, vencidas: 0, falla: false },
   correos: { enviados: 0, falla: false },
 });
 
@@ -214,7 +217,10 @@ describe('POST /api/pagos/limpieza', () => {
     mocks.admin.mockReturnValue(null);
     const respuesta = await pedir();
     expect(respuesta.status).toBe(503);
-    expect(await respuesta.json()).toEqual(resumen(0, 0, 0, ['qr', 'verificaciones', 'evidencia', 'apelaciones']));
+    expect(await respuesta.json()).toEqual({
+      ...resumen(0, 0, 0, ['qr', 'verificaciones', 'evidencia', 'apelaciones']),
+      retiradas: { copiadas: 0, sinArchivo: 0, vencidas: 0, falla: true },
+    });
   });
 
   it('borra y confirma las fotos de verificación', async () => {

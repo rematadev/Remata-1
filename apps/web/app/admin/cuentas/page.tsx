@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { EstadoCuenta, FichaCuenta, type Ficha } from '@/components/admin/cuentas';
 import { FallaAcceso } from '@/components/admin/falla-acceso';
 import { exigirSeccion } from '@/lib/admin/acceso';
+import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { consultasAdmin } from '@/lib/admin/consultas';
 import { puede, TITULO_PAGINA } from '@/lib/admin/secciones';
 import { fechaCorta } from '@/lib/admin/textos';
@@ -24,7 +25,9 @@ export default async function CuentasPage({ searchParams }: Props) {
   const texto = uno(params.q).slice(0, 120);
   const id = /^[0-9a-f-]{36}$/i.test(uno(params.id)) ? uno(params.id) : '';
 
-  const [filas, ficha] = await Promise.all([
+  const modera = niveles.includes('moderador') || niveles.includes('dueno');
+
+  const [filas, ficha, tiendas, yo] = await Promise.all([
     (async (): Promise<Fila[] | null> => {
       if (texto) {
         const { data, error } = await admin.cuentas(texto);
@@ -37,7 +40,13 @@ export default async function CuentasPage({ searchParams }: Props) {
       }));
     })(),
     id ? admin.cuenta(id).then(({ data, error }) => (!error && data?.ok ? (data as unknown as Ficha) : null)) : null,
+    modera ? admin.tiendasPorRevisar().then(({ data, error }) => (!error && data?.ok ? data.tiendas ?? [] : null)) : [],
+    id ? getCurrentUser().then((u) => (u.status === 'authenticated' ? u.user.id : undefined)) : undefined,
   ]);
+  // La base solo manda el contenido a quien lo puede moderar.
+  const calificaciones = ficha?.cuenta.foto !== undefined && !ficha.cuenta.es_propia
+    ? await admin.calificaciones(id).then(({ data, error }) => (!error && data?.ok ? data : null))
+    : undefined;
   const ruta = (cuenta?: string) => {
     const p = new URLSearchParams({ ...(texto && { q: texto }), ...(cuenta && { id: cuenta }) });
     return `/admin/cuentas${p.size ? `?${p}` : ''}` as Route;
@@ -46,6 +55,22 @@ export default async function CuentasPage({ searchParams }: Props) {
   return (
     <main className="container-shell flex flex-col gap-4 py-6 text-remata-ink">
       <h1 className={TITULO_PAGINA}>Cuentas</h1>
+      {!tiendas && <p role="alert">No pudimos cargar las tiendas por revisar.</p>}
+      {!!tiendas?.length && (
+        <section aria-labelledby="tiendas-por-revisar" className={`${id ? 'hidden lg:block' : ''} rounded-2xl border border-remata-line p-3`}>
+          <h2 id="tiendas-por-revisar" className="font-bold">Tiendas por revisar</h2>
+          <ul>
+            {tiendas.map((t) => (
+              <li key={t.usuario_id}>
+                <Link href={ruta(t.usuario_id)} className="flex min-h-11 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
+                  <b>{t.nombre || 'Cuenta sin nombre'}</b>
+                  <span className="text-sm text-remata-secondary">/tiendas/{t.slug} · antes /tiendas/{t.slug_anterior}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         {/* En el celular la ficha es una pantalla aparte. */}
         <div className={`${id ? 'hidden lg:flex' : 'flex'} min-w-0 flex-col gap-3`}>
@@ -82,7 +107,8 @@ export default async function CuentasPage({ searchParams }: Props) {
         {id && (
           <div className="flex min-w-0 flex-col gap-2">
             <Link href={ruta()} className="inline-flex min-h-11 w-max items-center text-sm font-bold underline lg:hidden">Volver a la búsqueda</Link>
-            {ficha ? <FichaCuenta key={id} ficha={ficha} verPublicaciones={puede(niveles, 'publicaciones')} />
+            {ficha ? <FichaCuenta key={id} ficha={ficha} verPublicaciones={puede(niveles, 'publicaciones')}
+              calificaciones={calificaciones} esDueno={niveles.includes('dueno')} yo={yo} />
               : <p role="alert">No pudimos cargar la ficha. Volvé a cargar la página.</p>}
           </div>
         )}

@@ -10,6 +10,8 @@ vi.mock('@/lib/subastas/queries', () => ({
   getOrdenPorSubasta: async () => ({ id: 'ord-1', estado: 'coordinando' }),
   yaCalificoOrden: async () => subasta.calificada,
 }));
+const oculta = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+vi.mock('@/lib/perfil-moderado', () => ({ leerCalificacionOculta: oculta }));
 vi.mock('@/components/reputacion/calificar-form', () => ({ CalificarForm: () => <p>formulario de calificación</p> }));
 
 vi.mock('@/components/envios/entrega-comprador', () => ({
@@ -43,6 +45,19 @@ describe('/ordenes/[id] de quien vende', () => {
 });
 
 describe('/ordenes/[id] de quien compra', () => {
+  it.each([
+    ['comentario', 'Remata ocultó tu comentario', 'Tus estrellas siguen contando.'],
+    ['toda', 'Remata ocultó tu calificación', 'Tus estrellas ya no cuentan en su promedio.'],
+  ])('avisa la reseña oculta (%s)', async (alcance, titulo, estrellas) => {
+    Object.assign(subasta, { estado: 'finalizada', usuario: 'comp-1', calificada: true });
+    oculta.mockResolvedValueOnce({ orden_id: 'sub-1', alcance, puntaje: 1, motivo: 'Dirección ajena' });
+    await abrir();
+    expect(screen.getByText(titulo)).toBeTruthy();
+    expect(screen.getByText('“Dirección ajena”')).toBeTruthy();
+    expect(screen.getByText(estrellas)).toBeTruthy();
+    expect(screen.queryByText('Ya calificaste esta compra.')).toBeNull();
+  });
+
   it.each([[false, 'formulario de calificación'], [true, 'Ya calificaste esta compra.']])('muestra su entrega (calificada: %s)', async (calificada, texto) => {
     Object.assign(subasta, { estado: 'finalizada', usuario: 'comp-1', calificada });
     await abrir();

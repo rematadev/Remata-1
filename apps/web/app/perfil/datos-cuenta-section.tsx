@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { DatosCuentaFields } from "@/app/auth/datos-cuenta-fields";
 import { actualizarDatosCuenta } from "@/lib/auth/actions/actualizar-datos-cuenta";
 import { initialActualizarDatosCuentaActionState } from "@/lib/auth/actions/actualizar-datos-cuenta-state";
+import { textoBloqueo } from "@/lib/auth/datos-cuenta-errores";
 import type { EstadoVerificacion } from "@/lib/verificacion/estado";
 
 type DatosCuentaSectionProps = {
@@ -17,6 +18,7 @@ type DatosCuentaSectionProps = {
 		mostrarTelefono: boolean;
 	};
 	verificacion?: EstadoVerificacion;
+	nombreBloqueadoHasta?: string;
 };
 
 const AVISOS_NOMBRE: Partial<Record<EstadoVerificacion, string>> = {
@@ -28,8 +30,8 @@ const botonSecundario =
 	"inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] px-3 py-1.5 text-xs font-semibold text-remata-stone transition-all hover:border-remata-orange/30 hover:text-remata-orange";
 
 /** /perfil "Mis datos" (S2, S6): summary of the account data and its edit form. */
-export function DatosCuentaSection({ datos, verificacion }: DatosCuentaSectionProps) {
-	const avisoNombre = verificacion && AVISOS_NOMBRE[verificacion];
+export function DatosCuentaSection({ datos, verificacion, nombreBloqueadoHasta }: DatosCuentaSectionProps) {
+	const avisoNombre = !nombreBloqueadoHasta && verificacion ? AVISOS_NOMBRE[verificacion] : undefined;
 	const [editando, setEditando] = useState(false);
 	const [ultimoEstado, formAction, isPending] = useActionState(
 		actualizarDatosCuenta,
@@ -95,6 +97,7 @@ export function DatosCuentaSection({ datos, verificacion }: DatosCuentaSectionPr
 							mostrarTelefono: datos.mostrarTelefono,
 						}}
 						fieldErrors={state.fieldErrors}
+						nombreBloqueado={nombreBloqueadoHasta && textoBloqueo("NOMBRE_BLOQUEADO", nombreBloqueadoHasta)}
 						autoFocus
 					/>
 

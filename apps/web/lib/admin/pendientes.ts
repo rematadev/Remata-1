@@ -11,6 +11,7 @@ export type Pendientes = {
   apelaciones?: Cola;
   denuncias?: Cola;
   cierres_fallidos?: number;
+  tiendas?: Cola;
 };
 
 /** Una sola lectura por pedido para el menú y el Inicio. Null: no se pudo leer, que no es «nada pendiente». */
@@ -34,7 +35,8 @@ export function numerosDe(p: Pendientes | null): Partial<Record<SeccionId, numbe
     pagos: p.casos || p.qr ? (p.casos?.total ?? 0) + (p.qr?.total ?? 0) : undefined,
     identidades: p.identidades?.total,
     denuncias: p.denuncias?.total,
-    cuentas: p.cuentas_en_revision,
+    // Las tiendas por revisar se atienden desde Cuentas.
+    cuentas: p.cuentas_en_revision === undefined && !p.tiendas ? undefined : (p.cuentas_en_revision ?? 0) + (p.tiendas?.total ?? 0),
     apelaciones: p.apelaciones?.total,
     cierres: p.cierres_fallidos,
   };

@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { UpdateStoreActionState } from "@/lib/auth/actions/update-store-state";
 import { storeSlugSchema } from "@/lib/validations/auth/profile";
@@ -54,13 +55,10 @@ export async function updateStore(
 	const db = supabase.schema("public");
 
 	// Verificar que el slug no esté ocupado por otro usuario
-	const { data: existingStore } = await db
-		.from("tiendas")
-		.select("usuario_id, slug")
-		.eq("slug", parsed.data.slug)
-		.maybeSingle();
+	// Si no se puede saber, la restricción única frena el duplicado.
+	const { data: disponible } = await db.rpc("tienda_disponible" as never, { p_slug: parsed.data.slug } as never);
 
-	if (existingStore && existingStore.usuario_id !== user.id) {
+	if (disponible === false) {
 		return {
 			status: "error",
 			message: null,
@@ -93,6 +91,8 @@ export async function updateStore(
 			fieldErrors: {},
 		};
 	}
+
+	revalidatePath("/tienda/editar");
 
 	return {
 		status: "success",

@@ -70,3 +70,17 @@ it("quita la foto y borra el archivo", async () => {
 	expect(remove).toHaveBeenCalledWith(["vieja.jpg"]);
 	expect(screen.getByRole("status")).toHaveTextContent("Quitamos tu foto.");
 });
+
+it("con la foto trabada explica por qué y no deja subir", () => {
+	render(<CambiarFoto usuarioId="u1" actual={null} bloqueadaHasta="2027-01-08T16:00:00Z" />);
+	expect(screen.getByRole("button", { name: "Agregar foto" })).toBeDisabled();
+	expect(screen.getByText("Remata quitó tu foto: podés subir otra desde el 8 de enero.")).toBeTruthy();
+});
+
+it("traduce el error del candado y borra la recién subida", async () => {
+	select.mockResolvedValue({ data: null, error: { message: "x", hint: "FOTO_BLOQUEADA", details: "2027-01-08T16:00:00Z" } });
+	render(<CambiarFoto usuarioId="u1" actual={null} />);
+	await elegir();
+	expect(screen.getByRole("alert")).toHaveTextContent("podés subir otra desde el 8 de enero.");
+	expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]]);
+});

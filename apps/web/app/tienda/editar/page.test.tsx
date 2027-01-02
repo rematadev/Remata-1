@@ -25,6 +25,8 @@ vi.mock("@/lib/subastas/queries", () => ({
 		}),
 	getTiendaPorSlug: () => Promise.resolve({ creadaEn: "2026-03-01T02:00:00Z" }),
 }));
+const moderado = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+vi.mock("@/lib/perfil-moderado", () => ({ leerPerfilModerado: moderado }));
 vi.mock("@/lib/tienda/crear-tienda", () => ({ crearTienda: vi.fn() }));
 vi.mock("@/lib/auth/actions/update-store", () => ({ updateStore: vi.fn() }));
 vi.mock("@/lib/auth/actions/check-store-slug", () => ({ checkStoreSlugAvailability: vi.fn() }));
@@ -63,6 +65,22 @@ afterEach(() => {
 });
 
 describe("/tienda/editar", () => {
+	it.each([
+		[false, "Cuando la cambies, Remata la revisa antes de mostrarla."],
+		[true, "Remata la va a revisar."],
+	])("tienda oculta (ya cambiada: %s)", async (porRevisar, texto) => {
+		getCurrentUserMock.mockResolvedValue(sesion({ storeSlug: "diego" }));
+		moderado.mockResolvedValueOnce({ tienda: { motivo: "Marca ajena", slug: "diego", por_revisar: porRevisar } });
+
+		render(await pagina());
+
+		expect(screen.getByRole("heading", { name: "Remata ocultó tu tienda" })).toBeTruthy();
+		expect(screen.getByText("“Marca ajena”")).toBeTruthy();
+		expect(screen.getByText(texto)).toBeTruthy();
+		expect(screen.getByLabelText("Nueva dirección de tu tienda")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Guardar la dirección" })).toBeTruthy();
+	});
+
 	it("offers to create the store, explaining it is optional, when the user has none", async () => {
 		getCurrentUserMock.mockResolvedValue(sesion());
 

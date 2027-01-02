@@ -8,6 +8,7 @@ import { miVerificacion } from "@/lib/verificacion/servidor";
 import { EnlacePanel } from "@/components/perfil/enlace-panel";
 import { AvisosCuenta } from "@/components/perfil/avisos-cuenta";
 import { leerNiveles } from "@/lib/admin/niveles";
+import { leerPerfilModerado } from "@/lib/perfil-moderado";
 import { formatBoliviaPhone } from "@/lib/validations/auth/phone";
 import { FotoPerfil } from "@/components/ui/foto-perfil";
 import { CambiarFoto } from "./cambiar-foto";
@@ -35,6 +36,7 @@ export default async function PerfilPage() {
 	// Con los pagos prendidos el enlace ya está en la sección del QR.
 	const soloCobros = !conPagos && (await tieneCobros(user.id));
 	const verificacion = await miVerificacion();
+	const moderado = await leerPerfilModerado();
 	// Si no se puede saber, el enlace no aparece y el perfil sigue.
 	const delEquipo = await leerNiveles().then((niveles) => niveles.length > 0, () => false);
 
@@ -72,15 +74,16 @@ export default async function PerfilPage() {
 								🏪 @{profile.storeSlug}
 							</Link>
 						)}
-						<CambiarFoto usuarioId={user.id} actual={profile.fotoPerfil ?? null} />
+						<CambiarFoto usuarioId={user.id} actual={profile.fotoPerfil ?? null} bloqueadaHasta={moderado?.foto?.hasta} />
 					</div>
 				</div>
 
-				{await AvisosCuenta()}
+				{await AvisosCuenta(moderado)}
 				{delEquipo && <EnlacePanel />}
 
 				<DatosCuentaSection
 					verificacion={verificacion?.estado}
+					nombreBloqueadoHasta={moderado?.nombre?.hasta}
 					datos={{
 						nombre: profile.nombre,
 						apellido: profile.apellido,

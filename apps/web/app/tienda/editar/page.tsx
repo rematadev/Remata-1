@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { fechaBolivia } from '@/lib/fechas';
+import { Motivo } from '@/components/avisos-remata/motivo';
+import { leerPerfilModerado } from '@/lib/perfil-moderado';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth/queries/get-current-user';
 import { resolveAuthRedirect } from '@/lib/auth/resolve-auth-redirect';
@@ -57,7 +59,10 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
     params.creada === '1'
       ? `Tu tienda quedó creada.${params.vinculadas === '1' ? ' Tus subastas ya aparecen en ella.' : ''}`
       : null;
-  const [stats, tienda] = await Promise.all([getVendedorStats(currentUser.user.id), getTiendaPorSlug(storeSlug)]);
+  const [stats, tienda, moderado] = await Promise.all([
+    getVendedorStats(currentUser.user.id), getTiendaPorSlug(storeSlug), leerPerfilModerado(),
+  ]);
+  const oculta = moderado?.tienda;
 
   const miembro = tienda && fechaBolivia(tienda.creadaEn, { month: 'long', year: 'numeric' });
 
@@ -125,12 +130,25 @@ export default async function EditarTiendaPage({ searchParams }: EditarTiendaPag
 
         {/* Formulario de edición */}
         <section className="mt-4 rounded-2xl border border-black/[0.06] bg-white p-5 sm:p-6">
-          <h2 className="text-sm font-bold text-remata-ink">Datos de la tienda</h2>
-          <p className="mt-0.5 text-xs text-remata-stone">
-            Estos datos se muestran en tu tienda pública y en tus subastas.
-          </p>
+          {oculta ? (
+            <div role="status" className="grid gap-3">
+              <h2 className="font-bold text-remata-ink">Remata ocultó tu tienda</h2>
+              <Motivo titulo="Motivo" texto={`“${oculta.motivo}”`} />
+              <p className="text-sm">Nadie más la ve. Tus subastas y lives siguen funcionando.</p>
+              <p className="text-sm font-semibold">
+                {oculta.por_revisar ? 'Remata la va a revisar.' : 'Cuando la cambies, Remata la revisa antes de mostrarla.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <h2 className="text-sm font-bold text-remata-ink">Datos de la tienda</h2>
+              <p className="mt-0.5 text-xs text-remata-stone">
+                Estos datos se muestran en tu tienda pública y en tus subastas.
+              </p>
+            </>
+          )}
           <div className="mt-5">
-            <EditStoreForm currentSlug={storeSlug} />
+            <EditStoreForm currentSlug={storeSlug} oculta={!!oculta} />
           </div>
         </section>
 

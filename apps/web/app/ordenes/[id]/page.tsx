@@ -6,6 +6,8 @@ import { getSubastaById, getOrdenPorSubasta, yaCalificoOrden } from '@/lib/subas
 import { EXPLICACION_PAUSA } from '@/lib/subastas/pausa';
 import { finalizarSubastaSiVencio } from '@/lib/subastas/finalizar';
 import { CalificarForm } from '@/components/reputacion/calificar-form';
+import { Motivo } from '@/components/avisos-remata/motivo';
+import { leerCalificacionOculta } from '@/lib/perfil-moderado';
 import { EntregaComprador } from '@/components/envios/entrega-comprador';
 import { EntregaVendedor } from '@/components/envios/entrega-vendedor';
 
@@ -102,6 +104,7 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
   }
 
   const yaCalificado = await yaCalificoOrden(id, userId);
+  const oculta = yaCalificado ? await leerCalificacionOculta(id) : null;
 
   return (
     <EntregaComprador
@@ -111,7 +114,14 @@ export default async function OrdenCoordinacionPage({ params }: OrdenCoordinacio
       titulo={subasta.producto.titulo}
       foto={subasta.producto.fotos[0]}
       vendedor={subasta.vendedor.nombreCompleto}
-      calificar={yaCalificado ? (
+      calificar={oculta ? (
+        <div role="status" className="grid gap-2 rounded-2xl bg-remata-surface-ice p-4 text-sm text-remata-ink">
+          <p>Tu calificación · {subasta.producto.titulo} · {oculta.puntaje} de 5</p>
+          <p className="font-bold">Remata ocultó tu {oculta.alcance === 'toda' ? 'calificación' : 'comentario'}</p>
+          <Motivo titulo="Motivo" texto={`“${oculta.motivo}”`} />
+          <p>{oculta.alcance === 'toda' ? 'Tus estrellas ya no cuentan en su promedio.' : 'Tus estrellas siguen contando.'}</p>
+        </div>
+      ) : yaCalificado ? (
         <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">Ya calificaste esta compra.</p>
       ) : (
         <div id="calificar">

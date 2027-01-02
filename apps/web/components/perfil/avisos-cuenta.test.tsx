@@ -52,3 +52,15 @@ it('si no se puede leer no muestra nada', async () => {
   rpc.mockRejectedValueOnce(new TypeError('fetch failed'));
   expect(render(await AvisosCuenta()).container.textContent).toBe('');
 });
+
+it('avisa la foto quitada y el nombre corregido, con motivo, fecha y «Entendido»', async () => {
+  rpc.mockRejectedValue(new Error('sin situación'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const bloqueo = { motivo: 'Insulto', hasta: '2027-01-08T16:00:00Z', en: '2027-01-01T16:00:00Z' };
+  render(await AvisosCuenta({ foto: bloqueo, nombre: { ...bloqueo, nombre_nuevo: 'Ana Paz' } }));
+  expect(screen.getByText('Remata quitó tu foto')).toBeTruthy();
+  expect(screen.getByText('Remata corrigió tu nombre')).toBeTruthy();
+  expect(screen.getByText('Podés subir otra desde el 8 de enero.')).toBeTruthy();
+  expect(screen.getAllByText('“Insulto”')).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Entendido' })).toHaveLength(2);
+});

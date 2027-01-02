@@ -10,9 +10,11 @@ import type { StoreSlugAvailabilityState } from "@/lib/types/auth";
 
 type EditStoreFormProps = {
 	currentSlug: string;
+	/** Remata la ocultó: cambiar la dirección es pedir que la revisen. */
+	oculta?: boolean;
 };
 
-export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
+export function EditStoreForm({ currentSlug, oculta }: EditStoreFormProps) {
 	const [state, formAction, isPending] = useActionState(
 		updateStore,
 		initialUpdateStoreActionState,
@@ -110,7 +112,7 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 			{/* Slug de la tienda */}
 			<div>
 				<label htmlFor="slug" className="text-sm font-bold text-remata-ink">
-					URL de tu tienda
+					{oculta ? "Nueva dirección de tu tienda" : "URL de tu tienda"}
 				</label>
 				<p className="mt-0.5 text-sm text-remata-stone">
 					remata.bo/tiendas/
@@ -181,7 +183,7 @@ export function EditStoreForm({ currentSlug }: EditStoreFormProps) {
 					}
 					className="button-primary px-6 text-sm disabled:opacity-60"
 				>
-					{isPending ? "Guardando..." : "Guardar cambios"}
+					{isPending ? "Guardando..." : oculta ? "Guardar la dirección" : "Guardar cambios"}
 				</button>
 			</div>
 		</form>

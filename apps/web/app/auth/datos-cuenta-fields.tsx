@@ -17,6 +17,8 @@ type DatosCuentaFieldsProps = {
 	valoresIniciales?: DatosCuentaValoresIniciales;
 	fieldErrors?: DatosCuentaFieldErrors;
 	autoFocus?: boolean;
+	/** Por qué no se puede cambiar el nombre; si está, nombre y apellido quedan de solo lectura. */
+	nombreBloqueado?: string;
 };
 
 type CampoTextoProps = {
@@ -32,6 +34,8 @@ type CampoTextoProps = {
 	required?: boolean;
 	maxLength?: number;
 	autoFocus?: boolean;
+	readOnly?: boolean;
+	descritoPor?: string;
 };
 
 function ErrorCampo({ id, errors }: { id: string; errors?: string[] }) {
@@ -59,6 +63,8 @@ function CampoTexto({
 	required = false,
 	maxLength,
 	autoFocus,
+	readOnly,
+	descritoPor,
 }: CampoTextoProps) {
 	const errorId = `${id}-error`;
 
@@ -79,7 +85,8 @@ function CampoTexto({
 				maxLength={maxLength}
 				autoFocus={autoFocus}
 				aria-invalid={!!errors?.[0]}
-				aria-describedby={errors?.[0] ? errorId : undefined}
+				aria-describedby={errors?.[0] ? errorId : descritoPor}
+				readOnly={readOnly}
 				className="field-shell"
 			/>
 			<ErrorCampo id={errorId} errors={errors} />
@@ -96,7 +103,9 @@ export function DatosCuentaFields({
 	valoresIniciales = {},
 	fieldErrors = {},
 	autoFocus = false,
+	nombreBloqueado,
 }: DatosCuentaFieldsProps) {
+	const trabado = { readOnly: !!nombreBloqueado, descritoPor: nombreBloqueado ? "nombre-bloqueado" : undefined };
 	const [nombre, setNombre] = useState(valoresIniciales.nombre ?? "");
 	const [apellido, setApellido] = useState(valoresIniciales.apellido ?? "");
 	const [email, setEmail] = useState(valoresIniciales.email ?? "");
@@ -119,6 +128,7 @@ export function DatosCuentaFields({
 					required
 					maxLength={40}
 					autoFocus={autoFocus}
+					{...trabado}
 				/>
 				<CampoTexto
 					id="datos-apellido"
@@ -128,11 +138,15 @@ export function DatosCuentaFields({
 					onChange={setApellido}
 					errors={fieldErrors.apellido}
 					autoComplete="family-name"
+					{...trabado}
 					placeholder="Pérez"
 					required
 					maxLength={40}
 				/>
 			</div>
+			{nombreBloqueado && (
+				<p id="nombre-bloqueado" className="text-sm font-semibold text-remata-ink">{nombreBloqueado}</p>
+			)}
 
 			<CampoTexto
 				id="datos-email"

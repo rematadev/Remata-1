@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { fechaBolivia } from '@/lib/fechas';
+import { leerPerfilModerado } from '@/lib/perfil-moderado';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getTiendaPorSlug, getSubastasPorVendedor, getReputacion, estaVerificado } from '@/lib/subastas/queries';
@@ -49,11 +50,14 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
   const tienda = await getTiendaPorSlug(slug);
   if (!tienda) notFound();
 
-  const [todasSubastas, reputacion, verificado] = await Promise.all([
+  const [todasSubastas, reputacion, verificado, moderado] = await Promise.all([
     getSubastasPorVendedor(tienda.vendedor.id),
     getReputacion(tienda.vendedor.id),
     estaVerificado(tienda.vendedor.id),
+    leerPerfilModerado(),
   ]);
+  // Oculta solo la puede leer su dueño.
+  const oculta = moderado?.tienda?.slug === tienda.slug;
 
   const tabActivo: TabKey = TABS.some((t) => t.key === tab) ? (tab as TabKey) : 'activas';
 
@@ -77,6 +81,14 @@ export default async function TiendaPage({ params, searchParams }: TiendaPagePro
     <main className="container-shell py-8 sm:py-10">
       <FeedRealtimeRefresher />
       <div className="mx-auto max-w-5xl">
+
+        {oculta && (
+          <div role="status" className="mb-4 rounded-2xl bg-remata-surface-ice p-4 text-sm text-remata-ink">
+            <p className="font-bold">Remata ocultó tu tienda</p>
+            <p>Solo vos la ves.</p>
+            <Link href="/tienda/editar" className="inline-flex min-h-11 items-center font-bold underline">Ver el motivo</Link>
+          </div>
+        )}
 
         {/* Header de tienda */}
         <div className="flex flex-col gap-5 rounded-2xl border border-remata-stone/10 bg-white p-6 shadow-[var(--shadow-card)] sm:flex-row sm:items-center">

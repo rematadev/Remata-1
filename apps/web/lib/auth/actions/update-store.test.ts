@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { createServerMock } = vi.hoisted(() => ({ createServerMock: vi.fn() }));
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
 	createServerSupabaseClient: createServerMock,
 }));
@@ -16,12 +17,8 @@ function preparar(tiendaExistente: { usuario_id: string; slug: string } | null =
 			getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
 		},
 		schema: () => cliente,
+		rpc: () => Promise.resolve({ data: !tiendaExistente || tiendaExistente.usuario_id === "user-1", error: null }),
 		from: (tabla: string) => ({
-			select: () => ({
-				eq: () => ({
-					maybeSingle: () => Promise.resolve({ data: tiendaExistente, error: null }),
-				}),
-			}),
 			update: (valores: unknown) => ({
 				eq: (columna: string, valor: string) => {
 					escrituras.push([tabla, valores, columna, valor]);

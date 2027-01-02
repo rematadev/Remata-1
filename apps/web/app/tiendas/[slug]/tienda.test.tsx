@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({
 		throw new Error("NEXT_NOT_FOUND");
 	},
 }));
+const moderado = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+vi.mock("@/lib/perfil-moderado", () => ({ leerPerfilModerado: moderado }));
 vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabaseClient: () => null }));
 vi.mock("@/lib/subastas/queries", () => ({
 	getTiendaPorSlug: getTiendaPorSlugMock,
@@ -29,6 +31,7 @@ vi.mock("@/lib/subastas/queries", () => ({
 }));
 
 import TiendaPage from "./page";
+import TiendaNoDisponible from "./not-found";
 import { MOCK_SUBASTAS } from "@/lib/mocks/data";
 
 const TIENDA: TiendaPublica = {
@@ -126,4 +129,21 @@ describe("/tiendas/[slug] — identidad comprobada", () => {
 		await pagina(TIENDA);
 		expect(screen.queryByText("Verificado")).toBeNull();
 	});
+});
+
+it("a su dueño le avisa que está oculta", async () => {
+	await pagina(TIENDA);
+	expect(screen.queryByText("Remata ocultó tu tienda")).toBeNull();
+	cleanup();
+	moderado.mockResolvedValueOnce({ tienda: { slug: "carla-tech" } });
+	await pagina(TIENDA);
+	expect(screen.getByText("Remata ocultó tu tienda")).toBeTruthy();
+});
+
+it("a quien no la puede leer le dice que no está disponible, sin motivo", async () => {
+	getTiendaPorSlugMock.mockResolvedValue(null);
+	await expect(TiendaPage({ params: Promise.resolve({ slug: "x" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
+	render(<TiendaNoDisponible />);
+	expect(screen.getByRole("heading", { name: "Esta tienda no está disponible" })).toBeTruthy();
+	expect(screen.getByRole("link", { name: "Ver subastas" }).getAttribute("href")).toBe("/subastas");
 });

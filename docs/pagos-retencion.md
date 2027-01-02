@@ -186,6 +186,10 @@ Los carnets se borran apenas Remata decide, y las fotos de entrega o reclamo que
 
 3. Comprobar que `net._http_response` tenga estado 200. Con 503, algo no se pudo borrar: el registro de la web dice qué parte, sin rutas ni nombres, y se reintenta solo.
 
+El mismo camino guarda las fotos que Remata retira (foto de perfil o de producto): las copia al espacio privado `fotos-retiradas`, borra la pública si nadie más la usa y confirma.
+A los 90 días borra la copia. Borrar la pública no limpia la caché del CDN: puede verse un rato más en su enlace directo.
+Si no está ni la pública ni la copia, se registra y se da por hecha; cualquier otra falla responde 503 y se reintenta.
+
 ## Avisos por SMS de la entrega (para cuando se publique)
 
 La base anota qué avisar y llama cada minuto a la web, solo si hay algo pendiente (`POST /api/avisos/telefono`). Cada SMS lo paga Remata. Mientras falte algo de esta lista no sale ninguno, y lo pendiente vence solo.
