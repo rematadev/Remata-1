@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Pausas from './pausas';
 import { AvisoCerrable } from '@/components/avisos-remata/aviso-cerrable';
+import { AvisoCorreccion } from '@/components/avisos-remata/correccion';
 import { avisoCuentaHabilitada } from '@/components/avisos-remata/cuenta-habilitada';
 import { TarjetaSubasta } from '@/components/avisos-remata/tarjeta-subasta';
 import { leerAvisos, leerSituacion } from '@/lib/avisos-remata/leer';
@@ -166,6 +167,11 @@ export default async function MisSubastasPage({ searchParams }: MisSubastasPageP
             <p className="font-bold [overflow-wrap:anywhere]">Remata quitó el tag “{a.detalle}” de tu live “{a.titulo}”.</p>
             <p className="text-sm [overflow-wrap:anywhere]">Motivo: “{a.motivo}”</p>
           </AvisoCerrable>
+        ))}
+
+        {avisosRemata?.filter((a) => a.accion === 'publicacion_corregida').map((a) => (
+          <AvisoCorreccion key={a.id} aviso={a} {...datos(a.objetivo_id, a.titulo)}
+            quedan={propias.get(a.objetivo_id)?.producto.fotos.length} />
         ))}
 
         {vueltas.map((a) => (

@@ -25,6 +25,10 @@ const aviso = z.object({
   motivo: z.string(),
   creado_en: z.string(),
   vigente: z.boolean(),
+  // Solo en publicacion_corregida.
+  antes: z.record(z.string()).nullish(),
+  despues: z.record(z.string()).nullish(),
+  fotos_quitadas: z.number().nullish(),
 });
 const avisos = z.object({ ok: z.literal(true), avisos: z.array(aviso) });
 

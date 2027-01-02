@@ -12,6 +12,7 @@ import { VistaAbierta } from '@/components/vistas/vista-abierta';
 import { ModerarSubasta } from '@/components/moderacion/moderar-subasta';
 import { SubastaRetirada } from '@/components/moderacion/subasta-retirada';
 import { leerRetirada } from '@/lib/moderacion/retirada';
+import { leerCorreccion } from '@/lib/moderacion/correccion';
 
 type SubastaDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -71,12 +72,15 @@ export default async function SubastaDetailPage({ params }: SubastaDetailPagePro
     notFound();
   }
 
+  const correccion = await leerCorreccion(id, userId);
+
   return (
     <main className={styles.page}>
       <SubastaDetailView
         subasta={subasta}
         pujasIniciales={pujas}
         userId={userId}
+        correccion={correccion}
         equipo={userId && userId !== subasta.vendedor.id ? <ModerarSubasta subastaId={subasta.id} /> : null}
       />
       {subasta.estado === 'activa' && <VistaAbierta tipo="subasta" id={subasta.id} />}

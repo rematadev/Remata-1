@@ -7,12 +7,13 @@ import type { AvisoRemata } from '@/lib/avisos-remata/leer';
 import { cuando } from '@/lib/avisos-remata/cuando';
 import type { FuenteEstudio, Live, ProductoCatalogo } from '@/lib/lives/estudio/types';
 import { AvisoCerrable } from './aviso-cerrable';
+import { AvisoCorreccion } from './correccion';
 import { Motivo } from './motivo';
 
 const REINTENTO_MS = 8000;
 const REVISAR_TAGS_MS = 30_000;
 
-/** Lo que Remata sacó de este live: productos y tags. */
+/** Lo que Remata sacó de este live y lo que corrigió de sus productos. */
 export function useSacados(fuente: FuenteEstudio, live: Live | null): AvisoRemata[] {
   const [avisos, setAvisos] = useState<AvisoRemata[]>([]);
   const liveId = live && live.estado !== 'finalizado' ? live.id : null;
@@ -25,7 +26,7 @@ export function useSacados(fuente: FuenteEstudio, live: Live | null): AvisoRemat
     const leer = async () => {
       const todos = await fuente.avisosRemata!().catch(() => null);
       if (!vigente) return;
-      if (todos) setAvisos(todos.filter((a) => (a.accion === 'producto_sacado' || a.accion === 'tag_quitado') && a.live_id === liveId));
+      if (todos) setAvisos(todos.filter((a) => a.accion === 'publicacion_corregida' || a.live_id === liveId));
       else reintento = setTimeout(() => void leer(), REINTENTO_MS);
     };
     void leer();
@@ -38,7 +39,10 @@ export function useSacados(fuente: FuenteEstudio, live: Live | null): AvisoRemat
     };
   }, [fuente, liveId, productos]);
 
-  return avisos.filter((a) => a.live_id === liveId);
+  const propios = live?.productos.map((p) => p.productoId) ?? [];
+  return !liveId ? [] : avisos.filter((a) => a.accion === 'publicacion_corregida'
+    ? propios.includes(a.producto_id ?? '')
+    : (a.accion === 'producto_sacado' || a.accion === 'tag_quitado') && a.live_id === liveId);
 }
 
 export function ProductosSacados({ avisos, catalogo }: { avisos: AvisoRemata[]; catalogo: ProductoCatalogo[] }) {
@@ -58,6 +62,13 @@ export function ProductosSacados({ avisos, catalogo }: { avisos: AvisoRemata[]; 
       <Motivo titulo="Motivo" texto={a.motivo} />
     </AvisoCerrable>
   ));
+}
+
+export function Corregidas({ avisos, catalogo }: { avisos: AvisoRemata[]; catalogo: ProductoCatalogo[] }) {
+  return avisos.map((a) => {
+    const producto = catalogo.find((p) => p.id === a.producto_id);
+    return <AvisoCorreccion key={a.id} aviso={a} titulo={producto?.titulo ?? a.titulo ?? 'Tu publicación'} foto={producto?.foto} />;
+  });
 }
 
 export function TagsQuitados({ avisos }: { avisos: AvisoRemata[] }) {

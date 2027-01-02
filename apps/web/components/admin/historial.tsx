@@ -16,7 +16,8 @@ const POR_PAGINA = 100;
 const TIPOS: Record<string, string> = {
   cuenta: 'Cuenta', equipo: 'Cuenta', publicacion: 'Publicación', subasta: 'Subasta', live: 'Live', mensaje: 'Mensaje en el live',
   live_producto: 'Producto en un live', orden: 'Orden', pago: 'Pago', qr: 'QR de', verificacion: 'Identidad de', apelacion: 'Apelación de',
-  denuncia: 'Denuncias sobre',
+  denuncia: 'Denuncias sobre', correccion: 'Publicación', silencio: 'Chats de', perfil: 'Perfil de', tienda: 'Tienda de',
+  calificacion: 'Calificación de',
 };
 
 export function Historial({ inicial, args, filtrado }: { inicial: Evento[]; args: Record<string, unknown>; filtrado: boolean }) {

@@ -1,3 +1,4 @@
+import { CORREGIDA_POR_REMATA, corregidaPorRemata } from '@/lib/moderacion/corregida-por-remata';
 import { leerAvisos } from '@/lib/avisos-remata/leer';
 import { errorSilencio } from '@/lib/moderacion/silencio';
 import { getSubcategoria } from '@/lib/categorias/catalogo';
@@ -60,6 +61,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
     const { data, error } = await cliente.rpc(funcion, args);
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
       console.error(`estudio: ${funcion} falló`, error?.message);
+      if (corregidaPorRemata(error)) return { ok: false, codigo: 'CORREGIDA_POR_REMATA', error: CORREGIDA_POR_REMATA };
       return { ok: false, codigo: null, error: SIN_RESPUESTA };
     }
     if (data.ok === true) {

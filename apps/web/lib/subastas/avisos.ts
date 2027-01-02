@@ -8,6 +8,8 @@ import type { AvisoPostor } from './types';
 export const textoRetirada = (mensaje: string) =>
   mensaje.startsWith('Remata canceló') ? 'Remata canceló esta subasta' : 'Remata ocultó esta subasta. Tu puja ya no cuenta.';
 
+export const esRetirada = (mensaje: string) => /^Remata (ocultó|canceló)/.test(mensaje);
+
 type AvisoRow = Database['public']['Tables']['avisos_postores']['Row'];
 
 /** null: no se pudieron leer (no es lo mismo que no tener avisos). */
@@ -51,5 +53,6 @@ export async function getRetiradasPorRemata(usuarioId: string): Promise<{ subast
     return [];
   }
 
-  return ((data ?? []) as AvisoRow[]).map((a) => ({ subastaId: a.subasta_id, titulo: /"(.*)"/.exec(a.mensaje)?.[1] ?? 'Subasta', texto: textoRetirada(a.mensaje) }));
+  // Una corrección también empieza con «Remata », pero la subasta sigue.
+  return ((data ?? []) as AvisoRow[]).filter((a) => esRetirada(a.mensaje)).map((a) => ({ subastaId: a.subasta_id, titulo: /"(.*)"/.exec(a.mensaje)?.[1] ?? 'Subasta', texto: textoRetirada(a.mensaje) }));
 }

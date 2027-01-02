@@ -1,3 +1,4 @@
+import { CORREGIDA_POR_REMATA, corregidaPorRemata } from '@/lib/moderacion/corregida-por-remata';
 import { errorSilencio } from '@/lib/moderacion/silencio';
 import { leerPagosActivos } from '../pagos-activos';
 import { z } from 'zod';
@@ -104,6 +105,7 @@ async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T, z.Zo
   // No se imprime el error del transporte ni sus argumentos: una invitación lleva un token.
   try {
     const { data, error } = await pedido;
+    if (corregidaPorRemata(error)) return { ok: false, codigo: 'CORREGIDA_POR_REMATA', error: CORREGIDA_POR_REMATA };
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) return falloModeracion();
     if (data.ok !== true) {
       const fallo = errorRpc.safeParse(data);

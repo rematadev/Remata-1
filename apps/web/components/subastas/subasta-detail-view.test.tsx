@@ -182,3 +182,17 @@ describe("SubastaDetailView photos", () => {
 		expect(within(region()).getByText("2 de 2")).toBeTruthy();
 	});
 });
+
+describe("corrección de Remata", () => {
+	it("muestra cuándo se corrigió y el aviso de quien pujó", () => {
+		const aviso = "Remata corrigió el título. Tu puja sigue en pie.";
+		render(<SubastaDetailView subasta={detalle(null)} pujasIniciales={[]} userId={null} correccion={{ corregida: "el 2 de enero", aviso }} />);
+		expect(screen.getByText("Corregida por Remata el 2 de enero")).toBeTruthy();
+		expect(screen.getByText(aviso)).toBeTruthy();
+	});
+
+	it("sin corrección no dice nada", () => {
+		render(<SubastaDetailView subasta={detalle(null)} pujasIniciales={[]} userId={null} />);
+		expect(screen.queryByText(/Corregida por Remata/)).toBeNull();
+	});
+});

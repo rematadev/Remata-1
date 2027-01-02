@@ -130,3 +130,17 @@ it.each(['subasta_ocultada', 'subasta_cancelada'])('traduce el rechazo de la bas
   render(await MisSubastasPage({ searchParams: Promise.resolve({ pausa: 'retirada' }) }));
   expect(screen.getByRole('alert').textContent).toContain('no se puede reiniciar ni archivar');
 });
+
+it('una corrección muestra antes, después, fotos quitadas, motivo y «Entendido»', async () => {
+  estado.rpcs.mis_avisos_remata = { data: { ok: true, avisos: [{
+    ...aviso('publicacion_corregida'), objetivo_tipo: 'correccion',
+    antes: { titulo: 'Bicicleta 29' }, despues: { titulo: 'Bicicleta 26' }, fotos_quitadas: 2,
+  }] }, error: null };
+  await abrir();
+  expect(screen.getByText('Remata corrigió esta publicación')).toBeTruthy();
+  expect(screen.getByText('Bicicleta 29')).toBeTruthy();
+  expect(screen.getByText('Bicicleta 26')).toBeTruthy();
+  expect(screen.getByText('2 fotos quitadas')).toBeTruthy();
+  expect(screen.getByText('El motivo de Remata.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Entendido' })).toBeTruthy();
+});

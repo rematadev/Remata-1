@@ -1,11 +1,13 @@
 'use client';
 
-import { Check, CirclePause, CircleX, Eye, EyeOff } from 'lucide-react';
+import { Check, CirclePause, CircleX, Eye, EyeOff, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useRef, useState } from 'react';
+import { CorregirPublicacion, type Borrador } from '@/components/admin/corregir-publicacion';
 import { secundario } from '@/components/cobros/comun';
 import { DialogoSubasta, type AccionSubasta, type SubastaModerable } from '@/components/moderacion/dialogo-subasta';
+import { fechaBolivia } from '@/lib/fechas';
 import { consultar } from '@/lib/moderacion/acciones';
 import { formatPrecio } from '@/lib/subastas/format';
 
@@ -13,6 +15,7 @@ export type Publicacion = SubastaModerable & {
   foto: string | null; vendedor_id: string; vendedor_nombre: string | null; vendedor_usuario: string | null;
   motivo: string | null; es_propia: boolean; es_del_equipo: boolean;
   puede_ocultar: boolean; puede_restaurar: boolean; puede_cancelar: boolean; creada_en: string;
+  puede_corregir: boolean; corregida_en: string | null;
 };
 export type Filtros = { q: string; estado: string | null; usuario: string | null };
 
@@ -55,6 +58,9 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
   const [error, setError] = useState('');
   const [hecho, setHecho] = useState('');
   const [abierto, setAbierto] = useState<{ accion: AccionSubasta; subasta: Publicacion } | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
+  const borradores = useRef(new Map<string, Borrador>());
+  const botonesCorregir = useRef(new Map<string, HTMLButtonElement>());
   const aviso = useRef<HTMLParagraphElement>(null);
   const pedido = useRef(0);
 
@@ -90,6 +96,15 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
     return { filas: todas, hayMas: ultima.length === POR_PAGINA };
   }, 'No pudimos actualizar la lista. Volvé a cargar la página.');
 
+  const avisar = (texto: string) => {
+    setHecho(texto);
+    setTimeout(() => aviso.current?.focus());
+  };
+  const volver = (id: string) => {
+    setCorrigiendo(null);
+    setTimeout(() => botonesCorregir.current.get(id)?.focus());
+  };
+
   return (
     <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
       <p ref={aviso} tabIndex={-1} role="status" className={hecho ? 'rounded-2xl bg-remata-surface-muted px-4 py-3 font-semibold' : 'sr-only'}>{hecho}</p>
@@ -114,11 +129,24 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
                   <span className={`inline-flex w-max items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${clase}`}>
                     <Icono size={14} aria-hidden="true" />{texto}
                   </span>
+                  {p.corregida_en && (
+                    <span className="inline-flex w-max items-center gap-1.5 rounded-full bg-remata-surface-ice px-3 py-1 text-xs font-bold">
+                      <Pencil size={14} aria-hidden="true" />Corregida el {fechaBolivia(p.corregida_en, { day: 'numeric', month: 'long' })}
+                    </span>
+                  )}
                   {p.motivo && <p className="text-sm">Motivo: “{p.motivo}”</p>}
                 </div>
               </div>
-              {acciones.length ? (
+              {acciones.length || p.puede_corregir ? (
                 <div className="flex flex-wrap gap-2">
+                  {p.puede_corregir && (
+                    <button type="button" aria-label={`Corregir: ${p.titulo}`} aria-expanded={corrigiendo === p.subasta_id}
+                      ref={(nodo) => { if (nodo) botonesCorregir.current.set(p.subasta_id, nodo); }}
+                      className={`${boton} border-remata-ink bg-remata-ink text-white`}
+                      onClick={() => { setHecho(''); setCorrigiendo(p.subasta_id); }}>
+                      <Pencil size={18} aria-hidden="true" />Corregir
+                    </button>
+                  )}
                   {acciones.map(({ accion, texto, Icono: I, clase }) => (
                     <button key={accion} type="button" aria-label={`${texto}: ${p.titulo}`} className={`${boton} ${clase}`}
                       onClick={() => { setHecho(''); setAbierto({ accion, subasta: p }); }}>
@@ -127,6 +155,19 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
                   ))}
                 </div>
               ) : <p className="text-sm text-remata-secondary">{sinAcciones(p)}</p>}
+              {corrigiendo === p.subasta_id && (
+                <div className="min-w-0 xl:col-span-2">
+                  <CorregirPublicacion subastaId={p.subasta_id} borrador={borradores.current.get(p.subasta_id)}
+                    onBorrador={(b) => borradores.current.set(p.subasta_id, b)}
+                    onCerrar={() => volver(p.subasta_id)} onRefrescar={() => void releer()}
+                    onOcultar={p.puede_ocultar ? () => setAbierto({ accion: 'ocultar', subasta: p }) : undefined}
+                    onGuardado={(texto) => {
+                      borradores.current.delete(p.subasta_id);
+                      setCorrigiendo(null);
+                      avisar(texto);
+                    }} />
+                </div>
+              )}
             </li>
           );
         })}
@@ -141,9 +182,8 @@ export function Publicaciones({ inicial, filtros }: { inicial: Publicacion[]; fi
         <DialogoSubasta accion={abierto.accion} subasta={abierto.subasta} onCerrar={() => setAbierto(null)}
           onRefrescar={() => void releer()}
           onHecho={(texto) => {
-            setHecho(texto);
             setAbierto(null);
-            setTimeout(() => aviso.current?.focus());
+            avisar(texto);
           }} />
       )}
     </div>

@@ -142,7 +142,12 @@ it('con Productos deja que vuelva a comprar quien canceló; sin ese permiso no l
 
 it('recarga y avisa ante LISTA_CAMBIO; una actualización no pisa la descripción que se está escribiendo', async () => {
   const { moderador, id } = await abrir();
-  const leer = vi.spyOn(moderador, 'listaProductos');
+  // Con pujas la descripción está bloqueada: el borrador se prueba sin pujas.
+  const original = moderador.listaProductos.bind(moderador);
+  const leer = vi.spyOn(moderador, 'listaProductos').mockImplementation(async (live) => {
+    const r = await original(live);
+    return r.ok ? { ...r, productos: r.productos.map((p) => ({ ...p, pujaMasAlta: null })) } : r;
+  });
   vi.spyOn(moderador, 'gestionarProducto').mockResolvedValueOnce(falloModeracion('LISTA_CAMBIO'));
   fireEvent.click(await screen.findByRole('button', { name: 'Ver lista' }));
   fireEvent.click((await screen.findAllByRole('button', { name: /^Subir/ })).find((b) => b.getAttribute('aria-disabled') === 'false')!);

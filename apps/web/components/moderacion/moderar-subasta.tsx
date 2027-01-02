@@ -1,14 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { CorregirPublicacion, type Borrador } from '@/components/admin/corregir-publicacion';
 import { consultar } from '@/lib/moderacion/acciones';
 import { DialogoSubasta, type AccionSubasta, type SubastaModerable } from './dialogo-subasta';
 import { BotonEquipo, MenuModerar, type Opcion } from './menu-moderar';
 
-type Fila = SubastaModerable & { puede_ocultar: boolean; puede_restaurar: boolean; puede_cancelar: boolean };
+type Fila = SubastaModerable & { puede_ocultar: boolean; puede_restaurar: boolean; puede_cancelar: boolean; puede_corregir: boolean };
+type Que = AccionSubasta | 'corregir';
 
-const OPCIONES: (Opcion<AccionSubasta> & { permiso: 'puede_ocultar' | 'puede_restaurar' | 'puede_cancelar' })[] = [
+const OPCIONES: (Opcion<Que> & { permiso: 'puede_corregir' | 'puede_ocultar' | 'puede_restaurar' | 'puede_cancelar' })[] = [
+  { clave: 'corregir', permiso: 'puede_corregir', titulo: 'Corregir la publicación', detalle: 'Título, descripción, categoría o fotos' },
   { clave: 'ocultar', permiso: 'puede_ocultar', titulo: 'Ocultar la subasta', detalle: 'Se puede restaurar después' },
   { clave: 'restaurar', permiso: 'puede_restaurar', titulo: 'Restaurar la subasta', detalle: 'Deja de estar oculta' },
   { clave: 'cancelar', permiso: 'puede_cancelar', titulo: 'Cancelar la subasta', detalle: 'Se termina para siempre', grave: true },
@@ -18,7 +21,8 @@ const OPCIONES: (Opcion<AccionSubasta> & { permiso: 'puede_ocultar' | 'puede_res
 export function ModerarSubasta({ subastaId }: { subastaId: string }) {
   const router = useRouter();
   const [fila, setFila] = useState<Fila | null>(null);
-  const [abierto, setAbierto] = useState<'menu' | AccionSubasta | null>(null);
+  const [abierto, setAbierto] = useState<'menu' | Que | null>(null);
+  const borrador = useRef<Borrador | undefined>(undefined);
   const [hecho, setHecho] = useState('');
 
   const leer = useCallback(async () => {
@@ -42,8 +46,14 @@ export function ModerarSubasta({ subastaId }: { subastaId: string }) {
         <BotonEquipo onClick={() => { setHecho(''); setAbierto('menu'); }}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-remata-ink px-5 font-bold text-white" />
       )}
-      {abierto === 'menu' && <MenuModerar<AccionSubasta> opciones={opciones} onElegir={setAbierto} onCerrar={() => setAbierto(null)} />}
-      {abierto && abierto !== 'menu' && (
+      {abierto === 'menu' && <MenuModerar<Que> opciones={opciones} onElegir={setAbierto} onCerrar={() => setAbierto(null)} />}
+      {abierto === 'corregir' && (
+        <CorregirPublicacion subastaId={subastaId} borrador={borrador.current} onBorrador={(b) => { borrador.current = b; }}
+          onCerrar={() => setAbierto(null)} onRefrescar={() => { void leer(); router.refresh(); }}
+          onOcultar={fila.puede_ocultar ? () => setAbierto('ocultar') : undefined}
+          onGuardado={(texto) => { borrador.current = undefined; setHecho(texto); setAbierto(null); }} />
+      )}
+      {abierto && abierto !== 'menu' && abierto !== 'corregir' && (
         <DialogoSubasta accion={abierto} subasta={fila} onCerrar={() => setAbierto(null)}
           onRefrescar={() => { void leer(); router.refresh(); }}
           onHecho={(texto) => { setHecho(texto); setAbierto(null); }} />

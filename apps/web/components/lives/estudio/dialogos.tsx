@@ -48,11 +48,13 @@ export function EditarProducto({ producto, guardar, onCerrar, bloqueo, hoja: She
   const precioRef = useRef<HTMLInputElement>(null);
   const descripcionRef = useRef<HTMLTextAreaElement>(null);
   const accion = useGuardar(onCerrar);
+  const conPujas = producto.pujaMasAlta !== null;
 
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (accion.enviando || bloqueo) return;
-    const desc = descripcionOpcionalLive.safeParse(descripcion);
+    // Con pujas no se toca: viaja la publicada y solo cambia el precio.
+    const desc = conPujas ? { success: true as const, data: producto.descripcion } : descripcionOpcionalLive.safeParse(descripcion);
     if (!desc.success) {
       setInvalido('descripcion');
       accion.setError(desc.error.issues[0].message);
@@ -75,10 +77,11 @@ export function EditarProducto({ producto, guardar, onCerrar, bloqueo, hoja: She
       <form className={styles.form} onSubmit={enviar} noValidate>
         <label className={styles.campo}>
           Descripción (opcional)
-          <textarea ref={descripcionRef} rows={3} value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
-            readOnly={accion.enviando} aria-invalid={invalido === 'descripcion' || undefined}
-            aria-describedby={invalido === 'descripcion' ? errorId : undefined} />
+          <textarea ref={descripcionRef} rows={3} value={conPujas ? producto.descripcion : descripcion}
+            onChange={(e) => setDescripcion(e.target.value)} readOnly={conPujas || accion.enviando} aria-invalid={invalido === 'descripcion' || undefined}
+            aria-describedby={invalido === 'descripcion' ? errorId : conPujas ? `${errorId}-pujas` : undefined} />
         </label>
+        {conPujas && <p id={`${errorId}-pujas`} className={styles.meta}>Con pujas ya no se puede cambiar la descripción.</p>}
         <label className={styles.campo}>
           Precio en bolivianos
           <input ref={precioRef} type="number" inputMode="decimal" min={1} step="0.01" value={precio}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { puntoTexto, SIN_PUNTOS } from '@/lib/envios/config';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Shield } from 'lucide-react';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { formatPrecio } from '@/lib/subastas/format';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
@@ -23,6 +24,8 @@ type SubastaDetailViewProps = {
   userId: string | null;
   /** Lo que solo ve el equipo de Remata. */
   equipo?: ReactNode;
+  /** Cuándo la corrigió Remata y, para quien pujó, su aviso sin leer. */
+  correccion?: { corregida: string | null; aviso: string | null };
 };
 
 function Galeria({ fotos, titulo }: { fotos: string[]; titulo: string }) {
@@ -103,7 +106,7 @@ function Galeria({ fotos, titulo }: { fotos: string[]; titulo: string }) {
   );
 }
 
-export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, equipo }: SubastaDetailViewProps) {
+export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, equipo, correccion }: SubastaDetailViewProps) {
   const [precioActual, setPrecioActual] = useState(initial.precioActual);
   const [totalPujas, setTotalPujas] = useState(initial.totalPujas);
   const [finalizaEn, setFinalizaEn] = useState(initial.finalizaEn);
@@ -168,6 +171,9 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, eq
     <div className={styles.detail}>
       {hayFotos && galeria}
       <header className={styles.intro}>
+        {correccion?.aviso && (
+          <p role="status" className="mb-3 rounded-2xl bg-remata-surface-ice px-4 py-3 text-sm text-remata-ink [overflow-wrap:anywhere]">{correccion.aviso}</p>
+        )}
         <h1>{producto.titulo}</h1>
         <p className={styles.condition}>{CONDICION_LABELS[producto.condicion]}</p>
       </header>
@@ -252,6 +258,11 @@ export function SubastaDetailView({ subasta: initial, pujasIniciales, userId, eq
       <section className={styles.description} aria-label="Detalles del producto">
         <h2>Detalles del producto</h2>
         {producto.descripcion && <p>{producto.descripcion}</p>}
+        {correccion?.corregida && (
+          <p className="flex items-center gap-2 text-sm text-remata-secondary">
+            <Shield size={18} aria-hidden="true" className="shrink-0" />Corregida por Remata {correccion.corregida}
+          </p>
+        )}
       </section>
 
       <section className={styles.seller} aria-label="Vendedor">

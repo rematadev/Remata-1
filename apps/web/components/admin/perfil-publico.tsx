@@ -6,11 +6,11 @@ import { useState, type ReactNode } from 'react';
 import { secundario } from '@/components/cobros/comun';
 import { Opcion } from '@/components/denuncias/opcion';
 import { ConfirmarAccion } from '@/components/moderacion/confirmar-accion';
+import { FotoQuitada } from '@/components/moderacion/foto-quitada';
 import { FotoPerfil } from '@/components/ui/foto-perfil';
 import { fechaCorta } from '@/lib/admin/textos';
 import { fechaBolivia } from '@/lib/fechas';
 import type { Accion } from '@/lib/moderacion/acciones';
-import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { nombreCorto } from './comun';
 import type { Ficha } from './cuentas';
 
@@ -34,27 +34,6 @@ function Renglon({ children, boton }: { children: ReactNode; boton?: ReactNode }
       <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
       {boton}
     </div>
-  );
-}
-
-function FotoQuitada({ ruta }: { ruta: string }) {
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
-
-  async function ver() {
-    setError('');
-    const pedido = await createBrowserSupabaseClient()?.storage.from('fotos-retiradas').createSignedUrl(ruta, 60)
-      .catch(() => null);
-    if (pedido?.data) setUrl(pedido.data.signedUrl);
-    else setError('No pudimos abrir la foto. Intentá de nuevo.');
-  }
-
-  return (
-    <>
-      <button type="button" className="min-h-11 w-max text-sm font-bold underline" onClick={() => void ver()}>Ver foto quitada</button>
-      {url && <img src={url} alt="Foto quitada" className="max-h-60 w-max max-w-full rounded-xl" />}
-      {error && <p role="alert" className="text-sm font-semibold text-remata-red-live">{error}</p>}
-    </>
   );
 }
 
