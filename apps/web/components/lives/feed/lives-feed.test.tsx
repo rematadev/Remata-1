@@ -711,3 +711,57 @@ describe('entregas en el feed', () => {
     expect(screen.queryByText(linea)).toBeNull();
   });
 });
+
+describe('silencio en el chat', () => {
+  const campo = () => visible().queryByRole('textbox', { name: 'Mensaje' });
+  const enviar = (texto: string) => {
+    fireEvent.change(campo()!, { target: { value: texto } });
+    fireEvent.click(visible().getByRole('button', { name: 'Enviar mensaje' }));
+  };
+  const silenciado = { ok: false as const, codigo: 'SILENCIADO', error: 'No podés escribir.', hasta: null, motivo: 'Insultos' };
+
+  it('al entrar silenciada reemplaza el campo y deja comprar', async () => {
+    montar({ preparar: (f) => { vi.spyOn(f, 'miSilencio').mockResolvedValue({ alcance: 'live', hasta: null, motivo: 'Insultos' }); } });
+    await valeria();
+    await waitFor(() => expect(visible().getByText('No podés escribir en este live')).toBeTruthy());
+    expect(visible().getByText('Motivo: “Insultos”')).toBeTruthy();
+    expect(visible().getByText('Podés seguir mirando y comprando.')).toBeTruthy();
+    expect(campo()).toBeNull();
+    expect(visible().getByRole('button', { name: 'Comprar Sillón tapizado azul' })).toBeTruthy();
+  });
+
+  it('si la silencian al enviar, cuando vence vuelve el campo con lo escrito', async () => {
+    let hasta = '';
+    const { tiempo } = montar({
+      preparar: (f) => {
+        vi.spyOn(f, 'enviarMensaje').mockImplementation(async () => ({ ...silenciado, hasta }));
+      },
+    });
+    await valeria();
+    hasta = new Date(tiempo.t + 100).toISOString();
+    enviar('Hola a todos');
+    await waitFor(() => expect(visible().getByText(/No podés escribir hasta/)).toBeTruthy());
+    expect(campo()).toBeNull();
+    await waitFor(() => expect(visible().getByText('Ya podés volver a escribir.')).toBeTruthy());
+    expect((campo() as HTMLInputElement).value).toBe('Hola a todos');
+  });
+
+  it('al volver a la página se entera de que lo levantaron', async () => {
+    let silencio: { alcance: 'live'; hasta: null; motivo: string } | null = { alcance: 'live', hasta: null, motivo: 'Insultos' };
+    montar({ preparar: (f) => { vi.spyOn(f, 'miSilencio').mockImplementation(async () => silencio); } });
+    await valeria();
+    await waitFor(() => expect(campo()).toBeNull());
+    silencio = null;
+    fireEvent.focus(window);
+    await waitFor(() => expect(visible().getByText('Ya podés volver a escribir.')).toBeTruthy());
+    expect(campo()).toBeTruthy();
+  });
+
+  it('si no se puede consultar, el chat sigue disponible', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    montar({ preparar: (f) => { vi.spyOn(f, 'miSilencio').mockRejectedValue(new Error('red')); } });
+    await valeria();
+    expect(campo()).toBeTruthy();
+    expect(visible().queryByText(/No podés escribir/)).toBeNull();
+  });
+});

@@ -1,5 +1,6 @@
 import type { PuntoEntrega } from '@/lib/envios/config';
 import type { ResultadoLive } from '@/lib/lives/buscar/types';
+import type { Silencio } from '@/lib/moderacion/silencio';
 import type { ProveedorPagos } from '@/lib/pagos/types';
 import type { EstadoLive, EstadoLiveProducto, EstadoReservaLive } from '@/lib/supabase/types';
 
@@ -77,7 +78,8 @@ export type Reserva = {
 /** La sesión se cerró, venció, se revocó o ahora es de otra persona. */
 export class SesionPerdida extends Error {}
 
-export type Fallo = { ok: false; codigo: string | null; error: string; precio?: number };
+/** `hasta` y `motivo` llegan con SILENCIADO. */
+export type Fallo = { ok: false; codigo: string | null; error: string; precio?: number; hasta?: string | null; motivo?: string };
 export type Respuesta = { ok: true; reservaId?: string; venceEn?: string; mensajeId?: string } | Fallo;
 
 export type CambioLive = Pick<Live, 'estado' | 'productoMostradoId' | 'mensajesOcultos' | 'playbackUrl'>;
@@ -117,4 +119,6 @@ export interface FuenteLives {
   liberar(reservaId: string): Promise<Respuesta>;
   vencer(): Promise<void>;
   enviarMensaje(liveId: string, texto: string): Promise<Respuesta>;
+  /** null: puede escribir. Lanza si no se pudo saber. */
+  miSilencio(liveId: string): Promise<Silencio | null>;
 }

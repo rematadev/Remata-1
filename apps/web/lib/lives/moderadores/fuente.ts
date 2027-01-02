@@ -1,3 +1,4 @@
+import { errorSilencio } from '@/lib/moderacion/silencio';
 import { leerPagosActivos } from '../pagos-activos';
 import { z } from 'zod';
 import type { SupabasePublicClient } from '@/lib/supabase/server';
@@ -106,6 +107,7 @@ async function resultado<T extends object>(pedido: Rpc, forma: z.ZodType<T, z.Zo
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) return falloModeracion();
     if (data.ok !== true) {
       const fallo = errorRpc.safeParse(data);
+      if (data.codigo === 'SILENCIADO') return { ok: false, codigo: data.codigo, error: errorSilencio(data) };
       if (productos && fallo.success && fallo.data.error) return { ok: false, codigo: fallo.data.codigo, error: fallo.data.error };
       return falloModeracion(fallo.success ? fallo.data.codigo : undefined);
     }

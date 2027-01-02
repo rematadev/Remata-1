@@ -111,3 +111,74 @@ describe('Moderar como Remata en el live', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 });
+
+describe('Silenciar a alguien en el live', () => {
+  const persona = (cambio: object) => ({
+    usuario_id: 'u1', nombre: 'Pao Ríos', foto: null, ultimo_texto: 'Escríbanme', ultimo_en: '2026-12-31T15:00:00Z', mensajes: 3, silencio: null, ...cambio,
+  });
+  const abrir = async (personas: () => unknown, respuesta: unknown = { ok: true }) => {
+    mocks.rpc.mockImplementation(async (fn: string) => ({
+      data: fn === 'puede_moderar_live' ? true : fn === 'personas_chat_admin' ? personas() : respuesta, error: null,
+    }));
+    await act(async () => { render(<ModerarLive live={LIVE} mensajes={MENSAJES} onCambio={vi.fn()} />); });
+    await tocar(/Moderar como Remata/);
+    await tocar(/Silenciar a alguien/);
+  };
+
+  it('ofrece la opción entre ocultar un mensaje y sacar un producto', async () => {
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    await act(async () => { render(<ModerarLive live={LIVE} mensajes={MENSAJES} onCambio={vi.fn()} />); });
+    await tocar(/Moderar como Remata/);
+    const textos = within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent ?? '');
+    const lugar = textos.findIndex((t) => t.startsWith('Silenciar a alguien'));
+    expect(textos[lugar - 1]).toContain('Ocultar un mensaje');
+    expect(textos[lugar + 1]).toContain('Sacar un producto');
+  });
+
+  it('no deja elegir a quien ya está silenciada', async () => {
+    await abrir(() => ({ ok: true, personas: [persona({ silencio: { id: 's', alcance: 'live', hasta: null } })] }));
+    expect(screen.getByText('Silenciada en este live')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Pao/ })).toBeNull();
+  });
+
+  it('avisa la lista vacía', async () => {
+    await abrir(() => ({ ok: true, personas: [] }));
+    expect(screen.getByText(/Todavía no escribió nadie/)).toBeTruthy();
+  });
+
+  it('si la lista falla deja reintentar', async () => {
+    let veces = 0;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await abrir(() => (veces++ ? { ok: true, personas: [persona({})] } : { ok: false }));
+    expect(screen.getByRole('alert').textContent).toBe('No pudimos cargar la lista.');
+    await tocar('Reintentar');
+    expect(screen.getByRole('button', { name: /Pao/ })).toBeTruthy();
+  });
+
+  it('pide motivo, no pierde nada al volver y silencia', async () => {
+    await abrir(() => ({ ok: true, personas: [persona({})] }));
+    await tocar(/Pao/);
+    await tocar('Silenciar a Pao');
+    expect(screen.getByRole('alert').textContent).toContain('Escribí el motivo');
+    fireEvent.click(screen.getByRole('radio', { name: /24 horas/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /sus 3 mensajes/ }));
+    escribir('Pide pagar por fuera');
+    await tocar('No, volver');
+    await tocar(/Pao/);
+    expect((screen.getByLabelText(/Motivo/) as HTMLTextAreaElement).value).toBe('Pide pagar por fuera');
+    await tocar('Silenciar a Pao');
+    expect(mocks.rpc).toHaveBeenCalledWith('silenciar_chat_admin', {
+      p_live_id: 'l1', p_usuario_id: 'u1', p_alcance: '24h', p_ocultar_mensajes: false, p_motivo: 'Pide pagar por fuera',
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sin mensajes no ofrece ocultarlos y muestra el error de la base', async () => {
+    await abrir(() => ({ ok: true, personas: [persona({ mensajes: 0 })] }), { ok: false, codigo: 'ES_VENDEDORA' });
+    await tocar(/Pao/);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    escribir('Algo');
+    await tocar('Silenciar a Pao');
+    expect(screen.getByRole('alert').textContent).toContain('su propio live');
+  });
+});

@@ -273,6 +273,7 @@ export function LivesFeed({
                 onVerPago={verPago}
                 onCatalogo={() => setCatalogoId(live.id)}
                 onEnviar={(texto) => feed.enviar(live.id, texto)}
+                leerSilencio={() => feed.silencio(live.id)}
                 onModerado={() => void feed.refrescar(live.id)}
                 onBuscar={buscar}
               />

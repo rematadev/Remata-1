@@ -4,19 +4,21 @@ import Link from 'next/link';
 import { lineaEntrega } from '@/lib/envios/config';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Route } from 'next';
-import { ArrowLeft, ChevronDown, ChevronUp, Eye, Flag, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Eye, Flag, MessageSquareOff, Search, Share2, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
 import { BotonDenunciar } from '@/components/denuncias/denunciar';
 import { ModerarLive } from '@/components/moderacion/moderar-live';
 import { mensajeModeracion, rutaModerador } from '@/lib/lives/moderadores/modelo';
 import type { CrearReproductor } from '@/lib/lives/feed/reproductor';
 import { formatoCuenta } from '@/lib/lives/feed/reloj';
 import type { Live, Mensaje, ProductoLive, Reserva } from '@/lib/lives/feed/types';
+import { sinEscribir, type Silencio } from '@/lib/moderacion/silencio';
 import { formatPrecio } from '@/lib/subastas/format';
 import { BotonCompra } from './boton-compra';
 import { FormChat, ListaChat } from './chat';
 import { estadoItem, subastaCerrada } from './estado-item';
 import { PagosPendientes } from './pagos-pendientes';
 import { SesionCerrada } from './sesion-cerrada';
+import { useSilencio } from './use-silencio';
 import { Video } from './video';
 import { VerificadoBadge } from '@/components/identidad/verificado-badge';
 import { FotoPerfil } from '@/components/ui/foto-perfil';
@@ -48,7 +50,9 @@ export type SlideProps = {
   onVerPagos(): void;
   sesionPerdida: boolean;
   onCatalogo(): void;
-  onEnviar(texto: string): Promise<boolean>;
+  /** Devuelve el silencio cuando la base no dejó escribir por eso. */
+  onEnviar(texto: string): Promise<boolean | Silencio>;
+  leerSilencio(): Promise<Silencio | null>;
   onModerado(): void;
   onBuscar(texto: string, abridor: HTMLButtonElement): void;
 };
@@ -63,6 +67,15 @@ export function LiveSlide(props: SlideProps) {
   const fichaTeniaFoco = useRef(false);
   const itemId = item?.id;
   const toque = useRef({ activo, itemId, esperaHasta: 0 });
+  const conChat = activo && !!userId && !terminado;
+  const silencio = useSilencio(props.leerSilencio, conChat, ahora);
+
+  const enviar = async (texto: string) => {
+    const salida = await props.onEnviar(texto);
+    if (typeof salida === 'object') { silencio.poner(salida); return false; }
+    if (salida) silencio.olvidar();
+    return salida;
+  };
 
   useLayoutEffect(() => {
     const anterior = toque.current;
@@ -190,6 +203,17 @@ export function LiveSlide(props: SlideProps) {
           <Link className={`${styles.btn} ${styles.sec}`} href={rutaModerador(live.id)}>Ir a moderar</Link>
         </section>}
         <PagosPendientes reservas={reservas} excepto={item?.id} ahora={ahora} onVerPago={props.onVerPago} onVerTodos={props.onVerPagos} />
+        {conChat && (
+          <div role="status" className={silencio.silencio || silencio.volvio ? styles.silencio : styles.sr}>
+            {silencio.silencio ? (
+              <>
+                <b><MessageSquareOff aria-hidden="true" size={20} />{sinEscribir(silencio.silencio.hasta, ahora)}</b>
+                {silencio.silencio.motivo && <span>Motivo: “{silencio.silencio.motivo}”</span>}
+                <span className={styles.meta}>Podés seguir mirando y comprando.</span>
+              </>
+            ) : silencio.volvio && <b><Check aria-hidden="true" size={20} />Ya podés volver a escribir.</b>}
+          </div>
+        )}
         <section
           ref={ficha} className={styles.prod} aria-labelledby={`ahora-${live.id}`} tabIndex={-1}
           onFocus={() => { fichaTeniaFoco.current = true; }}
@@ -223,7 +247,7 @@ export function LiveSlide(props: SlideProps) {
           )}
           {activo && !terminado && <p className={styles.sr} role="status">{item ? `Ahora: ${item.titulo}` : 'No hay un producto en pantalla.'}</p>}
         </section>
-        <FormChat live={live} userId={userId} onEnviar={props.onEnviar}>
+        <FormChat live={live} userId={userId} silenciado={!!silencio.silencio} onEnviar={enviar}>
           <button type="button" className={`${styles.btn} ${styles.sec}`} data-catalogo="" onClick={props.onCatalogo}>
             <ShoppingBag aria-hidden="true" size={20} />
             Productos

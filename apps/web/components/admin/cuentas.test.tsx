@@ -54,3 +54,23 @@ it('pone en revisión una sola vez aunque se toque dos', async () => {
   expect(mocks.refresh).toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('sin las claves de silencio no muestra nada de eso', () => {
+  ver();
+  expect(screen.queryByText(/Silenciada|Silencios anteriores/)).toBeNull();
+});
+
+it('muestra el silencio y deja levantarlo sin motivo', async () => {
+  mocks.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+  ver({
+    silencios_30d: 3,
+    silencio: { id: 's1', alcance: 'live', live_titulo: 'Ropa', desde: '2026-12-31T15:00:00Z', hasta: null, motivo: 'Insultos', por: 'Lucía Arnez' },
+  });
+  expect(screen.getByText('Solo en el live “Ropa”')).toBeTruthy();
+  expect(screen.getByText('“Insultos” · Lucía Arnez')).toBeTruthy();
+  expect(screen.getByText('2 en los últimos 30 días')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Dejar que escriba' }));
+  await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, dejar que escriba' })); });
+  expect(mocks.rpc).toHaveBeenCalledWith('levantar_silencio_admin', { p_silencio_id: 's1', p_motivo: '' });
+  expect(mocks.refresh).toHaveBeenCalled();
+});

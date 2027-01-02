@@ -7,11 +7,13 @@ import type { Live, Mensaje } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
 import { ConfirmarAccion } from './confirmar-accion';
 import { BotonEquipo, MenuModerar, type Opcion } from './menu-moderar';
+import { SilenciarChat } from './silenciar-chat';
 
-type Que = 'mensaje' | 'sacar' | 'cortar';
+type Que = 'mensaje' | 'silenciar' | 'sacar' | 'cortar';
 
 const OPCIONES: Opcion<Que>[] = [
   { clave: 'mensaje', titulo: 'Ocultar un mensaje', detalle: 'Del chat de este live' },
+  { clave: 'silenciar', titulo: 'Silenciar a alguien', detalle: 'No puede escribir por un tiempo' },
   { clave: 'sacar', titulo: 'Sacar un producto', detalle: 'Deja de ofrecerse en este live' },
   { clave: 'cortar', titulo: 'Cortar el live', detalle: 'Se apaga la transmisión para todos', grave: true },
 ];
@@ -36,7 +38,7 @@ function Elegir({ opciones, elegido, onElegir, vacio }: {
 }
 
 function Dialogos({ que, live, mensajes, onCerrar, onHecho, onRefrescar }: {
-  que: Que; live: Live; mensajes: Mensaje[]; onCerrar(): void; onHecho(texto: string): void; onRefrescar(): void;
+  que: Exclude<Que, 'silenciar'>; live: Live; mensajes: Mensaje[]; onCerrar(): void; onHecho(texto: string): void; onRefrescar(): void;
 }) {
   const [elegido, setElegido] = useState('');
   // Lo que había al abrir: la lista no se mueve mientras se elige.
@@ -100,8 +102,11 @@ export function ModerarLive({ live, mensajes, onCambio, className, contenedor }:
       {/* Fuera del live: su texto es blanco y deslizar cambiaría de live. */}
       {abierto && createPortal(abierto === 'menu'
         ? <MenuModerar<Que> opciones={OPCIONES} onElegir={setAbierto} onCerrar={cerrar} />
-        : <Dialogos que={abierto} live={live} mensajes={mensajes} onCerrar={cerrar} onRefrescar={onCambio}
-            onHecho={(texto) => { setHecho(texto); cerrar(); }} />, document.body)}
+        : abierto === 'silenciar'
+          ? <SilenciarChat live={live} onVolver={() => setAbierto('menu')} onCerrar={cerrar} onRefrescar={onCambio}
+              onHecho={(texto) => { setHecho(texto); cerrar(); }} />
+          : <Dialogos que={abierto} live={live} mensajes={mensajes} onCerrar={cerrar} onRefrescar={onCambio}
+              onHecho={(texto) => { setHecho(texto); cerrar(); }} />, document.body)}
     </div>
   );
 }

@@ -101,9 +101,11 @@ export function ListaChat({ live, mensajes, propios, activo, userId = null }: {
   );
 }
 
-export function FormChat({ live, userId, onEnviar, children }: {
+export function FormChat({ live, userId, silenciado = false, onEnviar, children }: {
   live: Live;
   userId: string | null;
+  /** No se muestra el campo, pero lo escrito se conserva. */
+  silenciado?: boolean;
   onEnviar(texto: string): Promise<boolean>;
   children: ReactNode;
 }) {
@@ -112,14 +114,14 @@ export function FormChat({ live, userId, onEnviar, children }: {
   const id = `mensaje-${live.id}`;
 
   return (
-    <div className={styles.acc}>
+    <div className={`${styles.acc} ${silenciado ? styles.soloCatalogo : ''}`}>
       {!userId ? (
         <Link className={`${styles.btn} ${styles.ingresar}`} href={buildAuthPath('/auth', `/lives/${live.id}`)}>
           Ingresá para escribir
         </Link>
       ) : live.estado !== 'en_vivo' ? (
         <p className={styles.ingresar}>El chat cerró</p>
-      ) : (
+      ) : silenciado ? null : (
         <form
           className={styles.msg}
           onSubmit={async (e) => {

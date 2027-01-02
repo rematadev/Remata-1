@@ -39,7 +39,7 @@ export type Denuncia = {
 const HECHO: Record<string, string> = {
   descartada: 'Se descartaron las denuncias', subasta_ocultada: 'Se ocultó la publicación', subasta_cancelada: 'Se canceló la subasta',
   live_cortado: 'Se cortó el live', producto_sacado: 'Se sacó un producto del live', mensaje_ocultado: 'Se ocultó el mensaje',
-  en_revision: 'Se puso la cuenta en revisión', baneada: 'Se cerró la cuenta',
+  en_revision: 'Se puso la cuenta en revisión', baneada: 'Se cerró la cuenta', persona_silenciada: 'Se silenció a quien lo escribió',
 };
 const ESTADOS: Record<string, [string, typeof Eye, boolean?]> = {
   activa: ['Visible', Eye], visible: ['Visible', Eye], oculta: ['Oculta', EyeOff], oculto: ['Oculto', EyeOff],
@@ -110,6 +110,7 @@ function opcionDe(medida: Medida, tipo: TipoDenuncia, corto: string): { titulo: 
     case 'ocultar': return tipo === 'mensaje'
       ? { titulo: 'Ocultar el mensaje', detalle: 'Deja de verse en el chat. No se puede deshacer.' }
       : { titulo: 'Ocultar la publicación', detalle: 'Deja de verse y nadie puede pujar. Se puede volver a mostrar.' };
+    case 'silenciar': return { titulo: `Ocultarlo y silenciar a ${corto}`, detalle: '24 horas, en todos los lives' };
     case 'cancelar': return { titulo: 'Cancelar la subasta', detalle: 'Se cierra sin ganador. No se puede deshacer.' };
     case 'cortar': return { titulo: 'Cortar el live', detalle: 'La transmisión termina para todos. No se puede deshacer.' };
     case 'sacar_producto': return { titulo: 'Sacar un producto', detalle: 'El live sigue sin ese producto.' };

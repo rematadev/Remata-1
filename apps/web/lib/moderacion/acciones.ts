@@ -2,8 +2,11 @@ import { conLimite } from '@/lib/lives/feed/con-limite';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export type Accion = {
-  tipo: 'ocultar' | 'restaurar' | 'cancelar' | 'cortar' | 'mensaje' | 'sacar' | 'revisar' | 'banear' | 'reactivar' | 'tag';
+  tipo: 'ocultar' | 'restaurar' | 'cancelar' | 'cortar' | 'mensaje' | 'sacar' | 'revisar' | 'banear' | 'reactivar' | 'tag'
+    | 'silenciar' | 'levantar';
   id: string;
+  /** Lo demás que pide la función. */
+  datos?: Record<string, unknown>;
   /** El tag a quitar del live `id`. */
   clave?: string;
 };
@@ -19,6 +22,10 @@ const ERRORES: Record<string, string> = {
   ES_PROPIA: 'No podés actuar sobre lo tuyo: lo tiene que hacer otra persona del equipo.',
   ES_DEL_EQUIPO: 'Es de alguien del equipo: solo el Dueño puede actuar.',
   LIVE_NO_ENCONTRADO: 'Ya no lo encontramos. Revisá la lista.',
+  ALCANCE_INVALIDO: 'Elegí por cuánto tiempo.',
+  ES_VENDEDORA: 'Es su propio live: para eso cortá el live.',
+  NO_ESCRIBIO: 'Esa persona no escribió en este live.',
+  YA_SILENCIADA: 'Ya está silenciada. Volvé a la lista para ver hasta cuándo.',
 };
 
 const LLAMADAS: Record<Accion['tipo'], [string, (id: string, clave?: string) => Record<string, string | undefined>]> = {
@@ -32,6 +39,8 @@ const LLAMADAS: Record<Accion['tipo'], [string, (id: string, clave?: string) => 
   banear: ['moderar_cuenta', (id) => ({ p_usuario: id, p_accion: 'baneada' })],
   reactivar: ['moderar_cuenta', (id) => ({ p_usuario: id, p_accion: 'reactivar' })],
   tag: ['quitar_tag_live', (id, clave) => ({ p_live_id: id, p_clave: clave })],
+  silenciar: ['silenciar_chat_admin', (id) => ({ p_live_id: id })],
+  levantar: ['levantar_silencio_admin', (id) => ({ p_silencio_id: id })],
 };
 
 type Rpc = (funcion: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -45,10 +54,10 @@ export async function consultar(funcion: string, args: Record<string, unknown>):
   return data;
 }
 
-export async function ejecutar({ tipo, id, clave }: Accion, motivo: string): Promise<Resultado> {
+export async function ejecutar({ tipo, id, clave, datos }: Accion, motivo: string): Promise<Resultado> {
   const [funcion, args] = LLAMADAS[tipo];
   try {
-    const data = await consultar(funcion, { ...args(id, clave), p_motivo: motivo });
+    const data = await consultar(funcion, { ...args(id, clave), ...datos, p_motivo: motivo });
     // moderar_cuenta solo contesta sí o no.
     if (funcion === 'moderar_cuenta') {
       if (data === true) return { ok: true, data: {} };

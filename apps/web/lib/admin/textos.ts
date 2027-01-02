@@ -4,6 +4,11 @@ export const ACCIONES: Record<string, string> = {
   subasta_ocultada: 'Ocultó una subasta', subasta_restaurada: 'Restauró una subasta', subasta_cancelada: 'Canceló una subasta',
   live_cortado: 'Cortó un live', producto_sacado: 'Sacó un producto de un live', mensaje_ocultado: 'Ocultó un mensaje',
   tag_quitado: 'Quitó un tag de un live',
+  persona_silenciada: 'Silenció en los chats', silencio_levantado: 'Levantó un silencio',
+  foto_quitada: 'Quitó una foto de perfil', nombre_corregido: 'Corrigió un nombre',
+  tienda_ocultada: 'Ocultó una tienda', tienda_mostrada: 'Volvió a mostrar una tienda',
+  calificacion_ocultada: 'Ocultó una calificación', calificacion_mostrada: 'Volvió a mostrar una calificación',
+  publicacion_corregida: 'Corrigió una publicación',
   equipo_sumado: 'Sumó al equipo', equipo_cambiado: 'Cambió el nivel', equipo_quitado: 'Quitó del equipo',
   devuelto: 'Devolvió un pago', cancelacion: 'Canceló un pago',
   resuelto_vendedor: 'Resolvió a favor de quien vende', resuelto_comprador: 'Resolvió a favor de quien compra',
@@ -12,6 +17,10 @@ export const ACCIONES: Record<string, string> = {
   verificacion_aprobada: 'Aprobó una identidad', verificacion_rechazada: 'Rechazó una identidad', verificacion_quitada: 'Quitó una verificación',
   reiniciar: 'Reinició su subasta frenada', archivar: 'Archivó su subasta frenada',
 };
+/** Solo Dueño y Moderador las ven: la base no se las devuelve a Pagos y soporte. */
+export const SOLO_MODERACION = ['denuncias_descartadas', 'persona_silenciada', 'silencio_levantado', 'foto_quitada', 'nombre_corregido',
+  'tienda_ocultada', 'tienda_mostrada', 'calificacion_ocultada', 'calificacion_mostrada', 'publicacion_corregida'];
+
 export const nombreAccion = (a: string) => ACCIONES[a] ?? a.replaceAll('_', ' ');
 
 const dia = (texto: string) => (/^\d{4}-\d{2}-\d{2}$/.test(texto) ? Date.parse(`${texto}T00:00:00-04:00`) : NaN);

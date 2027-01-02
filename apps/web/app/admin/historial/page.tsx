@@ -4,7 +4,7 @@ import { Historial } from '@/components/admin/historial';
 import { exigirSeccion } from '@/lib/admin/acceso';
 import { consultasAdmin } from '@/lib/admin/consultas';
 import { puede, TITULO_PAGINA } from '@/lib/admin/secciones';
-import { ACCIONES, rangoLaPaz } from '@/lib/admin/textos';
+import { ACCIONES, SOLO_MODERACION, rangoLaPaz } from '@/lib/admin/textos';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Historial | Remata', robots: { index: false, follow: false } };
@@ -42,7 +42,7 @@ export default async function HistorialPage({ searchParams }: Props) {
           <select name="accion" defaultValue={accion} className={campo}>
             <option value="">Todas</option>
             {Object.entries(ACCIONES).filter(([clave]) => !['pagar_vendedor', 'devolver_comprador'].includes(clave)
-              && (clave !== 'denuncias_descartadas' || puede(niveles, 'denuncias')))
+              && (!SOLO_MODERACION.includes(clave) || puede(niveles, 'denuncias')))
               .map(([clave, texto]) => <option key={clave} value={clave}>{texto}</option>)}
           </select>
         </label>

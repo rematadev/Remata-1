@@ -1,7 +1,7 @@
 import { consultar } from '@/lib/moderacion/acciones';
 import type { TipoDenuncia } from './modelo';
 
-export type Medida = 'ocultar' | 'cancelar' | 'cortar' | 'sacar_producto' | 'revisar_cuenta' | 'cerrar_cuenta';
+export type Medida = 'ocultar' | 'cancelar' | 'cortar' | 'sacar_producto' | 'silenciar' | 'revisar_cuenta' | 'cerrar_cuenta';
 export type Decision = {
   tipo: TipoDenuncia; id: string; medida: Medida | 'descartar'; texto: string;
   /** La última denuncia leída: descartar no toca las que llegaron después. */

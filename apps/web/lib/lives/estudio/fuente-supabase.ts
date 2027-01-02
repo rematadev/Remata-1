@@ -1,4 +1,5 @@
 import { leerAvisos } from '@/lib/avisos-remata/leer';
+import { errorSilencio } from '@/lib/moderacion/silencio';
 import { getSubcategoria } from '@/lib/categorias/catalogo';
 import { leerPagosActivos } from '../pagos-activos';
 import { crearFuenteSupabase, type ClienteLives } from '@/lib/lives/feed/fuente-supabase';
@@ -71,6 +72,7 @@ export function crearFuenteEstudioSupabase(cliente: ClienteLives, userId: string
     if (data.codigo === 'PRODUCTO_RETIRADO') {
       return { ok: false, codigo: data.codigo, error: 'Remata sacó este producto de este live y no se puede volver a poner.' };
     }
+    if (data.codigo === 'SILENCIADO') return { ok: false, codigo: data.codigo, error: errorSilencio(data) };
     return {
       ok: false,
       codigo: typeof data.codigo === 'string' ? data.codigo : null,

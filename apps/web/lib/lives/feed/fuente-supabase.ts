@@ -1,6 +1,7 @@
 import { leerPuntos } from '@/lib/envios/leer';
 import { leerVerificadas } from '@/lib/identidad/verificadas';
 import { buscarLives, leerTags } from '@/lib/lives/buscar/consultar';
+import { leerSilencio } from '@/lib/moderacion/silencio';
 import { crearPagosBase, type ClientePagos } from '@/lib/pagos/base';
 import { CONDICION_LABELS } from '@/lib/subastas/types';
 import type { CondicionProducto, Database, Json } from '@/lib/supabase/types';
@@ -265,6 +266,7 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       codigo: typeof data.codigo === 'string' ? data.codigo : null,
       error: typeof data.error === 'string' ? data.error : SIN_RESPUESTA,
       precio: data.precio === undefined || data.precio === null ? undefined : Number(data.precio),
+      ...(data.codigo === 'SILENCIADO' ? leerSilencio(data) : {}),
     };
   }
 
@@ -396,5 +398,14 @@ export function crearFuenteSupabase(cliente: ClienteLives, userId: string | null
       if (error) throw new Error(error.message);
     },
     enviarMensaje: (liveId, texto) => rpc('enviar_mensaje_live', { p_live_id: liveId, p_texto: texto }),
+    async miSilencio(liveId) {
+      if (!userId) return null;
+      const { data, error } = await cliente.rpc('mi_silencio', { p_live_id: liveId });
+      if (error || !data || typeof data !== 'object' || Array.isArray(data) || data.ok !== true) {
+        throw new Error(error?.message ?? 'mi_silencio sin respuesta');
+      }
+      const { silencio } = data;
+      return silencio && typeof silencio === 'object' && !Array.isArray(silencio) ? leerSilencio(silencio) : null;
+    },
   };
 }

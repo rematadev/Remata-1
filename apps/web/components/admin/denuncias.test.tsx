@@ -118,3 +118,13 @@ it('la lista dice qué es cada cosa y marca la abierta', () => {
   expect(enlace.getAttribute('href')).toBe('/admin/denuncias?tipo=mensaje&id=m1');
   expect(screen.getByText('Mensaje de Beto X. · 1 persona · desde hace 2 h')).toBeTruthy();
 });
+
+it('ofrece ocultar y silenciar un mensaje', async () => {
+  m.consultar.mockResolvedValue({ ok: true });
+  render(<DetalleDenuncia ahora={AHORA} denuncia={{ ...D, tipo: 'mensaje', objetivo_id: 'm1', subasta: null, medidas: ['silenciar'] }} />);
+  tocar('Tomar una medida');
+  expect(screen.getByText('24 horas, en todos los lives')).toBeTruthy();
+  motivo('Insultos.');
+  tocar('Ocultarlo y silenciar a Diego');
+  await waitFor(() => expect(m.consultar).toHaveBeenCalledWith('resolver_denuncias', expect.objectContaining({ p_medida: 'silenciar', p_texto: 'Insultos.' })));
+});

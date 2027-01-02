@@ -6,6 +6,7 @@ import { crearCompra } from '@/lib/lives/feed/compra';
 import type { Reloj } from '@/lib/lives/feed/reloj';
 import { SesionPerdida, type FuenteLives, type Live, type Mensaje, type ProductoLive, type Reserva, type Respuesta } from '@/lib/lives/feed/types';
 import { formatPrecio } from '@/lib/subastas/format';
+import { leerSilencio } from '@/lib/moderacion/silencio';
 
 const PAUSA_VENCER_MS = 5000;
 const SIN_CONEXION = 'No pudimos completar la acción. Revisá tu conexión e intentá de nuevo.';
@@ -468,9 +469,11 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
       try {
         const respuesta = await conLimite(fuente.enviarMensaje(liveId, texto));
         if (!respuesta.ok) {
-          setAviso(respuesta.error);
+          // El cartel del silencio lo muestra el live: no va además como aviso.
+          const silenciado = respuesta.codigo === 'SILENCIADO';
+          setAviso(silenciado ? '' : respuesta.error);
           void cargarReservas();
-          return false;
+          return silenciado ? leerSilencio(respuesta) : false;
         }
         const { mensajeId } = respuesta;
         if (mensajeId) setPropios((p) => [...p, mensajeId]);
@@ -486,8 +489,13 @@ export function useFeed(fuente: FuenteLives | null, reloj: Reloj, primeroId: str
     [fuente, refrescar, cargarReservas],
   );
 
+  const silencio = useCallback(
+    async (liveId: string) => (fuente ? conLimite(fuente.miSilencio(liveId)) : null),
+    [fuente],
+  );
+
   return {
-    usuario, sesionPerdida, pagos: conQr ? pagos : undefined, recargarReservas: cargarReservas,
+    silencio, usuario, sesionPerdida, pagos: conQr ? pagos : undefined, recargarReservas: cargarReservas,
     refrescar, lives, errorCarga, bloqueoModerador, setBloqueoModerador, indice, setIndice, tanda, mensajes, reservas, ocupados, bloqueados, aviso, avisoDestino, setAviso,
     pagoId, setPagoId, restringida, propios, comprar, accion, enviar, abrir,
     reintentar: () => setIntento((i) => i + 1),

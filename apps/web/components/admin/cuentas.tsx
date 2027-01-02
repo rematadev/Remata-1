@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, Check, CirclePause, Info, ShieldCheck } from 'lucide-react';
+import { Ban, Check, CirclePause, Info, MessageSquareOff, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,7 @@ import { principal, secundario } from '@/components/cobros/comun';
 import { ConfirmarAccion } from '@/components/moderacion/confirmar-accion';
 import { NOMBRE_NIVEL, type Nivel } from '@/lib/admin/secciones';
 import { fechaCorta, nombreAccion } from '@/lib/admin/textos';
-import { nombreCorto } from './comun';
+import { cuando, nombreCorto } from './comun';
 
 export type Ficha = {
   cuenta: {
@@ -18,6 +18,11 @@ export type Ficha = {
     motivo: string | null; motivo_por: string | null; motivo_en: string | null;
     es_propia: boolean; es_del_equipo: boolean; niveles: Nivel[];
     puede_revisar: boolean; puede_banear: boolean; puede_reactivar: boolean;
+    /** Las dos faltan para quien no puede ver silencios. */
+    silencio?: {
+      id: string; alcance: 'live' | 'todos'; live_titulo: string | null; desde: string; hasta: string | null; motivo: string; por: string | null;
+    } | null;
+    silencios_30d?: number;
   };
   historial: { id: number; accion: string; motivo: string; actor_nombre: string | null; creado_en: string }[];
 };
@@ -70,7 +75,12 @@ export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones 
   const router = useRouter();
   const [abierto, setAbierto] = useState<Tipo | null>(null);
   const [hecho, setHecho] = useState('');
+  const [levantando, setLevantando] = useState(false);
+  const [ahora] = useState(() => Date.now());
   const titulo = useRef<HTMLHeadingElement>(null);
+  const s = c.silencio;
+  // La base cuenta también el que corre.
+  const anteriores = (c.silencios_30d ?? 0) - (s ? 1 : 0);
   const nombre = c.nombre || (c.usuario ? `@${c.usuario}` : 'esta cuenta');
   const t = abierto && textos(abierto, nombreCorto(nombre));
   const abrir = (tipo: Tipo) => { setHecho(''); setAbierto(tipo); };
@@ -110,6 +120,29 @@ export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones 
           <p>{c.motivo}</p>
         </div>
       )}
+      {s && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-remata-line pt-3">
+          <div className="min-w-0">
+            <span className="inline-flex w-max items-center gap-1.5 rounded-full border border-remata-red-live px-3 py-1 text-xs font-bold text-remata-red-live">
+              <MessageSquareOff size={14} aria-hidden="true" />Silenciada
+            </span>
+            <p className="mt-1.5">
+              {s.alcance === 'todos' && s.hasta ? `En todos los lives, hasta ${cuando(s.hasta, ahora)}` : `Solo en el live “${s.live_titulo ?? ''}”`}
+            </p>
+            <p className="text-sm text-remata-secondary">“{s.motivo}”{s.por && ` · ${s.por}`}</p>
+          </div>
+          <button type="button" className={`${secundario} sm:!w-auto`} onClick={() => { setHecho(''); setLevantando(true); }}>Dejar que escriba</button>
+        </div>
+      )}
+      {anteriores > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-remata-line pt-3">
+          <div>
+            <h3 className="font-bold">Silencios anteriores</h3>
+            <p className="text-sm text-remata-secondary">{anteriores} en los últimos 30 días</p>
+          </div>
+          <a href="#historial-cuenta" className="inline-flex min-h-11 items-center text-sm font-bold underline">Ver historial</a>
+        </div>
+      )}
       <dl className="grid grid-cols-2 gap-3">
         {!!c.niveles.length && dato('Nivel', c.niveles.map((n) => NOMBRE_NIVEL[n]).join(' y '))}
         {dato('Celular', c.celular ?? 'Sin celular')}
@@ -135,7 +168,7 @@ export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones 
         </div>
       )}
       <div>
-        <h3 className="font-bold">Historial de esta cuenta</h3>
+        <h3 id="historial-cuenta" className="font-bold">Historial de esta cuenta</h3>
         {!historial.length && <p className="text-sm text-remata-secondary">Todavía no hay acciones.</p>}
         <ul>
           {historial.map((h) => (
@@ -147,6 +180,17 @@ export function FichaCuenta({ ficha: { cuenta: c, historial }, verPublicaciones 
           ))}
         </ul>
       </div>
+      {levantando && s && (
+        <ConfirmarAccion titulo={`¿Dejar que ${nombreCorto(nombre)} vuelva a escribir?`} intro="El silencio termina ahora."
+          consecuencias={['Los mensajes que se ocultaron no vuelven.']} quien={nombreCorto(nombre)} si="Sí, dejar que escriba"
+          motivoOpcional ayuda="Queda en el historial." pedir={() => ({ tipo: 'levantar', id: s.id })}
+          onCerrar={() => setLevantando(false)} onRefrescar={() => router.refresh()}
+          onHecho={() => {
+            setHecho('Ya puede volver a escribir.');
+            setLevantando(false);
+            setTimeout(() => titulo.current?.focus());
+          }} />
+      )}
       {abierto && t && (
         <ConfirmarAccion titulo={t.titulo} intro={t.intro} consecuencias={t.consecuencias} quien={nombreCorto(nombre)} si={t.si}
           esGrave={abierto === 'banear'} pedir={() => ({ tipo: abierto, id: c.id })}

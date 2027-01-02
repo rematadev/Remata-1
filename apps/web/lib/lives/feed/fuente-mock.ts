@@ -289,6 +289,9 @@ export function crearFuenteMock({
     async vencer() {
       vencerAhora();
     },
+    async miSilencio() {
+      return null;
+    },
     async enviarMensaje(liveId, texto) {
       const live = buscarLive(liveId);
       if (live?.estado !== 'en_vivo') return fallo('LIVE_NO_ACTIVO', 'El live no está al aire.');

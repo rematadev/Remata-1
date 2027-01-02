@@ -61,6 +61,9 @@
 .moderar { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; border: 2px dashed var(--color-remata-ink); border-radius: 9999px; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 700; outline: 2px solid var(--color-remata-white); outline-offset: 0; cursor: pointer; }
 .retirado { display: grid; gap: 0.25rem; padding: 0.6rem 0.75rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); text-shadow: none; overflow-wrap: anywhere; }
 .retirado b { display: flex; align-items: center; gap: 0.4rem; }
+.silencio { display: grid; gap: 0.25rem; padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); overflow-wrap: anywhere; }
+.silencio b { display: flex; align-items: center; gap: 0.5rem; }
+.silencio b svg { flex: none; }
 .toast { padding: 0.65rem 0.9rem; border-radius: 0.85rem; background: var(--color-remata-white); color: var(--color-remata-ink); font-weight: 600; }
 .irAviso { display: block; width: 100%; min-height: 1.75rem; text-align: start; cursor: pointer; }
 .irAviso span { display: block; color: var(--color-remata-accent); font-weight: 750; text-decoration: underline; }
@@ -83,6 +86,7 @@
 .meta { color: var(--color-remata-secondary); font-size: 0.9rem; }
 .estado { font-size: 0.875rem; font-weight: 650; color: var(--color-remata-accent); }
 .acc { display: flex; gap: 0.5rem; align-items: center; }
+.soloCatalogo { justify-content: flex-end; }
 .acc .btn { white-space: nowrap; min-height: 2.75rem; padding-inline: 0.9rem; }
 .acc [data-catalogo] { background: var(--velo); color: var(--color-remata-white); border-color: var(--color-remata-white); }
 .acc [data-catalogo]:hover { background: var(--color-remata-ink); }
