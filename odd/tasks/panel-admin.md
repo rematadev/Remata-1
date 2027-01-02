@@ -123,3 +123,51 @@ Migración `20270202100000_denuncias.sql`, prueba `75_denuncias.test.sql`. Tipos
 - Persona: `mi_denuncia(tipo, id)` → `denuncia: {creado_en, revisada} | null`; `denunciar(tipo, id, motivo, detalle)` → `CUENTA_RESTRINGIDA`, `NO_AUTORIZADO`, `MOTIVO_INVALIDO`, `DETALLE_INVALIDO`, `YA_DENUNCIADA`, `NO_ENCONTRADA`, `ES_PROPIA`, `LIMITE`. Repetir el mismo envío da `ok`.
 - Motivos: subasta y live `prohibido falso pago_fuera ofensivo otro`; mensaje `insultos pago_fuera datos_ajenos repetido otro`; cuenta `suplanta estafa ofensivo otro`.
 - Equipo: `denuncias_admin(resueltas)`; `denuncia_admin(tipo, id, resolucion_id)` (si ya no está pendiente, `NO_ENCONTRADA` con `resolucion_id`); `resolver_denuncias(tipo, id, medida, texto, hasta, live_producto_id)` con `descartar ocultar cancelar cortar sacar_producto revisar_cuenta cerrar_cuenta` → `YA_RESUELTA`, `ESTADO_INVALIDO`, `MOTIVO_INVALIDO`, `ES_DEL_EQUIPO` y los de cada medida. `hasta` evita descartar una denuncia que nadie leyó.
+
+## T7 a T9 Moderación: reglas aprobadas y contrato de la base (2027-01-01)
+
+Pantallas: `design/moderacion/` (40b0543). Pantallas, reglas y cierre de los dos huecos aprobados con "si".
+
+Común a las tres:
+
+- Lo hacen Dueño y Moderador de Remata. Pagos y soporte no. Nunca sobre uno mismo; sobre alguien del equipo, solo el Dueño (`moderacion.bloqueo_sobre`).
+- Motivo obligatorio (`moderacion.tomar_accion_contenido`), que la persona afectada lee tal cual. Levantar o volver a mostrar: motivo opcional.
+- Todo queda en `moderacion.eventos` y en el Historial. Ninguna de estas decisiones dice a la persona quién la tomó.
+- Estas decisiones no cierran denuncias pendientes, salvo silenciar desde Denuncias: corregir un título no responde si el artículo está prohibido.
+- Tablas nuevas en el esquema `moderacion`, con RLS y sin acceso directo. Funciones `security definer set search_path = ''`, con `revoke all` y `grant` puntual.
+
+### T7 Silenciar en los chats (`20270203100000_silencios.sql`, prueba 76)
+
+- Alcance: `live` (solo ese live), `24h` o `7d` (todos los lives, también el propio). No hay "para siempre".
+- No se puede silenciar a la vendedora en su propio live: para eso está "Cortar el live".
+- Solo a quien escribió en ese live. Silenciada, la persona sigue mirando y comprando.
+- `moderacion.silencios`: persona, live (null = todos), desde, hasta (null solo si es de un live), motivo, quién, levantado en y por quién.
+- `personas_chat_admin(p_live_id)`: quienes escribieron, lo más nuevo primero, con último texto visible, cantidad de mensajes visibles y si ya está silenciada. Sin la vendedora ni el equipo de Remata.
+- `silenciar_chat_admin(p_live_id, p_usuario_id, p_alcance, p_motivo, p_ocultar_mensajes)`. Toma el mismo candado por persona que `enviar_mensaje_live`, para que no se cuele un mensaje. Ocultar los mensajes usa el mismo camino que ocultar uno. Un silencio que ya corre y cubre lo mismo o más: `YA_SILENCIADA`; uno más largo reemplaza.
+- `levantar_silencio_admin(p_silencio_id, p_motivo default null)`.
+- `mi_silencio(p_live_id)` para la persona: hasta, motivo, alcance, o null.
+- `enviar_mensaje_live` responde `SILENCIADO` con `hasta` y `motivo`.
+- Denuncias de un mensaje: medida `silenciar` (oculta el mensaje y silencia 24 horas en todos los lives); cierra la denuncia con la acción `persona_silenciada`.
+- `cuenta_admin` suma `silencio` (el que corre) y `silencios_30d`.
+- Eventos: `persona_silenciada`, `silencio_levantado`.
+
+### T8 Perfiles y tiendas (`20270203110000_perfiles_moderados.sql`, prueba 77)
+
+- Foto: se quita y la persona no puede subir otra por 7 días. Nombre: se corrige y no puede cambiarlo por 7 días; pierde "Verificado" con la regla que ya existe, y el nombre de sus mensajes de chat también cambia.
+- El equipo conserva una copia privada de la foto: bucket privado `fotos-retiradas`. La base no puede mover archivos, así que anota la foto en `moderacion.fotos_retiradas` y la tarea de cada minuto (`/api/pagos/limpieza`) la copia y borra la pública. La limpieza de fotos sueltas no borra una foto anotada sin copiar. Las copias se borran a los 90 días.
+- Tienda oculta: nadie más la abre; subastas y lives siguen. La persona ve el motivo y puede cambiar la dirección; al cambiarla queda por revisar y Remata la vuelve a mostrar. Las que están por revisar suman en el Inicio.
+- Calificaciones: ocultar solo el comentario (las estrellas siguen contando) o toda (no cuenta en el promedio ni en la cantidad). El comentario oculto sale de la tabla pública y se guarda en `moderacion`, porque la lectura es pública. Se puede volver a mostrar. Lo lee quien escribió; a quien recibió la calificación no se le avisa.
+- Funciones: `quitar_foto_perfil_admin(p_usuario_id, p_motivo)`, `corregir_nombre_admin(p_usuario_id, p_nombre, p_apellido, p_motivo)`, `ocultar_tienda_admin(p_usuario_id, p_motivo)`, `mostrar_tienda_admin(p_usuario_id, p_motivo default null)`, `tiendas_por_revisar_admin()`, `ocultar_calificacion_admin(p_calificacion_id, p_alcance, p_motivo)` con alcance `comentario` o `toda`, `mostrar_calificacion_admin(p_calificacion_id, p_motivo default null)`, `calificaciones_admin(p_usuario_id)`, `mi_perfil_moderado()`, `mis_calificaciones_ocultas()`, `tienda_disponible(p_slug)` si la página la necesita.
+- `cuenta_admin` suma lo que ven los demás: foto, tienda (dirección, oculta, por revisar) y fotos quitadas.
+- Eventos: `foto_quitada`, `nombre_corregido`, `tienda_ocultada`, `tienda_mostrada`, `calificacion_ocultada`, `calificacion_mostrada`.
+
+### T9 Corregir una publicación (`20270203120000_corregir_publicaciones.sql`, prueba 78)
+
+- Se corrigen título, descripción, categoría y subcategoría, y se quitan fotos; nunca la última. Precio, condición y pujas no se tocan.
+- Solo subastas que todavía no terminaron, también las ocultas. Con pujas se puede: siguen en pie y se avisa a quienes pujaron qué cambió (`moderacion.avisar_postores`).
+- Lo que corrigió Remata no lo puede volver atrás quien vende: ese campo queda fijo, y si se quitó una foto no puede sumar fotos.
+- `moderacion.correcciones`: subasta, producto, antes, después, fotos quitadas, motivo, quién, cuándo. Las fotos quitadas pasan por `moderacion.fotos_retiradas`.
+- `publicacion_admin(p_subasta_id)` para el formulario y `corregir_publicacion_admin(p_subasta_id, p_titulo, p_descripcion, p_categoria, p_subcategoria, p_fotos_quitar, p_motivo, p_leido)`; si cambió desde que se leyó: `CAMBIO`. Sin cambios: `SIN_CAMBIOS`.
+- `correccion_publica(p_subasta_id)`: solo la fecha, para mostrar "Corregida por Remata". `mis_avisos_remata` suma la corrección con antes, después y motivo.
+- **Huecos que se cierran:** con pujas, quien vende no puede cambiar las fotos, ni la descripción desde un live (`editar_producto_live`).
+- Evento: `publicacion_corregida`.
