@@ -111,7 +111,7 @@ select is((select d->>'sin_detalle' from det), '1', 'quién no escribió nada');
 select is((select d->'medidas' from det), '["ocultar","cancelar","revisar_cuenta"]'::jsonb, 'medidas de una subasta');
 select is(pg_temp.ver(7502, 'live', 900)->'denuncia'->'medidas', '["cortar","sacar_producto","revisar_cuenta"]'::jsonb, 'medidas de un live');
 select is(pg_temp.ver(7502, 'live', 900)->'denuncia'->'productos'->0->>'titulo', 'Del live', 'los productos que se pueden sacar');
-select is(pg_temp.ver(7502, 'mensaje', 500)->'denuncia'->'medidas', '["ocultar","revisar_cuenta"]'::jsonb, 'medidas de un mensaje');
+select is(pg_temp.ver(7502, 'mensaje', 500)->'denuncia'->'medidas', '["ocultar","silenciar","revisar_cuenta"]'::jsonb, 'medidas de un mensaje');
 select is(pg_temp.ver(7502, 'cuenta', 7510)->'denuncia'->'medidas', '["revisar_cuenta"]'::jsonb, 'el moderador no cierra cuentas');
 select is(pg_temp.ver(7501, 'cuenta', 7510)->'denuncia'->'medidas', '["revisar_cuenta","cerrar_cuenta"]'::jsonb, 'el dueño sí');
 select is(pg_temp.res(7502, 'cuenta', 7510, 'cerrar_cuenta'), 'ESTADO_INVALIDO', 'ni llamando directo');
