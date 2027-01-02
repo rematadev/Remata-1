@@ -138,7 +138,8 @@ select is(pg_temp.eventos(pg_temp.uid(1201)), 'subasta_ocultada:Foto ajena', 'un
 select is((pg_temp.pub(201)) - 'creada_en' - 'finaliza_en', jsonb_build_object('subasta_id', pg_temp.uid(1201), 'producto_id', pg_temp.uid(201),
   'titulo', 'Producto 201', 'foto', null, 'vendedor_id', pg_temp.uid(7110), 'vendedor_nombre', 'Persona Panel7110',
   'vendedor_usuario', 'panel_7110', 'precio', 10, 'moneda', 'BOB', 'total_pujas', 0, 'estado', 'oculta', 'motivo', 'Foto ajena',
-  'es_propia', false, 'es_del_equipo', false, 'puede_ocultar', false, 'puede_restaurar', true, 'puede_cancelar', true),
+  'es_propia', false, 'es_del_equipo', false, 'puede_ocultar', false, 'puede_restaurar', true, 'puede_cancelar', true,
+  'puede_corregir', true, 'corregida_en', null),
   'fila de la lista');
 set local role anon;
 select is(pg_temp.ve(201), '0 0 0', 'anon no la ve');

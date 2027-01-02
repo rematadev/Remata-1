@@ -151,8 +151,9 @@ select is(pg_temp.editar(pg_temp.item(3814),40,'Descripción nueva.'),
   pg_temp.error('PRECIO_NO_SUPERA_PUJA','El precio tiene que superar la puja más alta.'), 'editar reutiliza el mínimo de la puja');
 select is(pg_temp.editar(pg_temp.item(3814),60,'muy corta')->>'codigo', 'DESCRIPCION_INVALIDA', 'edición valida la descripción antes de cambiar el precio');
 select is((select precio from public.live_productos where id=pg_temp.item(3814)), 50::numeric, 'el precio rechazado no se guarda');
-select is(pg_temp.editar(pg_temp.item(3814),60,'  Descripción nueva.  '), '{"ok":true,"precio":60}'::jsonb, 'edita el precio y la descripción');
-select is((select descripcion from public.productos where id=pg_temp.uid(3814)), 'Descripción nueva.', 'la edición persiste la descripción');
+select is(pg_temp.editar(pg_temp.item(3814),60,'  Descripción nueva.  ')->>'codigo', 'CON_PUJAS', 'con pujas no cambia la descripción');
+select is(pg_temp.editar(pg_temp.item(3814),60,(select descripcion from public.productos where id=pg_temp.uid(3814))),
+  '{"ok":true,"precio":60}'::jsonb, 'con la misma descripción sí edita el precio');
 select is(pg_temp.quitar(pg_temp.item(3813)), '{"ok":true}'::jsonb, 'quita el actual');
 select is(pg_temp.ahora(), null, 'quitar el actual despeja la pantalla');
 select is((select estado::text from public.productos where id=pg_temp.uid(3813)), 'borrador', 'no altera la publicación');
