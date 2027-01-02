@@ -211,6 +211,10 @@ select pg_temp.como(7810);
 select throws_ok(format('select public.editar_producto_live(%L, 500, %L)', pg_temp.uid(912), 'Por el live otra vez'),
   '42501', 'Remata corrigió esta publicación: eso ya no se puede cambiar.', 'tampoco por la función del live');
 select is(pg_temp.cod(public.editar_producto_live(pg_temp.uid(912), 550, 'Descripción de Remata')), 'ok', 'el precio sí');
+-- El navegador manda los saltos de línea de otra forma: no es un cambio.
+select is(pg_temp.cod(pg_temp.corregir(212, descripcion => E'Primera línea\nSegunda línea')), 'ok', 'corrige en varias líneas');
+select is(pg_temp.vendedor(212, $d$descripcion = E'Primera línea\r\nSegunda línea'$d$), 'ok', 'los saltos del navegador no cuentan');
+select is(pg_temp.vendedor(212, $d$descripcion = E'Primera línea\nOtra línea'$d$), 'CORREGIDA_POR_REMATA', 'un cambio de verdad sí');
 select is(pg_temp.vendedor(212, format('fotos = %L', jsonb_build_array(pg_temp.url(1), pg_temp.url(2), pg_temp.url(3)))),
   'CORREGIDA_POR_REMATA', 'no repone la foto');
 select is(pg_temp.vendedor(212, format('fotos = %L', jsonb_build_array(pg_temp.url(1), pg_temp.url(31)))),

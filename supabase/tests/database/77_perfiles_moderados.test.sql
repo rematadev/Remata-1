@@ -211,6 +211,14 @@ select is(pg_temp.oc(7702, 882, 'comentario'), 'SIN_COMENTARIO', 'sin comentario
 select is(pg_temp.oc(7702, 883, 'toda'), 'ES_PROPIA', 'la que recibió no');
 select is(pg_temp.oc(7702, 884, 'toda'), 'ES_DEL_EQUIPO', 'la del equipo no');
 select is(pg_temp.mc(7702, 880), 'ESTADO_INVALIDO', 'no estaba oculta');
+-- Quien calificó también puede ser del equipo: no lee quién la ocultó.
+select is(pg_temp.oc(7701, 884, 'toda'), 'ok', 'el Dueño oculta la del equipo');
+select pg_temp.como(7704);
+select is((select x->'oculta'->'por' from jsonb_array_elements(public.calificaciones_admin(pg_temp.uid(7712))->'calificaciones') x
+    where x->>'id' = pg_temp.uid(884)::text), 'null'::jsonb, 'sin el nombre para quien la escribió');
+select pg_temp.como(7702);
+select is((select x->'oculta'->>'por' from jsonb_array_elements(public.calificaciones_admin(pg_temp.uid(7712))->'calificaciones') x
+    where x->>'id' = pg_temp.uid(884)::text), 'Persona 7701', 'el resto del equipo sí');
 select is(pg_temp.oc(7702, 880, 'comentario'), 'ok', 'oculta el comentario');
 select is(pg_temp.oc(7702, 880, 'comentario'), 'YA_OCULTA', 'repetida');
 select pg_temp.como(7712);
@@ -249,7 +257,7 @@ select is(pg_temp.eventos(pg_temp.uid(880)), 'calificacion/calificacion_ocultada
 select is(pg_temp.eventos(pg_temp.uid(7710)),
   'perfil/foto_quitada | perfil/foto_quitada | perfil/nombre_corregido | perfil/nombre_corregido | tienda/tienda_ocultada | tienda/tienda_ocultada | tienda/tienda_mostrada', 'eventos de perfil');
 select is(pg_temp.lee(n, $q$select count(*) from public.historial_admin() where objetivo_tipo in ('perfil', 'tienda', 'calificacion')$q$), veces::bigint, 'historial de ' || n)
-  from (values (7702, 11), (7701, 11), (7703, 0)) v(n, veces);
+  from (values (7702, 12), (7701, 12), (7703, 0)) v(n, veces);
 select is((select count(*) from jsonb_array_elements(pg_temp.ficha(7702, 7710)->'historial') h), 7::bigint, 'en la ficha');
 select is((select count(*) from jsonb_array_elements(pg_temp.ficha(7702, 7711)->'historial') h), 4::bigint, 'calificaciones en la ficha del autor');
 select is(pg_temp.ficha(7703, 7710)->'historial', '[]'::jsonb, 'pagos no las ve');

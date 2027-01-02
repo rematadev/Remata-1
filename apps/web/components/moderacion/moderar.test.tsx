@@ -135,10 +135,22 @@ describe('Silenciar a alguien en el live', () => {
     expect(textos[lugar + 1]).toContain('Sacar un producto');
   });
 
-  it('no deja elegir a quien ya está silenciada', async () => {
-    await abrir(() => ({ ok: true, personas: [persona({ silencio: { id: 's', alcance: 'live', hasta: null } })] }));
-    expect(screen.getByText('Silenciada en este live')).toBeTruthy();
+  it('no deja elegir a quien ya está silenciada por 7 días', async () => {
+    const hasta = new Date(Date.now() + 6 * 24 * 60 * 60_000).toISOString();
+    await abrir(() => ({ ok: true, personas: [persona({ silencio: { id: 's', alcance: 'todos', hasta } })] }));
+    expect(screen.getByText(/^Silenciada hasta/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pao/ })).toBeNull();
+  });
+
+  it('a quien está silenciada en este live se lo puede alargar', async () => {
+    await abrir(() => ({ ok: true, personas: [persona({ silencio: { id: 's', alcance: 'live', hasta: null } })] }));
+    await tocar(/Pao/);
+    expect(screen.getByText('Silenciada en este live. Podés alargarlo.')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Solo en este live/ })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /7 días/ }));
+    escribir('Sigue igual');
+    await tocar('Silenciar a Pao');
+    expect(mocks.rpc).toHaveBeenCalledWith('silenciar_chat_admin', expect.objectContaining({ p_alcance: '7d' }));
   });
 
   it('avisa la lista vacía', async () => {

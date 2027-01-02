@@ -477,7 +477,9 @@ begin
                                   where s.id::text = c.orden_id), 'Producto'),
              'creado_en', c.created_at,
              'oculta', case when o.calificacion_id is not null then jsonb_build_object('alcance', o.alcance,
-               'motivo', o.motivo, 'por', (select nombre_completo from public.usuarios where id = o.por), 'en', o.en) end)
+               'motivo', o.motivo, 'en', o.en,
+               -- Quien la escribió puede ser del equipo: no lee quién la ocultó.
+               'por', (select nombre_completo from public.usuarios where id = o.por and c.autor_id <> (select auth.uid()))) end)
            order by c.created_at desc, c.id)
       from (select * from public.calificaciones where destinatario_id = p_usuario_id
              order by created_at desc, id limit 50) c

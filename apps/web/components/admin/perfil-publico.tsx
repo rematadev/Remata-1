@@ -24,7 +24,7 @@ type Dialogo =
   | { tipo: 'foto' | 'nombre' | 'ocultarTienda' | 'mostrarTienda' }
   | { tipo: 'ocultar' | 'mostrar'; c: Calificacion };
 
-const chico = `${secundario} !w-auto shrink-0`;
+const chico = `${secundario} gap-2 !w-auto shrink-0`;
 const dia = (iso: string) => fechaBolivia(iso, { day: 'numeric', month: 'long' });
 const autor = (c: Calificacion) => c.autor.nombre || 'Alguien';
 

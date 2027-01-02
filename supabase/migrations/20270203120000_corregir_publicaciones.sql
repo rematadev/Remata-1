@@ -26,6 +26,12 @@ create index correcciones_subasta_idx on moderacion.correcciones (subasta_id, id
 alter table moderacion.correcciones enable row level security;
 revoke all on moderacion.correcciones from public, anon, authenticated, service_role;
 
+-- Espacios de las puntas y saltos de línea del navegador no cuentan como cambio.
+create function moderacion.texto_publicado(p_texto text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(replace(coalesce(p_texto, ''), E'\r\n', E'\n'), '^\s+|\s+$', '', 'g');
+$$;
+
 -- Lo que corrigió Remata queda fijo, venga de donde venga el cambio.
 create function moderacion.proteger_correccion() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -40,8 +46,8 @@ begin
          coalesce(bool_or(fotos_quitadas <> '[]'::jsonb), false) as fotos
     into v
     from moderacion.correcciones where producto_id = old.id;
-  if (v.titulo and new.titulo is distinct from old.titulo)
-     or (v.descripcion and new.descripcion is distinct from old.descripcion)
+  if (v.titulo and moderacion.texto_publicado(new.titulo) is distinct from moderacion.texto_publicado(old.titulo))
+     or (v.descripcion and moderacion.texto_publicado(new.descripcion) is distinct from moderacion.texto_publicado(old.descripcion))
      or (v.categoria and (new.categoria_id, new.subcategoria_id) is distinct from (old.categoria_id, old.subcategoria_id))
      -- Sacar o reordenar sí; sumar no.
      or (v.fotos and new.fotos is distinct from old.fotos and exists (
@@ -69,12 +75,6 @@ when (current_user in ('authenticated', 'anon')
   and (old.titulo, old.descripcion, old.condicion, old.categoria_id, old.subcategoria_id, old.precio_base, old.moneda, old.fotos)
       is distinct from (new.titulo, new.descripcion, new.condicion, new.categoria_id, new.subcategoria_id, new.precio_base, new.moneda, new.fotos))
 execute function moderacion.proteger_producto_con_pujas();
-
--- Espacios de las puntas y saltos de línea del navegador no cuentan como cambio.
-create function moderacion.texto_publicado(p_texto text) returns text
-language sql immutable set search_path = '' as $$
-  select regexp_replace(replace(coalesce(p_texto, ''), E'\r\n', E'\n'), '^\s+|\s+$', '', 'g');
-$$;
 
 -- Igual que antes, más: con pujas la descripción no cambia. Sin cambio en el texto, el producto no se toca.
 create or replace function moderacion.editar_producto_live(p_live_producto_id uuid, p_precio numeric, p_descripcion text)

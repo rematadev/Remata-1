@@ -28,7 +28,7 @@ afterEach(() => {
 	createClientMock.mockReset();
 });
 
-function clienteRpc(respuesta: { data: unknown; error: { code: string } | null }, user: object | null = { id: "user-1" }) {
+function clienteRpc(respuesta: { data: unknown; error: { code: string; hint?: string } | null }, user: object | null = { id: "user-1" }) {
 	const rpc = vi.fn(() => Promise.resolve(respuesta));
 	createClientMock.mockResolvedValue({
 		auth: { getUser: () => Promise.resolve({ data: { user }, error: null }) },
@@ -89,6 +89,15 @@ describe("publicarBorrador", () => {
 		expect(await publicarBorrador(initialPublicarActionState, formularioBorrador())).toEqual(
 			{ ...error("El producto está en un live."), codigo: "PRODUCTO_EN_LIVE" },
 		);
+	});
+
+	it("explains that Remata already corrected the draft", async () => {
+		clienteRpc({ data: null, error: { code: "42501", hint: "CORREGIDA_POR_REMATA" } });
+
+		const estado = await publicarBorrador(initialPublicarActionState, formularioBorrador());
+
+		expect(estado.status).toBe("error");
+		expect(estado.message).toContain("Remata corrigió esta publicación");
 	});
 
 	it("does not leak a failed call", async () => {

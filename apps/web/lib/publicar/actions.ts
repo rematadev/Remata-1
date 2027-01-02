@@ -1,5 +1,6 @@
 "use server";
 
+import { CORREGIDA_AL_PUBLICAR, corregidaPorRemata } from "@/lib/moderacion/corregida-por-remata";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { PublicarActionState } from "@/lib/publicar/action-state";
 import {
@@ -94,6 +95,7 @@ async function publicar(funcion: Funcion, formData: FormData): Promise<PublicarA
 	});
 	const sinRespuesta = "No pudimos publicar el producto. Intentá de nuevo.";
 	if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+		if (corregidaPorRemata(error)) return { ...fallo(CORREGIDA_AL_PUBLICAR), codigo: "CORREGIDA_POR_REMATA" };
 		const accion = funcion === "publicar_subasta" ? "publicarProducto" : "publicarBorrador";
 		console.error(`${accion}: falló ${funcion}`, error?.code);
 		return fallo(sinRespuesta);

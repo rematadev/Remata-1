@@ -23,8 +23,14 @@ const ALCANCES: { clave: Alcance; titulo: string; detalle: string }[] = [
   { clave: '24h', titulo: '24 horas', detalle: 'En todos los lives' },
   { clave: '7d', titulo: '7 días', detalle: 'En todos los lives' },
 ];
+// Por uno más largo sí se puede reemplazar: los plazos que ya cubre no se ofrecen.
+const alcancesPara = (s: Persona['silencio']) => !s ? ALCANCES
+  : ALCANCES.filter((a) => a.clave !== 'live' && (!s.hasta || (a.clave === '7d' && Date.parse(s.hasta) - Date.now() < 2 * 24 * 60 * 60_000)));
 const NUEVO: Borrador = { alcance: 'live', ocultar: true, motivo: '' };
 const fila = 'flex min-h-14 w-full items-center gap-3 border-b border-remata-line py-2 text-left';
+
+const yaSilenciada = (s: NonNullable<Persona['silencio']>) =>
+  s.hasta ? sinEscribir(s.hasta, Date.now()).replace('No podés escribir', 'Silenciada') : 'Silenciada en este live';
 
 export function SilenciarChat({ live, onVolver, onCerrar, onHecho, onRefrescar }: {
   live: Live; onVolver(): void; onCerrar(): void; onHecho(texto: string): void; onRefrescar(): void;
@@ -51,7 +57,11 @@ export function SilenciarChat({ live, onVolver, onCerrar, onHecho, onRefrescar }
   useEffect(() => { void cargar(); }, [cargar]);
 
   const elegir = (p: Persona) => {
-    setBorrador(borradores.current.get(p.usuario_id) ?? NUEVO);
+    const posibles = alcancesPara(p.silencio);
+    const previo = borradores.current.get(p.usuario_id) ?? NUEVO;
+    const inicial = posibles.some((a) => a.clave === previo.alcance) ? previo : { ...previo, alcance: posibles[0].clave };
+    borradores.current.set(p.usuario_id, inicial);
+    setBorrador(inicial);
     setElegida(p);
   };
   const guardar = (cambio: Partial<Borrador>) => {
@@ -74,9 +84,10 @@ export function SilenciarChat({ live, onVolver, onCerrar, onHecho, onRefrescar }
         })}
         onCerrar={() => setElegida(null)} onRefrescar={() => { onRefrescar(); void cargar(); }}
         onHecho={() => onHecho(`Silenciamos a ${corto}.`)}>
+        {elegida.silencio && <p className="text-sm">{yaSilenciada(elegida.silencio)}. Podés alargarlo.</p>}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-bold">¿Por cuánto tiempo?</legend>
-          {ALCANCES.map((a) => (
+          {alcancesPara(elegida.silencio).map((a) => (
             <Opcion key={a.clave} grupo={grupo} titulo={a.titulo} detalle={a.detalle} elegida={borrador.alcance === a.clave}
               onElegir={() => guardar({ alcance: a.clave })} />
           ))}
@@ -113,7 +124,7 @@ export function SilenciarChat({ live, onVolver, onCerrar, onHecho, onRefrescar }
                   <span className="min-w-0">
                     <b className="block">{p.nombre}</b>
                     <span className="block text-sm text-remata-secondary">
-                      {s ? (s.hasta ? sinEscribir(s.hasta, Date.now()).replace('No podés escribir', 'Silenciada') : 'Silenciada en este live')
+                      {s ? yaSilenciada(s)
                         : [p.ultimo_texto && `“${p.ultimo_texto}”`, `${p.mensajes} ${p.mensajes === 1 ? 'mensaje' : 'mensajes'}`].filter(Boolean).join(' · ')}
                     </span>
                   </span>
@@ -121,7 +132,7 @@ export function SilenciarChat({ live, onVolver, onCerrar, onHecho, onRefrescar }
               );
               return (
                 <li key={p.usuario_id}>
-                  {s ? <div className={fila}>{contenido}</div>
+                  {!alcancesPara(s).length ? <div className={fila}>{contenido}</div>
                     : <button type="button" className={fila} onClick={() => elegir(p)}>{contenido}</button>}
                 </li>
               );

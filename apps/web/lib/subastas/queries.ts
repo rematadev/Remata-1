@@ -621,9 +621,20 @@ export async function getReputacion(usuarioId: string): Promise<ReputacionResume
     totalCompras: raw.totalCompras as number,
     insignia: raw.insignia as ReputacionResumen['insignia'],
     esVerificado: raw.esVerificado as boolean,
-    calificacionesRecientes: (raw.calificacionesRecientes as CalificacionItem[]) ?? [],
+    calificacionesRecientes: ((raw.calificacionesRecientes ?? []) as CalificacionFila[]).map(mapearCalificacion),
   };
 }
+
+// La función devuelve cada calificación con los nombres de las columnas.
+type CalificacionFila = {
+  id: string; orden_id: string; autor_id: string; autor_nombre: string | null; destinatario_id: string;
+  puntaje: number; comentario: string | null; producto_titulo: string; creada_en: string;
+};
+
+const mapearCalificacion = (c: CalificacionFila): CalificacionItem => ({
+  id: c.id, ordenId: c.orden_id, autorId: c.autor_id, autorNombre: c.autor_nombre ?? 'Usuario', destinatarioId: c.destinatario_id,
+  puntaje: c.puntaje, comentario: c.comentario, productoTitulo: c.producto_titulo, creadaEn: c.creada_en,
+});
 
 // Helper tipado para la tabla calificaciones (cast necesario mientras no se regeneren los tipos)
 type CalificacionesQueryHelper = {
