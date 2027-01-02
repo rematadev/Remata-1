@@ -1,0 +1,28 @@
+{
+  "title": "Moderación: chat, perfiles y publicaciones",
+  "brief": "Silenciar a alguien en los chats, corregir foto, nombre, tienda y calificaciones, y corregir una publicación desde el panel. Son tres partes de la misma etapa, no alternativas.",
+  "feature": "odd/tasks/panel-admin.md",
+  "artboards": [
+    {
+      "file": "01-chat.html",
+      "title": "Silenciar en los chats",
+      "tradeoff": "La persona sabe que está silenciada y por qué: puede intentar con otra cuenta, pero no queda engañada.",
+      "width": 1440,
+      "height": 2841
+    },
+    {
+      "file": "02-perfiles-y-tiendas.html",
+      "title": "Foto, nombre, tienda y calificaciones",
+      "tradeoff": "Se corrige una sola cosa sin frenar la cuenta, a cambio de más botones en la ficha.",
+      "width": 1440,
+      "height": 3618
+    },
+    {
+      "file": "03-publicaciones.html",
+      "title": "Corregir una publicación",
+      "tradeoff": "Se puede corregir con pujas y se avisa a quienes pujaron; cambiar lo que se vende sigue siendo motivo de cancelación.",
+      "width": 1440,
+      "height": 2900
+    }
+  ]
+}
